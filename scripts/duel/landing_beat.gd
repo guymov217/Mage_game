@@ -11,7 +11,6 @@ const THUD_MPS := 1.6
 
 var m: DuelMatch
 var falls := {}          ## slot -> {t, still, done, how, thrown, slam, way, way_t, drop, held}; how: "stood" | "landed" | "rest" | "cap"
-var _dressed := false
 var slams: Array = []    ## [{slot, at, normal, speed}]: the walls a dead man was thrown into
 
 
@@ -58,8 +57,7 @@ func _out(w: Wizard, why: String) -> void:
 
 ## One physics step of the match, before its own clock is asked anything.
 func step(dt: float) -> void:
-	if m.phase == "over" and not _dressed:
-		_dressed = true
+	if m.phase == "over":
 		_dress()
 	for slot: int in falls:
 		var e: Dictionary = falls[slot]
@@ -149,7 +147,8 @@ func _thud(f: Fighter, e: Dictionary) -> void:
 	e.drop = maxf(float(e.drop), -vy)
 
 
-## Decided is decided: whoever still stands bleeds no more. (He may walk about; his wounds stay as they are.)
+## Decided is decided: whoever still stands bleeds no more, not from a late splinter either. (He may walk
+## about; his wounds stay as they are.)
 func _dress() -> void:
 	for w: Wizard in m.court.wizards:
 		if is_instance_valid(w) and is_instance_valid(w.f) and w.f.alive:

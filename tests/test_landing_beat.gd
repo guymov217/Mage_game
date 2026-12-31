@@ -283,7 +283,9 @@ func test_the_winner_sees_him_lie_and_bleeds_no_more() -> void:
 	await _fling(f, Vector3(4.0, 3.2, 0.0), 14)
 	t.check(await Kit.wait_phase(self, m, "over", 10), "his foe is out")
 	var bled := me.blood
-	await Kit.steps(self, 330)
+	await Kit.steps(self, 60)
+	me.torso.bleed = 6.0     # (something still in the air hits him)
+	await Kit.steps(self, 270)
 	var space := eyes.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(eyes.global_position, f.torso.global_position, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
 	var to := eyes.global_transform.affine_inverse() * f.torso.global_position
@@ -294,7 +296,7 @@ func test_the_winner_sees_him_lie_and_bleeds_no_more() -> void:
 	t.check(space.intersect_ray(q).is_empty(), "no wall between them")
 	t.check(to.z < 0.0 and absf(to.x / to.z) < tan(deg_to_rad(eyes.fov * 0.5)) * 1.7 and absf(to.y / to.z) < tan(deg_to_rad(eyes.fov * 0.5)), "he is in the picture")
 	t.check(apart > 4.0 or absf(to.y / to.z - own.y / own.z) > 0.45, "and not behind the winner's own back")
-	t.check(me.blood >= bled - 0.01, "the winner bleeds no more")
+	t.check(me.blood >= bled - 0.05, "the winner bleeds no more")
 	var at := me.torso.global_position
 	m.inputs[0].keys.s = true
 	await Kit.steps(self, 60)

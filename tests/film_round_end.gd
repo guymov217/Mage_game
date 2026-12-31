@@ -33,7 +33,7 @@ func _still(nm: String) -> void:
 func _run() -> void:
 	var one := OS.get_environment("ROUNDS") == "1"
 	var from := float(OS.get_environment("FROM")) if OS.get_environment("FROM") != "" else INF
-	var o := {"seed": int(OS.get_environment("SEED")), "mode": "bot", "foe": "bot", "bot_tier": 2, "headless": false, "full_replay": true, "first_matches": false}
+	var o := {"seed": int(OS.get_environment("SEED")), "mode": "bot", "party": true, "foe": "bot", "bot_tier": 2, "headless": false, "full_replay": true, "first_matches": false}
 	if one:
 		o.max_rounds = 1
 	m = DuelMatch.start(self, o)
