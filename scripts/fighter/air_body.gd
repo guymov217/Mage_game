@@ -18,6 +18,10 @@ const LAND := ["", "give", "crouch", "seat", "hands", "roll"]
 
 static var on := true            ## (tests, films: the body as it was)
 
+## > 0 (seconds, held up step by step): a spell has him falling with no floor under him, through a hole and out over it again. All of it
+## is one flight, wild from the first moment, and he reaches for no landing until this has run out.
+var through := 0.0
+
 var f: Fighter
 var w: Wizard
 var c: Dictionary
@@ -87,6 +91,9 @@ func step(dt: float, grounded: bool, inp: Dictionary, floor_y: float, has_floor:
 	var high := above - (f.torso_y if stand else 0.3 * S)
 	if grounded and stand and f.jump_t <= 0.0:
 		own = false
+	through = maxf(0.0, through - dt)
+	if through > 0.0:
+		own = false
 	if own and f.air_time > 0.1 and (v.y > float(c.own_vy) or _hv.length() > float(c.own_vh)):
 		own = false     # (no jump of his own is that fast: something threw him)
 	var dash := w != null and w.dash_v != Vector3.ZERO
@@ -95,8 +102,10 @@ func step(dt: float, grounded: bool, inp: Dictionary, floor_y: float, has_floor:
 	# (A bounce off the floor he has just met is still that landing.)
 	if land_t >= 0.0 and land_t < 0.35 and free and v.y < float(c.min_vy) * 1.5:
 		free = false
+	if through > 0.0:
+		free = true
 	if free and not own and not dash:
-		if k <= 0.0 and t <= 0.0 and not _taken(stand, speed, high):
+		if through <= 0.0 and k <= 0.0 and t <= 0.0 and not _taken(stand, speed, high):
 			return
 		if t <= 0.0:
 			_start(v)
@@ -174,7 +183,7 @@ func _fly(dt: float, v: Vector3, speed: float, high: float, stand: bool) -> void
 	var borne := _acc > -0.7 * f.gravity and speed < float(c.calm_mps) and t > 0.12
 	calm = move_toward(calm, 1.0 if borne else 0.0, dt / (float(c.calm_in_s) if borne else (0.12 if speed > float(c.calm_mps) else 0.4)))
 	# (Knocked off his feet, the blow has him first: he folds and is loose as Knockback leaves him, then his arms and legs wake.)
-	if stand or t > float(c.down_after_s):
+	if stand or through > 0.0 or t > float(c.down_after_s):
 		k = move_toward(k, 1.0, dt / lerpf(float(c.on_s), float(c.calm_in_s), calm))
 	_fell = maxf(_fell, -v.y)
 	_up = PD.smooth(0.7, 2.6, v.y)
@@ -183,7 +192,7 @@ func _fly(dt: float, v: Vector3, speed: float, high: float, stand: bool) -> void
 	var want := clampf(float(c.wild0) + speed * float(c.wild_v) + t * float(c.wild_t), 0.0, 1.0)
 	wild = move_toward(wild, lerpf(want, float(c.calm_wild), calm), dt * 3.0)
 	var g := f.gravity * (1.9 if stand else 1.0)
-	_ttg = (v.y + sqrt(maxf(0.0, v.y * v.y + 2.0 * g * maxf(0.0, high)))) / g if v.y < 0.5 or high < 0.4 else INF
+	_ttg = INF if through > 0.0 else (v.y + sqrt(maxf(0.0, v.y * v.y + 2.0 * g * maxf(0.0, high)))) / g if v.y < 0.5 or high < 0.4 else INF
 	var hz := lerpf(lerpf(float(c.hz[0]), float(c.hz[1]), _top), float(c.hz[2]), _down) * lerpf(0.75, 1.2, wild)
 	_ph += TAU * dt * lerpf(hz, float(c.calm_hz), calm)
 	if _ttg < float(c.reach_s) and kind == "" and calm < 0.6:
@@ -520,7 +529,7 @@ func leg(side: String, hip: Vector3, t_rot: Quaternion, l1: float, l2: float) ->
 		fore = lerpf(fore, float(to[0]) + ahead + 0.12 * s, near)
 		bend = lerpf(bend, to[1], near)
 	var q := Quaternion(Vector3(0, 0, 1), out * wide * k) * Quaternion(Vector3(-1, 0, 0), fore)
-	return [q, bend, float(c.leg_f[0 if f.state == "stand" else 1]) * k * (1.0 - 0.7 * _limp)]
+	return [q, bend, float(c.leg_f[0 if f.state == "stand" or through > 0.0 else 1]) * k * (1.0 - 0.7 * _limp)]
 
 
 ## That arm is moved here (true), or it is his own (false: Fighter._drive_arm).
@@ -595,7 +604,7 @@ func drive_arm(side: String, dt: float) -> bool:
 	front = front.normalized() if front.length() > 0.05 else (Vector3(0, 0, 1) - line * line.z).normalized()
 	var y := -line
 	var rel := PD.quat_from_axes(y.cross(front), y, front)
-	var af := f.arm_func(side) * (1.0 if f.state == "stand" else float(c.down_arm) * (1.0 - 0.7 * _limp))
+	var af := f.arm_func(side) * (1.0 if f.state == "stand" or through > 0.0 else float(c.down_arm) * (1.0 - 0.7 * _limp))
 	f.motor_rel(up, f.torso, rel, hz * sqrt(af), float(c.arm_nm) * af * f.MS * f.S, dt, 0.6)
 	f.motor_rel(fo, up, Quaternion(Vector3(-1, 0, 0), clampf(bend, 0.0, 2.2)), hz * sqrt(af), float(c.arm_nm) * 0.5 * af * f.MS * f.S, dt, 0.6)
 	var wand: Weapon = f.weapons[side]
@@ -639,10 +648,11 @@ func draw(dt: float) -> void:
 	var at := tor.get_global_transform_interpolated().origin
 	var v := (at - _seen) / dt if _seen.is_finite() else Vector3.ZERO
 	_seen = at
-	if v.length() > 40.0:     # (put elsewhere: a round, a door)
-		_go = Vector3.ZERO
-		_drop = 0.0
-		v = Vector3.ZERO
+	if v.length() > 40.0:     # (put elsewhere: a round, a door; out of a hole over the one he fell in, he falls on as he fell)
+		if through <= 0.0:
+			_go = Vector3.ZERO
+			_drop = 0.0
+		v = _go
 	_go = _go.lerp(v, minf(1.0, dt * 25.0))
 	var aloft := on and not f.on_ground and (f.air_time > 0.08 or f.state == "down" or _go.y < -1.5 or _go.y > 1.5)
 	if _go.y < -1.0:
