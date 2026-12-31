@@ -88,6 +88,10 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   the points of impact and lose voxels"): every part of him that truly met the thing takes its own share of the blow, by his speed and by
   what it was (glass scratches, wood bruises and splinters, stone craters). The robe tears first, then voxels fly from that very spot.
   It never cuts off a part, and the crash and the landing after it are not both charged in full.
+- A TELEKINETIC THROW CRASHES HARDER STILL (Guy, 31 Dec, after the film of the crash wounds: "I want them to smash even harder into
+  things with the telekinesis"): the man flies visibly faster, the thing he meets bursts and its pieces fly on, stone cracks where he
+  struck, what is left of his speed carries him into the next thing, and the wounds follow the blow. The counters, the limit on time
+  without control and "a throw alone never kills or cuts off" stay. Social rooms only.
 - EVERY SPELL EARNS ITS PLACE (Guy, 31 Dec: "go over all the spells and combinations and make sure there is a reason to use every one"):
   each school, form and ordered pair has a situation in which a player would choose it, adds something fun and interesting, and looks
   excellent. "It is unique in the data" is not a reason.
