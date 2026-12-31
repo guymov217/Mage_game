@@ -94,7 +94,7 @@ func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23, fir
 		for i in st.points.size():
 			st.points[i] += shift
 		var read: RecognitionResult = m.casters[seat].recognizer.recognize(st, m.casters[seat].read_opts())
-		if read.ending == "imbue" and read.glyphs.map(func(g): return g.symbol) == symbols:
+		if read.ending == "imbue" and read.quality == RecognitionResult.Quality.CLEAN and read.glyphs.map(func(g): return g.symbol) == symbols:
 			if hand > 0:
 				print("imbue read on try ", hand + 1, " ", symbols)
 			break
@@ -188,7 +188,7 @@ func until(n: int, done_fn: Callable) -> bool:
 
 
 ## The rival draws, charges and fires at the player (a match with `pairs_both_seats`).
-func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> Node:
+func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "", size := 0.23) -> Node:
 	var ci: CasterInput = m.inputs[1]
 	var me := m.wizard(0).f
 	m.casters[1].pool.mana = Tuning.f("mana.max")
@@ -198,7 +198,7 @@ func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> No
 			m.casters[1].set_meta(gate, m.casters[0].get_meta(gate))
 	aim_at(m, me.torso.global_position, 1)
 	var before: CastEvent = m.casters[1].last_event
-	var st := pair_stroke(m, symbols, form, 0.23, 0, 1)
+	var st := pair_stroke(m, symbols, form, size, 0, 1)
 	ci.press(ci.wand_hand())
 	var i := 1
 	var fr := 0
