@@ -23,6 +23,7 @@ func _steps(n: int) -> void:
 func _yard() -> Node3D:
 	Breakable.quiet = true
 	Smash._went.clear()
+	Smash._recent.clear()
 	var h := Node3D.new()
 	add_child(h)
 	Debris.attach(h)
@@ -83,10 +84,16 @@ func test_it_is_all_there_in_a_few_bodies() -> void:
 			var kg: float = Smash.last.rained * float(Breakable.KINDS[spec[1]].density)
 			var shapes: int = Smash.last.rain
 			var meshes := shapes
-			var may: bool = Smash.last.klass == Smash.STRONG and (spec[1] in ["clay", "stone"] or maxf(size.x, maxf(size.y, size.z)) < 1.2)
+			var may: bool = Smash.last.klass == Smash.STRONG and (spec[1] in ["clay", "stone"] or maxf(size.x, maxf(size.y, size.z)) < 1.2) or spec[0] == "lib_bookcase"
 			var must: bool = Smash.last.klass == Smash.STRONG and spec[0] in ["env_urn", "hub_crate", "hub_barrel", "ac_low_wall"]
 			t.check((shapes > 0 or not must) and (shapes == 0 or may) and float(Smash.last.rained) <= litres * 0.65,
 				"%s x%.1f: clay, small boards and a breach rain, nothing long and never all of it (%.0f of %.0f litres)" % [spec[0], k, Smash.last.rained, litres])
+			# (The small whole things that came off it are out of what rained, or stood on it: counted by themselves.)
+			var things := got.filter(func(p): return p.get_meta(&"smash_role") == "loose" or p.get_meta(&"smash_role") == "last" and p.find_children("c*_l*", "MeshInstance3D", false, false).is_empty())
+			t.check(things.size() <= Tuning.i("smash.loose_max"), "%s x%.1f: %d small whole things" % [spec[0], k, things.size()])
+			for p: Node in things:
+				got.erase(p)
+				p.free()
 			for p: Breakable.Piece in got:
 				kg += p.mass
 				shapes += p.find_children("*", "CollisionShape3D", false, false).size()
@@ -205,7 +212,7 @@ func test_eight_at_once_keep_to_the_caps() -> void:
 		await _steps(10)
 	await _steps(30)
 	t.check(Debris.current.live_peak <= Tuning.i("debris.live_max"), "never more moving bodies than the budget (%d)" % Debris.current.live_peak)
-	t.check(Breakable.pieces.size() <= 8 * Tuning.i("smash.bodies_max"), "%d bodies in all" % Breakable.pieces.size())
+	t.check(Breakable.pieces.size() <= 8 * (Tuning.i("smash.bodies_max") + Tuning.i("smash.loose_max") / 2), "%d bodies in all" % Breakable.pieces.size())
 	await _close(h)
 
 
@@ -415,4 +422,228 @@ func test_a_fallen_column_throws_rubble_that_lies_on_the_floor() -> void:
 		t.eq(high, 0, "none lies in the air")
 		t.check(wide > 0.8, "thrown out to its sides (%.1f m)" % wide)
 	Breakable.quiet = true
+	await _close(h)
+
+
+## A shelf of floor `top` high from x -30 to `edge`, the yard's own floor below it.
+func _gallery(h: Node3D, edge: float, top: float) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = VoxelPart.LAYER_WORLD
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(30, 0.3, 40)
+	cs.shape = bs
+	body.add_child(cs)
+	h.add_child(body)
+	body.position = Vector3(edge - 15.0, top - 0.15, 0)
+
+
+## How many bits will lie with nothing under them, of how many (and the lowest and the highest of them).
+func _in_air(h: Node3D, m: Node3D) -> Array:
+	var out := [0, 0, INF, -INF]
+	for shape: String in m.pools:
+		for row: Array in m.pools[shape].sent:
+			var p: Vector3 = SmashMatter.where(row, m.clock + 60.0)
+			var hit := h.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.05, p + Vector3.DOWN * 9.0, VoxelPart.LAYER_WORLD))
+			out[0] += int(hit.is_empty() or p.y - hit.position.y > 0.15)
+			out[1] += 1
+			out[2] = minf(out[2], p.y)
+			out[3] = maxf(out[3], p.y)
+	return out
+
+
+func test_bits_past_an_edge_fall_to_the_floor_below() -> void:
+	# (Splinters of a gallery's railing once lay on an unseen plane four metres over the hall.)
+	var h := _yard()
+	_gallery(h, 0.3, 3.0)
+	await _steps(2)
+	for spec: Array in [PROPS[1], PROPS[3], PROPS[2]]:
+		var b := _drawn(h, spec, Vector3(-0.2, 3.0, 0))
+		b.rotation.y = PI * 0.5
+		Smash._went.clear()
+		await _steps(2)
+		b.struck(b.global_position + Vector3(-0.3, (spec[2] as Vector3).y * 0.6, 0), _need(b) * 2.2, Vector3.RIGHT)
+		Breakable.quiet = true
+		await _steps(2)
+		var m: Node3D = h.get_node(^"SmashMatter")
+		var got := _in_air(h, m)
+		t.eq(got[0], 0, "%s: bits lying on nothing (of %d)" % [spec[0], got[1]])
+		t.check(got[1] > 40 and got[2] < 0.2 and got[3] > 2.9, "%s: some went over the edge to the floor below, some stayed up (%.2f to %.2f m)" % [spec[0], got[2], got[3]])
+		for shape: String in m.pools:
+			(m.pools[shape].sent as Array).clear()
+			m.pools[shape].head = 0
+		for p in _bodies(h):
+			p.free()
+	await _close(h)
+
+
+func test_bits_of_a_wall_block_do_not_lie_on_the_air_and_fall_when_what_held_them_goes() -> void:
+	var h := _yard()
+	await _steps(2)
+	# A wall of three blocks, one on another: the middle one is struck out of it.
+	var wall: Array[Breakable] = []
+	for k in 3:
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(1.2, 0.8, 0.6)
+		var b := Breakable.make(h, "ac_low_wall", "stone", Vector3(0, k * 0.8, 0), 0.0, bs, Vector3.UP * 0.4, [], {}, false)
+		b.solid_rubble = true
+		b.local_box = AABB(Vector3(-0.6, 0, -0.3), bs.size)
+		b.set_meta(&"smash_look", true)
+		wall.append(b)
+	await _steps(2)
+	Breakable.quiet = false
+	Smash.scatter(wall[1], Vector3(0, 1.2, -0.3), Vector3(0.1, 0.0, 1.0).normalized(), 90.0)
+	var m: Node3D = h.get_node(^"SmashMatter")
+	var got := _in_air(h, m)
+	t.eq(got[0], 0, "bits of the middle block lying on nothing (of %d)" % got[1])
+	t.check(got[1] > 40 and got[2] < 0.1, "most of them at the wall's foot")
+	# Some on the lowest block's top, which then goes too.
+	for i in 12:
+		m.send("chip", Vector3(-0.4 + i * 0.07, 1.0, 0), Vector3.ZERO, 0.8, Vector3.ONE * 0.05, 0.0, Color.WHITE)
+	m.clock += 3.0
+	wall[0].away()
+	wall[1].away()
+	await _steps(3)
+	m._process(0.2)
+	got = _in_air(h, m)
+	t.eq(got[0], 0, "and none when the block they lay on is gone")
+	Breakable.quiet = true
+	await _close(h)
+
+
+func test_what_reads_as_an_object_is_a_body_and_the_rest_stops_at_a_wizard() -> void:
+	var h := _yard()
+	await _steps(2)
+	var long := 0.0
+	for spec: Array in [PROPS[0], PROPS[1], PROPS[2], PROPS[4], PROPS[6]]:
+		var b := _drawn(h, spec)
+		Smash._went.clear()
+		b.struck(b.global_position + Vector3(0, 0.5, -0.3), _need(b) * 2.2, Vector3.BACK)
+		Breakable.quiet = true
+		for p in _bodies(h):
+			p.free()
+	var m: Node3D = h.get_node(^"SmashMatter")
+	for shape: String in m.pools:
+		for row: Array in m.pools[shape].sent:
+			var s := (row[4] as Basis).get_scale()
+			long = maxf(long, maxf(s.x, s.z) / (1.0 if shape in ["splinter", "plank"] else 2.0 / 3.0))
+	t.check(long <= 0.301, "no drawn bit over 0.3 m of thin wood or 0.2 m of anything else (%.2f)" % long)
+	# A wizard two metres behind: bits thrown at him come down before him.
+	var g: RefCounted = Smash.Ground.of(h.get_world_3d(), 1.0, 0.0)
+	g.look(Vector3(0, 0.5, 0), Vector3.BACK, false)
+	g._men.append([Vector3(0, 0, 2.0), 1.9])
+	var past := 0
+	var reach := 0.0
+	for i in 60:
+		var from := Vector3(-0.3 + i * 0.01, 0.6, 0)
+		var v: Vector3 = g.lay(from, Vector3(0, 2.0, 5.5))
+		var end := from.z + v.z * SmashMatter.carry(v.y, from.y - g.floor_y)
+		past += int(Vector2(from.x, 2.0 - end).length() < 0.32)
+		reach = maxf(reach, end)
+	t.eq(past, 0, "bits that go through him")
+	t.check(reach > 1.4, "they get as far as his feet (%.2f m)" % reach)
+	# A wall of ice a spell raised stays solid, every litre.
+	var ice := _prop(h, ["sp_wall_ice", "ice", Vector3(3.0, 1.8, 0.5)], Vector3(6, 0, 0))
+	Smash._went.clear()
+	ice.struck(ice.global_position + Vector3(0, 0.8, -0.25), _need(ice) * 2.2, Vector3.BACK)
+	t.check(ice.broken and Smash.last.rain == 0 and not _bodies(h).is_empty(), "a spell's own wall leaves bodies only (%d rained, %d bodies)" % [Smash.last.rain, _bodies(h).size()])
+	await _close(h)
+
+
+func test_a_bookcase_empties_book_by_book_and_one_falls_last() -> void:
+	var h := _yard()
+	await _steps(2)
+	var b := _drawn(h, PROPS[1])
+	Smash._went.clear()
+	b.struck(Vector3(0, 1.4, -0.3), _need(b) * 1.9, Vector3.BACK)
+	Breakable.quiet = true
+	var books := _bodies(h).filter(func(p): return p.get_meta(&"smash_role") in ["loose", "last"])
+	t.check(books.size() >= 10 and books.size() <= Tuning.i("smash.loose_max"), "single books (%d)" % books.size())
+	var rows := 0
+	for p: Node in _bodies(h):
+		rows += p.find_children("*_bk", "MeshInstance3D", true, false).size()
+	t.eq(rows, 0, "rows of books still in one bar")
+	var m: Node3D = h.get_node(^"SmashMatter")
+	t.check(m.pools.has("page") and (m.pools.page.sent as Array).size() > 40, "loose pages")
+	var last: Array = books.filter(func(p): return p.get_meta(&"smash_role") == "last")
+	t.eq(last.size(), 1, "the one last book")
+	var tints := {}
+	for p: Node in books:
+		tints[(p.find_children("*", "MeshInstance3D", false, false)[0] as MeshInstance3D).mesh] = true
+	t.check(tints.size() >= 3, "in their own colours (%d)" % tints.size())
+	await _steps(130)
+	var moving: int = books.filter(func(p): return is_instance_valid(p) and p != last[0] and (p as RigidBody3D).linear_velocity.y < -2.0).size()
+	t.check(moving == 0 and is_instance_valid(last[0]), "after a second every other book is down (%d still falling)" % moving)
+	t.check((last[0] as Node3D).global_position.y > 0.6, "and that one is not (%.2f m up)" % (last[0] as Node3D).global_position.y)
+	await _steps(300)
+	t.check(books.all(func(p): return is_instance_valid(p) and (p as Node3D).global_position.y > -0.02), "none went through the floor")
+	await _close(h)
+
+
+func test_what_stood_on_a_table_flies_off_it() -> void:
+	var h := _yard()
+	await _steps(2)
+	var cut: Dictionary = Smash.Loose.laid("lib_table")
+	t.check((cut.things as Array).size() >= 4, "books, papers, an inkwell (%d)" % (cut.things as Array).size())
+	for k: float in [1.02, 2.0]:
+		var b := _prop(h, PROPS[0], Vector3.ZERO)
+		Smash._went.clear()
+		b.struck(Vector3(0, 0.9, -1.4), _need(b) * k, Vector3.BACK)
+		var off := _bodies(h).filter(func(p): return p.get_meta(&"smash_role") in ["loose", "last"])
+		t.check(off.size() >= 4 and off.filter(func(p): return p.get_meta(&"smash_role") == "last").size() == 1, "x%.1f: %d things, one of them last" % [k, off.size()])
+		for p in _bodies(h):
+			p.free()
+	await _close(h)
+
+
+func test_every_peer_counts_the_crowd_as_the_host_did() -> void:
+	# (Two breaks 119 steps apart on the host and 121 on a guest were once two different breaks.)
+	var h := _yard()
+	await _steps(2)
+	var both := []
+	var word := []
+	for guest in 2:
+		Smash._went.clear()
+		var first := _prop(h, PROPS[4], Vector3(-4, 0, 0))
+		first.pid = 50
+		first.struck(first.global_position + Vector3(0, 0.4, -0.3), _need(first) * 2.0, Vector3.BACK)
+		await _steps(119 if guest == 0 else 121)
+		for p in _bodies(h):
+			p.free()
+		var b := _prop(h, PROPS[4], Vector3.ZERO)
+		b.pid = 51
+		var at := Vector3(0, 0.4, -0.3)
+		if guest == 0:
+			b.hit.connect(func(prop: Breakable, a: Vector3, J: float, d: Vector3) -> void: word.append([a, J, d, prop.hp <= 0.0, prop.crowd]))
+			b.struck(at, 8.0, Vector3.BACK)
+			b.struck(at, _need(b) * 2.0, Vector3.BACK)
+		else:
+			for row: Array in word:
+				b.callv(&"told", row)
+		both.append(_bodies(h).map(func(p): return [p.global_position.snappedf(0.001), p.linear_velocity.snappedf(0.001), snappedf(p.mass, 0.01)]))
+		for p in _bodies(h):
+			p.free()
+	t.check(not both[0].is_empty() and both[0] == both[1], "the same bodies on both sides (%d and %d)" % [both[0].size(), both[1].size()])
+	await _close(h)
+
+
+func test_in_a_crowd_what_is_not_drawn_stays_solid() -> void:
+	var h := _yard()
+	await _steps(2)
+	var share := []
+	for before: int in [0, 7]:
+		var b := _drawn(h, PROPS[6])
+		Smash._went.clear()
+		for k in before:
+			Smash._went.append(Engine.get_physics_frames())
+		var m := SmashMatter.of(b)
+		for shape: String in m.pools:
+			(m.pools[shape].sent as Array).clear()
+			m.pools[shape].head = 0
+		b.struck(b.global_position + Vector3(0, 0.4, -0.3), _need(b) * 1.9, Vector3.BACK)
+		Breakable.quiet = true
+		share.append(float(Smash.last.rained))
+		for p in _bodies(h):
+			p.free()
+	t.check(share[0] > 60.0 and share[1] <= share[0] * 0.35, "alone %.0f litres of a crate rain, as the eighth in a second %.0f" % share)
 	await _close(h)

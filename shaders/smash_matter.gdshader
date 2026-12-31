@@ -8,8 +8,9 @@ uniform float now = 0.0;
 uniform float oldest = -100.0;   // what left before this has sunk away (the pool is full: never a pop)
 uniform float glint = 0.0;       // glass and ice: a clean edge
 uniform float rough = 0.85;
-const float G = 9.8;
-const float BOUNCE = 0.3;
+uniform float fall = 9.8;
+uniform float paper = 0.0;       // a loose page: it sways as it drifts down, and does not bounce
+const float UPWARD = 0.3;       // of its speed, given back once
 const float KEEP = 0.42;         // of its way along the floor after the bounce
 const float SKID = 5.0;
 varying vec3 tint;
@@ -23,6 +24,8 @@ mat3 turn(vec3 axis, float a) {
 }
 
 void vertex() {
+	float G = fall;
+	float BOUNCE = UPWARD * (1.0 - paper);
 	vec3 v = INSTANCE_CUSTOM.xyz;
 	float t0 = INSTANCE_CUSTOM.w;
 	float t = now - t0;
@@ -42,6 +45,9 @@ void vertex() {
 	vec3 axis = normalize(vec3(-v.z, (seed - 0.5) * 2.0 * length(v.xz) + 0.01, v.x));
 	float left = max(0.0, down + hop + 0.12 - max(t, 0.0));
 	float w = (4.0 + 11.0 * seed) * min(1.0, length(v) * 0.35);
+	w = mix(w, 1.5 + 2.5 * seed, paper);
+	float sway = paper * smoothstep(0.0, 0.3, t) * smoothstep(0.0, 0.6, down - t);
+	p += sway * vec3(0.13 * sin(t * 4.2 + seed * 40.0), 0.03 * sin(t * 8.4 + seed * 40.0), 0.11 * cos(t * 3.4 + seed * 23.0));
 	mat3 r = turn(axis, w * left);
 	float there = step(-0.0001, t) * smoothstep(oldest, oldest + 0.6, t0);
 	mat3 m = mat3(MODEL_MATRIX);

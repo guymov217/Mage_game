@@ -4,6 +4,7 @@ extends Node
 ##   -- --probe film_smash reel table,crate weak,strong [close]   one after another in the real courtyard, as a duellist sees them
 ##   -- --probe film_smash sweep                     one of every breakable of the seven courts broken, and what of it is seen after (needs a display)
 ##   -- --probe film_smash lab table,crate [strong] [close]  the three strengths side by side on a bare floor (cheap: to look at)
+##   -- --probe film_smash hang [courtyard,library]  one prop of each model in every two metres of the courts broken: does any bit come to rest in the air?
 ##   -- --probe film_smash cost 1|3|8                that many smashed within a second (frame times of the step and of the script)
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Arenas := preload("res://scripts/duel/duel_arenas.gd")
@@ -41,6 +42,7 @@ func _ready() -> void:
 		"reel": _reel.call_deferred(args[i + 1].split(","), args[i + 2].split(","), args.has("close"))
 		"sweep": _sweep_maps.call_deferred()
 		"lab": _lab.call_deferred(args[i + 1].split(","), args[i + 2] if args.size() > i + 2 and FORCE.has(args[i + 2]) else "", args.has("close"))
+		"hang": _hang.call_deferred(args[i + 1].split(",") if args.size() > i + 1 else PackedStringArray(Arenas.SOCIAL))
 		"cost": _cost.call_deferred(int(args[i + 1]))
 		_: get_tree().quit(2)
 
@@ -122,6 +124,82 @@ func _sweep_maps() -> void:
 		for k in 6:
 			await get_tree().physics_frame
 	print("SWEEP: %d only vanished" % bad)
+	get_tree().quit()
+
+
+## Every bit of every break followed to its rest: how far under it is something to lie on?
+func _hang(courts: PackedStringArray) -> void:
+	var worst := 0
+	for id: String in courts:
+		var c := Arenas.make(id)
+		add_child(c)
+		c.build(true)
+		Breakable.quiet = false
+		for k in 6:
+			await get_tree().physics_frame
+		var done := {}
+		var m: Node3D = null
+		var bits := 0
+		var air := 0
+		var by := {}
+		var slow := 0.0
+		for one: Variant in Breakable.all.duplicate():
+			if not is_instance_valid(one) or one.broken or not one.is_inside_tree():
+				continue
+			var b: Breakable = one
+			var key := "%s %s" % ["masonry " + b.family if b.masonry else b.model if b.model != "" else String(b.name).rstrip("0123456789"), b.kind]
+			var cell := "%s %d %d %d" % [key, floori(b.global_position.x * 0.5), floori(b.global_position.y * 0.5), floori(b.global_position.z * 0.5)]
+			if done.has(cell) or b.family == "tile":
+				continue
+			done[cell] = true
+			b.set_meta(&"smash_look", true)
+			var in_ := Vector3(-b.global_position.x, 0, -b.global_position.z)
+			var d := -in_.normalized() if in_.length() > 0.5 else Vector3.BACK
+			var box: AABB = Breakable.Smash._box_of(b)
+			var mid := b.to_global(box.get_center())
+			var t0 := Time.get_ticks_usec()
+			b.struck(mid - d * 0.5 * absf((b.global_basis.inverse() * d).dot(box.size)), maxf(60.0, sqrt(b.hp / Breakable.DAMAGE_K) * 1.9), d)
+			slow = maxf(slow, (Time.get_ticks_usec() - t0) / 1000.0)
+			if m == null:
+				m = c.get_node_or_null(^"SmashMatter")
+				if m == null:
+					continue
+			for k in 3:
+				await get_tree().physics_frame
+			m.clock += 6.0
+			m._process(0.0)
+			m.clock += 6.0
+			m._process(0.0)
+			var q := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.DOWN, VoxelPart.LAYER_WORLD)
+			var n := 0
+			var up := 0
+			var high := 0.0
+			for shape: String in m.pools:
+				for row: Array in m.pools[shape].sent:
+					var p: Vector3 = row[6]
+					q.from = p + Vector3.UP * 0.05
+					q.to = p + Vector3.DOWN * 20.0
+					var hit := c.get_world_3d().direct_space_state.intersect_ray(q)
+					var gap: float = p.y - hit.position.y if not hit.is_empty() else (0.0 if p.y < -2.0 else 20.0)
+					n += 1
+					up += int(gap > 0.15)
+					high = maxf(high, gap)
+				(m.pools[shape].sent as Array).clear()
+				m.pools[shape].head = 0
+			bits += n
+			air += up
+			if not by.has(key):
+				by[key] = [0, 0, 0, 0.0]
+			by[key] = [by[key][0] + 1, by[key][1] + n, by[key][2] + up, maxf(by[key][3], high)]
+		print("HANG %-12s %d of %d bits over nothing; slowest blow %.1f ms" % [id, air, bits, slow])
+		for key: String in by:
+			if by[key][2] > 0:
+				print("   %-32s broke %d, %d of %d up to %.2f m" % [key, by[key][0], by[key][2], by[key][1], by[key][3]])
+		worst += air
+		c.queue_free()
+		for k in 6:
+			await get_tree().physics_frame
+	print("HANG: %d in all" % worst)
 	get_tree().quit()
 
 
@@ -250,6 +328,22 @@ func _frames(s: float) -> void:
 		await get_tree().process_frame
 
 
+## How long each is watched after the blow (s): till the last of it lies.
+const WATCH := {"table": 2.7, "bookcase": 3.4, "crate": 2.7, "wall": 3.4, "pot": 2.3, "glass": 2.3, "column": 6.2}
+
+
+## The camera beside a fall, across the way the blow goes: its whole length to be seen, then nearer, to where it lands.
+func _beside(at: Vector3, from: Vector3, k: float) -> void:
+	var way := (at - from).slide(Vector3.UP).normalized()
+	var side := way.cross(Vector3.UP)
+	if (at + side).length() > (at - side).length():
+		side = -side
+	k = smoothstep(0.0, 1.0, k)
+	lens.fov = 52.0
+	lens.global_position = at + way * lerpf(1.7, 3.0, k) + side * lerpf(6.4, 5.0, k) + Vector3.UP * lerpf(1.7, 1.45, k)
+	lens.look_at(at + way * lerpf(1.6, 3.1, k) + Vector3.UP * lerpf(1.95, 0.75, k))
+
+
 func _reel(names: PackedStringArray, forces: PackedStringArray, close: bool) -> void:
 	await _court()
 	var f := match_.wizard(0).f
@@ -276,6 +370,8 @@ func _reel(names: PackedStringArray, forces: PackedStringArray, close: bool) -> 
 			if n == "glass":
 				look.y = 0.6
 			lens.look_at(look if close else look.lerp(from, 0.22))
+			if n == "column":
+				_beside(at, from, 0.0)
 			print("CUT ", n, " ", force, " frame ", Engine.get_process_frames(), "  the wizard is %.2f m from his place" % Vector2(f.torso.global_position.x - home.x, f.torso.global_position.z - home.z).length())
 			f.teleport(home)
 			await _frames(0.4)
@@ -287,7 +383,20 @@ func _reel(names: PackedStringArray, forces: PackedStringArray, close: bool) -> 
 			var aim := b.global_position + Vector3.UP * float(THINGS[n][6]) + Vector3.UP.cross((at - hand).normalized()) * 0.12
 			SpellPhysics.bolt({"school": "earth", "caster": f, "from": hand, "to": aim, "size": [0, 1, 2][FORCE.keys().find(force)], "charge": 1.0,
 				"J": sqrt(b.hp_max / Breakable.DAMAGE_K) * float(FORCE[force]), "speed": 17.0, "cast": 800100 + Engine.get_process_frames()})
-			await _frames((4.2 if n == "column" else 2.0) if not close else 3.4)
+			var watch: float = WATCH.get(n, 2.4)
+			if close:
+				# (Slow through the break; then the rest of it as fast as it falls, till the last of it lies.)
+				await _frames(2.7)
+				for i in 16:
+					Engine.time_scale = lerpf(0.35, 1.0, i / 15.0)
+					await get_tree().process_frame
+				await _frames(watch - 1.0)
+			elif n == "column":
+				for i in int(watch * rate):
+					_beside(at, from, (i / rate - 0.9) / 1.6)
+					await get_tree().process_frame
+			else:
+				await _frames(watch)
 			Engine.time_scale = 1.0
 			print("  pieces ", Breakable.pieces.size())
 			if is_instance_valid(b):

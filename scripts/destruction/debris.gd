@@ -35,6 +35,8 @@ static func attach(holder: Node) -> Debris:
 func _ready() -> void:
 	current = self
 	process_physics_priority = 13
+	# (What will be seen of a break is made with the court, not in the first blow.)
+	(func() -> void: Breakable.Smash.SmashMatter.prepare(get_parent() as Node3D)).call_deferred()
 
 
 func _exit_tree() -> void:
@@ -101,14 +103,16 @@ func _prune() -> void:
 func _enforce_live() -> void:
 	_prune()
 	var cap := Tuning.i("debris.live_max")
-	var i := 0
-	while live.size() > cap and i < live.size():
-		var p: RigidBody3D = live[i]
-		if _near_ground(p):
-			_fix(p)
-			live.remove_at(i)
-		else:
-			i += 1
+	# (A book or a stray board before a table's half: what is small is not missed.)
+	for small: bool in [true, false]:
+		var i := 0
+		while live.size() > cap and i < live.size():
+			var p: RigidBody3D = live[i]
+			if (not small or p.get_meta(&"smash_role", "") == "loose") and _near_ground(p):
+				_fix(p)
+				live.remove_at(i)
+			else:
+				i += 1
 	live_peak = maxi(live_peak, live.size())
 
 

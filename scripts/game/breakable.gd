@@ -98,6 +98,9 @@ var _chunks: Array = []          # per piece: {node, c (centre), mesh, alive, gr
 var _root: Node3D = null         # the assembled pieces
 var _assembled := false
 var _hits := 0
+## (Ordan) How many props broke in the last second, this one with them, by the host's count (0: not told; Smash.crowd_now):
+## it goes with the word of the blow, so that every peer parts the prop into the same bodies.
+var crowd := 0
 var _note_frame := -1
 var _note_J := 0.0
 var _note_at := Vector3.ZERO
@@ -320,6 +323,7 @@ func struck(at: Vector3, J: float, dir: Vector3) -> bool:
 			exchange_k = exchange.entry_wear(self,at)
 	hp -= J * J * DAMAGE_K * exchange_k
 	_hits += 1
+	crowd = Smash.crowd_now()
 	hit.emit(self, at, J, dir)
 	RuneTrap.floor_struck(at, J)   # (a heavy blow on a floor piece under a waiting glyph breaks it: DESIGN's runes, rule 2)
 	if hp <= 0.0:
@@ -330,9 +334,10 @@ func struck(at: Vector3, J: float, dir: Vector3) -> bool:
 
 ## A guest's: the blow the host says it took (Match, "mapb"). It is drawn and heard as the host's was, and the prop goes when the host says it went (`gone`), never by a count of the
 ## guest's own (a blow that did not reach him would leave his prop standing where the host's is rubble, or the other way about).
-func told(at: Vector3, J: float, dir: Vector3, gone: bool) -> void:
+func told(at: Vector3, J: float, dir: Vector3, gone: bool, crowd_ := 0) -> void:
 	if broken:
 		return
+	crowd = crowd_
 	if gone:
 		hp = 0.0
 		collapse(at, dir, J)
@@ -483,6 +488,8 @@ func burst_now(at: Vector3, dir: Vector3, J: float) -> void:
 
 ## Remove its shapes and its footprint; the node itself goes at the end of the frame.
 func _gone() -> void:
+	if not quiet:
+		Smash.SmashMatter.unsettle(self)
 	if structure != null and is_instance_valid(structure) and node >= 0:
 		structure.gone(node)
 	if is_instance_valid(whole_shape):
@@ -642,6 +649,9 @@ func _release(i: int, at: Vector3, dir: Vector3, J: float, spread: float) -> voi
 		(c.shape as CollisionShape3D).queue_free()
 	var mi: MeshInstance3D = c.node
 	if not is_instance_valid(mi):
+		return
+	if Smash.row_off(self, i, at, dir):
+		mi.queue_free()
 		return
 	var info: Dictionary = KINDS.get(kind, KINDS.stone)
 	var kg := maxf(0.3, float(c.litres) * float(info.density))

@@ -403,13 +403,16 @@ func _split() -> void:
 		_split_stack()
 		return
 	var lim: Array = Tuning.arr("cover.topple_bands")
+	# (Its head, where it has one, comes off by itself and rolls on: the last of it to lie still.)
+	var head := _head()
 	var ys := []
 	for c in _chunks:
-		ys.append(float(c.y))
+		if not c in head:
+			ys.append(float(c.y))
 	ys.sort()
 	var span: float = ys[ys.size() - 1] - ys[0]
-	var n := clampi(int(roundf(span / Tuning.f("cover.topple_band_m"))), int(lim[0]), int(lim[1]))
-	n = mini(n, _chunks.size())
+	var n := clampi(int(roundf(span / Tuning.f("cover.topple_band_m"))), int(lim[0]), int(lim[1]) - int(not head.is_empty()))
+	n = mini(n, ys.size())
 	# The n-1 widest gaps between the sorted heights are where it breaks.
 	var gaps := []
 	for k in range(1, ys.size()):
@@ -423,10 +426,14 @@ func _split() -> void:
 	for k in cuts.size() + 1:
 		groups.append([])
 	for c in _chunks:
+		if c in head:
+			continue
 		var g := 0
 		while g < cuts.size() and float(c.y) > float(cuts[g]):
 			g += 1
 		(groups[g] as Array).append(c)
+	if not head.is_empty():
+		groups.append(head)
 	var keep := Tuning.f("cover.topple_band_keep")
 	var xf := global_transform
 	for grp: Array in groups:
@@ -460,11 +467,14 @@ func _split() -> void:
 		# (Fixed where it lies cover.topple_settle_s after it lands, still or not: Breakable.Piece fixes a piece at 7 s of
 		# age. A band rocking against the stump or a chip under it never came to rest within that in one run of the gate.)
 		p.age = maxf(0.0, 7.0 - Tuning.f("cover.topple_settle_s"))
+		if is_same(grp, head):
+			_roll(p, xf.basis.y)
 		for o in bands:
 			p.add_collision_exception_with(o)
 		# (Not with the stump any more: a band that came down across it rests on it, never in it.)
 		bands.append(p)
 		_count(p)
+	ys.append_array(head.map(func(c): return float(c.y)))
 	if not Breakable.quiet:
 		# Where it struck the ground, all along it (Smash.landed).
 		var line := []
@@ -483,12 +493,39 @@ func _split() -> void:
 	queue_free()
 
 
+## The pieces of its head (a capital): what lies wholly within cover.topple_head_m of its top, of a shaft long enough to
+## lie as cover without it. Empty where it has none.
+func _head() -> Array:
+	var top := -INF
+	var foot := INF
+	for c in _chunks:
+		var box: AABB = (c.mi as MeshInstance3D).mesh.get_aabb()
+		top = maxf(top, box.end.y)
+		foot = minf(foot, box.position.y)
+	if top - foot < 2.2:
+		return []
+	var out := _chunks.filter(func(c): return (c.mi as MeshInstance3D).mesh.get_aabb().position.y > top - Tuning.f("cover.topple_head_m"))
+	return out if out.size() > 0 and _chunks.size() - out.size() >= 3 else []
+
+
+## It goes on the way the fall went, end over end, and lies still a little after all the rest.
+func _roll(p: RigidBody3D, up: Vector3) -> void:
+	var along := up.slide(Vector3.UP)
+	along = along.normalized() if along.length() > 0.1 else Vector3.UP.cross(axis)
+	p.linear_damp = 0.1
+	p.angular_damp = 0.5
+	p.linear_velocity = along * Tuning.f("cover.topple_head_m_s") + Vector3.UP * 1.7
+	p.angular_velocity = Vector3.UP.cross(along) * Tuning.f("cover.topple_head_m_s") * 2.1
+	(p as Breakable.Piece).age = maxf(0.0, 7.0 - Tuning.f("cover.topple_settle_s") - 1.5)
+
+
 ## (Ordan) A stack splits into its blocks where it lands: each a piece of its own with the stack's motion there (x
 ## cover.topple_band_keep); the impact's dust ring and the material's chunk burst.
 func _split_stack() -> void:
 	var keep := Tuning.f("cover.topple_band_keep")
 	var xf := global_transform
 	var info: Dictionary = Breakable.KINDS.get(stack_kind, Breakable.KINDS.stone)
+	var top: Dictionary = _chunks.reduce(func(a, c): return c if float(c.y) > float(a.y) else a)
 	for c in _chunks:
 		var p := Breakable.Piece.new()
 		_piece_setup(p, float(c.kg))
@@ -512,6 +549,8 @@ func _split_stack() -> void:
 		cs.transform = back * rel_cs
 		p.linear_velocity = (linear_velocity + angular_velocity.cross(at - global_position)) * keep
 		p.angular_velocity = angular_velocity * keep
+		if c == top and _chunks.size() >= 3 and float(c.litres) < 260.0:
+			_roll(p, xf.basis.y)
 		p.set_meta("kind", stack_kind)
 		p.set_meta("litres", float(c.litres))
 		p.add_to_group("ammo")
