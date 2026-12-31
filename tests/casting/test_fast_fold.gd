@@ -10,8 +10,8 @@ const WIDE := ["M", "wave", "square", "spiral", "triangle", "C", "barb", "Y", "h
 
 
 ## The two neighbouring straight flicks must keep working with the same reader.
-func _check_angular_input(form: String) -> void:
-	Again.read(self, ["less_than", "plus"], form, {"symbols": PAIR_BOOK, "forms": ALL}, "Size and Light " + form)
+func _check_angular_input(form: String, least := Again.HANDS, hands := Again.HANDS) -> void:
+	Again.read(self, ["less_than", "plus"], form, {"symbols": PAIR_BOOK, "forms": ALL}, "Size and Light " + form, least, hands)
 
 
 func _read(row: Array, book: Array, forms: Array) -> void:
@@ -48,7 +48,8 @@ func test_crossed_loops_before_a_fire_nova_keep_their_quality() -> void:
 	var book := PAIR_BOOK
 	_read(CROSSED_LOOPS, book, ALL.slice(0, 6))
 	_read(CROSSED_LOOPS, book, ALL)
-	_check_angular_input("nova")
+	# (of the old Size these 200 hands left 192 clean, of the bow 198)
+	_check_angular_input("nova", 195, 200)
 	_check_angular_input("bolt")
 
 

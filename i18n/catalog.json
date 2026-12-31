@@ -3688,5 +3688,11 @@
  ],
  "Watch for the lamp to dip.": [
   "scripts/creatures/boss_advice.gd"
+ ],
+ "New glyph": [
+  "scripts/ordan/book/book_view.gd"
+ ],
+ "This school's glyph is drawn anew. The old one is no longer read.": [
+  "scripts/ordan/book/book_view.gd"
  ]
 }

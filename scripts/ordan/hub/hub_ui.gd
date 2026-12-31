@@ -152,7 +152,15 @@ func show_prompt(verb: String, key := "E", who := "", sort := "") -> void:
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = Color(0.03, 0.035, 0.07, Tuning.f("hub.prompt_plate_a"))
 	plate.set_corner_radius_all(int(7 * k()))
-	display.draw.connect(func() -> void: display.draw_style_box(plate, Rect2(-_plate_pad(), display.size + 2.0 * _plate_pad())))
+	display.draw.connect(func() -> void:
+		var box := Rect2(-_plate_pad(), display.size + 2.0 * _plate_pad())
+		display.draw_style_box(plate, box)
+		if _prompt_side >= 0:   # the plate's own corner points at whoever it belongs to
+			var n := 8.0 * k()
+			var mid := box.get_center()
+			var at: Vector2 = [Vector2(box.position.x, mid.y), Vector2(box.end.x, mid.y), Vector2(mid.x, box.end.y)][_prompt_side]
+			var out: Vector2 = [Vector2.LEFT, Vector2.RIGHT, Vector2.DOWN][_prompt_side]
+			display.draw_colored_polygon([at + out.orthogonal() * n, at + out * n * 1.3, at - out.orthogonal() * n], plate.bg_color))
 	display.modulate.a = 0.0      # until it is in its place: never a frame in the corner
 	add_child(display)
 	prompt = display
@@ -171,12 +179,14 @@ func _plate_pad() -> Vector2:
 
 
 ## Sets the prompt beside `item`, the person or the thing on the screen that it belongs to, clear of everything in `blocked`:
-## the player's own body, what somebody is saying, the compass. Asked every frame; it glides to its place.
+## the player's own body, everybody else, what somebody is saying, the compass. Asked every frame; it glides to its place.
 func place_prompt(item: Rect2, blocked: Array[Rect2], dt: float) -> void:
 	if prompt == null or not is_instance_valid(prompt):
 		return
 	var box := prompt.get_combined_minimum_size() + 2.0 * _plate_pad()
 	var spot := beside(item, box, vsize(), blocked, Tuning.f("hub.prompt_gap_px") * k(), _prompt_side)
+	if spot.side != _prompt_side:
+		prompt.queue_redraw()
 	_prompt_side = spot.side
 	var off: Vector2 = spot.at + _plate_pad() - item.get_center()
 	_prompt_off = off if _prompt_off == Vector2.INF else _prompt_off.lerp(off, 1.0 - exp(-dt / Tuning.f("hub.prompt_glide_s")))

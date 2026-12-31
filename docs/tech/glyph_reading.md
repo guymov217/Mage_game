@@ -832,7 +832,7 @@ Measured with 75 scripted strokes a sign a level (Burst, Bolt and Beam), the sam
 | 1.0 typical | 89.7% | 96.4% | 5.3% | 0% | 12 | 3 |
 | 1.5 hurried | 75.5% | 89.2% | 10.7% | 0% | 44 | 13 |
 | 2.0 scrawl | 64.2% | 81.8% | 10.7% | 2.7% | 72 | 30 |
-| 1.0 with a lost leg | 42.9% | 55.8% | 25.3% | 2.7% | 114 | 74 |
+| 1.5 with a lost leg | 42.9% | 55.8% | 25.3% | 2.7% | 114 | 74 |
 
 **Still confused at the typical hand:** Necromancy read as Light 9.3%, Animation as Water 9.3%, Time as Lightning 6.7%. Under half of those (8 of 19) come out as a clean cast of the wrong school.
 Beam and Bolt were never exchanged by a hand that watches the ring, before or after. These are scripted hands. A person has not drawn the new signs yet.

@@ -40,12 +40,19 @@ extends RefCounted
 ##             height): an M four, claws five, stairs one
 ##   F_RUNS_X  the same, left and right: a Z three, an M one
 ##   F_ASPECT  log2 of the width over the height
+##   F_FORK    how near the line comes back to its deepest valley (F_DIP's) once it has been up to the top after it, over the
+##             bbox diagonal: a Y passes its fork again on the way down its stem, an M that lost a leg goes down outside
+##             (FAR when there is no valley)
+##   F_SIDES   how evenly the line lies on both sides of the chord from its start to its end: the smaller of the furthest
+##             reach on each side over the larger (a wave 1, a seven 0: all of it is on one side)
+##   F_TIPS    how far below the top of the drawing the lower of its two ends is, over its height (horns 0, a stem 1)
 ##
 ## contradictions(f, labels) -> {label: 0..1}: how strongly the line's structure contradicts that symbol. The rules (all
 ## thresholds data/tuning.json "structure.*", impl; a ramp [a, b] is 0 at a and 1 at b):
 ##   spiral     its sharpest outer turn stands out (F_PEAK_MID, structure.spiral_peak), or it turns less than ~1.5 turns
 ##              (|F_TURN|, structure.spiral_turn_deg)
-##   eye        no outer turn stands out: no pointed lens (F_PEAK_MID, structure.eye_peak)
+##   eye        no outer turn stands out: no pointed lens (F_PEAK_MID, structure.eye_peak); or it is as high as wide and one end of the line
+##              lies at the very bottom (F_ASPECT, F_TIPS, structure.eye_round, structure.eye_tips): a 4 inside a Nova's ring, not a lens and its pupil
 ##   hourglass  the line never crosses itself (its two diagonals must)
 ##   Z          the line crosses itself and ends near its start (F_CLOSE, structure.z_closed)
 ##   omega      no turn at both ends: no feet, neither sharp (F_FEET, structure.omega_feet_deg) nor rounded (F_SPLAY,
@@ -57,6 +64,9 @@ extends RefCounted
 ##              valley has two peaks (not for omega: its feet may curl up at their tips)
 ##   C          it ends near its start (structure.c_closed), closes a full turn (F_LOOPGAP, structure.c_loopgap) or turns
 ##              more than a C can (|F_TURN|, structure.c_turn_deg)
+##   wave       it has a sharp corner and lies on one side of the chord from its start to its end (F_SIDES, structure.wave_sides): a seven
+##   claws      an end of it hangs low (F_TIPS, structure.horn_tips): a leaf on its stem, no horns
+##   Y          it never comes back to its fork (F_FORK, structure.y_fork): an M without one of its legs
 ##   triangle   its corners do not stand out (F_PEAK, structure.triangle_peak; a drop's point is one soft corner), or
 ##              it has no second corner (F_SECOND, structure.triangle_second_deg)
 ##   drop       it has a second corner (F_SECOND, structure.drop_second_deg)
@@ -75,7 +85,7 @@ extends RefCounted
 ## opts.penalty), so it re-ranks only symbols whose clouds are already close, and lowers the confidence of a reading
 ## whose line is not that symbol's line (a plain circle read as a square has no corners).
 
-enum { F_CLOSE, F_CROSS, F_TURN, F_ABS, F_FEET, F_LOOPGAP, F_OUTER, F_PEAK, F_FOOT, F_PEAK_MID, F_SECOND, F_SPLAY, F_SPLAY_MAX, F_DIP, F_RUNS_Y, F_RUNS_X, F_ASPECT, F_COUNT }
+enum { F_CLOSE, F_CROSS, F_TURN, F_ABS, F_FEET, F_LOOPGAP, F_OUTER, F_PEAK, F_FOOT, F_PEAK_MID, F_SECOND, F_SPLAY, F_SPLAY_MAX, F_DIP, F_RUNS_Y, F_RUNS_X, F_ASPECT, F_FORK, F_SIDES, F_TIPS, F_COUNT }
 
 ## Shape-reading constants (how the features are measured, not gameplay numbers):
 const END_FRAC := 0.3      ## F_FEET: the end corners are looked for in this share of the line at each end
@@ -86,6 +96,7 @@ const MID_SKIP := 4        ## F_PEAK_MID leaves out this many points at each end
 const SPLAY_END := 3       ## F_SPLAY: the end chord spans this many points (~10% of the line)
 const SPLAY_LEG := 5       ## F_SPLAY: the leg chord before it spans this many points
 
+const FAR := 9.0           ## F_FORK of a line without a valley
 const LEG_FRAC := 0.35     ## F_RUNS_*: a run back shorter than this share of the line's height (width) is no stroke
 const PROFILES := "res://data/glyph_profiles.json"
 ## The features a symbol's profile holds, and how far outside its range one is a full contradiction.
@@ -217,9 +228,30 @@ static func features(p: PackedVector2Array) -> PackedFloat32Array:
 		suf[k] = maxf(suf[k + 1], -p[k].y)
 	var pre := -p[0].y
 	var dip := 0.0
+	var valley := -1
 	for k in range(1, n - 1):
 		pre = maxf(pre, -p[k - 1].y)
-		dip = maxf(dip, minf(pre, suf[k + 1]) + p[k].y)
+		var deep := minf(pre, suf[k + 1]) + p[k].y
+		if deep > dip:
+			dip = deep
+			valley = k
+	f[F_FORK] = FAR
+	if valley >= 0:
+		var top := valley
+		for k in range(valley + 1, n):
+			if p[k].y < p[top].y:
+				top = k
+		for k in range(top, n - 1):
+			f[F_FORK] = minf(f[F_FORK], Geometry2D.get_closest_point_to_segment(p[valley], p[k], p[k + 1]).distance_to(p[valley]) / diag)
+	f[F_TIPS] = (maxf(p[0].y, p[n - 1].y) - mn.y) / maxf(mx.y - mn.y, 1e-9)
+	var chord := p[n - 1] - p[0]
+	var one := 0.0
+	var two := 0.0
+	for q in p:
+		var side := chord.cross(q - p[0])
+		one = maxf(one, side)
+		two = maxf(two, -side)
+	f[F_SIDES] = minf(one, two) / maxf(maxf(one, two), 1e-9)
 	f[F_DIP] = dip / maxf(maxf(mx.x - mn.x, mx.y - mn.y), 1e-9)
 	f[F_PEAK] = outer / maxf(2.0 * tabs / float(n - 2), 1.0)
 	f[F_PEAK_MID] = outer_mid / maxf(2.0 * tabs / float(n - 2), 1.0)
@@ -396,7 +428,7 @@ static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
 			"spiral":
 				p = maxf(_ramp("spiral_peak", f[F_PEAK_MID]), _ramp("spiral_turn_deg", absf(f[F_TURN])))
 			"eye":
-				p = _ramp("eye_peak", f[F_PEAK_MID])
+				p = maxf(_ramp("eye_peak", f[F_PEAK_MID]), minf(_ramp("eye_tips", f[F_TIPS]), _ramp("eye_round", f[F_ASPECT])))
 			"hourglass":
 				p = 1.0 if f[F_CROSS] < 1.0 else 0.0
 			"Z":
@@ -407,6 +439,12 @@ static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
 				p = maxf(maxf(_ramp("horseshoe_foot_deg", f[F_FOOT]), _ramp("horseshoe_splay_deg", f[F_SPLAY_MAX])), _ramp("horseshoe_dip", f[F_DIP]))
 			"C":
 				p = maxf(_ramp("c_closed", f[F_CLOSE]), maxf(_ramp("c_loopgap", f[F_LOOPGAP]), _ramp("c_turn_deg", absf(f[F_TURN]))))
+			"wave":
+				p = minf(_ramp("wave_sides", f[F_SIDES]), 1.0 - p_corner)
+			"claws":
+				p = _ramp("horn_tips", f[F_TIPS])
+			"Y":
+				p = _ramp("y_fork", f[F_FORK])
 			"triangle":
 				p = maxf(_ramp("triangle_peak", f[F_PEAK]), _ramp("triangle_second_deg", f[F_SECOND]))
 			"drop":
@@ -426,5 +464,5 @@ static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
 static func describe(f: PackedFloat32Array) -> String:
 	if f.size() < F_COUNT:
 		return ""
-	return "close=%.2f cross=%d turn=%.0f abs=%.0f feet=%.0f loopgap=%.2f outer=%.0f peak=%.2f foot=%.0f peakmid=%.2f second=%.0f splay=%.0f/%.0f dip=%.2f runs=%d/%d aspect=%.2f" % [f[F_CLOSE], int(f[F_CROSS]),
-		f[F_TURN], f[F_ABS], f[F_FEET], f[F_LOOPGAP], f[F_OUTER], f[F_PEAK], f[F_FOOT], f[F_PEAK_MID], f[F_SECOND], f[F_SPLAY], f[F_SPLAY_MAX], f[F_DIP], int(f[F_RUNS_Y]), int(f[F_RUNS_X]), f[F_ASPECT]]
+	return "close=%.2f cross=%d turn=%.0f abs=%.0f feet=%.0f loopgap=%.2f outer=%.0f peak=%.2f foot=%.0f peakmid=%.2f second=%.0f splay=%.0f/%.0f dip=%.2f runs=%d/%d aspect=%.2f fork=%.2f sides=%.2f tips=%.2f" % [f[F_CLOSE], int(f[F_CROSS]),
+		f[F_TURN], f[F_ABS], f[F_FEET], f[F_LOOPGAP], f[F_OUTER], f[F_PEAK], f[F_FOOT], f[F_PEAK_MID], f[F_SECOND], f[F_SPLAY], f[F_SPLAY_MAX], f[F_DIP], int(f[F_RUNS_Y]), int(f[F_RUNS_X]), f[F_ASPECT], f[F_FORK], f[F_SIDES], f[F_TIPS]]

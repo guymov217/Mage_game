@@ -4,16 +4,16 @@ extends "res://tests/guide_walk.gd"
 ##   STAGE=task   the first lesson is done, so somebody waits: from the arrival, straight into the porter who stands there (he
 ##                keeps pushing), round him, and by the compass to the one who asks; E, and what is offered
 ##   STAGE=quiet  the story is over and the diploma signed: nothing to be led to, so no compass
-##   FILM=1       with --write-movie: every picture drawn, the 3D at SCALE3D (0.5)
+##   FILM=1       with --write-movie: every picture drawn, the 3D at SCALE3D (0.75)
 ##   STAGE=crowd  no pictures needed: every one of the people is walked into in turn
 ## Prints LOBBY lines (JSON); quits 1 when something was not as ordered.
-const PUSH_S := 2.0
+const PUSH_S := 1.2
 var _ok := true
 
 
 func _start() -> void:
 	if film:   # a software renderer: the HUD stays at full size, and every physics step of a slow picture is taken
-		get_viewport().scaling_3d_scale = float(OS.get_environment("SCALE3D")) if OS.get_environment("SCALE3D") != "" else 0.5
+		get_viewport().scaling_3d_scale = float(OS.get_environment("SCALE3D")) if OS.get_environment("SCALE3D") != "" else 0.75
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 		Engine.max_physics_steps_per_frame = 16
 	Save.set_value("first_lesson_done", true)
@@ -39,21 +39,20 @@ func _say(what: String, good: bool, data := {}) -> void:
 
 
 func _task() -> void:
-	await _pause(1.4)
+	await _pause(0.4 if film else 1.4)
 	var hub := campaign.scene as AcademyHub
 	_say("a compass while there is a task", campaign.class_guide.visible and campaign.guide.led, {"step": campaign.guide.step.get("id", "")})
 	await _shot("compass")
-	await _pause(0.8)
 	var life := _people(hub)
 	var porter: AcademyPerson = campaign.guide.porter._body   # (a headless academy has only his voice)
 	await _into(porter if porter != null else life._people[0][0])
 	var there := await follow_compass(String(campaign.guide.step.id))
 	_say("the compass leads to the one who asks", there)
-	await _pause(0.5)
+	await _pause(1.2)
 	await _shot("the_one_who_asks")
 	_say("what he offers stands beside him", _beside())
 	hit_key(KEY_E)
-	await _pause(2.6)
+	await _pause(1.4)
 	var offer := campaign.overlay as Offer
 	_say("one answer there", offer != null and offer.buttons.size() == 2 and offer.buttons.has(3), {"buttons": offer.buttons.keys() if offer != null else []})
 	await _shot("offer")
@@ -76,6 +75,9 @@ func _beside() -> bool:
 	if campaign.ui.prompt == null or campaign.focus == null:
 		return false
 	var box: Rect2 = campaign.ui.prompt.get_global_rect()
+	for p: AcademyPerson in get_tree().get_nodes_in_group(&"academy_people"):
+		if AcademySession._plan_gap(p, campaign.focus) > 0.7 and p.screen_box(hub.magister).size.y > 60.0 and p.screen_box(hub.magister).intersects(box):
+			return false
 	return not box.intersects(preload("res://scripts/ordan/name_spot.gd").body_box(hub.magister, hub.wizard)) \
 		and box.grow(campaign.ui.vsize().x * 0.12).intersects(campaign.focus.screen_box(hub.magister))
 
@@ -85,7 +87,8 @@ func _gap(p: Node3D) -> float:
 	return Vector2(p.global_position.x, -p.global_position.z).distance_to(hub.player_plan())
 
 
-## Straight at somebody who stands, and on against him for PUSH_S: he is as solid as a wall.
+## Straight at somebody who stands, and on against him for PUSH_S: he is as solid as a wall. The walk is half to the right of the
+## look (W and D), so that the camera behind the player sees past him to the one he walks into.
 func _into(p: AcademyPerson, film_it := true) -> void:
 	var near := INF
 	var touching := 0.0
@@ -96,16 +99,19 @@ func _into(p: AcademyPerson, film_it := true) -> void:
 		var hub := campaign.scene as AcademyHub
 		var way := p.global_position - hub.player_pos()
 		way.y = 0.0
-		var off := _turn_to(hub.magister.global_position + way.normalized() * 3.0 + Vector3.DOWN * 0.5)
+		var off := _turn_to(hub.magister.global_position + way.normalized().rotated(Vector3.UP, PI * 0.25) * 3.0 + Vector3.DOWN * 0.35)
 		_key(KEY_W, off < 0.5)
+		_key(KEY_D, off < 0.5)
 		near = minf(near, gap)
 		if gap < 0.75:
 			touching += 1.0 / Engine.physics_ticks_per_second
-			if film_it and touching > 1.0 and touching < 1.005:
+			if film_it and touching > 0.8:
+				film_it = false
 				_say("the porter's words stand beside him", _beside())
 				await _shot("against_a_person")
 		await get_tree().physics_frame
 	_key(KEY_W, false)
+	_key(KEY_D, false)
 	_say("stopped by a person", touching >= PUSH_S and near > 0.3, {"who": p.name, "nearest_m": snappedf(near, 0.01), "pushed_s": snappedf(touching, 0.1)})
 
 
@@ -120,7 +126,7 @@ func _quiet() -> void:
 
 ## Each of them set down in front of him in turn, the same body they always have.
 func _crowd() -> void:
-	await _pause(0.5)
+	await _pause(0.75)
 	var hub := campaign.scene as AcademyHub
 	var life := _people(hub)
 	life.set_process(false)

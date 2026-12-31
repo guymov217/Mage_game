@@ -75,9 +75,18 @@ func _reload() -> void:
 		for subject: String in EXAMPLES:
 			var symbol: String = Grammar.school(subject).symbol
 			rows.append({"subject": subject, "trace": GlyphBank.canonical_path(symbol), "state": "sample"})
-	elif school != "":
+	rows.map(_as_drawn_now)
+	if school != "" and not primer:
 		rows = rows.filter(func(row: Dictionary) -> bool: return row.subject == school)
 	_select(0)
+
+
+## A stroke kept from before its glyph was drawn anew gives way to today's glyph (Grimoire.redrawn).
+func _as_drawn_now(row: Dictionary) -> Dictionary:
+	row["anew"] = Book.redrawn(row)
+	if row.anew != "":
+		row.trace = GlyphBank.canonical_path(Grammar.school(row.anew).symbol)
+	return row
 
 
 func _select(index: int) -> void:
@@ -114,7 +123,7 @@ func _select(index: int) -> void:
 		_label(subtitle, 157, y + 43, 449, 32, 21, TEAL, false, false)
 		if not primer:
 			var filed := not Book.observations(r).is_empty()
-			_label(Loc.t("Field notes") if filed else Loc.t(STATE[r.state]), 500, y + 9, 136, 33, 20, RUST, filed)
+			_label(Loc.t("New glyph") if r.anew != "" else (Loc.t("Field notes") if filed else Loc.t(STATE[r.state])), 500, y + 9, 136, 33, 20, RUST, filed or r.anew != "")
 		_ink(r, Vector2(112, y + 40), 47)
 	if rows.size() > PAGE:
 		var prev := _button(Loc.t("Previous"), 67, 693, 116, 49, _select.bind(first - PAGE))
@@ -381,7 +390,9 @@ func _details(row: Dictionary) -> void:
 		_label(Loc.t("Copied from a rival") + "    ·    " + Loc.t(String(row.subject).capitalize()), 793, 436 if not Book.observations(row).is_empty() else 421, 574, 36, 23, RUST, true)
 	var known: bool = row.state == "known"
 	var detail := Loc.t("Seen across the court. Try the drawing yourself.") if row.state == "seen" else Loc.t("Try again. A successful cast reveals the name and effect.")
-	if known:
+	if row.anew != "":
+		detail = Loc.t("This school's glyph is drawn anew. The old one is no longer read.")
+	elif known:
 		detail = "%s   ·   %s" % [Loc.t(String(row.surface).capitalize()), Book.effect(row)]
 	_label(detail, 792, 473, 576, 76, 25, TEAL, false, true, true)
 	_label("%s    /    %s   %d    /    %s   %d" % [Loc.t(STATE[row.state]), Loc.t("Attempts"), row.attempts,
@@ -410,7 +421,7 @@ func _rename(_typed := "") -> void:
 		var key: String = rows[active].key
 		for r: Dictionary in Book.entries():
 			if r.key == key:
-				rows[active] = r
+				rows[active] = _as_drawn_now(r)
 				break
 		_select(active)
 	else:

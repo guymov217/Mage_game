@@ -541,7 +541,8 @@ func _process(_dt: float) -> void:
 		ui.show_seal(false)
 
 
-## The prompt stands beside whoever or whatever it belongs to (the first lesson's: beside the player), never on his own back.
+## The prompt stands beside whoever or whatever it belongs to (the first lesson's: beside the player), never on his own back and
+## never on somebody else.
 func _place_prompt(dt: float) -> void:
 	var hub := scene as AcademyHub if is_instance_valid(scene) else null
 	if hub == null or ui.prompt == null or hub.wizard == null or not is_instance_valid(hub.magister):
@@ -554,7 +555,17 @@ func _place_prompt(dt: float) -> void:
 	if is_instance_valid(class_guide) and class_guide.is_visible_in_tree():
 		blocked.append(class_guide.said_box)
 		blocked.append(Rect2(class_guide.corner + ClassGuide.CARD.position * class_guide.scale_ui, ClassGuide.CARD.size * class_guide.scale_ui))
+	for p: AcademyPerson in get_tree().get_nodes_in_group(&"academy_people"):
+		# Words over somebody else would be his. (One no taller than they are is part of the view.)
+		var him := p.screen_box(hub.magister)
+		if him.size.y > ui.prompt.size.y * 1.5 and not (is_instance_valid(focus) and _plan_gap(p, focus) < 0.7):
+			blocked.append(him)
 	ui.place_prompt(item, blocked, dt)
+
+
+static func _plan_gap(a: Node3D, b: Node3D) -> float:
+	var d := a.global_position - b.global_position
+	return Vector2(d.x, d.z).length()
 
 
 # ================================================================================================ into a duel and back

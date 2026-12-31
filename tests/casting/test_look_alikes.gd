@@ -32,6 +32,40 @@ func test_fire_and_space_never_trade_places() -> void:
 		check(right >= 40, "%s read as itself %d of 60" % [pair[0], right])
 
 
+## An M without a leg is a stroke with a valley in it, and so is a Y. The Y goes back up the way it came down; the M does not.
+func test_fire_without_a_leg_is_not_nature() -> void:
+	var book := GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
+	var rec := Recognizer.new(book)
+	var nature := 0
+	var fire := 0
+	var own := 0
+	for i in 60:
+		var said := _said(rec, book, "M", FORMS[i % 3], 1.5, 15000 + i, 0.08 + 0.02 * (i % 10), i % 2 == 0)
+		nature += int(said == "Y")
+		fire += int(said == "M")
+		own += int(_said(rec, book, "Y", FORMS[i % 3], 1.5, 16000 + i) == "Y")
+	check(nature <= 9, "Fire without a leg read as Nature %d of 60" % nature)
+	check(fire >= 33, "and as itself %d of 60" % fire)
+	check(own >= 50, "Nature read as itself %d of 60" % own)
+
+
+## The steep seven of Animation and the wave of Water, from a hurried hand.
+func test_a_hurried_seven_is_not_a_wave() -> void:
+	var book := GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
+	var rec := Recognizer.new(book)
+	var water := 0
+	var seven := 0
+	var wave := 0
+	for i in 60:
+		var said := _said(rec, book, "T", FORMS[i % 3], 1.5, 17000 + i)
+		water += int(said == "wave")
+		seven += int(said == "T")
+		wave += int(_said(rec, book, "wave", FORMS[i % 3], 1.5, 18000 + i) == "wave")
+	check(water <= 6, "Animation read as Water %d of 60" % water)
+	check(seven >= 44, "Animation read as itself %d of 60" % seven)
+	check(wave >= 52, "Water read as itself %d of 60" % wave)
+
+
 ## A typical hand (level 1): no sign is taken for one other sign more than once in twelve, and almost all are read right.
 func test_no_sign_has_a_double() -> void:
 	var book := GlyphBank.launch_symbols() + GlyphBank.academy_symbols()

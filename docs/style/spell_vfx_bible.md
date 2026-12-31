@@ -325,16 +325,16 @@ an outline. All shapes are original.
 | Blood | drop | Dark red liquid voxels drawn from the caster's own wound, tight spirals; heavy, falls | 24 | dark spiral with bright wet highlight | #d0102a weak | blood spatter (or the dust toggle) |
 | Arcane | ∞ | Clean white-violet rings and figure-eights of light; geometric, perfectly smooth, no secondaries | 92 | perfect thin geometry, no debris | #ffffff 0.6 | faint ring burn |
 | Time | hourglass | Amber clock-like ticks; afterimages (ghost copies of the body every 4 frames); everything inside steps at 8 fps | 76 | stuttering ghost copies | #ffd27a weak | none (the scene rewinds) |
-| Gravity | X | A dark inward-pulling well; debris spirals in; the floor dust streaks toward it | 20 | dark well, inward streaks | none (it bends light: lens pull) | a pressed-in circular crater |
-| Space | two bars | Paired portal rings: thin teal frames whose inside shows the other place | 72 | two linked frames | #33ffd6 at the rims | none |
+| Gravity | an anchor | A dark inward-pulling well; debris spirals in; the floor dust streaks toward it | 20 | dark well, inward streaks | none (it bends light: lens pull) | a pressed-in circular crater |
+| Space | two stairs | Paired portal rings: thin teal frames whose inside shows the other place | 72 | two linked frames | #33ffd6 at the rims | none |
 | Alchemy | S | Surface-swap wipe: a bright line crawls over a material and changes it voxel row by voxel row | 78 | a travelling wipe line | #e0a030 at the wipe | the changed material itself |
-| Size | < | Concentric squares that scale in or out; the target's silhouette pulses before it resizes | 70 | nested squares | #ff9a5c weak | none |
+| Size | a small bow over a big one | Concentric squares that scale in or out; the target's silhouette pulses before it resizes | 70 | nested squares | #ff9a5c weak | none |
 | Illusion | ? | False glyphs and decoy bodies; real ones shimmer by a 1-voxel offset every 6 frames | 62 | doubled offset outlines | none | none (that is the point) |
 | Sound | ((( | Visible shock arcs: thick stepped arcs in sets of three; glass and ice nearby ring and crack | 60 | three nested arcs | none | cracked glass, rattled dust |
 | Nature | Y | Roots and thorns that burst from the floor in segments; wooden, shaded, green tips | 36 | branching segments from below | none | broken floor + roots |
-| Light | + | Hard straight rays with crisp square cross-sections; prisms split them | 95 | straight parallel rays | #fffbe0 1.2, the strongest | none (reveals hidden things) |
-| Animation | T | Puppet threads: thin lines from above to objects that jerk to life in stepped moves | 68 | thin vertical threads | none | none |
-| Beasts | /// | Summoned creatures arrive from a three-slash tear; claw-swipe afterimages | 46 | three parallel slashes | none | claw marks |
+| Light | an open 4 (also +) | Hard straight rays with crisp square cross-sections; prisms split them | 95 | straight parallel rays | #fffbe0 1.2, the strongest | none (reveals hidden things) |
+| Animation | a 7 (also T) | Puppet threads: thin lines from above to objects that jerk to life in stepped moves | 68 | thin vertical threads | none | none |
+| Beasts | a head with two horns | Summoned creatures arrive from a three-slash tear; claw-swipe afterimages | 46 | three parallel slashes | none | claw marks |
 | Chaos | three loops | Takes the rolled school's look, with a magenta flicker outline every 8 frames | per roll | the rolled pattern + flicker frame | per roll | per roll |
 
 ---

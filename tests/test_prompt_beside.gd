@@ -72,6 +72,22 @@ func test_the_porter_is_asked_beside_him() -> void:
 		t.check(not box.intersects(me), "clear of the player's back, turned %d: %s, %s" % [turn, box, me])
 		t.check(box.grow(s.ui.vsize().x * 0.2).intersects(man), "beside the porter: %s, %s" % [box, man])
 	t.check(seen > 0, "the porter has a prompt")
+	# Somebody comes and stands where the words are: they give way to him.
+	if s.focus == spot and s.ui.prompt != null:
+		var life: Node3D = s.guide.porter.get_parent()
+		var other := AcademyPerson.make("nera")
+		life.add_child(other)
+		other.solid()
+		var cam := hub.magister
+		var words: Rect2 = s.ui.prompt.get_global_rect()
+		var deep := -(cam.global_basis.inverse() * (spot.global_position - cam.global_position)).z + 1.0
+		var at := cam.project_position(words.get_center(), deep)
+		other.global_position = Vector3(at.x, HubKit.at(0, 0).y, at.z)
+		for i in 60:
+			await get_tree().process_frame
+		var him := other.screen_box(cam)
+		var box := s.ui.prompt.get_global_rect() if s.ui.prompt != null else Rect2()
+		t.check(him.has_area() and box.has_area() and not box.intersects(him), "clear of somebody else: %s, %s" % [box, him])
 	s.queue_free()
 	for i in 3:
 		await get_tree().process_frame

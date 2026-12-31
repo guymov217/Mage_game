@@ -2134,7 +2134,7 @@ func _loop_train_exit(hyps: Array, corners: Array, pts: PackedVector2Array, k: i
 ## A crossed, three-stroke sign can turn in the same direction as its
 ## surrounding ring. Require two sharp elbows and three straight runs
 ## whose first and last actually intersect. A spiral has no such bars.
-## Only refine an existing enclosing Nova, never discard a competing
+## Only refine an enclosing Nova, never discard a competing
 ## flick or bypass the normal score and margin comparisons.
 func _crossed_ring_exit(hyps: Array, corners: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, k: int) -> bool:
 	var span := total * float(_nova_deep[2])
@@ -2144,6 +2144,9 @@ func _crossed_ring_exit(hyps: Array, corners: Array, pts: PackedVector2Array, cu
 			outer = true
 		elif h.kind != "straight" or h.ending != "bolt" or total - cum[int(h.cut)] > 2.0 * span:
 			return false
+	# (a ring that runs straight on from the last bar shows no cut of its own: then the ring itself must be whole)
+	if hyps.is_empty():
+		outer = _rings(pts, k) and _final_loop(pts.slice(k), NOVA_FINAL_LOOP_DEG) >= 0
 	if not outer or not _clears(pts.slice(k), _bbox(pts.slice(0, k + 1))):
 		return false
 	return _crossed_bars(corners, pts, k)
