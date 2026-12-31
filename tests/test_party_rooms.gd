@@ -92,11 +92,11 @@ func test_fair_places_among_graves_and_bells() -> void:
 
 
 ## A throw at the piece nearest `stand`, from behind him; `over` and `last` must be heard to land, in that order.
-func _through(m: DuelMatch, model: String, stand: Vector3, over: String, last: String) -> Dictionary:
+func _through(m: DuelMatch, model: String, stand: Vector3, over: String, last: String, late := 0.5) -> Dictionary:
 	var b := _near(m, model, stand)
 	var way := (b.position - stand).slide(Vector3.UP).normalized()
 	var row := await _throw(m, b, stand, atan2(way.x, way.z), -way)
-	if not t.check(row.gripped, model + ": lifted"):
+	if not t.check(row.gripped and row.has("mess"), model + ": lifted, and through it"):
 		return row
 	t.check(row.flight_hits.size() == 1 and row.flight_hits[0].broken, model + ": one blow, and it gives way: " + str(row.flight_hits.map(func(h): return [h.J, h.broken])))
 	t.check(row.alive and row.stood > 0, model + ": and he gets up")
@@ -110,7 +110,7 @@ func _through(m: DuelMatch, model: String, stand: Vector3, over: String, last: S
 		t.check(_cue(row, "land " + over) > 0.0, model + ": the %s comes down" % over)
 		t.check(_cue(row, "land " + last) > _cue(row, "land " + over), model + ": and the %s after it" % last)
 	else:
-		t.check(_cue(row, "land " + last) > 0.5, model + ": the %s comes down late" % last)
+		t.check(_cue(row, "land " + last) > late, model + ": the %s comes down late" % last)
 	return row
 
 
@@ -130,7 +130,7 @@ func test_through_the_fish_and_the_fish_slides() -> void:
 func test_the_table_before_a_beacon_and_then_the_beacon() -> void:
 	var m := await _room({"arena": "lake", "players": 4})
 	var post: Breakable = m.court.columns.filter(func(c): return c.position.x > 0.0 and c.position.z > 0.0)[0]
-	var row := await _through(m, "party_tea", Vector3(7.2, 0, 4.25), "", "cup")
+	var row := await _through(m, "party_tea", Vector3(7.0, 0, 4.4), "", "cup")
 	var bumps := m.court.knock.hits.filter(func(h): return h.get("what") == post)
 	print("   beacon ", bumps.map(func(h): return [h.get("slam", false), snappedf(h.get("speed", 0.0), 0.01), snappedf(h.J, 0.1)]))
 	t.check(bumps.any(func(h): return h.get("slam", false)), "he goes through the table into the stone behind it, and comes back off it")
@@ -157,7 +157,7 @@ func test_through_the_still_and_the_potting_bench() -> void:
 
 func test_through_the_librarys_own() -> void:
 	var m := await _room({"arena": "library", "players": 4})
-	await _through(m, "party_tea", Vector3(7.8, 0, 3.8), "", "cup")   # (the pot may well end up on a shelf)
+	await _through(m, "party_tea", Vector3(7.8, 0, 3.8), "", "cup", 0.3)   # (the gallery is low there: a shelf may catch them)
 	await Kit.close(self, m)
 
 

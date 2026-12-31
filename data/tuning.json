@@ -632,7 +632,7 @@
   "party.furniture_min_mps": {"value": 2.4, "impl": true, "doc": "Social courts' furniture. Speed INTO the face below which a thrown wizard only touches it (the wall's own threshold)."},
   "party.furniture_touch_s": {"value": 0.05, "impl": true, "doc": "A limb on the edge comes before the man: the squarest contact of this moment is the blow"},
   "party.furniture_clip": {"value": [0.3, 0.65, 0.3], "impl": true, "doc": "A limb this far to the side of the line he flies on (m, from and to) brings only this share of his weight: a clipped corner costs a cup, not the table"},
-  "party.furniture_carry": {"value": 0.55, "impl": true, "doc": "Share of the speed into the face he keeps when it breaks. What he had along the face stays his."},
+  "party.furniture_carry": {"value": 0.75, "impl": true, "doc": "Share of the speed into the face he keeps when it breaks. What he had along the face stays his."},
   "party.furniture_hp_mul.tea": {"value": 0.9, "impl": true, "doc": "Tea table: this x wood's hit points"},
   "party.furniture_hp_mul.study": {"value": 1.15, "impl": true, "doc": "Study cabinet: this x wood's hit points"},
   "party.furniture_hp_mul.catch": {"value": 0.9, "impl": true, "doc": "Fishing table: this x wood's hit points"},

@@ -12,14 +12,14 @@ const Commands := preload("res://scripts/duel/duel_commands.gd")
 ## Scenes through the thrower's eyes: name, arena, seats, where he stands, where the rival stands, how high over the
 ## piece the thrower looks (above his own eyes he throws a lob), seconds after the throw. ORDAN_FILM_EYES may give others (JSON rows).
 const EYES := [
-	["eyes_tea", "courtyard", 2, Vector3(3.6, 0, -2.6), Vector3(5.4, 0, -1.95), 2.4, 3.6],
-	["eyes_study", "courtyard", 2, Vector3(4.1, 0, 1.75), Vector3(5.7, 0, 1.95), 2.0, 4.2],
-	["eyes_lake", "lake", 4, Vector3(5.6, 0, 0.0), Vector3(8.1, 0, 1.0), 2.4, 4.0],
-	["eyes_beacon", "lake", 4, Vector3(9.0, 0, 4.9), Vector3(7.1, 0, 4.25), 2.2, 4.0],
-	["eyes_market", "bell_market", 2, Vector3(4.0, 0, 0.5), Vector3(6.2, 0, 1.2), 2.2, 4.2],
-	["eyes_graves", "graveyard", 2, Vector3(3.8, 0, 0.7), Vector3(6.0, 0, 1.3), 2.0, 4.4],
-	["eyes_still", "alchemy_lab", 2, Vector3(3.8, 0, -0.8), Vector3(6.1, 0, -1.5), 2.2, 4.0],
-	["eyes_pots", "greenhouse", 2, Vector3(3.8, 0, 0.8), Vector3(6.1, 0, 1.5), 2.2, 4.0],
+	["eyes_tea", "courtyard", 2, Vector3(3.7, 0, -2.7), Vector3(5.5, 0, -2.7), 2.7, 4.0],
+	["eyes_study", "courtyard", 2, Vector3(3.9, 0, 2.4), Vector3(5.7, 0, 2.6), 2.5, 4.6],
+	["eyes_lake", "lake", 4, Vector3(5.9, 0, 0.5), Vector3(8.1, 0, 1.5), 2.6, 4.2],
+	["eyes_beacon", "lake", 4, Vector3(8.9, 0, 4.6), Vector3(7.0, 0, 4.4), 2.8, 4.4],
+	["eyes_market", "bell_market", 2, Vector3(4.2, 0, 1.4), Vector3(6.3, 0, 1.5), 2.6, 4.2],
+	["eyes_graves", "graveyard", 2, Vector3(3.9, 0, 1.4), Vector3(6.0, 0, 1.5), 2.4, 4.4],
+	["eyes_still", "alchemy_lab", 2, Vector3(4.0, 0, -1.8), Vector3(6.2, 0, -1.9), 2.6, 4.0],
+	["eyes_pots", "greenhouse", 2, Vector3(4.0, 0, 1.6), Vector3(6.2, 0, 1.7), 2.6, 4.0],
 ]
 const TEA := Vector3(7.75, 0, -1.95)
 const STUDY := Vector3(7.75, 0, 1.95)
@@ -87,7 +87,11 @@ func _process(dt: float) -> void:
 func _court(arena := "courtyard", players := 2) -> DuelMatch:
 	get_viewport().disable_3d = not OS.get_cmdline_user_args().has("look")
 	var m := Kit.start(self, {"mode": "net", "party": true, "dedicated": true, "headless": false, "probe": true, "arena": arena, "players": players, "round_s": 60.0, "final_test_at_s": 58.0})
-	await Kit.fight(self, m)
+	await Kit.wait_phase(self, m, "bow", 600)
+	for ci: CasterInput in m.inputs:
+		ci.press(ci.wand_hand())
+		ci.unpress(ci.wand_hand())
+	await Kit.wait_phase(self, m, "fight", 60)
 	m.court.get_node("PartyRules").set_physics_process(false)   # (the room's own timed pulse would push both: not this film's subject)
 	for overlay: CanvasLayer in m.find_children("*", "CanvasLayer", true, false):
 		overlay.visible = false

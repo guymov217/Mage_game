@@ -128,6 +128,9 @@ static func meet_furniture(f: Fighter, incoming: Vector3, known: Dictionary, dt:
 	var hit := contact(f, incoming, null, Tuning.f("party.furniture_min_mps"), true)
 	if not hit.is_empty():
 		var id: int = (hit.wall as Object).get_instance_id()
+		# Down on its top: the boards stop all of him, not only his fall. (Along a side he glances off.)
+		if (hit.normal as Vector3).y > 0.7:
+			hit.speed = minf(incoming.length(), 12.0)
 		hit.J = Tuning.f("knockback.impact_J_k") * Knockback.body_mass(f) * float(hit.speed) * bearing(f, hit.at, incoming)
 		hit.incoming = incoming
 		var open: Variant = known.get(id)

@@ -107,7 +107,7 @@ func _throw(m: DuelMatch, prop: Breakable, stand: Vector3, yaw: float, back := V
 	row.flight_hits = knock.hits.filter(func(h): return h.get("f") == f and h.get("furniture", false))
 	row.slams = knock.hits.filter(func(h): return h.get("f") == f and h.get("slam", false)).size()
 	print("   throw at ", model, " hp ", snappedf(prop.hp, 0.1) if is_instance_valid(prop) else 0.0,
-		" blows ", row.blows, " by ", row.paired, " in ", snappedf(row.speed_in, 0.01), " after ", snappedf(row.speed_after, 0.01), " way ", snappedf(row.way, 0.01), " stood ", row.stood, " slams ", row.slams, " cues ", row.cues)
+		" blows ", row.blows, " by ", row.paired, " in ", snappedf(row.speed_in, 0.01), " after ", snappedf(row.speed_after, 0.01), " way ", snappedf(row.way, 0.01), " stood ", row.stood, " slams ", knock.hits.filter(func(h): return h.get("f") == f and h.get("slam", false)).map(func(h): return [h.what.name if is_instance_valid(h.what) else "?", h.wall_at, snappedf(h.speed, 0.01)]), " at ", f.torso.global_position.snappedf(0.01), " cues ", row.cues)
 	return row
 
 
