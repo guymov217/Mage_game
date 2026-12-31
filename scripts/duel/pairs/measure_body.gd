@@ -83,11 +83,12 @@ static func begin(c: Node, f: Fighter, p: VoxelPart, k: float, span: float, whol
 			continue
 		# A bounded additive contribution coexists with an iron cuff. Never
 		# put a saved snapshot of the entire mass back over a newer injury.
-		var delta := limb.mass * clampf((k - 1.0) * 0.46, -0.14, 0.19)
+		# (A whole man truly grows, and his weight with him: growing_wizard.gd. This is only the lease on him then.)
+		var delta := limb.mass * clampf((k - 1.0) * 0.46, -0.14, 0.19) if not whole or beast else 0.0
 		if delta < 0.0:
 			delta = maxf(delta, -0.14 * minf(limb.mass, limb.nominal_mass))
 		limb.mass += delta
-		if not whole or beast:          # (a whole man is drawn larger as one: grown_body.gd)
+		if not whole or beast:
 			limb.set_meta(BULK, k)
 		limb.set_meta(PART_OWNER, c.get_instance_id())
 		lease.parts.append([limb, delta])

@@ -5,6 +5,7 @@ extends "res://scripts/duel/pairs/pair_forms.gd"
 const Sun := preload("res://scripts/duel/pairs/shadow_projection.gd")
 const Wisp := preload("res://scripts/duel/pairs/shadow_wisp.gd")
 const Body := preload("res://scripts/duel/pairs/measure_body.gd")
+const Growing := preload("res://scripts/ordan/growing_wizard.gd")
 const Plate := preload("res://scripts/duel/pairs/forge_contact.gd")
 const Push := preload("res://scripts/duel/pairs/true_push.gd")
 const Art := preload("res://scripts/duel/pairs/sundial_art.gd")
@@ -233,10 +234,16 @@ func _follow(dt := 0.0) -> void:
 			if span <= 0.0:
 				continue
 			# Rune selects the stepper but measures their entire silhouette.
+			var w := null if q.f is Creature else ClothLayer.wizard_of(q.f) as Wizard
+			if w != null and Growing.grow_by(w, _size(q.k), {"by": self}) == null:
+				note("refused", Growing.why)      # (another spell has his size already)
+				dials.erase(q)
+				continue
 			var lease := Body.begin(self, q.f, q.p, q.k, span, true)
-			if not lease.is_empty():
+			if lease.is_empty():
+				Growing.let_go(w, self)
+			else:
 				changes[lease.id] = lease
-				GrownBody.start(q.f, _drawn(q.k))
 				cue("hand_close" if q.k < 1.0 else "hand_open", q.p.global_position)
 				cue("ice_crack" if q.k < 1.0 else "charge_hum_rise", q.p.global_position)
 	for q: Dictionary in changes.values():
@@ -247,12 +254,12 @@ func _follow(dt := 0.0) -> void:
 func _restore(q: Dictionary) -> void:
 	changes.erase(q.id)
 	Body.finish(self, q)
-	if is_instance_valid(q.f):
-		GrownBody.stop(q.f)
+	if is_instance_valid(q.f) and not q.f is Creature:
+		Growing.let_go(ClothLayer.wizard_of(q.f) as Wizard, self)
 
 
-## How large he is drawn: as his shadow promised, a giant or a dwarf; his weight takes the ordinary step of Size.
-func _drawn(k: float) -> float:
+## How large he truly becomes: as his shadow promised, a giant or a dwarf (growing_wizard.gd), and as heavy as that.
+func _size(k: float) -> float:
 	return float(cfg.giant_k if k > 1.0 else cfg.dwarf_k)
 
 

@@ -6298,8 +6298,6 @@
     "doc": "Stake. Maximum duration of one shadow catch. Never refreshed by a moving stake or successive light samples."
   },
   "combo.shadow_size.long_ratio": {"value": 1.15, "impl": true, "doc": "Shadow then Size, projected ground length in body heights."},
-  "wizard.grow_spring": {"value": 90.0, "impl": true, "doc": "scripts/duel/pairs/grown_body.gd: how hard a man drawn larger or smaller as one is pulled to his new size, 1/s2."},
-  "wizard.grow_damp": {"value": 10.0, "impl": true, "doc": "grown_body.gd: and how soon he stops swinging about it, 1/s."},
   "lab.sundial": {
     "value": {
       "strike_mps": 21,

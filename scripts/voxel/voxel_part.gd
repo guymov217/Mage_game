@@ -111,8 +111,6 @@ func _draw_at(t: Transform3D) -> void:
 	# Temporary Size volume on the live limb, including its clothing.
 	if has_meta(&"measure_bulk"):
 		t.basis = t.basis.scaled(Vector3.ONE * float(get_meta(&"measure_bulk")))
-	if fighter != null and not severed and fighter.draw_grow != 1.0:
-		t = fighter.draw_frame * t
 	if mmi:
 		mmi.global_transform = t
 	if skin:

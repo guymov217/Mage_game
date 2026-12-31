@@ -190,7 +190,7 @@ func _follow() -> void:
 	if not is_instance_valid(fore) or fore.severed or fore.missing or not fore.is_inside_tree():
 		visible = false
 		return
-	var wrist := f.draw_frame * (fore.get_global_transform_interpolated() * f.hand_point)
+	var wrist := fore.get_global_transform_interpolated() * f.hand_point
 	var forward := Vector3(sin(_wizard.face_yaw), 0, cos(_wizard.face_yaw))
 	var out := forward.cross(Vector3.UP) * (-1.0 if side == "L" else 1.0)
 	# Rest the inner bottom corner on the actual off-hand. The spread
@@ -198,7 +198,7 @@ func _follow() -> void:
 	var cam := get_viewport().get_camera_3d()
 	var n := (Vector3.UP * 0.32 - forward * 0.95 - out * 0.15).normalized()
 	var rise := smoothstep(0.0, 1.0, _lift)
-	var zoom := lerpf(1.44, 1.91, rise) * f.draw_grow
+	var zoom := lerpf(1.44, 1.91, rise) * f.grown
 	if is_instance_valid(cam):
 		n = (cam.global_basis.z + Vector3.UP * lerpf(0.24, 0.10, rise) - out * 0.09).normalized()
 	var x := Vector3.UP.cross(n).normalized()

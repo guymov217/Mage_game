@@ -140,7 +140,7 @@ func pivot() -> Vector3:
 	# (Falling round and round between two mouths of a passage, his eye stays where he stood: he sees himself go by.)
 	if wizard.f.has_meta(&"passage_y"):
 		tp.y = float(wizard.f.get_meta(&"passage_y"))
-	var y := tp.y - wizard.f.torso_y + Tuning.f("camera.pivot_h_m") * wizard.f.grown * wizard.f.draw_grow
+	var y := tp.y - wizard.f.torso_y + Tuning.f("camera.pivot_h_m") * wizard.f.grown
 	# (The trunk bobs as he walks: the camera does not.)
 	_pivot_y = y if is_nan(_pivot_y) else lerpf(_pivot_y, y, 0.15)
 	return Vector3(tp.x, _pivot_y, tp.z)
@@ -151,12 +151,12 @@ func wanted(p: Vector3) -> Vector3:
 	# (out to his wand side: the right, a left-hander's left)
 	var side := -1.0 if wizard != null and wizard.wand_side() == "L" else 1.0
 	var shoulder := Vector3(sin(yaw),0.0,cos(yaw)).cross(Vector3.UP)
-	if wizard == null or not is_instance_valid(wizard.f) or wizard.f.grown * wizard.f.draw_grow == 1.0:
+	if wizard == null or not is_instance_valid(wizard.f) or wizard.f.grown == 1.0:
 		# (At his own size the sum stays in this order, to the bit: where the lens stands is what a bot's shot is aimed from, and the last
 		# digit of it made another duel of the same seed.)
 		return p - _free_direction() * Tuning.f("camera.distance_m") + Vector3.UP * Tuning.f("camera.height_m") + shoulder * Tuning.f("camera.side_m") * side
 	# (Farther off a wizard who is larger for now: GrowingWizard.)
-	var size := lerpf(1.0, wizard.f.grown * wizard.f.draw_grow, float(Tuning.value("growing.body").camera_k))
+	var size := lerpf(1.0, wizard.f.grown, float(Tuning.value("growing.body").camera_k))
 	return p + (-_free_direction() * Tuning.f("camera.distance_m") + Vector3.UP * Tuning.f("camera.height_m") + shoulder * Tuning.f("camera.side_m") * side) * size
 
 

@@ -140,8 +140,6 @@ var S := 1.0                      # his size in the world: what every length, ma
 var grown := 1.0
 var Sb := 1.0                     # the size his parts were built at (S / grown)
 var growing: RefCounted = null    # what makes him grow (GrowingWizard.Man), null while he is as he was born
-var draw_grow := 1.0               # drawn this much larger as one (GrownBody), 1: as he is
-var draw_frame := Transform3D()     # and this is where everything drawn of him goes then (world)
 var MS := 1.0
 var build_pref := ""   # the build he chose to be drawn in (Your gladiator; Physique.build_of)
 var main_id := ""      # the weapon he came in with (Physique.build_of: a heavy one, a heavy man)
@@ -5921,10 +5919,6 @@ func _limbs_in_armor(interp := true) -> void:
 				var k := t.basis.x.length()
 				var a: Vector3 = t * Vector3(0.0, float(c.top), 0.0)
 				var b: Vector3 = t * Vector3(0.0, float(c.end), 0.0)
-				if draw_grow != 1.0:
-					a = draw_frame * a
-					b = draw_frame * b
-					k *= draw_grow
 				cones[i] = Vector4(a.x, a.y, a.z, float(c.r_top) * k)
 				cones[i + 1] = Vector4(b.x, b.y, b.z, float(c.r_end) * k)
 		i += 2
@@ -6382,11 +6376,6 @@ func _bend_set(p: VoxelPart, at: Vector4, turn: Vector4, at_name := &"bend_at", 
 	if at.w == 0.0:
 		held.erase(p)
 		return
-	if draw_grow != 1.0:
-		var joint_: Vector3 = draw_frame * Vector3(at.x, at.y, at.z)
-		at = Vector4(joint_.x, joint_.y, joint_.z, at.w * draw_grow)
-		if at_name == &"foot_at":
-			turn.w *= draw_grow
 	var now := []
 	for n in p.draw_with:
 		if is_instance_valid(n) and n is GeometryInstance3D:

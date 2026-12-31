@@ -211,7 +211,7 @@ func _physics_process(dt: float) -> void:
 			if is_instance_valid(cast_) and "balls" in cast_:
 				for b: Dictionary in cast_.balls:
 					print("    boulder %s r %.2f pace %s" % [(b.at as Vector3) - _at(0), cast_.size_of(b), b.get("waits", "-")])
-			print("  grow %.2f hat %s" % [o.draw_grow, "off" if m.wizard(1).hat == null or m.wizard(1).hat.flown else "on"])
+			print("  grow %.2f hat %s" % [o.grown, "off" if m.wizard(1).hat == null or m.wizard(1).hat.flown else "on"])
 			print("  %.1f foe (%.2f %.2f %.2f) %s J%.0f  me (%.2f %.2f) %s %s" % [since, p.x, p.y, p.z, o.state, o.blood if "blood" in o else 0.0, e.x, e.y, m.wizard(0).f.state, _new_words()])
 	var foe := m.wizard(1)
 	if not is_instance_valid(foe) or not foe.f.alive:

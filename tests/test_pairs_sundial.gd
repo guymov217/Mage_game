@@ -3,6 +3,7 @@ extends "res://tests/size_wind_kit.gd"
 const ID := "sundial"
 const ORDER := "shadow+size"
 const Sun := preload("res://scripts/duel/pairs/shadow_projection.gd")
+const Growing := preload("res://scripts/ordan/growing_wizard.gd")
 const ENDINGS := ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]
 const LOW := Vector3(2.7, 0.92, 0.0)
 const HIGH := Vector3(0.18, 3.8, 0.0)
@@ -79,12 +80,14 @@ func test_duel_endings_and_sustained_ray() -> void:
 			var amount: float = given[body_id]
 			ok = t.check(is_finite(amount) and amount >= 0.0 and amount <= budget + 0.001, form + " per-body budget") and ok
 		if form == "imbue":
+			await Kit.steps(self, HZ / 2)
 			var altered := Knockback.body_mass(wearer)
 			var factor := float(notes.get("measured", 1.0))
 			ok = t.check(factor > 0.0 and (factor - 1.0) * (altered - base_mass) > 0.0,
 				"the real caster changed mass in the measured direction") and ok
 			ok = t.check(await until(5 * HZ, func(): return notes.has("restored")), "the caster lease expires") and ok
-			ok = t.check(not wearer.has_meta(&"measure_owner") and is_equal_approx(Knockback.body_mass(wearer), base_mass),
+			await until(HZ, func(): return wearer.grown == 1.0)
+			ok = t.check(not wearer.has_meta(&"measure_owner") and absf(Knockback.body_mass(wearer) - base_mass) < 0.5,
 				"the caster returned to the original mass") and ok
 			ok = t.check(f.alive and wearer.alive and hits.is_empty() and not w.affected and not w.landed and w.struck.is_empty()
 					and given.is_empty() and not f.has_meta(&"measure_owner"), "the caster alone") and ok
@@ -160,10 +163,12 @@ func test_whoever_moves_the_lamp_decides() -> void:
 				if t.check(await until(HZ, func(): return notes.has("measured")), "body follows"):
 					var since: float = c.age
 					t.eq(notes.measured, Tuning.f("size.payload_step_up" if grow else "size.payload_step_down"), "the last reading counts")
+					await Kit.steps(self, HZ)      # (he grows into it)
 					t.check(Knockback.body_mass(f) > before if grow else Knockback.body_mass(f) < before, "physical mass follows")
 					t.check(await until(6 * HZ, func(): return notes.has("restored")), "expires")
 					t.check(not is_instance_valid(c) or absf(c.age - since - 4.0) < 0.3, "after four seconds")
-					t.check(not f.has_meta(&"measure_owner") and is_equal_approx(Knockback.body_mass(f), before), "mass restored")
+					await until(HZ, func(): return f.grown == 1.0)
+					t.check(not f.has_meta(&"measure_owner") and absf(Knockback.body_mass(f) - before) < 0.5, "mass restored")
 		await Kit.close(self, m)
 
 
@@ -288,22 +293,23 @@ func test_opposing_light_and_size_break_the_imbue() -> void:
 		await Kit.close(self, m)
 
 
-## Whom his long shadow makes big is drawn a giant as one piece, standing on the same floor; a shot at his high head meets him.
-func test_a_giant_is_drawn_whole_and_met_where_he_is_drawn() -> void:
+## Whom his long shadow makes big truly grows (growing_wizard.gd): taller on the same floor, heavier, met where he is seen, and himself
+## again after. Whom another spell holds at a size already is left alone.
+func test_a_giant_truly_grows_and_is_met_where_he_is_seen() -> void:
 	var m := await duel()
 	await lane(m, 5.0, 5.0)
 	var f := m.wizard(1).f
 	_lamp(m.court, f.torso.global_position + LOW)
+	var kg := Knockback.body_mass(f)
 	var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
 	if windy_paid(c, ID, "bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(2 * HZ, func(): return notes.has("measured")), "he takes his shadow's size"):
 			await Kit.steps(self, HZ)
-			t.check(f.draw_grow > 1.65 and f.draw_grow < 1.85, "drawn %.2f times his size" % f.draw_grow)
-			var sole := Vector3(f.torso.global_position.x, f.ground_level, f.torso.global_position.z)
-			var crown := f.head.to_global(Vector3(0.0, f.head.half_ext.y * 0.3, 0.0))
-			var high := f.draw_frame * crown
-			t.check((f.draw_frame * sole).distance_to(sole) < 0.02 and high.y - sole.y > 2.5, "on his own feet, his head %.2f m up" % (high.y - sole.y))
+			t.check(f.grown > 1.6 and f.grown < 1.8, "%.2f times his size" % f.grown)
+			t.check(Knockback.body_mass(f) > kg * 2.0, "and heavy: %.0f kg, %.0f before" % [Knockback.body_mass(f), kg])
+			var high := f.head.to_global(Vector3(0.0, f.head.half_ext.y * 0.3, 0.0))
+			t.check(high.y - f.ground_level > 2.4 and _sole(f) > f.ground_level - 0.1, "on his own feet, his head %.2f m up, his sole at %.2f" % [high.y - f.ground_level, _sole(f) - f.ground_level])
 			var p := SolidPieces.Piece.new()
 			p.radius = 0.06
 			p.caster = m.wizard(0).f
@@ -314,5 +320,30 @@ func test_a_giant_is_drawn_whole_and_met_where_he_is_drawn() -> void:
 			t.check(not met.is_empty() and met.collider is VoxelPart and (met.collider as VoxelPart).fighter == f, "a shot at his high head meets him")
 			p.pos = high + Vector3.UP * 1.2 - Vector3.RIGHT * 2.0
 			t.check(SolidPieces.current.sweep(space, p, Vector3.RIGHT * 3.0).is_empty(), "one above it does not")
-			t.check(await until(6 * HZ, func(): return f.draw_grow == 1.0 and not f.has_node("GrownBody")), "and he is himself again")
+			t.check(await until(6 * HZ, func(): return f.grown == 1.0), "and he is himself again")
+			t.near(Knockback.body_mass(f), kg, 1.0, "his old weight")
 	await Kit.close(self, m)
+
+
+func test_another_spells_giant_is_left_alone() -> void:
+	var m := await duel()
+	await lane(m, 5.0, 5.0)
+	var f := m.wizard(1).f
+	_lamp(m.court, f.torso.global_position + HIGH)
+	Growing.grow_by(m.wizard(1), 1.4, {"by": m.court})
+	await Kit.steps(self, HZ)
+	var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if windy_paid(c, ID, "bolt"):
+		var notes: Dictionary = c.told
+		t.check(await until(2 * HZ, func(): return notes.has("refused")) and not notes.has("measured"), "his size is taken: %s" % [notes.get("refused", "")])
+		t.near(f.grown, 1.4, 0.03, "and stays what the other made it")
+	await Kit.close(self, m)
+
+
+func _sole(f: Fighter) -> float:
+	var low := INF
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.severed and not p.missing:
+			var b := p.global_basis
+			low = minf(low, p.global_position.y - Vector3(b.x.y, b.y.y, b.z.y).abs().dot(p.half_ext))
+	return low
