@@ -30275,10 +30275,12 @@
       "apex_s": 0.285,
       "apex_mps": 0.91,
       "max_m": 3.12,
+      "rise_slack": 1.35,
+      "spring_mps2": 190, "carry_k": 0.4, "soft_mps": 4.9,
       "lift_s": 0.612
     },
     "impl": true,
-    "doc": "Springboard. A floor lift has a short local apex. A whole surviving plate buys a single physical rebound. Friendly jumpers volunteer with the normal jump."
+    "doc": "Springboard. Whoever steps on a pad, either side, is driven up to combo.springboard.rise_m (never faster than spring_mps2 changes him) and hangs there for apex_s x combo.payload_share. carry_k of his run goes with him; a friend comes down no faster than soft_mps, a foe falls as he falls. A whole surviving plate buys a single physical rebound."
   },
   "combo.springboard.launch": {
     "value": 7.61,
