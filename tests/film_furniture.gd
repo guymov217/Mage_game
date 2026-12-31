@@ -47,6 +47,7 @@ var stills := false
 var only := ""
 var cam_at := Vector3.ZERO
 var cam_to := Vector3.ZERO
+var quick := 5.0             # how fast the lens turns after what it follows
 var follow: Fighter = null
 var follow_k := 0.0
 var frame := 0
@@ -97,7 +98,7 @@ func _process(dt: float) -> void:
 		to = cam_to.lerp(follow.torso.global_position, follow_k)
 	var now := lens.global_position - lens.global_basis.z * lens.global_position.distance_to(to)
 	lens.global_position = cam_at
-	lens.look_at(now.lerp(to, 1.0 - exp(-dt * 5.0)))
+	lens.look_at(now.lerp(to, 1.0 - exp(-dt * quick)))
 	lens.current = true
 
 

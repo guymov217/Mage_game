@@ -18,15 +18,16 @@ static func _wreck(m: DuelMatch) -> Array:
 		var lots := []
 		if p.has_meta("heap_n"):
 			for rec: Dictionary in p.get_meta("members"):
-				lots.append(rec.shapes)
+				lots.append([rec.shapes, rec.get("on", []), rec.get("kind", "")])
 		else:
-			lots.append(p.find_children("*", "CollisionShape3D", false, false))
-		for shapes: Array in lots:
+			lots.append([p.find_children("*", "CollisionShape3D", false, false), (p.get_meta(&"stood_on", [[]]) as Array)[0], p.get_meta("kind", "")])
+		for lot: Array in lots:
+			var shapes: Array = lot[0]
 			var low := INF
 			for cs: CollisionShape3D in shapes:
 				for v: Vector3 in cs.shape.get_debug_mesh().get_faces():
 					low = minf(low, (cs.global_transform * v).y)
-			out.append({"in": p, "shapes": shapes, "low": low})
+			out.append({"in": p, "shapes": shapes, "low": low, "on": lot[1], "kind": lot[2]})
 	return out
 
 
@@ -66,7 +67,8 @@ static func _hanging(m: DuelMatch) -> Array:
 	var out := []
 	for i in all.size():
 		if not held.has(i):
-			out.append("%s %.2f m up%s" % [all[i].in.name, all[i].low, "" if all[i].in is StaticBody3D or all[i].in.freeze else " (moving)"])
+			var under := (all[i].on as Array).map(func(id: int) -> String: return "%s ground %s" % [Debris._body(id), Debris._ground(Debris._body(id))])
+			out.append("%s %s %.2f m up%s, it lay on %s" % [all[i].in.name, all[i].kind, all[i].low, "" if all[i].in is StaticBody3D or all[i].in.freeze else " (moving)", under])
 	return out
 
 

@@ -6,17 +6,18 @@ extends "res://tests/film_furniture.gd"
 ## name, arena, seats, the thrower's place, the rival's, by what part, the eye, what it looks at first, field of view, where the
 ## thrower looks (a height over the floor included), seconds shown after the first crash, smash on
 const ROWS := [
-	["was", "courtyard", 2, [5.2, -4.0], [6.0, -1.9], "shinR", [6.5, 1.35, 1.5], [7.2, 0.95, -1.9], 54.0, [7.75, 1.25, -1.95], 2.2, false],
-	["is", "courtyard", 2, [5.2, -4.0], [6.0, -1.9], "shinR", [6.5, 1.35, 1.5], [7.2, 0.95, -1.9], 54.0, [7.75, 1.25, -1.95], 2.2, true],
-	["two", "courtyard", 2, [6.4, -6.0], [7.7, -4.0], "torso", [4.9, 1.35, -1.4], [7.7, 0.95, -2.2], 60.0, [7.75, 1.25, -1.95], 2.6, true],
-	["wall", "courtyard", 2, [5.2, -4.4], [7.3, -4.8], "torso", [7.6, 1.35, -8.0], [8.5, 1.1, -4.9], 56.0, [9.95, 1.35, -4.9], 2.4, true],
-	["market", "bell_market", 2, [4.6, 0.4], [6.3, 1.4], "shinR", [6.9, 1.5, 4.9], [7.6, 1.0, 1.6], 52.0, [8.3, 1.3, 1.6], 2.6, true],
-	["casket", "graveyard", 2, [3.7, -0.9], [5.4, -1.4], "shinR", [5.7, 1.4, 1.9], [7.0, 1.1, -1.4], 54.0, [7.7, 1.3, -1.5], 2.6, true],
+	["was", "courtyard", 2, [5.6, -4.0], [6.0, -1.9], "torso", [6.5, 1.35, 1.5], [7.2, 0.95, -1.9], 54.0, [7.75, 1.25, -2.3], 1.9, false],
+	["is", "courtyard", 2, [5.6, -4.0], [6.0, -1.9], "torso", [6.5, 1.35, 1.5], [7.2, 0.95, -1.9], 54.0, [7.75, 1.25, -2.3], 2.1, true],
+	["two", "courtyard", 2, [6.4, -6.0], [7.7, -4.0], "torso", [4.9, 1.35, -1.4], [7.7, 0.95, -2.2], 60.0, [7.75, 1.25, -1.95], 2.3, true],
+	["wall", "courtyard", 2, [5.2, -4.4], [7.3, -4.8], "torso", [7.6, 1.35, -8.0], [8.5, 1.1, -4.9], 56.0, [9.95, 1.35, -4.9], 2.1, true],
+	["market", "bell_market", 2, [4.6, 0.4], [6.3, 1.4], "shinR", [6.9, 1.5, 4.9], [7.6, 1.0, 1.6], 52.0, [8.3, 1.3, 1.6], 2.1, true],
+	["casket", "graveyard", 2, [3.7, -0.9], [5.4, -1.4], "shinR", [5.7, 1.4, 1.9], [7.0, 1.1, -1.4], 54.0, [7.7, 1.3, -1.5], 3.1, true],
 ]
 
 
 func _film() -> void:
 	Tuning.entry("party.first_s").value = 80.0
+	quick = 12.0
 	for row: Array in (JSON.parse_string(OS.get_environment("ORDAN_FILM_HARD")) if OS.has_environment("ORDAN_FILM_HARD") else ROWS):
 		if not _scene(row[0]):
 			continue
@@ -67,7 +68,9 @@ func _smash(m: DuelMatch, row: Array) -> void:
 		if flew < 0 and knock.grips.is_empty():
 			flew = k
 			print("FILM ", row[0], " snap frame ", frame, " mps ", knock.record.slice(-1).map(func(r): return r.get("dv")), " ", snappedf(Knockback.com_velocity(f).length(), 0.01))
-		cam_to = cam_to.lerp(f.torso.global_position.lerp(_v(row[7]), 0.0 if hit >= 0 else 0.35) + Vector3.UP * 0.1, 0.05 if flew >= 0 else 0.02)
+		# (On the flight the eye looks to where he is about to be.)
+		var ahead := f.torso.linear_velocity.slide(Vector3.UP).limit_length(9.0) * 0.22 if flew >= 0 else Vector3.ZERO
+		cam_to = cam_to.lerp(f.torso.global_position.lerp(_v(row[7]), 0.0 if flew >= 0 else 0.35) + ahead + Vector3.UP * 0.1, 0.12 if flew >= 0 and k - flew < 90 else 0.05 if flew >= 0 else 0.02)
 		if flew >= 0:   # (the eye goes along beside him, and nearer once he has struck)
 			var off := (cam_at - f.torso.global_position).slide(Vector3.UP)
 			var far := float(row[12]) if row.size() > 12 else 2.8

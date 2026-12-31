@@ -9,6 +9,8 @@ const GAPS := [1.6, 2.4, 3.2, 1.9, 2.8]
 
 var _step_us := 0
 var _worst := 0
+var _what := []
+var _was := []
 var _last := 0
 
 
@@ -31,8 +33,27 @@ func _ready() -> void:
 
 func _physics_process(_dt: float) -> void:
 	var now := Time.get_ticks_usec()
-	_worst = maxi(_worst, now - _last)
+	var here := _counts()
+	if now - _last > _worst:
+		_worst = now - _last
+		_what = []
+		for i in here.size():
+			_what.append(here[i] - _was[i] if _was.size() > i else 0)
+	_was = here
 	_last = now
+
+
+## [wounds, voxels they took, pieces lying about, props gone, hits]: what the worst step had more of than the one before.
+func _counts() -> Array:
+	var m := DuelMatch.current
+	if not is_instance_valid(m) or not is_instance_valid(m.court) or not is_instance_valid(m.court.knock):
+		return []
+	var k: Knockback = m.court.knock
+	var log: Array = k.crash.log if "crash" in k and k.crash != null else []
+	var vox := 0
+	for w: Dictionary in log:
+		vox += int(w.took)
+	return [log.size(), vox, Breakable.pieces.size(), get_tree().get_node_count_in_group(&"ord_furniture_debris"), k.hits.size()]
 
 
 func _run() -> void:
@@ -178,6 +199,7 @@ func _one(arena: String, sd: int) -> void:
 				born[p] = (p as Node3D).global_position
 		if i == free_at + 150:
 			row.worst_ms = snappedf(_worst / 1000.0, 0.1)
+			row.worst_in = _what
 		if not f.alive or free_at >= 0 and i > free_at + 90 and f.state == "stand":
 			row.stood = i - free_at
 			row.helpless = snappedf((i + 8) / 120.0, 0.01)

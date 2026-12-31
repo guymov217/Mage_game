@@ -170,8 +170,8 @@ static func due(fl: Dictionary, b: Breakable, at: Vector3, J: float, dir: Vector
 static func settle(fl: Dictionary) -> void:
 	if not fl.has("smash") or (fl.smash.get("due", []) as Array).is_empty():
 		return
-	fl.smash.turn = not fl.smash.get("turn", false)
-	if not fl.smash.turn:
+	fl.smash.turn = not bool((fl.crash as Dictionary).get("rest", true)) if fl.has("crash") else not fl.smash.get("turn", false)
+	if not fl.smash.turn:   # (never in the step that works out one of his wounds: CrashWounds.step, every second one)
 		return
 	var e: Array = (fl.smash.due as Array).pop_front()
 	if is_instance_valid(e[0]) and not (e[0] as Breakable).broken:
@@ -193,9 +193,40 @@ static func up(f: Fighter, fl: Dictionary) -> void:
 	if f.state == "rising":
 		if f.help_t <= 0.0:
 			f.help_up()
+		if f.rise_stall > 0.05 and not fl.smash.has("past"):
+			fl.smash.past = true
+			_past(f)
 	elif f.state == "down" and float(fl.age) + float(fl.get("held", 0.0)) >= float((cfg().lie_s as Array)[1]) and f.torso.linear_velocity.length() < 2.0:
 		f.help_up()
 		f.down_timer = minf(f.down_timer, 0.02)
+
+
+## His rise is over and he is not up: a board of the wreck lies across his back and the wall behind it holds it there. What lies
+## about him no longer holds his body (his legs are past it already as he rises), until he has walked clear of it.
+static func _past(f: Fighter) -> void:
+	var lot := []
+	for p: Variant in Breakable.pieces:
+		if is_instance_valid(p) and p is CollisionObject3D and (p as Node3D).is_inside_tree() and (p.has_meta("heap_n") or (p as Node3D).global_position.distance_to(f.torso.global_position) < 2.2):
+			lot.append(p)
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q) and not q.severed and not q.missing:
+			for p: CollisionObject3D in lot:
+				q.add_collision_exception_with(p)
+	_let(f, lot, f.torso.global_position)
+
+
+static func _let(f: Fighter, lot: Array, from: Vector3) -> void:
+	f.get_tree().create_timer(0.25, false, true).timeout.connect(func() -> void:
+		if not is_instance_valid(f) or not f.is_inside_tree() or not is_instance_valid(f.torso):
+			return
+		if f.alive and f.torso.global_position.distance_to(from) < 1.6:
+			_let(f, lot, from)
+			return
+		for q: VoxelPart in f.parts:
+			if is_instance_valid(q):
+				for p: Variant in lot:
+					if is_instance_valid(p):
+						q.remove_collision_exception_with(p))
 
 
 ## He has struck standing stone: for an instant he stays on it, then he comes off it and goes down along it.
