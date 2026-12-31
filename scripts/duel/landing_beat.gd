@@ -1,8 +1,8 @@
 extends RefCounted
 ## Let him land (docs/plans/fun_plan_he.md item 2; Guy, 30 Dec: no killcam, the laugh happens live). In an offline party
 ## room the fight goes on being seen after a knockout until the wizard who went out has come down and lies still, at most
-## duel.landing_max_s of the fight's own seconds. Then the round goes on exactly as before: whatever used to follow the
-## half-second beat follows it here, and the next round keeps its step (DuelMatch).
+## duel.landing_max_s of the fight's own seconds. What follows the half-second beat follows it here (the match's end and its
+## page; in a larger room the next pair of eyes), the live camera turns after him, and the next round keeps its step (DuelMatch).
 ## It decides nothing: the result is in before any of it. It never exists in a ranked, cup, team, co-op, open or networked
 ## match (DuelMatch.beat is null there, and every path is the old one).
 const PartyThrow := preload("res://scripts/duel/party_throw.gd")

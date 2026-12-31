@@ -1,9 +1,8 @@
 extends "res://tests/duel_a_kit.gd"
-## Three knockouts through the player's own eyes, live (main.gd -- --probe film_landing; not in the gate). SHOT=wall|air|me,
-## each :0, the round as it was cut, and :1, as it is now (scripts/duel/landing_beat.gd). Both runs are the same fight. The
-## (SHOT=wall:1,air:0,... : those alone; the frame numbers it prints say where each one is in the movie.) The
-## spells are drawn through the recognizer; the blow that lands is the loser's last. It quits at the cut itself:
-## nothing after the live picture is in the film.
+## Three knockouts through the player's own eyes, live (main.gd -- --probe film_landing; not in the gate). SHOT=wall,air,me
+## (those alone). Each goes on until the loser has landed and lies still (scripts/duel/landing_beat.gd) and HOLD seconds more:
+## the live court under the HUD's end of round, as the game shows it. The frame numbers it prints say where each one is in
+## the movie. The spells are drawn through the recognizer; the blow that lands is the loser's last.
 const Kit := preload("res://tests/duel_c_kit.gd")
 const SHOTS := {
 	"wall": {"by": 0, "sym": "C", "late": 5, "me": Vector3(3.6, 0, -6.4), "him": Vector3(7.4, 0, -4.9)},
@@ -50,17 +49,17 @@ func _cast(slot: int, st: Stroke) -> void:
 
 
 func _run() -> void:
-	for nm: String in (OS.get_environment("SHOT").split(",") if OS.get_environment("SHOT") != "" else ["wall:0", "wall:1", "air:0", "air:1", "me:0", "me:1"]):
-		await _shot(nm.get_slice(":", 0), nm.get_slice(":", 1) != "0")
+	for nm: String in (OS.get_environment("SHOT").split(",") if OS.get_environment("SHOT") != "" else SHOTS.keys()):
+		await _shot(nm)
 		get_viewport().disable_3d = true
 		await Kit.close(self, m)
 	get_tree().quit()
 
 
-func _shot(nm: String, wait: bool) -> void:
-	print("FILM == ", nm, " wait " if wait else " today")
+func _shot(nm: String) -> void:
+	print("FILM == ", nm)
 	var shot: Dictionary = SHOTS[nm]
-	m = DuelMatch.start(self, {"seed": 5, "party": true, "mode": "bot", "foe": "dummy", "headless": false, "land_wait": wait, "probe": true, "first_matches": false})
+	m = DuelMatch.start(self, {"seed": 5, "party": true, "mode": "bot", "foe": "dummy", "headless": false, "land_wait": true, "probe": true, "first_matches": false})
 	await Kit.fight(self, m)
 	m.inputs[0].human = false
 	m.inputs[0].capture_mouse = false
@@ -103,8 +102,13 @@ func _shot(nm: String, wait: bool) -> void:
 		n += 1
 		if n % 12 == 0:
 			print("FILM   ", n, " ", snapped(loser.torso.global_position, Vector3.ONE * 0.01), " v ", snapped(loser.torso.linear_velocity, Vector3.ONE * 0.1))
-	print("FILM cut frame %d %s %s walls %d" % [Engine.get_frames_drawn(), JSON.stringify(m.beat.falls[1 - by]), "on the floor" if load("res://scripts/duel/landing_beat.gd").on_floor(loser) else "in the air", m.beat.slams.size()])
+	print("FILM lies frame %d %s %s walls %d" % [Engine.get_frames_drawn(), JSON.stringify(m.beat.falls[1 - by]), "on the floor" if load("res://scripts/duel/landing_beat.gd").on_floor(loser) else "in the air", m.beat.slams.size()])
 	for g: Dictionary in m.court.knock.record.slice(-4):
 		g.erase("f")
 		print("FILM push ", g)
 	print("FILM lies at ", loser.torso.global_position, " trunk ", snappedf(loser.torso.global_position.y - loser.ground_level, 0.01), " slams ", m.beat.slams)
+	var hold := float(OS.get_environment("HOLD")) if OS.get_environment("HOLD") != "" else 1.5
+	var from := Engine.get_frames_drawn()
+	while Engine.get_frames_drawn() < from + int(hold * 24.0):
+		await get_tree().process_frame
+	print("FILM until %d" % Engine.get_frames_drawn())

@@ -402,7 +402,9 @@ it reports, and `Engine.time_scale` dipping in a windowed probe) and asks for no
 
 **Between rounds nothing is played back** (Guy, 30 Dec: "take the replay down and leave the end pages"; until then 3 s
 from the loser's camera played by themselves here). The court stays live under the HUD's end of round for
-`duel.round_end_slowmo_s` + `duel.between_rounds_s` (0.5 + 5.5 s), then the next round is built. `DuelReplay`
+`duel.round_end_slowmo_s` + `duel.between_rounds_s` (0.5 + 5.5 s), then the next round is built. In an offline party room
+the match's own end waits, at most `duel.landing_max_s`, until the man who went out lies still
+(`scripts/duel/landing_beat.gd`, test_landing_beat); the step of the next round does not move. `DuelReplay`
 (`scripts/duel/duel_replay.gd`) only records: `duel.replay_hz` samples a second of both bodies, cameras and visible traces
 for `ReplayArchive`, the recording a player may open himself on the match's end page. test_no_self_playback.
 
