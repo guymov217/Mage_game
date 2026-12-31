@@ -1101,7 +1101,7 @@ blocks changes (MasonryDraw.add_cell / _open_cell), so a whole map is about 200-
 ## 22. How things break (scripts/destruction/smash.gd)
 
 One language for every `Breakable`: `Breakable` still owns hit points, when it goes and what stops blocking; `Smash` decides
-what is seen and heard of it, and into which bodies it parts. Three files: `smash.gd` (the rules), `smash_matter.gd` with
+what is seen and heard of it, and into which bodies it parts. Three scripts: `smash.gd` (the rules), `smash_matter.gd` with
 `shaders/smash_matter.gdshader` (the small matter), `smash_shiver.gd` (a standing thing's shudder).
 
 - **The contact.** `Smash.contact`: the blow's point on the thing's own box, on the side it came from (a blast gives its
@@ -1115,8 +1115,12 @@ what is seen and heard of it, and into which bodies it parts. Three files: `smas
   every piece's mesh and solid is in one of them, with its own mass, but for the rain below. Each goes by its role
   (through, board, leg, wedge, stump, sherd, last), and what goes over an edge turns on that edge (`over_edge`), with just
   more than the least spin that takes it. They lie as rubble under Debris' caps, and later blows kick them.
-- **The rain** (`_rain`, `_shatter`): of clay or glass struck through, up to 65% of the pieces nearest the blow are no
-  bodies but sherds and shards, letting go from the contact outward. The same pieces go on every peer.
+- **The rain** (`_rain`, `_shatter`, `_boards`): of what a blow goes through, the pieces nearest it are no bodies but small
+  matter, letting go from the contact outward: clay and glass as sherds and shards (glass glitters too), a crate or a cask as
+  its boards, a low wall as the rubble of a breach. Never all of it, nothing of a table or a shelf (they go in their own
+  long boards), and the same pieces on every peer.
+- **Dust** (`_dust`, `shaders/smash_dust.gdshader`) is lit by the place, seen through at its thickest and torn to wisps
+  within two seconds: it never hides a wizard.
 - **Its own colours** (`_own`, `_tint`): what comes off is coloured by the vertices of the piece it came off, so a grey urn
   rains grey and an amber pane amber; only wood shows a pale inside of its own.
 - **The small matter** (`SmashMatter`): splinters, shards, slivers, sherds and chips in one MultiMesh ring a shape and a
