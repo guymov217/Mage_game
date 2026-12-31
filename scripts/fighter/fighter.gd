@@ -5345,6 +5345,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		# foot caught on a body), he rights himself the harder the farther over he is (see jolt_t).
 		if not rising and not jolted and tilt > LEAN_MAX * 0.8:
 			hold *= 1.0 + 3.0 * clampf((tilt - LEAN_MAX * 0.8) / 0.5, 0.0, 1.0)
+		if air != null and not rising:
+			hold *= air.grip()
 		var wn := (8.0 if rising else 12.0) * sqrt(balance) * sqrt(hold)
 		var tq := (err * (wn * wn) - (torso.angular_velocity - UP * twist_rate) * (2.0 * wn)) * I
 		torso.apply_torque_impulse(PD.clamp_len(tq, 1400.0 * balance * MS * S * hold) * dt)

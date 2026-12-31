@@ -62,6 +62,9 @@ func throw(what: String, way: Vector3, n: int, each := Callable()) -> void:
 		match what:
 			"push":      # a knockdown by the model: air's own great push
 				if i == 0:
+					Knockback.push_only(f, 340.0, way, f.torso.global_position, "air")
+			"wall":      # the same, close before a wall
+				if i == 0:
 					Knockback.push_only(f, 420.0, way, f.torso.global_position, "air")
 			"toss":      # thrown on his feet: up and along
 				if i == 0:
@@ -79,9 +82,9 @@ func throw(what: String, way: Vector3, n: int, each := Callable()) -> void:
 					kick(UP * clampf(-f.torso.linear_velocity.y, -0.75, 0.75))
 			"lift":      # a gentle one: a metre and a half a second, borne, let down
 				var s := i / 120.0
-				if s < 3.0:
+				if s < 3.6 and not (s > 2.8 and f.on_ground):
 					f.jump_t = maxf(f.jump_t, 0.03)
-					var y := 1.4 * PD.smooth(0.0, 1.5, s) * (1.0 - PD.smooth(2.2, 3.0, s))
+					var y := 1.4 * PD.smooth(0.0, 1.5, s) * (1.0 - PD.smooth(2.0, 3.1, s))
 					kick(UP * (clampf((y0 + y - f.torso.global_position.y) * 5.0, -1.5, 1.5) - f.torso.linear_velocity.y) * 0.15 + UP * f.gravity / 120.0)
 		await get_tree().physics_frame
 		note()
