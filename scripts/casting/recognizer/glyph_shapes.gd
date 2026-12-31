@@ -20,9 +20,13 @@ const ADDED := ["barb"]
 ## These ids preserve spells, saves and network names. Only their pen paths changed.
 ## Four signs were drawn anew on 25 December and keep their ids, which saves, pair tables and tests carry: X is an anchor
 ## (gravity), two_bars two stairs (space), less_than two growing bows (size), claws a beast's horns (docs/tech/glyph_reading.md A16).
-const SINGLE_PASS := ["plus", "T", "Y", "eye"]
-## Set only by the hands that measure the older pen paths (tests/casting/glyph_profiles.gd).
-static var old_way := false
+## The signs that may be drawn a second way (build's `other`): the older pen path of the first four, which returning players still
+## know, and the head of the beast rounded on the way the hand already moves, a loop. Only the first way is ever shown.
+const TWO_WAYS := ["plus", "T", "Y", "eye", "claws"]
+## Of these, the ones whose finished sign is the same either way: one cloud, so no templates of its own for the second.
+const SAME_OUTLINE := ["claws"]
+## Set only by the hands that measure and test the second way (tests/casting/other_way.gd).
+static var other_way := false
 
 
 static func all_symbols() -> Array:
@@ -42,8 +46,8 @@ static func has(symbol: String) -> bool:
 	return LAUNCH.has(symbol) or ACADEMY.has(symbol)
 
 
-static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictionary = {}, legacy := false) -> PackedVector2Array:
-	legacy = legacy or old_way
+static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictionary = {}, other := false) -> PackedVector2Array:
+	other = other or other_way
 	var a: float = float(v[0]) if v.size() > 0 else 0.0
 	var b: float = float(v[1]) if v.size() > 1 else 0.0
 	var c: float = float(v[2]) if v.size() > 2 else 0.0
@@ -129,7 +133,7 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 			_bez2(Vector2(0.0, 0.5), Vector2(0.5, 0.5 - lid), Vector2(1.0, 0.5), out, 30)
 			_bez2(Vector2(1.0, 0.5), Vector2(0.5, 0.5 + lid), Vector2(0.0, 0.5), out, 30)
 			_line(Vector2(0.0, 0.5), Vector2(0.5 - pr, 0.5 + 0.02 * c), out, 8)
-			_arc(Vector2(0.5, 0.5), pr, pr, 180.0, 180.0 + (380.0 + 20.0 * d if legacy else 360.0), out, 30)
+			_arc(Vector2(0.5, 0.5), pr, pr, 180.0, 180.0 + (380.0 + 20.0 * d if other else 360.0), out, 30)
 		"crescent":
 			# a moon opening right: outer arc from the top tip round the left, inner arc back up
 			var tip := 60.0 + 10.0 * a
@@ -258,7 +262,7 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 					_arc(Vector2(cx, 0.5), r, r * (1.0 + 0.05 * c), 180.0 - span, 180.0 + span, out, 20)
 		"Y":
 			var fork := 0.45 + 0.06 * a
-			if not legacy:
+			if not other:
 				# Sprout. Sweep through the fork, trace one leaf and leave by the stem.
 				var stem := Vector2(0.47 + 0.03 * c, fork)
 				var tip := Vector2(1.0 + 0.04 * b, 0.0)
@@ -270,7 +274,7 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 			_poly([Vector2(0.0, 0.0), Vector2(0.5, fork), Vector2(1.0 + 0.04 * b, 0.0), Vector2(0.5 + 0.02 * c, fork), Vector2(0.5 + 0.03 * d, 1.0)],
 				out, rnd * 0.5, over)
 		"plus":
-			if not legacy:
+			if not other:
 				# A crossed 4. The diagonal joins the arms, no segment is redrawn.
 				var bar := 0.54 + 0.05 * a
 				var axis := 0.61 + 0.05 * b
@@ -280,7 +284,7 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 			_poly([Vector2(0.0, 0.5), Vector2(1.0, 0.5 + 0.03 * a), Vector2(0.5 + 0.03 * b, 0.5), Vector2(0.5, 0.0), Vector2(0.5 + 0.03 * c, 1.0)],
 				out, rnd * 0.5, over)
 		"T":
-			if not legacy:
+			if not other:
 				# A seven. One top bar, then straight down the slope.
 				_poly([Vector2.ZERO,Vector2(1.0,0.03*a),Vector2(0.66+0.07*b,1.0)],out,rnd,over)
 				return out
@@ -294,7 +298,7 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 			var tip := 6.0 + 6.0 * c
 			var brow := Vector2(0.5, horn)
 			_arc(Vector2(0.5, 0.0), horn, horn, 180.0 - tip, 90.0, out, 14)
-			_arc(brow + Vector2(0, head), head, head * (1.0 + 0.06 * d), -90.0, -450.0, out, 36)
+			_arc(brow + Vector2(0, head), head, head * (1.0 + 0.06 * d), -90.0, 270.0 if other else -450.0, out, 36)
 			_arc(Vector2(0.5, 0.0), horn, horn, 90.0, tip, out, 14)
 		"three_loops":
 			var k2 := 1.8 + 0.3 * a

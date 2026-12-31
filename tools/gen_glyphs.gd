@@ -75,7 +75,7 @@ func _init() -> void:
 			pts = _affine(pts, rot, aspect, shear)
 			pool.append(_unit(QPointRecognizer.resample(pts, PATH_POINTS)))
 			# Reuse the same variations without consuming RNG from any other glyph.
-			if sym in GlyphShapes.SINGLE_PASS:
+			if sym in GlyphShapes.TWO_WAYS:
 				var old := _affine(GlyphShapes.build(sym, v, style, true), rot, aspect, shear)
 				legacy_pool.append(_unit(QPointRecognizer.resample(old, PATH_POINTS)))
 		var tmpls: Array = []

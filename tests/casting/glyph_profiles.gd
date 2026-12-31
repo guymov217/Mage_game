@@ -6,6 +6,7 @@ extends SceneTree
 ## highest over the hands of each hand's CUT .. 1 - CUT share, so one hand's odd drawing does not widen it.
 const HumanHand := preload("res://tests/casting/human_hand.gd")
 const PenHand := preload("res://tests/casting/pen_hand.gd")
+const OtherWay := preload("res://tests/casting/other_way.gd")
 const N := 90
 const CUT := 0.02
 const S := preload("res://scripts/casting/recognizer/glyph_structure.gd")
@@ -16,20 +17,11 @@ func _features(st: Stroke) -> PackedFloat32Array:
 	return S.features(QPointRecognizer.make_cloud(f.path(0, f.last_k)["pts"]).pts)
 
 
-## The older way to draw a symbol (GlyphShapes.SINGLE_PASS), by the hands that draw the new one.
-class OldWay extends StrokeSynth:
-	func glyph_path(symbol: String, size_frac: float, noise: float, polarity: String, h: float) -> Dictionary:
-		GlyphShapes.old_way = true
-		var out := super.glyph_path(symbol, size_frac, noise, polarity, h)
-		GlyphShapes.old_way = false
-		return out
-
-
 func _init() -> void:
 	var lines := PackedStringArray()
 	for sym: String in GlyphShapes.all_symbols():
 		var ways := PackedStringArray([_way(sym, false)])
-		if sym in GlyphShapes.SINGLE_PASS:
+		if sym in GlyphShapes.TWO_WAYS:
 			ways.append(_way(sym, true))
 		lines.append('    "%s": [%s]' % [sym, ", ".join(ways)])
 	var out := FileAccess.open(S.PROFILES, FileAccess.WRITE)
@@ -39,25 +31,25 @@ func _init() -> void:
 	quit()
 
 
-func _way(sym: String, old: bool) -> String:
+func _way(sym: String, other: bool) -> String:
 	# (hands of their own for every symbol: one added later leaves the others' ranges as they were)
-	var seed_v := hash(sym) % 100000 + (7 if old else 0)
+	var seed_v := hash(sym) % 100000 + (7 if other else 0)
 	var careful = HumanHand.new(seed_v + 1)
 	var typical = HumanHand.new(seed_v + 2)
 	var synth := StrokeSynth.new(seed_v + 3)
 	var pen = PenHand.new(seed_v + 4)
-	if old:
-		careful.synth = OldWay.new(seed_v + 5)
-		typical.synth = OldWay.new(seed_v + 6)
-		synth = OldWay.new(seed_v + 3)
+	if other:
+		careful.synth = OtherWay.new(seed_v + 5)
+		typical.synth = OtherWay.new(seed_v + 6)
+		synth = OtherWay.new(seed_v + 3)
 	var sets := [[], [], [], [], []]
 	for i in N:
 		sets[0].append(_features(careful.draw({"symbol": sym, "level": 0.5})))
 		sets[1].append(_features(typical.draw({"symbol": sym, "level": 1.0})))
 		sets[2].append(_features(synth.draw({"symbol": sym, "polarity": ["normal", "normal", "reversed", "mirrored"][i % 4]})))
-		if PenHand.LAUNCH.has(sym) and not old:
+		if PenHand.LAUNCH.has(sym) and not other:
 			sets[3].append(_features(pen.draw({"symbol": sym})))
-	for flat: Array in GlyphBank.info(sym)["legacy_templates" if old else "templates"]:
+	for flat: Array in GlyphBank.info(sym)["legacy_templates" if other else "templates"]:
 		sets[4].append(S.features(QPointRecognizer.make_cloud(GlyphBank._unpack(flat)).pts))
 	var spans := PackedStringArray()
 	for k: int in S.PROFILE:

@@ -4,6 +4,7 @@ extends OrdanTest
 ## with all 28 schools allowed (docs/tech/glyph_reading.md A16). tests/casting/school_confusion_probe.gd is the full table.
 const Hand := preload("res://tests/casting/human_hand.gd")
 const LostLeg := preload("res://tests/casting/lost_leg_hand.gd")
+const OtherWay := preload("res://tests/casting/other_way.gd")
 const FORMS := ["burst", "bolt", "beam"]
 
 
@@ -56,3 +57,33 @@ func test_every_sign_reads_as_itself() -> void:
 	var rec := Recognizer.new(book)
 	for symbol: String in book:
 		eq(_said(rec, book, symbol, "burst", 0.0, 7), symbol, symbol)
+
+
+## The head of the beast may be rounded back against the way the horn came, as the book draws it, or on the way the hand already
+## moves, and from either horn. The finished sign looks the same, so all four are Beasts, whole casts, and only the horn the hand
+## began with says which way round it was drawn.
+func test_beasts_whichever_way_the_head_is_rounded() -> void:
+	var book := GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
+	var rec := Recognizer.new(book)
+	for flowing: bool in [false, true]:
+		for left_handed: bool in [false, true]:
+			var right := 0
+			var clean := 0
+			var way := 0
+			var lost := 0
+			for i in 45:
+				var hand := Hand.new(4200 + i)
+				if flowing:
+					hand.synth = OtherWay.new(9300 + i)
+				var read := rec.recognize(hand.draw({"symbol": "claws", "ending": FORMS[i % 3], "level": 1.0, "beam_cue": true, "mirror": left_handed}), {"symbols": book})
+				lost += int(read.quality == RecognitionResult.Quality.BACKFIRE)
+				if read.subject() == null or read.subject().symbol != "claws":
+					continue
+				right += 1
+				clean += int(read.quality == RecognitionResult.Quality.CLEAN)
+				way += int(read.subject().polarity == (RecognitionResult.Polarity.REVERSED if left_handed else RecognitionResult.Polarity.NORMAL))
+			var what := "head %s, from the %s horn" % ["flowing" if flowing else "turned back", "right" if left_handed else "left"]
+			check(right >= 42, "%s: Beasts %d of 45" % [what, right])
+			check(clean >= 38, "%s: %d of 45 whole" % [what, clean])
+			check(lost == 0, "%s: %d backfired" % [what, lost])
+			check(way == right, "%s: the way round %d of %d" % [what, way, right])

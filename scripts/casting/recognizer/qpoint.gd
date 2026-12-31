@@ -52,6 +52,7 @@ var _union_lo: Dictionary = {}       ## label -> PackedFloat32Array: min of the 
 var _own_labels: Dictionary = {}     ## label -> true when it has a player's calibration template (Cloud.own)
 var _order_mat: Dictionary = {}      ## label -> PackedFloat32Array LUT_M^2 x its template count: every template's df per
                                      ## cell side by side (orders a label's templates in one pass; built on first use)
+var _other: Dictionary = {}          ## label -> Cloud: its other way (set_other_way), the same outline along another line
 var _mirror_ok: Dictionary = {}      ## label -> true when its mirror image counts as the same symbol MIRRORED
 var _base: QPointRecognizer = null   ## fork(): the shared recognizer this one extends
 var _base_count: int = 0             ## fork(): base templates already taken over
@@ -128,6 +129,7 @@ func _add_cloud(c: Cloud) -> void:
 ## must not change another player's reading on the server). sync() picks up templates added to the base later.
 func fork() -> QPointRecognizer:
 	var f := QPointRecognizer.new(r_zero)
+	f._other = _other
 	f.start_step = start_step
 	f.both_directions = both_directions
 	f.per_label = per_label
@@ -152,6 +154,12 @@ func sync() -> void:
 	_base_count = _base.templates.size()
 	for label: String in _base._mirror_ok.keys():
 		_mirror_ok[label] = _base._mirror_ok[label]
+
+
+## `label` may also be drawn along `points`, whose cloud is that of its templates though the line runs another way through it
+## (GlyphShapes.SAME_OUTLINE): it is matched by the templates it has, and only what reads the line itself knows both ways.
+func set_other_way(label: String, points: PackedVector2Array) -> void:
+	_other[label] = make_cloud(points, true)
 
 
 func set_mirror_allowed(label: String, allowed: bool) -> void:
@@ -636,6 +644,8 @@ func corner_penalty(cand: Cloud, template_index: int) -> float:
 	if t.closed:
 		return 0.0
 	var d := absf(corner_signature(cand) - corner_signature(t)) - corner_tol_deg
+	if d > 0.0 and _other.has(t.label):
+		d = minf(d, absf(corner_signature(cand) - corner_signature(_other[t.label])) - corner_tol_deg)
 	return corner_weight * d / 90.0 if d > 0.0 else 0.0
 
 
@@ -843,6 +853,15 @@ func order_sign(cand: Cloud, template_index: int) -> int:
 	if template_index < 0 or template_index >= templates.size():
 		return 0
 	var t := templates[template_index]
+	var sum := _order_sum(cand, t)
+	if _other.has(t.label):   # (whichever of the two ways the line follows further, from either end, says it)
+		var way := _order_sum(cand, _other[t.label])
+		if absi(way) > absi(sum):
+			sum = way
+	return signi(sum)
+
+
+func _order_sum(cand: Cloud, t: Cloud) -> int:
 	var n := t.pts.size()
 	var sum := 0
 	var prev := t.lut[cand.cells[0]]
@@ -857,4 +876,4 @@ func order_sign(cand: Cloud, template_index: int) -> int:
 		if absi(dlt) <= n / 4:
 			sum += dlt
 		prev = cur
-	return 1 if sum > 0 else (-1 if sum < 0 else 0)
+	return sum
