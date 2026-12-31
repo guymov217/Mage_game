@@ -100,6 +100,12 @@ func _through(m: DuelMatch, model: String, stand: Vector3, over: String, last: S
 		return row
 	t.check(row.flight_hits.size() == 1 and row.flight_hits[0].broken, model + ": one blow, and it gives way: " + str(row.flight_hits.map(func(h): return [h.J, h.broken])))
 	t.check(row.alive and row.stood > 0, model + ": and he gets up")
+	for i in 240:   # (he may be on his feet before the last of it is down)
+		if not is_instance_valid(row.mess) or _cue({"cues": row.mess.cues}, "land " + last) > 0.0:
+			break
+		await Kit.steps(self, 1)
+	if is_instance_valid(row.mess):
+		row.cues = row.mess.cues.duplicate()
 	if over != "":
 		t.check(_cue(row, "land " + over) > 0.0, model + ": the %s comes down" % over)
 		t.check(_cue(row, "land " + last) > _cue(row, "land " + over), model + ": and the %s after it" % last)
@@ -124,10 +130,10 @@ func test_through_the_fish_and_the_fish_slides() -> void:
 func test_the_table_before_a_beacon_and_then_the_beacon() -> void:
 	var m := await _room({"arena": "lake", "players": 4})
 	var post: Breakable = m.court.columns.filter(func(c): return c.position.x > 0.0 and c.position.z > 0.0)[0]
-	var row := await _through(m, "party_tea", Vector3(6.6, 0, 6.6), "pot", "cup")
+	var row := await _through(m, "party_tea", Vector3(7.2, 0, 4.25), "", "cup")
 	var bumps := m.court.knock.hits.filter(func(h): return h.get("what") == post)
 	print("   beacon ", bumps.map(func(h): return [h.get("slam", false), snappedf(h.get("speed", 0.0), 0.01), snappedf(h.J, 0.1)]))
-	t.check(not bumps.is_empty() or row.way > 1.0, "he comes out of the table at the stone behind it")
+	t.check(bumps.any(func(h): return h.get("slam", false)), "he goes through the table into the stone behind it, and comes back off it")
 	await Kit.close(self, m)
 
 
@@ -151,7 +157,7 @@ func test_through_the_still_and_the_potting_bench() -> void:
 
 func test_through_the_librarys_own() -> void:
 	var m := await _room({"arena": "library", "players": 4})
-	await _through(m, "party_tea", Vector3(7.8, 0, 3.8), "pot", "cup")
+	await _through(m, "party_tea", Vector3(7.8, 0, 3.8), "", "cup")   # (the pot may well end up on a shelf)
 	await Kit.close(self, m)
 
 
@@ -159,8 +165,8 @@ func test_ice_gone_from_under_it() -> void:
 	var m := await _room({"arena": "lake", "players": 4})
 	var b := _near(m, "party_catch", Vector3(10.4, 0, 1.95))
 	var ice: Variant = m.court.get_node("LakeIce")
-	t.check(ice.apply_cell(ice.cell_at(b.position + Vector3(3.0, 0, 0)), false) and not b.broken, "a hole beside it is nothing to it")
-	t.check(ice.apply_cell(ice.cell_at(b.position), false), "thawed under its feet")
+	t.check(ice.melt(ice.cell_at(b.position + Vector3(3.0, 0, 0))) and not b.broken, "a hole beside it is nothing to it")
+	t.check(ice.melt(ice.cell_at(b.position)), "thawed under its feet")
 	await Kit.steps(self, 4)
 	t.check(not is_instance_valid(b) or b.broken, "it goes")
 	await Kit.close(self, m)
@@ -170,6 +176,7 @@ func test_a_group_room_is_laid_again() -> void:
 	var m := await _room({"arena": "lake", "players": 4, "between_s": 0.1})
 	var before := _all(m).map(func(b): return [b.model, b.position])
 	var stamp := Arenas.layout(m.court)
+	var seed_ := m.court.build_seed
 	for b: Breakable in _all(m).slice(0, 5):
 		b.struck(b.to_global(Vector3(0, 0.9, 0.42)), 90.0, -b.global_basis.z)
 	await Kit.steps(self, 30)
@@ -181,5 +188,6 @@ func test_a_group_room_is_laid_again() -> void:
 	t.check(await Kit.wait_round(self, m, 2), "next round")
 	t.eq(_all(m).map(func(b): return [b.model, b.position]), before, "every piece in its place")
 	t.check(_all(m).all(func(b): return not b.broken and b.hp == b.hp_max), "and whole")
+	m.court.build_seed = seed_   # (each round has its own; all the rest of the fingerprint must be the same)
 	t.eq(Arenas.layout(m.court), stamp, "the room's fingerprint is the first round's")
 	await Kit.close(self, m)

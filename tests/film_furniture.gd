@@ -9,16 +9,17 @@ extends Node
 ## breaking, flight and getting up are the game's own.
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Commands := preload("res://scripts/duel/duel_commands.gd")
-## Scenes through the thrower's eyes: name, arena, seats, where he stands, where the rival stands, seconds after the throw.
+## Scenes through the thrower's eyes: name, arena, seats, where he stands, where the rival stands, how high over the
+## piece the thrower looks (above his own eyes he throws a lob), seconds after the throw. ORDAN_FILM_EYES may give others (JSON rows).
 const EYES := [
-	["eyes_tea", "courtyard", 2, Vector3(3.3, 0, -2.5), Vector3(5.6, 0, -1.95), 5.2],
-	["eyes_study", "courtyard", 2, Vector3(3.3, 0, 2.5), Vector3(5.6, 0, 1.95), 5.6],
-	["eyes_lake", "lake", 4, Vector3(5.6, 0, 0.0), Vector3(8.3, 0, 1.05), 5.2],
-	["eyes_beacon", "lake", 4, Vector3(8.7, 0, 8.3), Vector3(6.7, 0, 6.6), 5.0],
-	["eyes_market", "bell_market", 2, Vector3(4.0, 0, 0.5), Vector3(6.5, 0, 1.25), 5.4],
-	["eyes_graves", "graveyard", 2, Vector3(3.8, 0, 0.7), Vector3(6.2, 0, 1.35), 5.6],
-	["eyes_still", "alchemy_lab", 2, Vector3(3.8, 0, -0.8), Vector3(6.3, 0, -1.55), 5.0],
-	["eyes_pots", "greenhouse", 2, Vector3(3.8, 0, 0.8), Vector3(6.3, 0, 1.55), 5.0],
+	["eyes_tea", "courtyard", 2, Vector3(3.6, 0, -2.6), Vector3(5.4, 0, -1.95), 2.4, 3.6],
+	["eyes_study", "courtyard", 2, Vector3(4.1, 0, 1.75), Vector3(5.7, 0, 1.95), 2.0, 4.2],
+	["eyes_lake", "lake", 4, Vector3(5.6, 0, 0.0), Vector3(8.1, 0, 1.0), 2.4, 4.0],
+	["eyes_beacon", "lake", 4, Vector3(9.0, 0, 4.9), Vector3(7.1, 0, 4.25), 2.2, 4.0],
+	["eyes_market", "bell_market", 2, Vector3(4.0, 0, 0.5), Vector3(6.2, 0, 1.2), 2.2, 4.2],
+	["eyes_graves", "graveyard", 2, Vector3(3.8, 0, 0.7), Vector3(6.0, 0, 1.3), 2.0, 4.4],
+	["eyes_still", "alchemy_lab", 2, Vector3(3.8, 0, -0.8), Vector3(6.1, 0, -1.5), 2.2, 4.0],
+	["eyes_pots", "greenhouse", 2, Vector3(3.8, 0, 0.8), Vector3(6.1, 0, 1.5), 2.2, 4.0],
 ]
 const TEA := Vector3(7.75, 0, -1.95)
 const STUDY := Vector3(7.75, 0, 1.95)
@@ -211,7 +212,7 @@ func _throw(m: DuelMatch, from: Vector3, stand: Vector3, yaw: float, hold_s: flo
 
 ## As the thrower sees it, and as he does it: his own camera, a C drawn with the hand, the charged bolt let fly, the look
 ## turned in the grip to where the rival is to go. Nothing is placed but the two of them.
-func _eyes(m: DuelMatch, from: Vector3, stand: Vector3, goal: Vector3, after_s: float) -> void:
+func _eyes(m: DuelMatch, from: Vector3, stand: Vector3, goal: Vector3, over: float, after_s: float) -> void:
 	var ci: CasterInput = m.inputs[0]
 	var cam: MagisterCam = ci.cam
 	var f := m.wizard(1).f
@@ -249,12 +250,15 @@ func _eyes(m: DuelMatch, from: Vector3, stand: Vector3, goal: Vector3, after_s: 
 		if not knock.grips.is_empty():
 			break
 	print("FILM grip ", knock.grips.size(), " rec ", knock.record.slice(-1))
-	await _gaze(cam, func(): return goal, 34)
+	await _gaze(cam, func(): return goal + Vector3.UP * over, 34)
 	var broke := -1
+	var path := []
 	for k in int(after_s * 120.0):
 		await Kit.steps(self, 1)
+		if k % 12 == 0 and k < 240:
+			path.append(f.torso.global_position.snappedf(0.01))
 		if knock.grips.is_empty():   # (thrown: he watches where it lands, between the man and the wreck)
-			var d := f.torso.global_position.lerp(goal + Vector3.DOWN * 0.3, 0.45) - cam.global_position
+			var d := f.torso.global_position.lerp(goal + Vector3.UP * 0.9, 0.45) - cam.global_position
 			cam.yaw = lerp_angle(cam.yaw, atan2(d.x, d.z), 0.012)
 			cam.pitch = lerpf(cam.pitch, atan2(d.y, Vector2(d.x, d.z).length()), 0.012)
 		var hit := knock.hits.filter(func(x): return x.get("furniture", false))
@@ -264,6 +268,7 @@ func _eyes(m: DuelMatch, from: Vector3, stand: Vector3, goal: Vector3, after_s: 
 	_roll(false)
 	var into := knock.hits.filter(func(x): return x.get("slam", false))
 	print("FILM slams ", into.map(func(x): return [x.what.name, snappedf(x.speed, 0.01)]))
+	print("FILM path ", path)
 	print("FILM broke ", broke, " alive ", f.alive, " ", f.state, " at ", f.torso.global_position.snappedf(0.01))
 
 
@@ -280,13 +285,16 @@ func _gaze(cam: MagisterCam, at: Callable, ticks: int) -> void:
 
 
 func _scene(label: String) -> bool:
-	return only == "" or label in only.split(",")
+	return only == "" or only == "eyes" or label in only.split(",")
 
 
 func _film() -> void:
 	var m: DuelMatch
 	if only.contains("eyes"):
-		for row: Array in EYES:
+		var rows: Array = EYES
+		if OS.has_environment("ORDAN_FILM_EYES"):
+			rows = (JSON.parse_string(OS.get_environment("ORDAN_FILM_EYES")) as Array).map(func(r): return [r[0], r[1], int(r[2]), Vector3(r[3][0], 0, r[3][1]), Vector3(r[4][0], 0, r[4][1]), r[5], r[6]])
+		for row: Array in rows:
 			if _scene(row[0]):
 				m = await _court(row[1], row[2])
 				note.text = ""
@@ -294,7 +302,8 @@ func _film() -> void:
 				for b: Breakable in Breakable.all:   # the piece he stands before
 					if b.is_in_group(&"party_furniture") and m.court.is_ancestor_of(b) and b.position.distance_to(row[4]) < goal.distance_to(row[4]):
 						goal = b.position
-				await _eyes(m, row[3], row[4], goal + Vector3.UP * 1.25, row[5])
+				print("FILM scene ", row)
+				await _eyes(m, row[3], row[4], goal, row[5], row[6])
 				await Kit.close(self, m)
 		get_tree().quit()
 		return

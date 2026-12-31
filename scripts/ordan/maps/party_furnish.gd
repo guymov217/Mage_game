@@ -5,8 +5,8 @@ extends RefCounted
 ##
 ## Places are said from a seat, not from the map: every starting seat has the same thing in the same place behind it, so
 ## nobody has more, or closer, to fly into. A table stands a throw's length behind the start, to one side of the way back
-## (a miss with the same force meets the court's edge or the masonry beside it); on the lake for four a second ring stands with
-## its back to the beacons, and who goes through one of those meets the stone behind it.
+## (a miss with the same force meets the court's edge or the masonry beside it); on the lake for four four tea tables stand
+## each before one flat face of a beacon, and who goes through one of those meets the stone behind it and comes back off it.
 const Furniture := preload("res://scripts/ordan/maps/party_furniture.gd")
 ## arena -> [kind, metres further out than the start, metres to its side (the left hand of who faces the middle)].
 const BEHIND := {
@@ -52,8 +52,8 @@ static func places(court: Courtyard, arena: String) -> Array:
 			out.append([spec[0], n * (marker.position.length() + float(spec[1])) + side * float(spec[2]), atan2(-n.x, -n.z)])
 	if arena == "lake" and seats == 4:
 		for post: Breakable in court.columns:
-			var n := post.position.normalized()
-			out.append(["tea", n * (post.position.length() + 0.98), atan2(n.x, n.z)])
+			var n := Vector3(post.position.x + post.position.z, 0, post.position.z - post.position.x).normalized()   # (one flat face of it, a quarter turn on from the last)
+			out.append(["tea", post.position + n * 0.98, atan2(n.x, n.z)])
 	return out
 
 

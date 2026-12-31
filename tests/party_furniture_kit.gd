@@ -16,7 +16,11 @@ func _room(o := {}) -> DuelMatch:
 	var opts := OPTS.duplicate()
 	opts.merge(o, true)
 	var m := Kit.start(self, opts)
-	t.check(await Kit.fight(self, m), "party fight")
+	t.check(await Kit.wait_phase(self, m, "bow", 600), "party bow")
+	for ci: CasterInput in m.inputs:   # (a group's fight waits for every seat's bow)
+		ci.press(ci.wand_hand())
+		ci.unpress(ci.wand_hand())
+	t.check(await Kit.wait_phase(self, m, "fight", 60), "party fight")
 	await Kit.steps(self, 40)
 	return m
 
