@@ -38,6 +38,8 @@ const FLY := KnockbackModel.FLY
 const TIER_NAMES := KnockbackModel.TIER_NAMES
 
 const PartyThrow := preload("res://scripts/duel/party_throw.gd")
+const GripFx := preload("res://scripts/ordan/vfx/grip_fx.gd")
+const PartyRise := preload("res://scripts/duel/party_rise.gd")
 signal wall_slam(at: Vector3, normal: Vector3, speed: float)
 signal pushed(f: Fighter, info: Dictionary)       ## every push of a wizard: {P, dv, tier, dir, at, blast, tk}
 signal impact(f: Fighter, what: Object, J: float) ## a thrown wizard struck a prop, a wizard or the floor (what: null)
@@ -65,6 +67,7 @@ static var own_push := {}
 var clock := 0.0
 var flights := {}     # fighter instance id -> {f, t, peak, v, struck: {}, by_tk}
 var downs := {}       # fighter instance id -> the Fighter knocked down by a push (its rise starts the no-juggling guard)
+var risers := {}      # fighter instance id -> PartyRise: a man an aimed throw put down, followed until he is up (social rooms)
 var guard := {}       # fighter instance id -> clock until which a push is held to a stagger
 var grips: Array = [] # {f, t, v (the throw's dv), tier, mode: "lift" | "hold" (feet down) | "dead", parts}
 var grip_guard := {}  # fighter instance id -> clock until which he cannot be gripped again (INF: until he stands, then cc_immunity_s)
@@ -1165,17 +1168,30 @@ func _by_part(g: Dictionary, f: Fighter, up: Vector3, rate: float, dt: float) ->
 	var grabbed: VoxelPart = g.part if is_instance_valid(g.part) else null
 	if grabbed == null or grabbed.severed or grabbed.missing:
 		return false
+	var holder := _wizard_at(int(g.get("thrower", -1)))
+	if holder != null:
+		GripFx.hold(grabbed, holder)
 	var pull: Dictionary = Tuning.value("party.held_part")
-	if float(g.held) - float(g.t) > Tuning.f("knockback.tk_grip_s"):
+	var gone := float(g.held) - float(g.t)
+	var by_head := grabbed == f.head
+	var rest := float(pull.rest)
+	var sway := Vector3.ZERO
+	if by_head:
+		# By the head he would only stand in the air: he is shaken by it like a rag, side to side, and all under it swings after.
+		var shake: Array = pull.head
+		rest = float(shake[2])
+		if gone > float(shake[3]):
+			sway = Vector3(g.v.z, 0.0, -g.v.x).normalized() * float(shake[0]) * sin(TAU * float(shake[1]) * (gone - float(shake[3])))
+	if gone > Tuning.f("knockback.tk_grip_s") + (float(pull.head[4]) if by_head else 0.0):
 		up = Vector3.ZERO   # (lifted as far as the plain grip lifts him; there he hangs)
-	var way := Vector3(g.v.x, 0.0, g.v.z).normalized() * float(pull.on_mps) + Vector3.UP * float(pull.up_mps)
+	var way := Vector3(g.v.x, 0.0, g.v.z).normalized() * float(pull.on_mps) + Vector3.UP * float(pull.up_mps) + sway
 	var held := _held_parts(f, [])
 	var fixes := []
 	var over := Vector3.ZERO   # (what they got between them beyond the plain grip's)
 	var M := 0.0
 	for q: VoxelPart in held:
 		var plain := ((up - q.linear_velocity) * rate + Vector3.UP * f.gravity * dt) * q.mass
-		var fix := (way - q.linear_velocity) * float(pull.stiff) * q.mass if q == grabbed else plain * float(pull.rest)
+		var fix := (way - q.linear_velocity) * float(pull.stiff) * q.mass if q == grabbed else plain * rest
 		over += fix - plain
 		fixes.append(fix)
 		M += q.mass
@@ -1197,6 +1213,19 @@ func _by_part(g: Dictionary, f: Fighter, up: Vector3, rate: float, dt: float) ->
 		var q: VoxelPart = held[i]
 		q.apply_impulse(fixes[i] - over * (q.mass / M), grasp if q == grabbed else Vector3.ZERO)
 	return true
+
+
+static func _wizard_at(slot: int) -> Wizard:
+	var m := DuelMatch.current
+	return m.wizard(slot) if is_instance_valid(m) and is_instance_valid(m.court) and slot >= 0 and slot < m.court.wizards.size() else null
+
+
+## The part he is held by and the seat that holds him, for the pictures a guest gets (DuelPose "held"): [part index, seat], or [].
+func held_by(f: Fighter) -> Array:
+	for g: Dictionary in grips:
+		if is_same(g.f, f) and g.has("part") and is_instance_valid(g.part):
+			return [f.parts.find(g.part), int(g.get("thrower", -1))]
+	return []
 
 
 ## Release an unthrown living grip in place. The original recovery
@@ -1225,6 +1254,9 @@ func _physics_process(dt: float) -> void:
 	_wards()
 	_grips(dt)
 	_flights(dt)
+	for fid in risers.keys():
+		if not risers[fid].step(dt):
+			risers.erase(fid)
 	_skids(dt)
 	_guards()
 	_rises()
@@ -1307,6 +1339,8 @@ func _flights(dt: float) -> void:
 		var before: Vector3 = fl.v
 		if fl.has("thrower") and not fl.has("helped") and not gripped(f) and PartyThrow.recover(f, float(fl.age) + float(fl.get("held", 0.0))):
 			fl.helped = true
+			if not risers.has(fid):
+				risers[fid] = PartyRise.new(f)
 		var recent := false
 		if fl.has("thrower") and not fl.has("landed") and not fl.has("slammed"):
 			# A hand often meets the wall a step before the torso. Remember

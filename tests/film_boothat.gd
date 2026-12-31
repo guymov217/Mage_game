@@ -69,6 +69,7 @@ func _cast(slot: int, st: Stroke) -> void:
 
 var eyes: Camera3D
 var looked := Vector3.ZERO
+var stepping := false
 
 
 func _bystander(f: Fighter) -> void:
@@ -80,13 +81,36 @@ func _bystander(f: Fighter) -> void:
 	eyes.global_position = _vec("EYE", Vector3(3.3, 0, -1.9)) + Vector3.UP * 1.55
 	looked = f.torso.global_position.lerp(m.wizard(0).f.torso.global_position, 0.18)
 	get_tree().physics_frame.connect(func() -> void:
-		looked = looked.lerp(f.torso.global_position + Vector3.UP * 0.15, 0.03)
+		# (A man looking on has both in his eye: whoever flies and the hat that flew off him.)
+		var man := f.torso.global_position + Vector3.UP * 0.15
+		var hat := m.wizard(1).hat
+		var both := man
+		var wide := deg_to_rad(float(_env("FOV", "52")))
+		if hat.flown and is_instance_valid(hat.body_):
+			var h: Vector3 = hat.body_.global_transform * hat._middle
+			var off := (eyes.global_position - h).slide(Vector3.UP)
+			if off.length() < 2.6 and not stepping:   # (it comes down at his feet: he makes room)
+				eyes.global_position += off.normalized() * minf(2.6 - off.length(), 1.6 / 120.0)
+			both = eyes.global_position + ((man - eyes.global_position).normalized() + (h - eyes.global_position).normalized()) * 1.5
+			var a := (man - eyes.global_position).angle_to(h - eyes.global_position)
+			# (the picture is 16 : 9; upright room is the scarce one)
+			var tall := absf(asin((man - eyes.global_position).normalized().y) - asin((h - eyes.global_position).normalized().y))
+			wide = clampf(maxf(tall * 1.25 + 0.45, a * 0.7 + 0.4), wide, deg_to_rad(74.0))
+		looked = looked.lerp(both, 0.045)
+		eyes.fov = lerpf(eyes.fov, rad_to_deg(wide), 0.03)
 		eyes.look_at(looked)
 		eyes.make_current())
 
 
 func _step_up(f: Fighter, near: float) -> void:
 	var to := (eyes.global_position - f.torso.global_position).slide(Vector3.UP)
+	var hat := m.wizard(1).hat
+	stepping = true
+	if hat.flown and is_instance_valid(hat.body_):
+		# Square to the line between him and his hat, on the side he already stands: both in the picture.
+		var line := (hat.body_.global_position - f.torso.global_position).slide(Vector3.UP).normalized()
+		var square := line.cross(Vector3.UP) * (1.0 if line.cross(Vector3.UP).dot(to) >= 0.0 else -1.0)
+		to = (square + to.normalized() * 0.35).normalized() * maxf(near, to.length())
 	var at := f.torso.global_position.slide(Vector3.UP) + to.normalized() * minf(near, to.length()) + Vector3.UP * eyes.global_position.y
 	create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(eyes, "global_position", at, 0.9).set_trans(Tween.TRANS_SINE)
 

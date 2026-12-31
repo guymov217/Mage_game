@@ -258,6 +258,7 @@ static func put_hands(w: Node) -> Dictionary:
 		fo.add_child(mi)
 		fo.draw_with.append(mi)
 		mi.global_transform = fo.global_transform
+		mi.set_meta("wrist", Vector3(0.0, Tuning.f("wizard.wrist_y_m"), 0.0) * fo.part_scale)
 		mi.set_meta("hand_at", ((Vector3(hd[side][0][0], hd[side][0][1], hd[side][0][2]) + Vector3(hd[side][0][3], hd[side][0][4], hd[side][0][5])) * 0.5) * fo.part_scale)
 		out[side] = mi
 	return out
@@ -288,6 +289,45 @@ static func _capsule(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: flo
 		sp.radial_segments = sides
 		sp.rings = maxi(4, sides / 2)
 		st.append_from(sp, 0, Transform3D(Basis(), e[0]))
+
+
+## A raised hand's wide sleeve slides down to the elbow (HatGesture; drawing only): `k` 0..1 how far, under 0 the left arm, over 0
+## the right one, 0 both as they hang. The arm that comes bare is drawn as his hand is, over the flesh that is there.
+static func sleeves_back(w: Node, k: float) -> void:
+	var fi: Fighter = w.get("f")
+	var hs: Dictionary = w.get("hands")
+	if fi == null or hs.is_empty():
+		return
+	for side: String in hs:
+		var on := k if side == "R" else -k
+		var hand: MeshInstance3D = hs[side]
+		var fo: VoxelPart = fi.arm[side].fore
+		if not is_instance_valid(hand) or fo == null or not is_instance_valid(fo) or not (fo.fine.get("mi") is GeometryInstance3D):
+			continue
+		var skin: GeometryInstance3D = fo.fine.mi
+		var bare := hand.get_node_or_null("Bare") as MeshInstance3D
+		if on <= 0.001 or fo.severed or fo.missing:
+			if bare != null and bare.visible:
+				bare.visible = false
+				skin.set_instance_shader_parameter(&"joint_at", Vector4.ZERO)
+				skin.set_instance_shader_parameter(&"joint_dir", Vector4.ZERO)
+			continue
+		var wrist: Vector3 = hand.get_meta("wrist")
+		if bare == null:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			_capsule(st, wrist, fo.ca, float(Tuning.arr("wizard.bare_arm_m")[0]) * fo.part_scale, float(Tuning.arr("wizard.bare_arm_m")[1]) * fo.part_scale, Tuning.i("wizard.hand_sides"))
+			st.generate_normals()
+			bare = MeshInstance3D.new()
+			bare.name = "Bare"
+			bare.mesh = st.commit()
+			bare.material_override = hand.material_override
+			hand.add_child(bare)
+		bare.visible = true
+		var elbow := hand.global_transform * fo.ca
+		var out := (hand.global_transform * wrist - elbow).normalized()
+		skin.set_instance_shader_parameter(&"joint_at", Vector4(elbow.x, elbow.y, elbow.z, -on * Tuning.f("wizard.sleeve_back")))
+		skin.set_instance_shader_parameter(&"joint_dir", Vector4(out.x, out.y, out.z, 0.0))
 
 
 ## Each frame: a hand drawn only while its forearm is there and the flesh under the hand is (a hand burnt or cut away

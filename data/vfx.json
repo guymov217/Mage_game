@@ -2,6 +2,7 @@
   "_about": "Every number Ordan's spell effects play by (docs/style/spell_vfx_bible.md, the how; docs/DESIGN.md wins where they disagree). Same shape as data/tuning.json: {value, doc} or {value, impl: true}. Read by VfxData (scripts/ordan/vfx/vfx_data.gd). Frames are at 60 fps.",
 
   "vfx.fps_ref": {"value": 60, "doc": "bible units: frames are at 60 fps"},
+  "vfx.grip": {"value": {"clear_m": 0.075, "apart_m": 0.09, "vox_m": 0.022, "energy": 1.5, "close_s": 0.14, "out_s": 0.22, "let_go_s": 0.1, "thread_k": 0.75}, "doc": "CLAUDE.md telekinesis: held things have a violet rim and a faint tether (GripFx, social rooms): how far the two rings stand off the held part and from each other, how fast they close, spring open, and after how long without a word they let go; the thread's share of its light", "impl": true},
   "vfx.voxel_m": {"value": [0.025, 0.05, 0.1], "doc": "bible 1.2 effect voxels S, M, L"},
   "vfx.voxel_mix": {"value": [0.6, 0.3, 0.1], "doc": "bible 1.2 varied, never uniform: share of S, M, L in a burst"},
   "vfx.hero_life_mult": {"value": 2.0, "doc": "bible 1.2 the L hero pieces live twice as long"},
