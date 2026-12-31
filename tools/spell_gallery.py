@@ -50,13 +50,17 @@ def strip(raw, pair, title, out):
     row = json.load(open(f"{raw}/{pair}.json"))
     shots = [f"{raw}/{pair}_{i}.png" for i in range(1, 5)]
     shots = [Image.open(s).convert("RGB") for s in shots if os.path.exists(s)]
+    at = ["%.2f s" % v for v in row["at"]]
+    if len(shots) == 3 and os.path.exists(f"{raw}/{pair}_0.png"):          # (it touched him before anything could be taken in flight)
+        shots.insert(0, Image.open(f"{raw}/{pair}_0.png").convert("RGB"))
+        at.insert(0, "before the release")
     if len(shots) < 4:
         return row, False
     pic = Image.new("RGB", (W * 4 + 6, H + BAR), (16, 16, 18))
     pen = ImageDraw.Draw(pic)
     for i, s in enumerate(shots):
         pic.paste(s.resize((W, H), Image.LANCZOS), (i * (W + 2), 0))
-        pen.text((i * (W + 2) + 6, H - 18), "%.2f s" % row["at"][i], fill=(255, 255, 255), font=font(12), stroke_width=2, stroke_fill=(0, 0, 0))
+        pen.text((i * (W + 2) + 6, H - 18), at[i], fill=(255, 255, 255), font=font(12), stroke_width=2, stroke_fill=(0, 0, 0))
     a, b = pair.split("+")
     pen.text((8, H + 5), f"{a} + {b}   {title}", fill=(255, 240, 205), font=font(20, True))
     met = "touched him at %.2f s (%s)" % (row["contact"], row["how"]) if row["contact"] >= 0 else "NEVER TOUCHED HIM"
