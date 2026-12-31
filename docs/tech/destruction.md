@@ -1128,7 +1128,10 @@ small whole things that come off it), `smash_matter.gd` with `shaders/smash_matt
   (every row within reach of a strong blow, the struck shelf of a middle one, one row when a piece is knocked off); what
   stood on the library's table (books, papers, inkwells: whatever of it is not wood) flies off it; a crate and a cask give a
   few whole boards, a wall and a pane a few stones and shards. What is cut and read for them is cut and
-  read with the map (`Breakable.warm` calls `Loose.ready`), not in the first blow.
+  read with the map (`Breakable.warm` calls `Loose.ready`), not in the first blow. A binding's colour comes from the row's cloth alone (`Loose.bindings`), not from
+  its leaves or its gold.
+- **What had legs does not stand on them again**: a low wooden thing's large pieces turn over about their own length, and for
+  the first 0.3 s they pass through one another (`Piece.free_of`), since they were cut to lie in one another.
 - **A column or a stack that comes down** (`Smash.landed`, called by `FallingShaft`): rubble, chips and a bank of dust from
   under all its length, running from the foot out, and the camera's kick. Its head (`cover.topple_head_m`: a capital, a
   statue's head) comes off and rolls on (`cover.topple_head_m_s`), the last of it to lie still. The long pieces part a little where it broke
