@@ -1,4 +1,5 @@
 extends "res://tests/wind_lane_kit.gd"
+const Stuff := preload("res://tests/room_stuff.gd")
 const ID := "even_step"
 const ORDER := "air+arcane"
 
@@ -30,7 +31,7 @@ func test_bot_opportunities() -> void:
 
 func test_step_is_measured_at_the_body_on_both_floors() -> void:
 	var dist := []
-	var step_m := Tuning.f("combo.air_arcane.shove_m") * Tuning.f("combo.payload_share")
+	var step_m := 0.0
 	for slippery: bool in [false, true]:
 		var m := await duel()
 		await lane(m, 7.2 if slippery else 5.2, 5.0)
@@ -55,12 +56,13 @@ func test_step_is_measured_at_the_body_on_both_floors() -> void:
 					if is_instance_valid(part) and not part.freeze:
 						part.mass *= 1.25
 			var record: Dictionary = c.record
+			step_m = c.stride_m()          # (2.7 m at power 1, by the root of the power)
 			if t.check(await until(2 * HZ, func(): return record.has(id)), "motion completed"):
 				var v: Dictionary = record[id]
 				var moved := (f.torso.global_position - (v.start as Vector3)).dot(v.axis)
 				dist.append(moved)
 				t.check(v.reason == "arrived" and absf(moved - step_m) <= 0.13, "body reaches the ruled line, got %s (%s)" % [moved, v.reason])
-				t.check(float(v.peak) <= Tuning.f("combo.max_push") and not f.has_meta(&"air_stride"), "speed ceiling and ownership release")
+				t.check(float(v.peak) <= Tuning.f("combo.true_push.max_mps") and not f.has_meta(&"air_stride"), "speed ceiling and ownership release")
 			sheet.let_go()
 		await Kit.close(self, m)
 	t.check(dist.size() == 2 and absf(dist[0] - dist[1]) < 0.13, "same displacement despite mass and ice")
@@ -132,4 +134,45 @@ func test_wall_rises_before_it_spends_a_step() -> void:
 			c.paint(symbols)
 			t.check(not symbols.is_empty() and float(c.age) < float(c.cfg.arm_s) and c.struck.is_empty() and not mark.has("pressure"), "standing in the warning does not spend the push")
 			t.check(await until(HZ, func(): return mark.has("crossed")) and mark.has("stride") and c.struck.has(f.get_instance_id()), "the same crosser takes the paid stride after the warning")
+	await Kit.close(self, m)
+
+
+## The row: he and the chairs beside him go back together, upright, and stop on the one line. Nothing is broken by it.
+func test_a_man_and_the_chairs_beside_him_stop_on_one_line() -> void:
+	var m := await duel()
+	await lane(m, 5.2, 5.0)
+	var f := m.wizard(1).f
+	var near_ := Stuff.thing(m, foot_of(f) + Vector3(-0.5, 0, 0.75))
+	var far_ := Stuff.thing(m, foot_of(f) + Vector3(0.7, 0, -0.75))
+	await Kit.steps(self, 4)
+	var start := f.torso.global_position
+	var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if windy_paid(c, ID, "bolt"):
+		var marks: Dictionary = c.told
+		var axis: Vector3 = c.flat_aim()
+		t.check(await until(HZ, func(): return marks.has("ruled")) and not marks.has("stride"), "the line is lit before anything moves")
+		if t.check(await until(2 * HZ, func(): return marks.has("shut")), "the row has come to rest"):
+			var him := (f.torso.global_position - start).dot(axis)
+			var a := near_.global_position.dot(axis)
+			var b := far_.global_position.dot(axis)
+			print("   EVEN STEP: he went %.2f m, the chairs %.2f and %.2f along the way, state %s" % [him, a, b, f.state])
+			t.check(him > 2.0 and him < 3.4, "he went back by the ruled way (%.2f m)" % him)
+			t.check(is_instance_valid(near_) and not near_.broken and is_instance_valid(far_) and not far_.broken, "the chairs stand whole")
+			t.check(absf(a - b) < 0.2 and absf(a - f.torso.global_position.dot(axis)) < 0.55, "all of them on the one line")
+			t.check(f.state == "stand" and near_.global_basis.y.y > 0.98, "upright, all of them")
+			t.check(not near_.has_meta(&"loose_load"), "and given back to the room")
+	await Kit.close(self, m)
+
+
+## What stands before the line is what they crash into.
+func test_a_wall_before_the_line_is_what_he_crashes_into() -> void:
+	var m := await duel()
+	await lane(m, 5.2, 5.0)
+	var f := m.wizard(1).f
+	Stuff.wall(m, foot_of(f) + Vector3.RIGHT * 1.6)
+	await Kit.steps(self, 4)
+	var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if windy_paid(c, ID, "bolt"):
+		var marks: Dictionary = c.told
+		t.check(await until(2 * HZ, func(): return marks.has("barrier") or marks.has("crash")), "the wall stops him before the line")
 	await Kit.close(self, m)

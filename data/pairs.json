@@ -7297,35 +7297,9 @@
       "raise",
       "imbue"
     ],
-    "bot": [
-      {
-        "form": "nova",
-        "when": [
-          "close",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Make room around the caster without skating."
-      },
-      {
-        "form": "burst",
-        "when": [
-          "near",
-          "runs",
-          "no_ward"
-        ],
-        "why": "Catch a runner across the broad fan."
-      },
-      {
-        "form": "bolt",
-        "when": [
-          "far",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Put the whole front line one stride back."
-      }
-    ]
+    "bot": [{"form": "nova", "when": ["close", "on_floor", "no_ward"], "why": "Stand a crowd back on one ring."},
+      {"form": "burst", "when": ["near", "runs", "no_ward"], "why": "Sweep a runner and the chairs beside him back to one line."},
+      {"form": "bolt", "when": ["far", "on_floor", "no_ward"], "why": "Set him and his cover 2.7 m back, into what is behind him."}]
   },
   "arcane+air": {
     "script": "res://scripts/duel/pairs/jetstream.gd",
