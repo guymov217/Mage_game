@@ -18,7 +18,15 @@ const ACADEMY := ["X", "two_bars", "S", "less_than", "question", "three_arcs", "
 ## exactly as they were (tools/gen_glyphs.gd draws them all from one seeded RNG, in this order).
 const ADDED := ["barb"]
 ## These ids preserve spells, saves and network names. Only their pen paths changed.
-const SINGLE_PASS := ["plus", "T", "Y", "eye"]
+## Four signs were drawn anew on 25 December and keep their ids, which saves, pair tables and tests carry: X is an anchor
+## (gravity), two_bars two stairs (space), less_than two growing bows (size), claws a beast's horns (docs/tech/glyph_reading.md A16).
+## The signs that may be drawn a second way (build's `other`): the older pen path of the first four, which returning players still
+## know, and the head of the beast rounded on the way the hand already moves, a loop. Only the first way is ever shown.
+const TWO_WAYS := ["plus", "T", "Y", "eye", "claws"]
+## Of these, the ones whose finished sign is the same either way: one cloud, so no templates of its own for the second.
+const SAME_OUTLINE := ["claws"]
+## Set only by the hands that measure and test the second way (tests/casting/other_way.gd).
+static var other_way := false
 
 
 static func all_symbols() -> Array:
@@ -38,7 +46,8 @@ static func has(symbol: String) -> bool:
 	return LAUNCH.has(symbol) or ACADEMY.has(symbol)
 
 
-static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictionary = {}, legacy := false) -> PackedVector2Array:
+static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictionary = {}, other := false) -> PackedVector2Array:
+	other = other or other_way
 	var a: float = float(v[0]) if v.size() > 0 else 0.0
 	var b: float = float(v[1]) if v.size() > 1 else 0.0
 	var c: float = float(v[2]) if v.size() > 2 else 0.0
@@ -124,7 +133,7 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 			_bez2(Vector2(0.0, 0.5), Vector2(0.5, 0.5 - lid), Vector2(1.0, 0.5), out, 30)
 			_bez2(Vector2(1.0, 0.5), Vector2(0.5, 0.5 + lid), Vector2(0.0, 0.5), out, 30)
 			_line(Vector2(0.0, 0.5), Vector2(0.5 - pr, 0.5 + 0.02 * c), out, 8)
-			_arc(Vector2(0.5, 0.5), pr, pr, 180.0, 180.0 + (380.0 + 20.0 * d if legacy else 360.0), out, 30)
+			_arc(Vector2(0.5, 0.5), pr, pr, 180.0, 180.0 + (380.0 + 20.0 * d if other else 360.0), out, 30)
 		"crescent":
 			# a moon opening right: outer arc from the top tip round the left, inner arc back up
 			var tip := 60.0 + 10.0 * a
@@ -203,18 +212,38 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 			else:
 				_line(out[out.size() - 1], barb_end, out, 14)
 		"X":
-			_poly([Vector2(0, 0), Vector2(0.9 + 0.08 * a, 1.0), Vector2(0.9 + 0.08 * a, 0.0 + 0.05 * b), Vector2(0.0 + 0.05 * c, 1.0)],
-				out, rnd, over)
+			# an anchor: down the shaft, up round the left arm, and across the shaft a little higher to the end of the right one, so
+			# that no part of the line is drawn twice. (Until 25 December this was an X in one line, down, up, down: what is left of
+			# an M when a leg is lost, glyph_reading.md A16.)
+			var r := 0.45 + 0.04 * a
+			var tip := 0.2 + 0.05 * b
+			var foot := Vector2(0.5, 1.0)
+			var cross := 0.85 + 0.03 * d
+			_line(Vector2(0.5 + 0.03 * c, 0.0), foot, out, 40)
+			_arc(foot - Vector2(0, r), r, r, 90.0, 180.0 - rad_to_deg(tip), out, 18)
+			var left := out[out.size() - 1]
+			var right := Vector2(1.0 - left.x, left.y)
+			_bez2(left, Vector2(0.5, 2.0 * cross - left.y), right, out, 40)
 		"two_bars":
-			_poly([Vector2(0.0, 0.0), Vector2(0.0 + 0.03 * a, 1.0), Vector2(0.55 + 0.08 * b, 0.0), Vector2(0.55 + 0.08 * b + 0.03 * c, 1.0)],
-				out, rnd, over)
+			# two steps down, left to right, every corner square: from one place to another. (Until 25 December this was two
+			# bars and the line between them, an N: an M whose first or last leg was lost, docs/tech/glyph_reading.md A16.)
+			var tread := 0.36 + 0.05 * a
+			var rise := 0.46 + 0.05 * b
+			var last := 0.36 + 0.06 * c
+			_poly([Vector2(0.0, 0.0), Vector2(tread, 0.0), Vector2(tread + 0.02 * d, rise), Vector2(tread * 2.0, rise),
+				Vector2(tread * 2.0 + 0.02 * d, rise * 2.0), Vector2(tread * 2.0 + last, rise * 2.0)], out, rnd, over)
 		"S":
 			var w := 0.7 + 0.08 * a
 			_bez3(Vector2(w, 0.12), Vector2(w * 0.8, -0.05), Vector2(0.0, -0.02 + 0.04 * b), Vector2(0.05, 0.25), out, 24)
 			_bez3(Vector2(0.05, 0.25), Vector2(0.1, 0.48), Vector2(w, 0.46), Vector2(w, 0.72), out, 24)
 			_bez3(Vector2(w, 0.72), Vector2(w, 1.02 + 0.04 * c), Vector2(0.2, 1.05), Vector2(0.0 + 0.03 * d, 0.86), out, 24)
 		"less_than":
-			_poly([Vector2(0.8 + 0.06 * a, 0.0), Vector2(0.0, 0.5 + 0.06 * b), Vector2(0.8 + 0.06 * c, 1.0)], out, rnd, over)
+			# a small bow, and under it one twice as big (mirrored, the bows open the other way). (Until 25 December this was a <,
+			# which is the first two lines of a Z, of a triangle and of an hourglass, glyph_reading.md A16.)
+			var small := 0.17 + 0.02 * a
+			var big := 0.35 + 0.02 * b
+			_arc(Vector2(0.3, small), small, small, 195.0 + 8.0 * c, 440.0, out, 22)
+			_arc(Vector2(0.32, small * 2.0 + big - 0.02), big, big, -95.0, 150.0 + 10.0 * d, out, 34)
 		"question":
 			var r := 0.36 + 0.04 * a
 			_arc(Vector2(0.4, r), r, r, 190.0, 400.0 + 10.0 * b, out, 36)
@@ -233,7 +262,7 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 					_arc(Vector2(cx, 0.5), r, r * (1.0 + 0.05 * c), 180.0 - span, 180.0 + span, out, 20)
 		"Y":
 			var fork := 0.45 + 0.06 * a
-			if not legacy:
+			if not other:
 				# Sprout. Sweep through the fork, trace one leaf and leave by the stem.
 				var stem := Vector2(0.47 + 0.03 * c, fork)
 				var tip := Vector2(1.0 + 0.04 * b, 0.0)
@@ -245,7 +274,7 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 			_poly([Vector2(0.0, 0.0), Vector2(0.5, fork), Vector2(1.0 + 0.04 * b, 0.0), Vector2(0.5 + 0.02 * c, fork), Vector2(0.5 + 0.03 * d, 1.0)],
 				out, rnd * 0.5, over)
 		"plus":
-			if not legacy:
+			if not other:
 				# A crossed 4. The diagonal joins the arms, no segment is redrawn.
 				var bar := 0.54 + 0.05 * a
 				var axis := 0.61 + 0.05 * b
@@ -255,20 +284,22 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 			_poly([Vector2(0.0, 0.5), Vector2(1.0, 0.5 + 0.03 * a), Vector2(0.5 + 0.03 * b, 0.5), Vector2(0.5, 0.0), Vector2(0.5 + 0.03 * c, 1.0)],
 				out, rnd * 0.5, over)
 		"T":
-			if not legacy:
+			if not other:
 				# A seven. One top bar, then straight down the slope.
-				_poly([Vector2.ZERO,Vector2(1.0,0.03*a),Vector2(0.38+0.07*b,1.0)],out,rnd,over)
+				_poly([Vector2.ZERO,Vector2(1.0,0.03*a),Vector2(0.66+0.07*b,1.0)],out,rnd,over)
 				return out
 			_poly([Vector2(0.0, 0.0), Vector2(1.0, 0.0 + 0.03 * a), Vector2(0.5 + 0.03 * b, 0.0), Vector2(0.5 + 0.03 * c, 1.0)],
 				out, rnd * 0.5, over)
 		"claws":
-			var lean := 0.22 + 0.04 * a
-			var pts2: Array = []
-			for k in 3:
-				var x0 := 0.38 * float(k)
-				pts2.append(Vector2(x0, 1.0))
-				pts2.append(Vector2(x0 + lean, 0.0 + 0.04 * b * float(k)))
-			_poly(pts2, out, rnd * 0.5, over)
+			# a beast's head: one horn, once round the head, the other horn. (Until 25 December this was three claws in one line,
+			# up, down, up, down, up: an M with a stroke up after it, which is what Fire raised looks like, glyph_reading.md A16.)
+			var head := 0.3 + 0.03 * a
+			var horn := 0.42 + 0.03 * b
+			var tip := 6.0 + 6.0 * c
+			var brow := Vector2(0.5, horn)
+			_arc(Vector2(0.5, 0.0), horn, horn, 180.0 - tip, 90.0, out, 14)
+			_arc(brow + Vector2(0, head), head, head * (1.0 + 0.06 * d), -90.0, 270.0 if other else -450.0, out, 36)
+			_arc(Vector2(0.5, 0.0), horn, horn, 90.0, tip, out, 14)
 		"three_loops":
 			var k2 := 1.8 + 0.3 * a
 			for i in 151:
