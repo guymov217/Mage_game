@@ -74,38 +74,46 @@ vec3 stone(float n) {
 	return (n < 0.33 ? stone_a : (n < 0.75 ? stone_b : stone_c)) * 0.62;
 }
 
-// A round limb from a to b: the first meeting along the ray, or -1.
-float limb(vec3 ro, vec3 rd, vec3 a, vec3 b, float r, out vec3 n) {
+// A round limb from a to b, thinner or wider at its end (a sleeve, a skirt, a hat): the first meeting along the ray, or -1.
+float limb(vec3 ro, vec3 rd, vec3 a, vec3 b, float ra, float rb, out vec3 n) {
 	n = vec3(0.0);
 	vec3 ba = b - a;
 	vec3 oa = ro - a;
-	float baba = dot(ba, ba);
-	float bard = dot(ba, rd);
-	float baoa = dot(ba, oa);
-	float rdoa = dot(rd, oa);
-	float oaoa = dot(oa, oa);
-	float qa = baba - bard * bard;
-	float qb = baba * rdoa - baoa * bard;
-	float qc = baba * oaoa - baoa * baoa - r * r * baba;
-	float h = qb * qb - qa * qc;
-	if (h >= 0.0 && qa > 1e-7) {
-		float t = (-qb - sqrt(h)) / qa;
-		float y = baoa + t * bard;
-		if (y > 0.0 && y < baba) {
-			n = (oa + t * rd - ba * y / baba) / r;
-			return t;
-		}
-		vec3 oc = y <= 0.0 ? oa : ro - b;
-		float b2 = dot(rd, oc);
-		float c2 = dot(oc, oc) - r * r;
-		h = b2 * b2 - c2;
-		if (h > 0.0) {
-			t = -b2 - sqrt(h);
-			n = (oc + t * rd) / r;
+	vec3 ob = ro - b;
+	float rr = ra - rb;
+	float m0 = dot(ba, ba);
+	float m1 = dot(ba, oa);
+	float m2 = dot(ba, rd);
+	float m3 = dot(rd, oa);
+	float d2 = m0 - rr * rr;
+	float k2 = d2 - m2 * m2;
+	float k1 = d2 * m3 - m1 * m2 + m2 * rr * ra;
+	float k0 = d2 * dot(oa, oa) - m1 * m1 + m1 * rr * ra * 2.0 - m0 * ra * ra;
+	float h = k1 * k1 - k0 * k2;
+	if (h >= 0.0 && d2 > 0.0 && abs(k2) > 1e-7) {
+		float t = (-sqrt(h) - k1) / k2;
+		float y = m1 - ra * rr + t * m2;
+		if (y > 0.0 && y < d2) {
+			n = normalize(d2 * (oa + t * rd) - ba * y);
 			return t;
 		}
 	}
-	return -1.0;
+	float m6 = dot(ob, rd);
+	float h1 = m3 * m3 - dot(oa, oa) + ra * ra;
+	float h2 = m6 * m6 - dot(ob, ob) + rb * rb;
+	float best = -1.0;
+	if (h1 > 0.0) {
+		best = -m3 - sqrt(h1);
+		n = (oa + best * rd) / ra;
+	}
+	if (h2 > 0.0) {
+		float t = -m6 - sqrt(h2);
+		if (best < 0.0 || t < best) {
+			best = t;
+			n = (ob + t * rd) / rb;
+		}
+	}
+	return best;
 }
 
 void fragment() {
@@ -224,7 +232,7 @@ void fragment() {
 		float best = t_m;
 		for (int i = 0; i < bodies; i++) {
 			vec3 nb;
-			float tb = limb(at, rd, body_a[i].xyz, body_b[i].xyz, body_a[i].w, nb);
+			float tb = limb(at, rd, body_a[i].xyz, body_b[i].xyz, body_a[i].w, body_b[i].w, nb);
 			if (tb > 0.0 && tb < best) {
 				vec3 hb = at + rd * tb;
 				best = tb;
@@ -235,7 +243,7 @@ void fragment() {
 				n = an.y > max(an.x, an.z) ? vec3(0.0, sign(nb.y), 0.0) : (an.x > an.z ? vec3(sign(nb.x), 0.0, 0.0) : vec3(0.0, 0.0, sign(nb.z)));
 				float sink = clamp(-hb.y / 3.0, 0.0, 1.0);
 				col = body_c[i].rgb * (0.8 + 0.35 * hh) * mix(1.0, 0.45, sink);
-				lit = col * (0.42 + 0.2 * abs(an.x)) + seam * 0.012 * glow;
+				lit = col * (0.10 + 0.10 * abs(an.x)) + seam * 0.010 * glow;
 				ao = 1.0;
 			}
 		}

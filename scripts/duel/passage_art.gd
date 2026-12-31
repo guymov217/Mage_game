@@ -161,7 +161,7 @@ func tick(dt: float, rush: float) -> void:
 			rim_mat[i].set_shader_parameter("clear_at", Vector4(e.x, e.y, e.z, 0.7))
 
 
-## Who is part way through, in the holes' own frame: rows of [a, b, radius, colour], measured from the near mouth.
+## Who is part way through, in the holes' own frame: rows of [a, b, radius, colour, radius at b], measured from the near mouth.
 func bodies(rows: Array, span: float) -> void:
 	for i in 2:
 		var a := PackedVector4Array()
@@ -175,11 +175,11 @@ func bodies(rows: Array, span: float) -> void:
 						break
 					var p: Vector3 = (row[0] as Vector3) * turn - UP * down
 					var q: Vector3 = (row[1] as Vector3) * turn - UP * down
-					if minf(p.y, q.y) - float(row[2]) > 0.0:
+					if minf(p.y, q.y) - maxf(row[2], row[4]) > 0.0:
 						continue
 					var col: Color = (row[3] as Color).srgb_to_linear()
 					a.append(Vector4(p.x, p.y, p.z, row[2]))
-					b.append(Vector4(q.x, q.y, q.z, 0.0))
+					b.append(Vector4(q.x, q.y, q.z, row[4]))
 					c.append(Vector4(col.r, col.g, col.b, 1.0))
 		var n := a.size()
 		hole_mat[i].set_shader_parameter("bodies", n)

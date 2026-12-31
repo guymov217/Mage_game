@@ -45,7 +45,7 @@ func _cloth(f: Fighter) -> int:
 
 func _one(id: String, case_: String, s: int) -> void:
 	m = await duel({"seed": s, "round_s": 200.0, "final_test_at_s": 190.0})
-	await lane(m, 5.4)
+	await lane(m, float(_env("LANE", "5.4")))
 	var f := m.wizard(1).f
 	var v0 := _voxels(f)
 	var c0 := _cloth(f)

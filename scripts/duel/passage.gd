@@ -390,17 +390,36 @@ func _limbs() -> Array:
 		if not is_instance_valid(f) or out.size() >= 20:
 			continue
 		var cloth := Color("5b4a78")
+		var skin := Color("c79c7e")
 		var w := f.get_parent() as Wizard
 		if w != null:
 			var l := WizardLook.look_of(w)
 			cloth = w.robe if l.is_empty() else LookData.color("robe", String(l.robe))
+			if l.has("skin"):
+				skin = LookData.color("skin", String(l.skin))
 		var from := far() + UP * float(row.drift)
 		for p: VoxelPart in f.parts:
 			if not is_instance_valid(p) or p.severed or p.missing or out.size() >= 12:
 				continue
 			var e := p.half_ext
 			var thick := clampf((e.x + e.z) * 0.5, 0.05, 0.3)
-			var y := p.global_transform.basis.y.normalized() * maxf(0.01, e.y - thick * 0.6)
+			var up := p.global_transform.basis.y.normalized()
+			var y := up * maxf(0.01, e.y - thick * 0.6)
 			var c := p.global_position - from
-			out.append([c + y, c - y, thick, Color("c79c7e") if p.part_name == "head" else cloth.darkened(0.25 if String(p.part_name).begins_with("shin") else 0.0)])
+			var part := String(p.part_name)
+			if w != null:
+				# (Dressed: a skirt over his legs, sleeves that open, a hat while he has one.)
+				if part.begins_with("thigh") or part.begins_with("hand") or part.begins_with("foot") or part == "neck":
+					continue
+				if part.begins_with("forearm") or part.begins_with("foreArm"):
+					out.append([c + y, c - y * 0.7, thick, cloth, thick * 1.7])
+					continue
+				if p == f.head:
+					out.append([c + y, c - y, thick, skin, thick])
+					if is_instance_valid(w.hat) and not w.hat.flown:
+						out.append([c + up * (e.y * 0.75), c + up * (e.y + 0.42), thick * 1.35, WizardLook.hat_color(w), 0.02])
+					continue
+				if p == f.torso:
+					out.append([c - up * (e.y * 0.5), c - up * (e.y + 0.62), thick, cloth.darkened(0.08), thick * 1.45])
+			out.append([c + y, c - y, thick, skin if p == f.head else cloth.darkened(0.25 if part.begins_with("shin") else 0.0), thick])
 	return out
