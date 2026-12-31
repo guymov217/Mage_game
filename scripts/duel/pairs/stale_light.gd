@@ -1,68 +1,98 @@
 extends "res://scripts/duel/pairs/relay_light.gd"
-## Only rendering and AI observations consult the buffer. Physics, aim,
-## the viewer's own body and spells, camera, HUD and sound stay current.
+## The light that leaves him is late (late_image.gd): for two seconds he draws a fan of pale figures of himself behind him, and a
+## shot at where he was still counts, at a third. At the end they fold back into him and nudge him a step on.
+## The ray itself is an ordinary light needle. Nothing here touches what anybody sees of the present.
 const Ink := preload("res://scripts/duel/pairs/wing_etch.gd")
-const WHITE := Color("fffbe0")
-const GOLD := Color("ffb643")
-const BLUE := Color("73d5e7")
-const KEY := &"stale_viewer"
-const LIMB := &"stale_limb"
-const SOLID := &"stale_solid"
-const SPELL := &"stale_spell"
-var viewers := {}
-var tape := {}
-var marked := {}
-var shown := {}
+const Fan := preload("res://scripts/duel/pairs/late_image.gd")
+const WHITE := Color("fffdf4")
+const PALE := Color("cfe0ff")
+const BLUE := Color("6db4ff")
+var fans: Array = []                 # Fan
+var threads: Array = []              # {points, born}: a blow running from an old figure to him
 var reply := {}
-var local: Fighter
-var next_sample := 0.0
+var screen: SolidPieces
+var spent := {}                      # casts whose shot has counted once
 var quiet := false
 
 
 func start() -> void:
 	quiet = is_instance_valid(court.hud) and court.hud.reduce_motion
 	super()
+	if spec.form == "imbue":
+		_open(source)
 
 
 func release_look() -> Dictionary:
-	return {"chunks":[GOLD,WHITE],"light":GOLD,"sparks":[BLUE,WHITE],"n":14}
+	return {"chunks":[PALE,WHITE],"light":WHITE,"sparks":[BLUE,WHITE],"n":14}
 
 
-func _claim(f: Fighter) -> void:
-	if f.has_meta(KEY) or f.state!="stand" or is_instance_valid(f.grabbed_by) or Knockback.guarded(f):
+# ------------------------------------------------------------------------------------------------ who draws a fan
+
+func fan_of(f: Fighter) -> Fan:
+	for q: Fan in fans:
+		if q.f == f and not q.gone:
+			return q
+	return null
+
+
+func _open(f: Fighter) -> void:
+	if not is_instance_valid(f) or fan_of(f) != null or fans.size() >= int(cfg.men) or told.has("fan_%d" % f.get_instance_id()):
 		return
-	if f is Creature and (f.boss or f.reactor().guarded() or home.room.yields(f)<=0.0):
-		return
-	var span := Tuning.f("combo.stale_light.duration_s")*clampf(home.room.dazes(f),0.0,1.0)
-	if span<Tuning.f("combo.stale_light.lag_s") or not RuneTrap.claim_control(f,span):
-		return
-	f.set_meta(KEY,self)
-	viewers[f.get_instance_id()] = {"f":f,"end":age+span}
-	if is_instance_valid(court.caster) and is_instance_valid(court.caster.wizard) and court.caster.wizard.f==f and not quiet:
-		local = f
-		court.solid.set_meta(SOLID,self)
-		court.set_meta(SPELL,self)
-	note("delayed",f.get_instance_id())
+	var few := spec.form in ["burst","nova"] or (spec.form == "imbue" and f != source)
+	var secs := float(cfg.few_s if few else cfg.wall_s if spec.form == "wall" else cfg.own_s if f == source else Tuning.f("combo.stale_light.duration_s"))
+	var q := Fan.new()
+	add_child(q)
+	q.follow(self,f,int(cfg.few_n if few else cfg.fan_n),secs,1 if spec.form == "nova" or f == source else int(cfg.strikes),f == source)
+	fans.append(q)
+	told["fan_%d" % f.get_instance_id()] = true
+	note("follows" if f == source else "delayed",f.get_instance_id())
+	if screen == null:
+		screen = court.solid
+		screen.blade_walls.append(self)
+	if f == source:
+		lasting = true
 
 
 func focus(hit: Dictionary,_at: Vector3,d: Vector3,k: float) -> void:
 	var f: Fighter = hit.get("fighter")
 	var p: VoxelPart = hit.get("part")
-	if not is_instance_valid(f) or not is_instance_valid(p) or p.fighter!=f or struck.has(f.get_instance_id()):
+	if not is_instance_valid(f) or not is_instance_valid(p) or p.fighter!=f:
+		return
+	if struck.has(f.get_instance_id()):
+		# The ray still holds him: so does his fan, up to its own end.
+		var q := fan_of(f)
+		if q != null and spec.form == "beam" and age < float(cfg.beam_s):
+			q.lasts(0.3)
 		return
 	if f is Creature:
 		if int(f.memory.get("summoner",-1))==source.slot:
 			return
 	elif friend(f):
 		return
-	var h := skin_hit(f,p,d,float(cfg.hit_k)*k,GOLD)
+	var h := skin_hit(f,p,d,float(cfg.hit_k)*k,WHITE)
 	if h==null:
 		return
 	h.heat = 0.2
 	note("pressure",f.get_instance_id())
 	if spec.form=="imbue":
 		note("returned",f.get_instance_id())
-	_claim(f)
+	if spec.form == "rune":
+		note("mark",f.get_instance_id())
+	_open(f)
+
+
+## The lamp of the Raise stays where it stands: whoever comes near it draws his way out of it.
+func lamp_light(_f: Fighter,_dt: float) -> void:
+	if age <= _optic_next:
+		return
+	_optic_next = age+float(cfg.beat_s)
+	for found: Array in near(lamp,float(cfg.hunt_m)):
+		var f: Fighter = found[0]
+		var q := fan_of(f)
+		if q != null:
+			q.lasts(0.6)
+		elif not struck.has(f.get_instance_id()):
+			relay(f,lamp,false)
 
 
 func _shed(h: HitEvent,p: VoxelPart) -> void:
@@ -84,133 +114,74 @@ func _answer() -> void:
 	reply.clear()
 
 
-func _save(key: String,value: Variant) -> void:
-	if not tape.has(key) and tape.size()>=int(cfg.tracks):
-		return
-	var frames: Array = tape.get(key,[])
-	if frames.is_empty() or age-float(frames.back().t)>=float(cfg.read_s)-0.00001:
-		frames.append({"t":age,"value":value})
-		tape[key] = frames
-	while frames.size()>1 and float(frames[1].t)<=age-Tuning.f("combo.stale_light.lag_s"):
-		frames.pop_front()
+# ------------------------------------------------------------------------------------------------ a shot at where he was
 
-
-func _read(key: String,fallback: Variant) -> Variant:
-	var frames: Array = tape.get(key,[])
-	return fallback if frames.is_empty() else frames[0].value
-
-
-func old_point(observer: Fighter,f: Fighter) -> Vector3:
-	var at := f.torso.global_position
-	if observer==f or not viewers.has(observer.get_instance_id()):
-		return at
-	var old: Vector3 = _read("f%d"%f.get_instance_id(),at)
-	if old.distance_to(at)>float(cfg.warp_m) or not sees(observer.torso.global_position,old) or not sees(observer.torso.global_position,at):
-		return at
-	return old
-
-
-func old_shot(observer: Fighter,p: SolidPieces.Piece) -> Vector3:
-	if p.caster==observer or not viewers.has(observer.get_instance_id()):
-		return p.pos
-	var xf: Transform3D = _read("p%d"%p.id,Transform3D(p.basis,p.pos))
-	return xf.origin
-
-
-func _viewer_current() -> bool:
-	if retired or not is_instance_valid(local) or not local.alive or not viewers.has(local.get_instance_id()):
-		return false
-	if not is_instance_valid(court) or not is_instance_valid(court.caster):
-		return false
-	var seat: CasterInput = court.caster
-	if not is_instance_valid(seat.wizard) or seat.wizard.f!=local or not is_instance_valid(seat.cam):
-		return false
-	# A spectator or replay camera can take the same viewport before
-	# the mark expires. No other viewer should inherit this delay.
-	return seat.cam.current and seat.cam.wizard==seat.wizard and not (is_instance_valid(court.hud) and court.hud.reduce_motion)
-
-
-func old_pose(p: VoxelPart,current: Transform3D) -> Transform3D:
-	if not _viewer_current() or not is_instance_valid(local.torso) or p.fighter==local or not is_instance_valid(p.fighter) or p.severed or p.missing:
-		return current
-	var xf: Transform3D = _read("l%d"%p.get_instance_id(),current)
-	if not shown.has(p.fighter.get_instance_id()) or xf.origin.distance_to(current.origin)>float(cfg.warp_m):
-		return current
-	return xf
-
-
-func old_flight(p: SolidPieces.Piece,current: Transform3D) -> Transform3D:
-	if not _viewer_current() or p.caster==local or not is_instance_valid(local.torso):
-		return current
-	var xf: Transform3D = _read("p%d"%p.id,current)
-	if not sees(local.torso.global_position,current.origin) or not sees(local.torso.global_position,xf.origin):
-		return current
-	return xf
-
-
-func old_spell(c: Node,points: Array) -> Array:
-	if not _viewer_current() or c.source==local or c==self or points.size()>int(cfg.max_cells):
-		return points
-	var key := "s%d"%c.get_instance_id()
-	var saved: Array = tape.get(key,[])
-	if saved.is_empty() or age-float(saved.back().t)>=float(cfg.read_s):
-		_save(key,points.duplicate())
-	return _read(key,points)
-
-
-func _record() -> void:
-	shown.clear()
-	for key: String in tape.keys():
-		if age-float(tape[key].back().t)>Tuning.f("combo.stale_light.lag_s")+0.15:
-			tape.erase(key)
-	for f: Fighter in Growth.bodies():
-		if not home.can_hit(f) or not is_instance_valid(f.torso) or not court.is_ancestor_of(f.torso):
+## Asked by the sweep of every flying body, after whatever stands before it: a wall, a Ward, a man.
+func cross_piece(p: SolidPieces.Piece,motion: Vector3) -> Dictionary:
+	if retired or not home.live() or p.state!=SolidPieces.FLY or p.ward_hit or p.contacts>0 or p.cast==0 or p.cast==cast_id or spent.has(p.cast) or not is_instance_valid(p.caster):
+		return {}
+	var best := {}
+	for q: Fan in fans:
+		if q.gone or p.caster == q.f or (q.own != _foe_of(p.caster)):
 			continue
-		_save("f%d"%f.get_instance_id(),f.torso.global_position)
-		if f==local or not is_instance_valid(local) or not is_instance_valid(local.torso):
-			continue
-		# Per-rig sight checks run at the sampling cadence. Limb drawing
-		# can then use the same decision across every display frame.
-		var at := local.torso.global_position
-		var old: Vector3 = _read("f%d"%f.get_instance_id(),f.torso.global_position)
-		if not sees(at,old) or not sees(at,f.torso.global_position):
-			continue
-		shown[f.get_instance_id()] = true
-		for p: VoxelPart in f.parts:
-			if is_instance_valid(p) and not p.severed and not p.missing:
-				p.set_meta(LIMB,self)
-				marked[p.get_instance_id()] = p
-				_save("l%d"%p.get_instance_id(),p.global_transform)
-	for p: SolidPieces.Piece in court.solid.pieces:
-		if p.in_flight():
-			_save("p%d"%p.id,court.solid.world_xform(p,false))
+		var hit := q.meets(p.pos,motion,p.radius)
+		if not hit.is_empty() and float(hit.fraction) < float(best.get("fraction",INF)) and sees(p.pos,hit.at):
+			best = hit
+			best["fan"] = q
+			best["curtain"] = self
+	return best
 
 
-func _erase(item: Variant,key: StringName) -> void:
-	if is_instance_valid(item) and item.has_meta(key) and item.get_meta(key)==self:
-		item.remove_meta(key)
+## Whose shots count: on a foe's fan mine and my friends', on my own fan everybody else's.
+func _foe_of(who: Fighter) -> bool:
+	return who != source and not friend(who)
 
 
-func _restore() -> void:
-	for p: VoxelPart in marked.values():
-		_erase(p,LIMB)
-	marked.clear()
-	shown.clear()
-	if is_instance_valid(court):
-		_erase(court.solid,SOLID)
-		_erase(court,SPELL)
-	local = null
+func intercept(p: SolidPieces.Piece,cut: Dictionary) -> bool:
+	var q: Fan = cut.fan
+	if q.gone or q.strikes <= 0 or p.state!=SolidPieces.FLY:
+		return false
+	var f := q.f
+	var part: VoxelPart = cut.part
+	var way := p.vel.normalized()
+	var J := p.mass_kg*p.vel.length()
+	if p.energy:
+		J = maxf(J,Tuning.f("combo.min_body_impact"))
+	q.strikes -= 1
+	spent[p.cast] = true
+	(q.figs[cut.fig] as Dictionary)["lit"] = age
+	if q.own:
+		note("swallowed",p.cast)
+		cue("prism_split",cut.at)
+		splash(cut.at,-way,16,2.4,0.06,[WHITE,BLUE,PALE],1.0)
+		q.scatter()
+	else:
+		var line := []
+		for i in range(int(cut.fig),q.figs.size()):
+			line.append(q.figs[i].at+UP*0.15)
+		line.append(f.torso.global_position+UP*0.15)
+		threads.append({"points":line,"born":age})
+		splash(cut.at,-way,14,2.3,0.055,[WHITE,BLUE,PALE],1.0)
+		cue("prism_split",cut.at)
+		if not warded(f,way,part.global_position,"light"):
+			var h := blow(f,part,part.to_global(cut.local),way,J*float(cfg.share),p.school,"blunt")
+			if h != null:
+				h.set_meta(&"bone_safe",true)
+				eats(h,float(cfg.pit_m))
+				pay_off(f,way,float(cfg.late_mps)*clampf(J/float(cfg.full_J),0.5,1.0)/maxf(0.1,Tuning.f("knockback.gain_hit")),look_of(),"light")
+				note("late_hit",f.get_instance_id())
+				note("late_J",J*float(cfg.share))
+	p.pos = cut.at
+	p.state = SolidPieces.GONE
+	p.outcome = "blocked"
+	return true
 
 
-func _clear(id: int) -> void:
-	var q: Dictionary = viewers[id]
-	_erase(q.f,KEY)
-	if not is_instance_valid(local) or q.f==local:
-		_restore()
-	viewers.erase(id)
-	if viewers.is_empty():
-		tape.clear()
+static func look_of() -> Dictionary:
+	return {"kind":"plaster","colors":[WHITE,PALE,BLUE],"cold":[PALE,WHITE],"size":0.048,"fill":0.12,"emit":0.8,"climb_s":0.12,"burn_s":0.18,"linger_s":0.4,"top":0.85}
 
+
+# ------------------------------------------------------------------------------------------------ its life
 
 func work(dt: float) -> void:
 	if retired:
@@ -220,35 +191,48 @@ func work(dt: float) -> void:
 		return
 	super(dt)
 	_answer()
-	for id: int in viewers.keys():
-		var q: Dictionary = viewers[id]
-		if age>=float(q.end) or not is_instance_valid(q.f) or not q.f.alive or not is_instance_valid(q.f.torso):
-			_clear(id)
-	if not viewers.is_empty() and age>=next_sample:
-		_record()
-		next_sample = age+float(cfg.read_s)
+	for q: Fan in fans.duplicate():
+		q.step(dt)
+		if q.gone:
+			fans.erase(q)
+			q.queue_free()
+	threads = threads.filter(func(q): return age-float(q.born) < 0.3)
+	if fans.is_empty() and screen != null and spec.form != "raise":
+		_unscreen()
 
 
 func felt(school: String,at: Vector3,r: float,_energy: float,_from: Vector3) -> void:
 	if school!="chaos":
 		return
-	for id: int in viewers.keys():
-		var q: Dictionary = viewers[id]
-		if is_instance_valid(q.f) and is_instance_valid(brushes(q.f,at,r)) and sees(q.f.torso.global_position,at):
-			_clear(id)
-			note("cleared",id)
+	for q: Fan in fans:
+		if not is_instance_valid(q.f) or q.gone:
+			continue
+		var close := q.f.torso.global_position.distance_to(at) <= r+0.3 or q.figs.any(func(g): return (g.at as Vector3).distance_to(at) <= r+0.3)
+		if close:
+			note("cleared",q.f.get_instance_id())
+			cue("bubble_pop",at)
+			q.scatter()
 
 
 func busy() -> bool:
-	return super() or not viewers.is_empty() or not reply.is_empty()
+	return super() or not fans.is_empty() or not reply.is_empty() or not threads.is_empty()
+
+
+func _unscreen() -> void:
+	if is_instance_valid(screen):
+		screen.blade_walls.erase(self)
+	screen = null
 
 
 func _clean() -> void:
-	for id: int in viewers.keys():
-		_clear(id)
-	_restore()
+	_unscreen()
+	for q: Fan in fans:
+		if is_instance_valid(q):
+			q._close()
+			q.queue_free()
+	fans.clear()
+	threads.clear()
 	reply.clear()
-	tape.clear()
 
 
 func retire() -> void:
@@ -267,30 +251,58 @@ func _exit_tree() -> void:
 	super()
 
 
-func _dial(out: Array,a: Vector3,t: float) -> void:
-	var front := flat_aim()
-	for i in 12:
-		var d := UP.rotated(front,TAU*i/12.0)
-		out.append(VoxelShape.cube(a+d*0.26,0.068,WHITE if i%3==0 else GOLD,1.17))
-	for i in 2:
-		var arm := UP.rotated(front,TAU*(t-i*Tuning.f("combo.stale_light.lag_s")))
-		Ink.line(out,a,a+arm*0.21,0.064,BLUE if i else GOLD,1.17)
+# The eyes of whoever is struck are his own: these are asked by the view and by the bots, and tell the present.
+func old_point(_observer: Fighter,f: Fighter) -> Vector3: return f.torso.global_position
+func old_shot(_observer: Fighter,p: SolidPieces.Piece) -> Vector3: return p.pos
+func old_pose(_p: VoxelPart,current: Transform3D) -> Transform3D: return current
+func old_flight(_p: SolidPieces.Piece,current: Transform3D) -> Transform3D: return current
+func old_spell(_c: Node,points: Array) -> Array: return points
+
+
+# ------------------------------------------------------------------------------------------------ the picture
+
+func glows() -> Array:
+	for q: Fan in fans:
+		if not q.figs.is_empty() and not q.gone:
+			return [{"at":q.figs[q.figs.size()/2].at+UP*0.5,"c":PALE,"e":1.5,"r":3.2}]
+	return super()
+
+
+## Three little figures, one behind the other: what it does, wherever its light waits.
+func _sign(out: Array,a: Vector3,t: float) -> void:
+	var side := flat_aim().cross(UP)
+	for i in 3:
+		var at := a+side*((i-1)*0.2+0.05*sin(t*2.1))
+		var size := 0.085-0.018*i
+		var hue: Color = [WHITE,PALE,BLUE][i]
+		Ink.line(out,at,at+UP*0.26,size,hue,1.0-0.2*i)
+		out.append(VoxelShape.cube(at+UP*0.36,size*1.3,hue,1.0-0.2*i))
 
 
 func paint(out: Array) -> void:
-	paint_light(out,GOLD)
+	paint_light(out,WHITE)
 	var t := 0.0 if quiet else age
 	for p: Vector3 in posts:
-		_dial(out,p+UP*1.14,t)
-		Ink.line(out,p,p+UP*2.05,0.056,GOLD,0.78)
+		for i in 3:
+			Ink.line(out,p-flat_aim()*0.11*i,p-flat_aim()*0.11*i+UP*(2.05-0.2*i),0.05-0.01*i,[WHITE,PALE,BLUE][i],0.85-0.2*i)
+	if posts.size() > 1:
+		for y: float in [0.05,1.0,1.95]:
+			Ink.line(out,posts[0]+UP*y,posts[-1]+UP*y,0.035,PALE,0.7)
 	if lamp.is_finite():
-		_dial(out,lamp,t)
+		_sign(out,lamp-UP*0.2,t)
+		for i in 28:
+			var d := Vector3.RIGHT.rotated(UP,TAU*i/28.0+t*0.4)
+			var foot := lamp-UP*float(cfg.rise_m)+UP*0.05
+			out.append(VoxelShape.cube(foot+d*float(cfg.hunt_m),0.06,PALE if i%2 else BLUE,0.9))
 	if not trap.is_empty():
-		_dial(out,trap.at+UP*0.34,t)
+		_sign(out,trap.at+UP*0.1,t)
 	if halo.is_finite():
-		_dial(out,halo,t)
-	if coat>0.0 and is_instance_valid(source):
-		_dial(out,source.torso.global_position+flat_aim().cross(UP)*0.46,t)
-	for q: Dictionary in viewers.values():
-		if is_instance_valid(q.f) and is_instance_valid(q.f.torso):
-			_dial(out,q.f.torso.global_position+UP*0.87,t)
+		_sign(out,halo+UP*0.9,t)
+	for q: Dictionary in threads:
+		var u := (age-float(q.born))/0.3
+		var line: Array = q.points
+		for i in line.size()-1:
+			Ink.line(out,line[i],line[i+1],0.07*(1.0-u)+0.01,WHITE if i%2 else BLUE,1.3*(1.0-u))
+		var at := clampf(u*2.2,0.0,0.999)*(line.size()-1)
+		if u < 0.46:
+			out.append(VoxelShape.cube((line[int(at)] as Vector3).lerp(line[int(at)+1],at-int(at)),0.2,WHITE,1.5))

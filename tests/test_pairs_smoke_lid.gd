@@ -91,3 +91,46 @@ func test_real_light_bends_the_flying_wisp_only_once() -> void:
 		pairs_of(m).touch("light","bolt",p.pos)
 		t.check(p.vel.is_equal_approx(now), "no second steering")
 	await Kit.close(self,m)
+
+
+## Above the lid only the hats show who stands where: his hat comes off his head, floats, and drops when the smoke ends.
+func test_hats_float_on_the_lid_and_come_down() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m, 3.0, 5.0)
+	var f := m.wizard(1).f
+	var hat: WizardHat = m.wizard(1).hat
+	var c := await cast_pair(m, BOOK[ID], "rune", foot_of(f))
+	if windy_paid(c, ID, "rune") and t.check(is_instance_valid(hat), "he wears a hat"):
+		var marks: Dictionary = c.told
+		if t.check(await until(2 * HZ, func(): return marks.has("afloat")), "the lid takes his hat up"):
+			await Kit.steps(self, HZ)
+			var top: float = c.mounts[0].plane.y
+			t.check(hat.flown and is_instance_valid(hat.body_) and hat.body_.freeze, "it rides on the smoke")
+			var brim: float = (hat.body_.global_transform * (hat.body_.get_meta(&"middle") as Vector3)).y
+			t.check(absf(brim - top) < 0.45, "on its upper face: %.2f over it" % (brim - top))
+			var was := hat.body_.global_position
+			await Kit.steps(self, HZ)
+			var went := (hat.body_.global_position - was).slide(Vector3.UP).length()
+			t.check(went > 0.1 and went < 0.6, "it drifts slowly: %.2f m in a second" % went)
+			t.check(m.inputs[1].can_begin(m.inputs[1].wand_hand()) or f.on_ground, "his hands and feet are his own")
+			t.check(await until(8 * HZ, func(): return marks.has("hat_drops")), "the smoke ends")
+			await Kit.steps(self, HZ)
+			t.check(is_instance_valid(hat.body_) and not hat.body_.freeze and hat.body_.global_position.y < top - 0.5, "and his hat falls to the floor, his to pick up")
+	await Kit.close(self, m)
+
+
+func test_wind_pushes_it_on_and_light_thins_it() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m, 6.2, 5.0)
+	var c := await cast_pair(m, BOOK[ID], "bolt", m.wizard(1).f.torso.global_position)
+	if windy_paid(c, ID, "bolt") and t.check(await until(2 * HZ, func(): return not c.mounts.is_empty() and c.age > float(c.mounts[0].start) + 0.8), "a lid"):
+		var q: Dictionary = c.mounts[0]
+		var spot: Vector3 = q.plane
+		pairs_of(m).touch("light", "bolt", spot)
+		t.check(not c.obscures(spot + Vector3.LEFT, spot + Vector3.RIGHT) and q.dropped < 0.0, "light thins it: nothing is hidden, and it stays")
+		await Kit.steps(self, ceili(float(c.cfg.pale_s) * HZ) + 4)
+		t.check(c.obscures(q.plane + Vector3.LEFT, q.plane + Vector3.RIGHT), "it closes again")
+		pairs_of(m).touch("air", "bolt", spot)
+		await Kit.steps(self, HZ)
+		t.check(((q.plane as Vector3) - spot).slide(Vector3.UP).length() > 1.5, "wind drives it two metres on")
+	await Kit.close(self, m)
