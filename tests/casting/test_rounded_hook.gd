@@ -3,6 +3,9 @@ extends OrdanTest
 ## changes. Rounded turns should not become downward stabs. Short curls at
 ## the edge of a glyph must still leave a Bolt or Rune free to launch.
 
+const Hand := preload("res://tests/casting/human_hand.gd")
+
+
 func _expect(q: Array, release: int, symbol: String, form: String) -> void:
 	var packet := {"q": q, "rel": release, "w": 16.0 / 9.0, "c": [8.0 / 9.0, 0.5], "b": [8.0 / 9.0, 0.845]}
 	for h: float in [720.0, 1440.0]:
@@ -24,6 +27,20 @@ func test_short_exit_on_a_curl() -> void:
 
 func test_clean_hook_wins_over_a_second_possible_cut() -> void:
 	_expect(BARB_IMBUE, 429, "barb", "imbue")
+
+
+## A hook whose way back is three quarters of the sign, the longest there is: with its rounded tip its box is over the limit, its
+## legs are not (Recognizer._long_hook). Before, a third of these fell to a Burst or a Rune of another sign.
+func test_a_full_length_hook_is_still_a_hook() -> void:
+	var book := GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
+	var rec := Recognizer.new(book)
+	for symbol: String in ["X", "two_bars", "less_than", "claws", "M", "wave"]:
+		var good := 0
+		for i in 12:
+			var read := rec.recognize(Hand.new(500 + i).draw({"symbol": symbol, "ending": "imbue", "level": 0.0, "gain": 1.0, "size": 0.23, "poll_hz": 125.0,
+				"blend": false, "end_curl": false, "imbue_out": 0.38, "imbue_back": 0.75, "screen": Vector2(1152, 648)}), {"symbols": book})
+			good += int(read.subject() != null and read.subject().symbol == symbol and read.ending == "imbue")
+		check(good >= 10, "%s with a full hook: %d of 12" % [symbol, good])
 
 
 const WAVE_IMBUE := [

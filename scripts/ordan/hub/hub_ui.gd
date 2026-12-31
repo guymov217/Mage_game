@@ -148,6 +148,11 @@ func show_prompt(verb: String, key := "E", who := "", sort := "") -> void:
 		display = VBoxContainer.new()
 		display.add_child(row)
 		display.add_child(under)
+	# A quiet dark plate, no bigger than the words: they stand before lit windows, pale stone and passers-by.
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.03, 0.035, 0.07, Tuning.f("hub.prompt_plate_a"))
+	plate.set_corner_radius_all(int(7 * k()))
+	display.draw.connect(func() -> void: display.draw_style_box(plate, Rect2(-_plate_pad(), display.size + 2.0 * _plate_pad())))
 	display.modulate.a = 0.0      # until it is in its place: never a frame in the corner
 	add_child(display)
 	prompt = display
@@ -160,15 +165,20 @@ func show_prompt(verb: String, key := "E", who := "", sort := "") -> void:
 		display.modulate.a = 1.0
 
 
+## How far the prompt's plate reaches past its words.
+func _plate_pad() -> Vector2:
+	return Vector2(9.0, 5.0) * k()
+
+
 ## Sets the prompt beside `item`, the person or the thing on the screen that it belongs to, clear of everything in `blocked`:
 ## the player's own body, what somebody is saying, the compass. Asked every frame; it glides to its place.
 func place_prompt(item: Rect2, blocked: Array[Rect2], dt: float) -> void:
 	if prompt == null or not is_instance_valid(prompt):
 		return
-	var box := prompt.get_combined_minimum_size()
+	var box := prompt.get_combined_minimum_size() + 2.0 * _plate_pad()
 	var spot := beside(item, box, vsize(), blocked, Tuning.f("hub.prompt_gap_px") * k(), _prompt_side)
 	_prompt_side = spot.side
-	var off: Vector2 = spot.at - item.get_center()
+	var off: Vector2 = spot.at + _plate_pad() - item.get_center()
 	_prompt_off = off if _prompt_off == Vector2.INF else _prompt_off.lerp(off, 1.0 - exp(-dt / Tuning.f("hub.prompt_glide_s")))
 	prompt.position = (item.get_center() + _prompt_off).round()
 

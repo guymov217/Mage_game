@@ -518,6 +518,7 @@
   "hub.still_mps": {"value": 0.35, "impl": true, "doc": "ממשק / hud_hub.md B6: below this the wizard counts as stopped (plaque cards)"},
   "hub.prompt_px": {"value": 20, "doc": "ממשק / hud_hub.md B3: the prompt's verb (24 px at 1080 high; px at 900 high)"},
   "hub.prompt_gap_px": {"value": 14, "impl": true, "doc": "ממשק / docs/tech/academy_guidance.md: the prompt keeps this far from the person or thing it belongs to and from the player's own body (px at 900 high)"},
+  "hub.prompt_plate_a": {"value": 0.62, "impl": true, "doc": "ממשק / docs/tech/academy_guidance.md: how dark the plate behind the prompt's words is (0..1)"},
   "hub.prompt_glide_s": {"value": 0.12, "impl": true, "doc": "ממשק / docs/tech/academy_guidance.md: how fast it glides when it changes sides"},
   "hub.card_title_px": {"value": 33, "doc": "ממשק / hud_hub.md B6: the plaque card's title (40 px at 1080)"},
   "hub.card_body_px": {"value": 25, "doc": "ממשק / hud_hub.md B6: the plaque card's body (30 px at 1080)"},

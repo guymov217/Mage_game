@@ -65,7 +65,8 @@ func test_the_porter_is_asked_beside_him() -> void:
 			continue
 		seen += 1
 		await get_tree().process_frame
-		var box: Rect2 = s.ui.prompt.get_global_rect()
+		var pad: Vector2 = s.ui._plate_pad()
+		var box: Rect2 = Rect2(s.ui.prompt.global_position - pad, s.ui.prompt.size + 2.0 * pad)
 		var me := NameSpot.body_box(hub.magister, hub.wizard)
 		var man := spot.screen_box(hub.magister)
 		t.check(not box.intersects(me), "clear of the player's back, turned %d: %s, %s" % [turn, box, me])

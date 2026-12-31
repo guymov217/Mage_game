@@ -1047,6 +1047,9 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		if not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue") \
 				and (inner_stops.is_empty() or (corners.size() >= 2 and int(inner_stops[-1].k1) < k0 + int(corners[-2].i))):
 			_quick_return(hyps, corners, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict)
+	if inner_stops.is_empty() and f.final_hold < _beam_hold and _has_power("imbue") and not hyps.is_empty() \
+			and hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune" and not h.stop_cue):
+		_long_hook(hyps, corners, pts, stroke.caster_screen, syms, opts, strict)
 	# The last upward sample of a hook can read as a Bolt immediately
 	# before the descending Rune. Compare their shared turn against a
 	# complete sign followed by two separate accelerated legs.
@@ -2843,6 +2846,35 @@ func _square_fold(hyps: Array, corners: Array, pts: PackedVector2Array, caster: 
 	_return_over_line(hyps, corners, syms, opts, strict)
 
 
+## A hook drawn to its full length: with a rounded tip its box passes ending.imbue_max_size_frac though neither leg does, and
+## all that is left is a stab down from the tip, with the leg out counted to the sign. The sign before the hook has to read
+## plainly better than with that leg and than the whole line does: a last stroke of the sign itself never passes for a hook.
+func _long_hook(hyps: Array, corners: Array, pts: PackedVector2Array, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+	if corners.size() < 2 or absf(float(corners[-1].turn)) < _imbue_turn:
+		return
+	var tip := int(corners[-1].i)
+	for cut: int in [int(corners[-2].i), int(corners[-2].i) + 1]:
+		if cut < 5 or cut + 2 > tip or tip + 3 >= pts.size():
+			continue
+		var glyph := pts.slice(0, cut + 1)
+		var bounds := _bbox(glyph)
+		var tail := pts.slice(cut)
+		var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false, "long_hook": true})
+		if cl.get("ending", "") != "imbue" or absi(cut + int(cl.apex) - tip) > 1 or _tail_closes(tail, glyph, bounds):
+			continue
+		var before := _search(glyph, syms, opts, strict)
+		if before.label == "" or float(before.score) < 0.85:
+			continue
+		var most := float(before.score) - 2.0 * _hook_clear
+		if float(_search(pts, syms, opts, strict).score) > most \
+				or float(_search(pts.slice(0, tip + 1), syms, opts, strict).score) > most:
+			continue
+		hyps.append({"kind": "corner", "cut": cut, "ending": "imbue", "cue": 1.0, "charge": 0.0,
+			"p": 0.75 + 0.25 * float(cl.len), "dir": cl.dir, "gpts": glyph, "closes": false,
+			"xloops": 0, "apex": cut + int(cl.apex), "stop_cue": false, "tail_need": INF})
+		return
+
+
 ## A rounded U can span two sampled steps. A straight Rune alone, or
 ## the last step up read as a Bolt, misses the turn across its crown.
 ## Test the two long legs separately, with aim from the top of the
@@ -3745,6 +3777,9 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 				small = _bow_of(tail.slice(0, apex + 1)) <= _bow and _bow_of(tail.slice(apex)) <= _bow
 			if not small and cue.get("quick_return", false) and legs_straight and _bbox(tail).size.length() <= (1.0 + _bow) * limit:
 				small = a_vec.length() <= limit and b_vec.length() <= (1.0 + _bow * 0.5) * limit and _bow_of(tail.slice(apex)) <= _bow
+			# A hook is as long as its legs. Its box is longer than both once the wrist rounds the tip (_long_hook compares the readings).
+			if not small and cue.get("long_hook", false):
+				small = maxf(a_vec.length(), b_vec.length()) <= (1.0 + _bow) * limit
 			if small and (legs_straight or rounded) and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= min_out:
 				var to_caster := caster - tail[apex]
 				var aim := rad_to_deg(absf(b_vec.angle_to(to_caster)))

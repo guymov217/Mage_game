@@ -41,7 +41,7 @@ half-metre map of where feet can go, measured from the built academy by `tests/h
 ## On the screen
 
 - **The prompt** (key, name, what is offered) stands beside the person or thing it belongs to, never on the player's own back: right of it, else left, else above
-  (`HubUI.beside`). It keeps clear of the player's body, of what somebody is saying and of the compass, and stays on its side while the view sways. `tests/test_prompt_beside.gd`.
+  (`HubUI.beside`). It keeps clear of the player's body, of what somebody is saying and of the compass, and stays on its side while the view sways. `tests/test_prompt_beside.gd`. A quiet dark plate no bigger than its words backs it (`hub.prompt_plate_a`).
 - The journal has four pages. The first is **now, next, done**. The others (chapters, creature trials, classes) are one key or
   click away. Every old hotkey still works on every page and in the court, but M is the map outside the Classes page.
 
