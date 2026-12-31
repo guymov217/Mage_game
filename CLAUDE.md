@@ -105,7 +105,8 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   bell, set off by a thrown body, with a trace, a second beat and a ruin. Not a magic item. Guy sees a drawing of each before it is built.
   DECIDED after the sketches (31 Dec): fountain (courtyard), giant open book (library), hanging ice block (lake), cactus (greenhouse), stone
   angel on an empty tomb (graveyard, Guy: the tomb is fine), copper BOILER that takes off like a rocket and comes back (alchemy hall, not the
-  scales).
+  scales). TOMBS (Guy, 31 Dec: "some of the tombs will have skeletons or bodies and some will not"): a tomb that breaks
+  open is empty, or holds a skeleton, or a dead wizard; which one changes from round to round, the same for everybody. No names on them.
 - A PORTAL IS A REAL HOLE (Guy, 31 Dec: "more impressive, not just a player teleported from top to bottom"): the opening has an inside that
   is seen, a body goes in part by part and comes out part by part at the other mouth, and the place around it answers. Never an empty ring.
 - A MOVE ENDS IN A BLOW THAT IS SEEN (Guy, 31 Dec, on Freefall: "he does not look as if he takes damage, this is not an impressive move at
