@@ -204,6 +204,16 @@ Knockback keeps a node (one per courtyard, like HitQueue) that follows every wiz
 - **Landing** (the floor, a wall: his speed falls under half its peak, peak >= `impact_min_mps` 6 m/s): Wrecksmith's
   `Social.landing_blow(drop)` = clamp(2.6 x drop, 8, 52) N s at `Social.landing_point` on the part that took it, through
   apply_hit (blunt, may not sever), charged to the caster. Falls from height stay Wrecksmith's own (`Fighter._land_hard`).
+- **What the thing does to him** (Guy, 31 Dec: "who crashes through a thing is hurt where he hit it"; scripts/spells/crash_wounds.gd,
+  `knockback.crash`): a wall slam, `_meet_furniture` and `_strike_props` all call the one `crash.crash`. The wounds are at the
+  solver's own contacts of his flight (`feel`: part, spot, that spot's own speed into the face a step before), never at a
+  guessed point; how much by that speed and by the matter (glass scratches, wood bruises and leaves slivers, stone and metal
+  crater). The robe tears first, then voxels go through HitChips onto flesh and bone; nothing is severed, no limb's bone broken.
+  The crash and the floor after it share one bill, what the plain landing of a man that fast takes (`floor_share`). A leg that
+  already works badly (`legs_least`) loses nothing more, so throws alone never leave him unable to stand. Creatures the same
+  (CreatureReact, `beast`). Off in ranked (`ranked: false`) until its balance is decided. Guests: the voxels come with the
+  host's pose and open the robe over them (DuelPose, ClothLayer.open_over); the tear, the bits and the slivers by the "crash"
+  cue of DuelWorld. Measured by tests/crash_probe.gd, tested by test_crash_wounds, filmed by tests/film_crash.gd.
 - **The arena bound**: the academy's ward stops him (his trunk has continuous collision while he flies, so he never tunnels);
   the 8 m/s cap keeps any flight under ~7 m.
 

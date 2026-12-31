@@ -99,14 +99,16 @@ func _one(kind: String, speed: float, part := "torso") -> Dictionary:
 	var before := _voxels(f)
 	var hp := p.hp
 	var fl := {"budget": 60.0}
+	var t0 := Time.get_ticks_usec()
 	m.court.knock.crash._wound(f, p, {"speed": speed, "kind": kind, "thing": 1, "at": Vector3(0.0, p.half_ext.y * 0.2, -p.half_ext.z), "n": Vector3.BACK}, fl)
+	var us := Time.get_ticks_usec() - t0
 	var out: Dictionary = log_.back().duplicate()
 	out.lost = before - _voxels(f)
 	out.hp = hp - p.hp
 	out.spent = fl.spent
 	t.eq(out.severed, 0, "never off")
 	await Kit.close(self, m)
-	print("   ", kind, " ", speed, " ", part, " J ", snappedf(out.J, 0.1), " hp ", snappedf(out.hp, 0.1), " voxels ", out.lost, " cloth ", out.opened)
+	print("   ", kind, " ", speed, " ", part, " J ", snappedf(out.J, 0.1), " hp ", snappedf(out.hp, 0.1), " voxels ", out.lost, " cloth ", out.opened, " in ", snappedf(us / 1000.0, 0.1), " ms")
 	return out
 
 
