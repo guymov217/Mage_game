@@ -6,15 +6,18 @@ extends "res://tests/pair_kit.gd"
 ##   PAIRS=air+fire,...   which, in this order       FORM=bolt        the ending
 ##   OUT=folder           <pair>_<0..4>.png (0: the moment before the release) and <pair>.json; a pair with a json is skipped
 ##   FOR_S=1200           stop taking new pairs after this many real seconds
-## Every frame from the release on is really drawn (the sparks live on the graphics card and stand still when they are not), but the ones
-## nobody keeps are drawn small.
+## The sparks live on the graphics card and stand still in a frame that is not drawn, so every frame from the release on is drawn; but in
+## one that nobody keeps the lens sees the sparks alone, without lights' shadows. A kept picture is the game's own, nothing left out.
 const LANE_X := 6.0                    # the open walk east of the fountain
 const FROM_Z := 1.6
 const GAP_M := 5.0
+const WALL_X := 10.8                   # nearer to the east wall its hangings are in the picture
 const NO_CONTACT_S := 1.6              # nothing touched him by then: the four moments are taken by the clock
 const AFTER := [0.07, 0.5, 1.2]        # after the contact
 const BY_CLOCK := [0.12, 0.45, 0.9, 1.6]
-const SMALL := 0.3
+const FLIGHT := [0.09, 0.16, 0.26, 0.45, 0.65, 0.9, 1.25, 1.6]   # nobody knows yet when it arrives: pictures of the flight to choose from
+const SMALL := 0.2
+const SPARKS := 1 << 19                # a layer of the sparks' own
 
 var out := OS.get_environment("OUT")
 var form := OS.get_environment("FORM") if OS.get_environment("FORM") != "" else "bolt"
@@ -22,6 +25,7 @@ var m: DuelMatch
 var lens: Camera3D
 var live := {}                         # the take in hand
 var _tick := 0
+var _lights: Array = []                # those that throw shadows
 
 
 func _ready() -> void:
@@ -31,7 +35,29 @@ func _ready() -> void:
 	get_viewport().disable_3d = true
 	if OS.get_environment("CLOCK") != "":
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	get_tree().node_added.connect(_came)
 	_run.call_deferred()
+
+
+func _came(n: Node) -> void:
+	if n is GPUParticles3D:
+		n.layers |= SPARKS
+	elif n is Light3D:
+		_lights.append(n)
+
+
+## `whole`: the picture a player sees. Otherwise only what keeps the sparks alive.
+func _pose(whole: bool) -> void:
+	get_viewport().scaling_3d_scale = 1.0 if whole else SMALL
+	lens.cull_mask = 0xFFFFF if whole else SPARKS
+	_lights = _lights.filter(func(l) -> bool: return is_instance_valid(l))
+	for l: Light3D in _lights:
+		if whole and l.has_meta("gallery_dark"):
+			l.shadow_enabled = true
+			l.remove_meta("gallery_dark")
+		elif not whole and l.shadow_enabled:
+			l.shadow_enabled = false
+			l.set_meta("gallery_dark", true)
 
 
 func check(ok: bool, what: String) -> bool:
@@ -108,7 +134,7 @@ func _cast(symbols: Array) -> Node:
 	if ci.charged():
 		get_viewport().disable_3d = false
 		_look(true)
-		await Kit.steps(self, 8)
+		_pose(true)
 		aim_at(m, m.wizard(1).f.torso.global_position)
 		live.before = await _photo()
 		live.cast = Engine.get_physics_frames()
@@ -182,12 +208,11 @@ func _process(_dt: float) -> void:
 			RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), VoxelEmitter.live])
 		_tick = tick
 	var now := _since()
-	var wanted := false
 	if live.has("contact"):
 		var after := float(Engine.get_physics_frames() - int(live.contact)) / HZ
 		var kept: Array = live.get_or_add("kept", [])
-		wanted = kept.size() < AFTER.size() and after >= float(AFTER[kept.size()])
-		get_viewport().scaling_3d_scale = 1.0 if wanted else SMALL
+		var wanted: bool = kept.size() < AFTER.size() and after >= float(AFTER[kept.size()])
+		_pose(wanted)
 		if wanted:
 			var row := [snappedf(now, 0.01), null]
 			kept.append(row)
@@ -195,11 +220,12 @@ func _process(_dt: float) -> void:
 			if kept.size() == AFTER.size():
 				live.over = true
 	else:
-		# Nobody knows yet when it will arrive: every drawing of the flight is kept until it does.
-		get_viewport().scaling_3d_scale = 1.0
-		var row := [snappedf(now, 0.01), null]
-		live.reel.append(row)
-		row[1] = await _photo()
+		var wanted: bool = live.reel.size() < FLIGHT.size() and now >= float(FLIGHT[live.reel.size()])
+		_pose(wanted)
+		if wanted:
+			var row := [snappedf(now, 0.01), null]
+			live.reel.append(row)
+			row[1] = await _photo()
 		if now >= NO_CONTACT_S and not live.has("contact"):
 			live.over = true
 
@@ -214,24 +240,18 @@ func _look(cut: bool) -> void:
 	var eye := Vector3.ZERO
 	var spot := Vector3.ZERO
 	if not live.has("contact"):
-		spot = a.lerp(live.stood, 0.56)
-		eye = 4.3 * side + UP * 1.35
+		spot = a.lerp(live.stood, 0.64)
+		eye = 4.8 * side + UP * 1.35
 	else:
 		var apart := ((live.met as Vector3) - b).slide(UP).length()
 		spot = b.lerp(live.met, 0.35 if apart > 0.4 else 0.0)
 		spot.y = clampf(spot.y, 0.75, 2.2)
-		eye = (side * 3.0 - way * 1.1) * (1.0 + minf(apart, 5.0) * 0.16) + UP * 0.85
-	if not live.has("side"):
-		live.side = 1.0
-		for s: float in [1.0, -1.0]:
-			var from := spot + Vector3(eye.x * s, eye.y, eye.z)
-			if _open(from, a) and _open(from, b):
-				live.side = s
-				break
-	eye = Vector3(eye.x * float(live.side), eye.y, eye.z)
+		eye = side * 3.0 - way * 1.1 + UP * 0.85
+		lens.fov = 44.0 + minf(apart, 5.0) * 4.0   # (thrown far: a wider lens, a step back would stand in the wall)
 	# (never behind a pillar: the lens comes nearer)
 	for k: float in [1.0, 0.8, 0.62]:
 		lens.global_position = spot + eye * k
+		lens.global_position.x = minf(lens.global_position.x, WALL_X)
 		if _open(lens.global_position, spot):
 			break
 	lens.look_at(spot)
@@ -259,7 +279,13 @@ func _save(foe: Fighter, took: Array) -> void:
 	var reel: Array = live.get("reel", [])
 	if live.has("contact"):
 		if not reel.is_empty():
-			shots.append(reel[mini(int(reel.size() * 0.6), reel.size() - 1)])
+			# (the one nearest to two thirds of the way)
+			var due := float(int(live.contact) - int(live.cast)) / HZ * 0.66
+			var best: Array = reel[0]
+			for row: Array in reel:
+				if absf(row[0] - due) < absf(best[0] - due):
+					best = row
+			shots.append(best)
 		shots += live.get("kept", [])
 	else:
 		for at: float in BY_CLOCK:

@@ -66,6 +66,9 @@ def strip(raw, pair, title, out):
     before = f"{raw}/{pair}_0.png"
     if os.path.exists(before):
         row["seen_in_flight"] = change(Image.open(before), shots[0])
+    for i in range(5):                                        # (the disk is small: the strip is what is kept)
+        if os.path.exists(f"{raw}/{pair}_{i}.png"):
+            os.remove(f"{raw}/{pair}_{i}.png")
     return row, True
 
 
