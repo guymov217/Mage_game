@@ -53,7 +53,8 @@ static func places(court: Courtyard, arena: String) -> Array:
 	if arena == "lake" and seats == 4:
 		for post: Breakable in court.columns:
 			var n := Vector3(post.position.x + post.position.z, 0, post.position.z - post.position.x).normalized()   # (one flat face of it, a quarter turn on from the last)
-			out.append(["tea", post.position + n * 0.98, atan2(n.x, n.z)])
+			var out_ := (post.position - n * post.position.dot(n)).normalized() * 0.25   # (away from the screen beside the way there)
+			out.append(["tea", post.position + n * 0.98 + out_, atan2(n.x, n.z)])
 	return out
 
 
