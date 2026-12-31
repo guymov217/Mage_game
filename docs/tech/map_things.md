@@ -51,3 +51,28 @@ Fifty throws each, from 1.8 to 4.6 m, the thrower anywhere within 70 degrees of 
 - A man held 1.4 m up is let down after 1.2 to 1.5 s, so that he stands in time. A longer play goes on without him.
 
 Numbers: `party.things` in `data/tuning.json`. Checks: `test_map_things`; `-- --probe map_things_throws` throws fifty men at the bare shapes.
+
+## The graveyard: the stone angel and the tombs
+
+| File | What |
+|---|---|
+| `things/tomb_angel.gd` | The angel on its chest-high tomb (`party.fun` `tomb_angel`, numbers in `party.tomb_angel`) |
+| `things/grave.gd` | Every other tomb of the map (`grave`, `party.graves`), where the social rooms had the sentinel's stones: `ArenaRelics.take_props("tomb")` hands over their places. With the switch off, and in ranked and team rooms, the old stones stand |
+| `things/grave_goods.gd` | What lies inside, dealt over all the tombs from the round's own seed; bones, dead wizards, and what a man comes up with |
+| `things/grave_art.gd`, `art/voxel/grave_things.json` | The stone and the bones, sculpted by `tools/gen_grave_art.py`: every part in cells, with the irregular lumps it breaks into and each lump's hull |
+
+- **The clock of the angel** (seconds since the blow): the side bursts at 0, he is inside at 0.24, it leans from 0.28, it is
+  off its foot at 1.2, down at 1.75; its head is beside the hole at 2.17; the hand is out from 1.5 to 2.7. All of it is
+  `figure_at`, `wing_at`, `head_at` of `age`.
+- **Rubble and the man in it**: lumps and bones do not press on him who came in till he stands (`GraveGoods.spare`, `spare_s`).
+  Else he lies on a heap in there, his hand does not reach, and he comes up too late.
+- **`extra`**: the side that burst (0-7), + 8 the side was struck and not the statue, + 16 a man came in, + 32 x (1 + thirtieths
+  of a second) it was broken on its foot by a strong spell; then only rubble falls and there is no danger.
+- **Which way it falls**: struck at the side, back towards him who threw; struck at the statue itself, on the way he flew.
+- **The dead** are real wizards (`Wizard.spawn`), dead before the fight, unseen and out of the simulation until their tomb opens.
+  They are in `Combat.current.fighters` (so spells, blasts and grips find them) and in no list of the round's rules.
+- **Bones** are rubble (`Breakable.Piece`): counted, merged, blown about and thrown like all rubble, each machine its own. A jolt
+  over `snap_mps` breaks one in two.
+- **The skull or the arm** he comes up with is held by the tomb's own clock (`keep_from_s`, `skull_to_s`, `arm_to_s`), so every
+  machine sees the same; only the host lifts his hand (`Wizard.hauled`), and any step, stroke or blow comes first.
+- Suite `test_thing_grave`; film probe `film_graves` (`SCENE=angel` or `tombs`).

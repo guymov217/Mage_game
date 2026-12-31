@@ -14,6 +14,11 @@ func _start(id: String, count := 2, guest := false) -> DuelMatch:
 	return m
 
 
+## Social rooms have the graves of tests/test_thing_grave.gd in place of the old guard's stones: these stand with that switch off.
+func _old_stones(on: bool) -> void:
+	Tuning.value("party.fun").grave = not on
+
+
 func _find(m: DuelMatch, kind: String) -> Dictionary:
 	for p: Dictionary in m.court.relics.props:
 		if p.kind == kind:
@@ -45,6 +50,7 @@ func _cast(m: DuelMatch, school: String, origin: Vector3, target: Vector3) -> vo
 
 func test_six_maps_open_groups_and_two_ranked_maps() -> void:
 	t.eq(Arenas.CASUAL.size(), 6, "six selectable maps")
+	_old_stones(true)
 	for id: String in ["alchemy_lab", "greenhouse", "graveyard"]:
 		t.check(Arenas.from_args(["--duel-map", id]) == id and id in Arenas.GROUP and not Arenas.valid(id, true), "group and casual")
 		var m := _start(id, 8)
@@ -82,6 +88,7 @@ func test_six_maps_open_groups_and_two_ranked_maps() -> void:
 		frame.seq = 1
 		t.check(not Frames.split(frame).is_empty(), "room and creature fit the wire")
 		await Kit.close(self, m)
+	_old_stones(false)
 
 
 func test_lab_impact_fuse_cover_return_and_recovery() -> void:
@@ -138,6 +145,7 @@ func test_greenhouse_water_grows_solid_cover_fire_opens_lane_and_glass_falls() -
 
 
 func test_grave_fog_checks_each_recipient_and_guard_can_be_countered() -> void:
+	_old_stones(true)
 	var m := _start("graveyard", 4)
 	await Kit.steps(self, 14)
 	var r: Variant = m.court.relics
@@ -159,6 +167,7 @@ func test_grave_fog_checks_each_recipient_and_guard_can_be_countered() -> void:
 	var hits := m.round_log.filter(func(e): return e.what == "hazard" and e.kind == "tomb")
 	t.check(hits.size() == 1 and hits[0].victims.has(0) and not hits[0].victims.has(1), "guard fires once at the other wizard")
 	await Kit.close(self, m)
+	_old_stones(false)
 
 
 func test_hedge_and_hazard_frame_is_authoritative_bounded_and_recoverable() -> void:

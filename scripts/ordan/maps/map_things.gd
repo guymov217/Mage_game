@@ -13,7 +13,7 @@ const Rules := preload("res://scripts/duel/party_rules.gd")
 const Rise := preload("res://scripts/duel/party_rise.gd")
 const DIR := "res://scripts/ordan/maps/things/"
 ## The kinds: the file in things/, the switch in party.fun and, by its place here, the number on the wire. Add at the end only.
-const KINDS := ["fountain", "open_book", "ice_block", "boiler", "cactus", "tomb_angel"]
+const KINDS := ["fountain", "open_book", "ice_block", "boiler", "cactus", "tomb_angel", "grave"]
 ## arena -> [kind, where it stands with two seats, where with more]. Every seat is as far from it as any other.
 const SPOTS := {
 	"courtyard": ["fountain", Vector3.ZERO, Vector3.ZERO],
@@ -23,12 +23,14 @@ const SPOTS := {
 	"greenhouse": ["cactus", Vector3(0, 0, 3.9), Vector3.ZERO],
 	"graveyard": ["tomb_angel", Vector3(0, 0, 3.9), Vector3.ZERO],
 }
+const GOODS := "res://scripts/ordan/maps/things/grave_goods.gd"   # what lies in the graveyard's tombs
 const STRIDE := 7             # kind, state, due, bearing, strength, seat, extra
 const BLOW_MAX := 16.0
 const TRIAL := 90             # the number of a test's own thing
 static var trial := []        # tests: [[kind, script, foot], ...], placed instead of the map's own
 
 var things: Array = []
+var goods: Node3D = null      # grave_goods.gd, where there are tombs
 var court: Courtyard
 var lost := {}                # fighter id -> {f, t0, by}: who has been without control since when, by a thing's doing
 var holds := {}               # fighter id -> {f, thing, rel, was, stiff, loose}
@@ -58,6 +60,9 @@ static func place(c: Courtyard, opts: Dictionary) -> Node3D:
 		var path := DIR + String(spot[0]) + ".gd"
 		if Rules.gag(spot[0]) and ResourceLoader.exists(path):
 			list.append([spot[0], load(path), spot[1] if c.spawns.size() == 2 else spot[2], KINDS.find(spot[0])])
+		if opts.arena == "graveyard" and Rules.gag("grave") and c.relics != null:
+			for at: Transform3D in c.relics.take_props("tomb"):   # (every other tomb of the map as well)
+				list.append(["grave", load(DIR + "grave.gd"), at.origin, KINDS.find("grave"), at.basis.get_euler().y])
 	if list.is_empty():
 		return null
 	var board: Node3D = new()
@@ -65,13 +70,16 @@ static func place(c: Courtyard, opts: Dictionary) -> Node3D:
 	board.set(&"court", c)
 	c.add_child(board)
 	for row: Array in list:
-		board.call(&"_put", row[0], row[1], row[2], row[3])
+		board.call(&"_put", row[0], row[1], row[2], row[3], row[4] if row.size() > 4 else 0.0)
 	c.things = board
+	var tombs: Array = (board.get(&"things") as Array).filter(func(t: Thing) -> bool: return "goods" in t)
+	if not tombs.is_empty():
+		board.set(&"goods", load(GOODS).deal_out(board, tombs))
 	return board
 
 
-func _put(kind: String, script: Script, foot: Vector3, number: int) -> void:
-	if court.relics != null:
+func _put(kind: String, script: Script, foot: Vector3, number: int, yaw := 0.0) -> void:
+	if court.relics != null and kind != "grave":
 		court.relics.take_down(foot, 1.5)   # (a hanging sign where it stands: it goes before anybody has counted the signs)
 	var t: Thing = script.new()
 	t.board = self
@@ -80,6 +88,7 @@ func _put(kind: String, script: Script, foot: Vector3, number: int) -> void:
 	t.drawn = not court.headless
 	t.name = kind.capitalize().replace(" ", "")
 	t.position = foot
+	t.rotation.y = yaw
 	add_child(t)
 	t.build()
 	t.pose(0.0)
@@ -98,6 +107,8 @@ func layout() -> Array:
 func bind(m: DuelMatch) -> void:
 	_match = m
 	_replica = m.opts.get("replica", false)
+	if goods != null:
+		goods.wake()
 	if _replica:
 		return
 	court.solid.contacted.connect(_piece)

@@ -1,0 +1,734 @@
+extends "res://scripts/ordan/maps/map_thing.gd"
+## The stone angel on its chest-high tomb. Who is thrown into the tomb goes in through its side; above him the angel cracks,
+## turns on its foot and comes down towards him who threw: about two seconds and its shadow on the floor to step aside. It
+## bursts, one wing stays planted in the ground, its head rolls back to the hole. Silence. A hand comes out of the hole, finds a
+## stone nose and feels it over; then he climbs out with whatever lay in there (grave_goods.gd). Page: docs/tech/map_things.md.
+##   answers   out of the shadow, a dash, or a raised Ward; jump or a direction key gets him out of the hold; a strong spell
+##             at the angel before it leaves its foot breaks it up there, and only rubble falls.
+const Art := preload("res://scripts/ordan/maps/things/grave_art.gd")
+const H := 1.36                        # the top of the lid
+const FACE := 1.07                     # a side's middle is so far from the middle
+const LOW := 8                         # `extra`: the side that burst (0-7), + LOW: the side was struck, not the statue
+const MAN := 16                        #          + MAN: somebody came in
+const UP_THERE := 32                   #          + UP_THERE x (1 + thirtieths of a second): it was broken up there
+const SOLIDS := 15                     # tomb, statue, two wings, eight sides, what lies, the planted wing, the head
+
+
+## Its stone: whole, or in cells once something bit it.
+class Block extends Node3D:
+	var id := ""
+	var plain: MeshInstance3D
+	var cells: Node3D
+
+	func _init(id_: String) -> void:
+		id = id_
+		plain = Art.shown(id)
+		add_child(plain)
+
+	func carve(at: Vector3, r: float) -> void:
+		if cells == null:
+			cells = Art.bitten(id)
+			add_child(cells)
+			plain.visible = false
+		cells.carve(at, r)
+
+	func mend() -> void:
+		if cells != null:
+			cells.queue_free()
+			cells = null
+		plain.visible = true
+
+	func far(at: Vector3) -> float:
+		var box := plain.mesh.get_aabb()
+		var p := global_transform.affine_inverse() * at
+		return p.distance_to(p.clamp(box.position, box.end))
+
+
+var goods: Node3D
+var stones: Array = []                 # Block
+var figure: Node3D
+var pieces := {}                       # id -> Block, of the figure and the tomb
+var shade: MeshInstance3D
+var _over := {}                        # what this fall has already done on this machine
+var _sum := 0.0                        # (host) what the spells took from it on its foot
+var _last := -1.0                      # (host) the age of the step before
+var _hand := "L"                       # (host) the hand that will come out of the hole
+var _feel := 0.0                       # (tests, films) how near his hand came to the stone face, m
+
+
+static func num(key: String) -> float:
+	return float(Tuning.value("party.tomb_angel")[key])
+
+
+func build() -> void:
+	extra_most = float(UP_THERE * 64 + 31)
+	room = Vector3(3.0, 4.6, 3.0)
+	tail_s = 6.0
+	var home: Vector3 = (board.court.to_global(Vector3.ZERO) - global_position).slide(Vector3.UP)
+	rotation.y = atan2(home.x, home.z) if home.length() > 1.0 else 0.0
+	add_shell(drum(1.10, H), Transform3D(Basis.IDENTITY, Vector3(0, H * 0.5, 0)))
+	add_shell(drum(0.40, 3.0), Transform3D(Basis.IDENTITY, Vector3(0, H + 1.5, 0)))
+	for sg: float in [-1.0, 1.0]:
+		add_shell(box(Vector3(1.75, 1.9, 0.24)), Transform3D(Basis.IDENTITY, Vector3(sg * 1.2, H + 2.25, -0.36)))
+	for i in 8:
+		add_shell(box(Vector3(0.93, 1.2, 0.14)), _side(i) * Transform3D(Basis.IDENTITY, Vector3(0, 0.62, FACE - 0.03)))
+	add_shell(box(Vector3(0.86, 0.72, 1.7)), Transform3D.IDENTITY)
+	add_shell(box(Vector3(1.7, 2.1, 0.2)), Transform3D.IDENTITY)
+	add_shell(box(Vector3(0.44, 0.44, 0.44)), Transform3D.IDENTITY)
+	if drawn:
+		_draw_all()
+	stand(true)
+
+
+static func _side(i: int) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, TAU * i / 8.0), Vector3.ZERO)
+
+
+func _draw_all() -> void:
+	_stone("base", self, Transform3D.IDENTITY)
+	for i in 8:
+		pieces["side%d" % i] = _stone("slab", self, _side(i))
+		_stone("post", self, _side(i) * Transform3D(Basis(Vector3.UP, PI / 8.0), Vector3.ZERO))
+	pieces.lid = _stone("lid", self, Transform3D(Basis.IDENTITY, Vector3(0, H - 0.06, 0)))
+	figure = Node3D.new()
+	add_child(figure)
+	for id: String in ["gown", "chest", "wingl", "wingr"]:
+		pieces[id] = _stone(id, figure, Transform3D.IDENTITY)
+	pieces.head = _stone("head", figure, Transform3D(Basis.IDENTITY, Vector3(0, 2.94, 0.06)))
+	for id: String in ["slab", "lid", "chest", "wingl", "wingr", "gown"]:
+		for n in Art.part(id).lumps.size():
+			Art.mesh(id, n)
+	# Its shadow where it will lie: the outline of the figure itself.
+	var row := Art.part("_shade")
+	var px := Marshalls.base64_to_raw(row.px)
+	var img := Image.create_from_data(int(row.w), int(row.h), false, Image.FORMAT_L8, px)
+	img.resize(int(row.w) * 4, int(row.h) * 4, Image.INTERPOLATE_CUBIC)
+	var soft := Image.create_empty(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8)
+	for y in img.get_height():
+		for x in img.get_width():
+			soft.set_pixel(x, y, Color(0.01, 0.012, 0.03, smoothstep(0.25, 0.75, img.get_pixel(x, y).r)))
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = ImageTexture.create_from_image(soft)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(4.6, 3.8)
+	plane.material = mat
+	shade = MeshInstance3D.new()
+	shade.mesh = plane
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shade.visible = false
+	add_child(shade)
+
+
+func _stone(id: String, under: Node3D, at: Transform3D) -> Block:
+	var s := Block.new(id)
+	s.transform = at
+	under.add_child(s)
+	stones.append(s)
+	return s
+
+
+# --------------------------------------------------------------------------------------------- its row and its clock
+
+func hole() -> int:
+	return int(extra) & 7
+
+
+func low() -> bool:
+	return int(extra) & LOW != 0
+
+
+## Whether side `i` still stands at `age`: not the one he went in by, nor that across from it; and the fall shakes out the two
+## beside the hole.
+func stands(i: int, age: float) -> bool:
+	if not low():
+		return true
+	var from := posmod(i - hole(), 8)
+	return not from in [0, 4] and not (from in [1, 7] and age >= land_s() and broken() == INF)
+
+
+func by_man() -> bool:
+	return int(extra) & MAN != 0
+
+
+## When it was broken on its foot, seconds; INF: it was not.
+func broken() -> float:
+	var n := int(extra) / UP_THERE
+	return INF if n == 0 else (n - 1) / 30.0
+
+
+func play_s() -> float:
+	return num("play_s")
+
+
+func land_s() -> float:
+	return num("land_s")
+
+
+## Out of the hole, the thing's own frame.
+func out() -> Vector3:
+	return _side(hole()).basis.z
+
+
+## The way it falls, the thing's own frame: towards him who threw; the way he flies on where he struck the statue itself.
+func fall() -> Vector3:
+	var w := global_basis.inverse() * way()
+	return (-w if low() else w).slide(Vector3.UP).normalized()
+
+
+## How far it turns on its foot so that its face, or its back, is the way it falls.
+func _turn() -> float:
+	var d := fall()
+	var a := atan2(d.x, d.z)
+	return a if absf(a) <= PI * 0.55 else wrapf(a + PI, -PI, PI)
+
+
+static func _bend(p0: float, v0: float, p1: float, w: float) -> float:
+	return p0 + v0 * w + (p1 - p0 - v0) * w * w
+
+
+## The figure at `age`, the thing's frame (its foot's middle is its origin).
+func figure_at(age: float) -> Transform3D:
+	var up := Transform3D(Basis.IDENTITY, Vector3(0, H, 0))
+	if state == LOOSE:
+		return up * Transform3D(Basis(Vector3(0.6, 0, 0.8), 0.05), Vector3.ZERO)
+	if state == READY:
+		return up
+	var t0 := num("crack_s")
+	var u := clampf((age - t0) / (land_s() - t0), 0.0, 1.0)
+	var shake := 0.012 * exp(-7.0 * age) * sin(age * 60.0)
+	var yaw := Basis(Vector3.UP, _turn() * smoothstep(0.0, 0.62, u) + shake)
+	var d := fall()
+	var axis := Vector3.UP.cross(d).normalized()
+	const TIP := 0.66
+	const LEAN := 1.12
+	var edge := 0.46
+	var lean := LEAN * pow(minf(u / TIP, 1.0), 2.3) + shake
+	if u <= TIP:
+		var b := Basis(axis, lean)
+		return Transform3D(b * yaw, Vector3(0, H, 0) + d * edge - b * (d * edge))
+	# Off its foot: on from the speed it has, down on its back or its face.
+	var w := (u - TIP) / (1.0 - TIP)
+	var rate := LEAN * 2.3 / TIP * (1.0 - TIP)
+	lean = _bend(LEAN, rate, 1.60, w)
+	var tip := Basis(axis, LEAN)
+	var from := Vector3(0, H, 0) + d * edge - tip * (d * edge)
+	var after := maxf(0.0, age - land_s())
+	var y := _bend(from.y, 0.25, 0.50, w) + 0.10 * exp(-9.0 * after) * absf(sin(after * 16.0))
+	lean += 0.05 * exp(-8.0 * after) * sin(after * 22.0) * signf(after)
+	return Transform3D(Basis(axis, lean) * yaw, d * _bend(from.dot(d), 0.35, num("foot_m"), w) + Vector3.UP * y)
+
+
+## The wing that stays: thrown up by the fall, it comes down on its tip and stands in the ground.
+func wing_at(age: float) -> Transform3D:
+	var from := figure_at(land_s())
+	var k := clampf((age - land_s()) / 0.42, 0.0, 1.0)
+	var d := fall()
+	var aside := d.cross(Vector3.UP)
+	var stand_ := Transform3D(Basis(d, -0.16) * Basis(Vector3.UP, atan2(d.x, d.z) + PI - 0.5), d * 3.9 + aside * 0.9 + Vector3.DOWN * 0.75)
+	var at := from.interpolate_with(stand_, smoothstep(0.0, 1.0, k))
+	at.origin.y += 1.1 * 4.0 * k * (1.0 - k) * 0.5
+	var after := maxf(0.0, age - land_s() - 0.42)
+	return at * Transform3D(Basis(Vector3.BACK, 0.06 * exp(-6.0 * after) * sin(after * 24.0) * signf(after)), Vector3.ZERO)
+
+
+## Where its head comes to rest: on its neck, leaning, on the step beside the hole, its face where a hand out of the hole finds it.
+func head_rest() -> Transform3D:
+	var o := out()
+	var side := Vector3.UP.cross(o)
+	var face := (side * 0.82 + o * 0.38 + Vector3.UP * 0.22).normalized()
+	return Transform3D(Basis.looking_at(-face, Vector3.UP - o * 0.2 + side * 0.1).orthonormalized(), o * num("head_m") + side * 0.34 + Vector3.UP * 0.47)
+
+
+func head_at(age: float) -> Transform3D:
+	var from := figure_at(land_s()) * Transform3D(Basis.IDENTITY, Vector3(0, 2.94, 0.06))
+	var to := head_rest()
+	var roll_s := num("roll_s")
+	var k := clampf((age - land_s()) / roll_s, 0.0, 1.0)
+	var ease_ := 1.0 - pow(1.0 - k, 1.9)
+	var path := to.origin - from.origin
+	var flat := path.slide(Vector3.UP)
+	var side := Vector3.UP.cross(flat.normalized())
+	# Round the trunk that lies in its way, hopping twice, turning as it rolls.
+	var at := from.origin.lerp(to.origin, ease_) + side * 1.05 * sin(ease_ * PI) + Vector3.UP * 0.42 * absf(sin(ease_ * TAU)) * (1.0 - ease_)
+	return Transform3D(Basis(side, -(1.0 - ease_) * flat.length() / 0.29) * to.basis, at)
+
+
+func nose() -> Vector3:
+	return global_transform * head_rest() * Vector3(0, -0.02, 0.29)
+
+
+# -------------------------------------------------------------------------------------------------- where it all is
+
+func stand(_on: bool) -> void:
+	_solids(board.age_of(self) if is_instance_valid(board) and board._match != null else 0.0)
+
+
+func _solids(age: float) -> void:
+	if shells.size() < SOLIDS:
+		return
+	var on := []
+	if state in [READY, LOOSE]:
+		on = [0, 1, 2, 3]
+	else:
+		var up := age < minf(num("reach_s"), broken())
+		on = [1, 2, 3] if up else []
+		for i in 8:
+			if stands(i, age):
+				on.append(4 + i)
+		if age >= land_s() and broken() == INF:
+			on.append(12)
+			if age >= land_s() + 0.42:
+				on.append(13)
+	for i in SOLIDS:
+		var b: Breakable = shells[i]
+		if not is_instance_valid(b) or b.standing() == (i in on):
+			continue
+		if i in on and i >= 4:
+			_let_out(b)
+		b.stand(i in on)
+
+
+## The host: who is where a solid comes to stand is let through it till he is clear of it.
+func _let_out(b: Breakable) -> void:
+	if board._replica:
+		return
+	for w: Wizard in board.court.wizards:
+		if is_instance_valid(w.f):
+			board._through(w.f, b, true)
+			board._apart.append([w.f, b])
+
+
+func pose(age: float) -> void:
+	if shells.size() < SOLIDS:
+		return
+	if state in [ACTIVE, SPENT] and broken() == INF:
+		var f := global_transform * figure_at(maxf(age, land_s()))
+		shells[12].global_transform = f * Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 0.80, 0))
+		shells[13].global_transform = global_transform * wing_at(land_s() + 1.0) * Transform3D(Basis.IDENTITY, Vector3(1.1, 2.0, -0.36))
+	_solids(age)
+	if state in [ACTIVE, SPENT]:
+		_events(age)
+
+
+func draw(age: float) -> void:
+	if figure == null or not state in [ACTIVE, SPENT]:
+		return
+	var whole := age < broken()
+	figure.transform = figure_at(age)
+	var down := age >= land_s()
+	pieces.lid.visible = age < num("lid_s")
+	for i in 8:
+		pieces["side%d" % i].visible = stands(i, age)
+	for id: String in ["chest", "wingl"]:
+		pieces[id].visible = whole and not down
+	pieces.gown.visible = whole
+	pieces.wingr.visible = whole
+	pieces.head.visible = whole and not (state == SPENT)
+	pieces.wingr.transform = figure.transform.affine_inverse() * wing_at(age) if down else Transform3D.IDENTITY
+	pieces.head.transform = figure.transform.affine_inverse() * head_at(age) if down else Transform3D(Basis.IDENTITY, Vector3(0, 2.94, 0.06))
+	var u := clampf((age - 0.12) / (land_s() - 0.12), 0.0, 1.0)
+	shade.visible = whole and not down and age > 0.12
+	if shade.visible:
+		var d := fall()
+		shade.transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)).scaled_local(Vector3.ONE * lerpf(1.18, 1.0, u)), d * (num("foot_m") + 1.9) + Vector3.UP * 0.022)
+		(shade.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color.a = lerpf(0.25, 0.85, u)
+
+
+func danger(age: float) -> Array:
+	if age >= minf(land_s(), broken()):
+		return []
+	var d := (global_basis * fall()).normalized()
+	var aside := d.cross(Vector3.UP)
+	var foot := global_position + d * num("foot_m")
+	return [{"from": foot - d * 0.2, "to": foot + d * 3.1, "r": 0.72},
+		{"from": foot + d * 2.3 - aside * 1.9, "to": foot + d * 2.3 + aside * 1.9, "r": 0.95}]
+
+
+# ----------------------------------------------------------------------------------------- what happens, once, everywhere
+
+func look(to: int, old: int) -> void:
+	match to:
+		READY:
+			_over.clear()
+		LOOSE:
+			_noise("world.column_groan", 2.2)
+			if drawn:
+				figure.transform = figure_at(0.0)
+				DustFx.specks(to_global(Vector3(0, H, 0.5)), Vector3.UP, 5.0, Color("b3b9c7"), 25.0)
+		ACTIVE, SPENT:
+			if old in [READY, LOOSE]:
+				_over.clear()
+				_events(board.age_of(self))
+			if to == SPENT:
+				_head_rolls_free()
+
+
+func _once(what: String, at: float, age: float) -> bool:
+	if age < at or _over.has(what):
+		return false
+	_over[what] = true
+	return true
+
+
+func _events(age: float) -> void:
+	if _once("burst", 0.0, age):
+		_burst_side(age > 0.5)
+	if _once("groan", num("crack_s"), age) and age < land_s():
+		_noise("world.column_groan", 3.0)
+	if _once("lid", num("lid_s"), age):
+		_burst_lid(age > num("lid_s") + 0.5)
+		if not low():
+			goods.open(self, Vector3.UP * 0.5, null, age > num("lid_s") + 0.5)
+	if broken() < INF:
+		if _once("broken", broken(), age):
+			var quiet := age > broken() + 0.5
+			for id: String in ["gown", "chest", "wingl", "wingr"]:
+				_shatter(id, figure_at(broken()), global_basis * fall() * 1.2 + Vector3.UP * 0.6, quiet, 1.6)
+			_boom(to_global(Vector3(0, H + 1.8, 0)), 1.0, quiet)
+	elif _once("land", land_s(), age):
+		var quiet := age > land_s() + 0.5
+		var at := figure_at(land_s())
+		var on := global_basis * fall()
+		_shatter("chest", at, on * 1.4 + Vector3.UP * 1.5, quiet, 2.4)
+		_shatter("wingl", at, on * 1.0 + Vector3.UP * 1.9, quiet, 2.8)
+		_boom(global_position + on * (num("foot_m") + 1.6), 1.5, quiet)
+		if low():
+			for i: int in [(hole() + 1) % 8, (hole() + 7) % 8]:
+				_shatter("slab", _side(i), global_basis * _side(i).basis.z * 2.2 + Vector3.UP * 0.5, quiet, 0.7, [10, 11])
+				if drawn:
+					for n: int in [10, 11]:
+						_corner(i, n)
+
+
+## The side he goes in by, and the one across from it; what lies inside comes to light.
+func _burst_side(quiet: bool) -> void:
+	var man: Fighter = board._match.wizard(seat).f if by_man() and seat >= 0 and is_instance_valid(board._match) else null
+	var at := global_transform * Vector3(out().x * FACE, 0.7, out().z * FACE)
+	if low():
+		_shatter("slab", _side(hole()), way() * -2.0 + Vector3.UP * 1.3, quiet, 1.8, [10, 11])
+		_shatter("slab", _side((hole() + 4) % 8), way() * (1.2 + strength() * 0.25) + Vector3.UP * 0.6, quiet, 1.2, [10, 11])
+		if drawn:
+			for i: int in [hole(), (hole() + 4) % 8]:
+				for n: int in [10, 11]:
+					_corner(i, n)
+		goods.open(self, way() * strength() * 0.22, man, quiet)
+	_boom(at if low() else to_global(Vector3(0, H + 1.0, 0)), 0.8, quiet)
+
+
+## The lid goes to pieces under the angel's foot, every one of them outwards: nothing of it comes down on him who is in there.
+func _burst_lid(quiet: bool) -> void:
+	var rows: Array = Art.part("lid").lumps
+	for i in rows.size():
+		var c: Vector3 = rows[i].c
+		var away := Vector3(c.x, 0, c.z)
+		away = away.normalized() if away.length() > 0.15 else fall()
+		var push := global_basis * (away * (3.1 + 0.3 * sin(i * 5.0)) + fall() * 0.8) + Vector3.UP * (2.3 + 0.4 * sin(i * 3.0))
+		var b := Art.fling(board.court, "lid", [i], global_transform * Transform3D(Basis.IDENTITY, Vector3(0, H - 0.06, 0)), Vector3.ZERO if quiet else push,
+			(global_basis * Vector3.UP.cross(away)) * 2.6, clampf(float(rows[i].v) * float(Tuning.value("party.graves").kg_per_l), 1.0, float(Tuning.value("party.graves").kg_most)))
+		goods.spare(b, self)
+
+
+## The two lower corners of a burst side stay, jagged.
+func _corner(i: int, n: int) -> void:
+	var rows: Array = Art.part("slab").lumps
+	for k in rows.size():
+		if int(rows[k].n) == n:
+			var m := Art.shown("slab", k)
+			m.transform = _side(i) * Transform3D(Basis.IDENTITY, rows[k].c)
+			m.set_meta("corner", true)
+			add_child(m)
+
+
+func _shatter(id: String, at: Transform3D, v: Vector3, quiet: bool, wild: float, less := []) -> void:
+	var rows: Array = Art.part(id).lumps
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s %d %s" % [id, board.court.build_seed, at.origin.round()])
+	var mid := Vector3.ZERO
+	for r: Dictionary in rows:
+		mid += r.c / rows.size()
+	for i in rows.size():
+		if int(rows[i].n) in less:
+			continue
+		var away: Vector3 = global_basis * at.basis * ((rows[i].c as Vector3) - mid)
+		var push := Vector3.ZERO if quiet else v * rng.randf_range(0.6, 1.2) + away * wild + Vector3(rng.randf_range(-1, 1), rng.randf_range(0, 1), rng.randf_range(-1, 1)) * wild * 0.35
+		var b := Art.fling(board.court, id, [i], global_transform * at, push, Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * wild * 2.0,
+			clampf(float(rows[i].v) * float(Tuning.value("party.graves").kg_per_l), 1.0, float(Tuning.value("party.graves").kg_most)))
+		if by_man() and low():
+			goods.spare(b, self)
+
+
+func _boom(at: Vector3, big: float, quiet: bool) -> void:
+	if quiet:
+		return
+	_noise("world.column_crash" if big > 0.9 else "world.column_crack", 1.0)
+	_noise("world.rubble", 0.3)
+	var fx := Fx.current
+	if not is_instance_valid(fx) or fx.headless:
+		return
+	Sfx.play("thud", at, 1.0)
+	fx.burst("dust", at, int(16 * big), Vector3.UP, big, Color("9ea3b3"))
+	fx.burst("debris", at, int(20 * big), Vector3.UP, 1.1 * big, Color("8d94a5"))
+	if big > 1.2:
+		var on := global_basis * fall()
+		var aside := on.cross(Vector3.UP)
+		for k: float in [-1.7, -0.9, 0.9, 1.7]:
+			fx.burst("dust", at + aside * k + on * 0.8, 9, aside * signf(k) + Vector3.UP * 0.3, 1.2, Color("8f94a6"))
+		for k: float in [-1.4, 0.0, 1.4]:
+			fx.burst("debris", at + on * k, 10, Vector3.UP, 1.4, Color("b3b9c7"))
+
+
+func _noise(id: String, up: float) -> void:
+	if SoundDirector.current != null:
+		SoundDirector.current.play(id, global_position + Vector3.UP * up, String(name))
+
+
+## Over: the head is a stone like any other now, and he who steps out kicks it away.
+func _head_rolls_free() -> void:
+	if broken() < INF or not _once("head", 0.0, 0.0):
+		return
+	Art.fling(board.court, "head", range(Art.part("head").lumps.size()), global_transform * head_rest(), Vector3.ZERO, Vector3.ZERO, 14.0)
+
+
+# ------------------------------------------------------------------------------------------------------ the host's
+
+func armed(hit: Dictionary) -> void:
+	_sum = 0.0
+	_last = -1.0
+	_feel = INF
+	var from := global_basis.inverse() * ((hit.at as Vector3) - global_position).slide(Vector3.UP)
+	var back := global_basis.inverse() * -way()
+	# The side he came to, not the one a hand of his grazed.
+	var a := (from.normalized() + back * 1.5).normalized() if from.length() > 0.05 else back
+	extra = float(posmod(roundi(atan2(a.x, a.z) / TAU * 8.0), 8))
+	if (hit.at as Vector3).y - global_position.y < H + 0.02:
+		extra += LOW
+	if hit.has("f"):
+		extra += MAN
+
+
+func took(f: Fighter, _hit: Dictionary) -> void:
+	if not low() or not board.hold(self, f, 0.7):
+		return
+	# In through the hole, and curled up on his side in there, his head to the hole.
+	var rel: Dictionary = board.holds[f.get_instance_id()].rel
+	var o := out()
+	var side := Vector3.UP.cross(o)
+	var com := global_transform.affine_inverse() * Knockback.com(f)
+	set_meta(&"in", com)
+	const LIES := {"head": [0.80, 0.0, 0.34], "torso": [0.42, 0.0, 0.30], "upperArmL": [0.52, 0.27, 0.36], "upperArmR": [0.52, -0.27, 0.36], "forearmL": [0.74, 0.30, 0.44],
+		"forearmR": [0.74, -0.30, 0.44], "thighL": [-0.05, 0.15, 0.40], "thighR": [-0.05, -0.15, 0.30], "shinL": [-0.40, 0.16, 0.36], "shinR": [-0.40, -0.12, 0.24]}
+	# He mostly comes in head first. So he is turned about in there as one: from the way he lies in the air to the way he is to
+	# lie, on his face or on his back, whichever is nearer (carrier()).
+	var where := func(n: String) -> Vector3: return global_transform.affine_inverse() * f.by_name[n].global_position
+	var up_ := (where.call("head") - (where.call("thighL") + where.call("thighR")) * 0.5) as Vector3
+	var left := (where.call("upperArmL") - where.call("upperArmR")) as Vector3
+	up_ = up_.normalized() if up_.length() > 0.05 else -o
+	left = left - up_ * left.dot(up_)
+	left = left.normalized() if left.length() > 0.02 else up_.cross(Vector3.UP if absf(up_.y) < 0.9 else side).normalized()
+	var turn := 1.0
+	var about := Quaternion.IDENTITY
+	var least := INF
+	for k: float in [1.0, -1.0]:
+		var q_ := (Basis(left, up_, left.cross(up_)) * Basis(side * k, o, (side * k).cross(o)).inverse()).orthonormalized().get_rotation_quaternion()
+		var a := absf(wrapf(q_.get_angle(), -PI, PI))
+		if a < least:
+			least = a
+			turn = k
+			about = q_
+	set_meta(&"about", about)
+	_hand = "L" if turn > 0.0 else "R"      # (the one on the side where the stone head comes to lie)
+	for q: VoxelPart in rel:
+		var spot: Variant = LIES.get(String(q.part_name))
+		if spot != null:
+			var at: Vector3 = o * float(spot[0]) + side * float(spot[1]) * turn + Vector3.UP * float(spot[2])
+			# (carrier() starts where he is and ends at nothing: so what is written here is where he lies in the end.)
+			rel[q] = Transform3D((rel[q] as Transform3D).basis, at)
+
+
+## From where he touched it to the inside.
+func carrier(age: float) -> Transform3D:
+	var from: Vector3 = get_meta(&"in", Vector3.ZERO)
+	var k := smoothstep(0.0, num("in_s"), age + 0.04)
+	var about: Quaternion = get_meta(&"about", Quaternion.IDENTITY)
+	var mid := out() * 0.35 + Vector3.UP * 0.33
+	var b := Basis(about.slerp(Quaternion.IDENTITY, smoothstep(0.0, num("turn_s"), age)))
+	return global_transform * Transform3D(b, mid - b * mid + (from - mid) * (1.0 - k))
+
+
+## Out of its hold while he was being turned about in there: he does not go on spinning.
+func freed(f: Fighter, _way: Vector3) -> void:
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q):
+			q.angular_velocity *= 0.15
+
+
+func step(age: float, dt: float) -> void:
+	for h: Dictionary in board.holds.values():
+		if h.thing == self and age >= num("hold_s"):
+			board.release(h.f)
+	if _last < land_s() and age >= land_s() and broken() == INF:
+		_strike()
+	if age < minf(num("reach_s"), broken()) and _sum >= float(board.cfg().strong_J) and broken() == INF:
+		extra += UP_THERE * (1 + ceili(age * 30.0))
+	_grope(age, dt)
+	_last = age
+
+
+## It is down. Who stands where it strikes is felled and hurt; who is near is shaken; what stands there breaks.
+func _strike() -> void:
+	var on := (global_basis * fall()).normalized()
+	var mps: Array = Tuning.value("party.tomb_angel").fell_mps
+	for w: Wizard in board.court.wizards:
+		var f := w.f
+		if not f.alive or f.torso == null or board.held(f) or (by_man() and w.slot == seat):
+			continue
+		var worst := Vector3.ZERO
+		var at := f.torso.global_position
+		for a: Dictionary in danger(0.0):
+			var way_: Vector3 = board._leave(a, at, 0.0)
+			if way_.length() > worst.length():
+				worst = way_
+		if worst == Vector3.ZERO:
+			var d := (at - global_position).slide(Vector3.UP)
+			if d.length() < num("shake_m") and f.state == "stand":
+				board.push(f, d.normalized() * num("shake_mps"), global_position + Vector3.UP)
+			continue
+		var how: String = board.push(f, worst.normalized() * float(mps[0]) + on * 0.6 + Vector3.UP * float(mps[1]), at - on * 1.5 + Vector3.UP * 1.5, true)
+		if how == "fell" and HitQueue.current != null and is_instance_valid(HitQueue.current):
+			_crush(f)
+	var space := get_world_3d().direct_space_state
+	for a: Dictionary in danger(0.0):
+		var q := PhysicsShapeQueryParameters3D.new()
+		var run: Vector3 = a.to - a.from
+		q.shape = box(Vector3(float(a.r) * 1.6, 1.0, run.length()))
+		q.transform = Transform3D(Basis.looking_at(run.normalized(), Vector3.UP), (a.from + a.to) * 0.5 + Vector3.UP * 0.65)
+		q.collision_mask = VoxelPart.LAYER_WORLD
+		for r: Dictionary in space.intersect_shape(q, 24):
+			if r.collider is Breakable and not (r.collider as Breakable).broken and not ((r.collider as Node).has_meta(&"map_thing") and r.collider.get_meta(&"map_thing") == self):
+				(r.collider as Breakable).struck((r.collider as Node3D).global_position + Vector3.UP * 0.7, num("break_J"), (on + Vector3.DOWN).normalized())
+
+
+func _crush(f: Fighter) -> void:
+	var best: VoxelPart = f.torso
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q) and not q.severed and String(q.part_name).begins_with("upperArm") and q.global_position.y > best.global_position.y:
+			best = q
+	var J := num("land_J")
+	var ev := HitEvent.new()
+	ev.kind = "blunt"
+	ev.part = String(best.part_name)
+	ev.can_sever = false       # (the map's own stone: it breaks, it never severs)
+	ev.point = best.global_position + Vector3.UP * best.half_ext.y * 0.6
+	ev.velocity = Vector3.DOWN * 7.0
+	ev.mass_kg = J / 7.0
+	ev.normal = Vector3.UP
+	HitQueue.current.push(ev, f, best, J, ev.point)
+
+
+## Lying in there he puts an arm out of the hole, feels about on the step, and what rolls under his hand has a nose. First in the
+## tomb's hold, then as he gets up; his own arm all the while.
+func _grope(age: float, dt: float) -> void:
+	if not low() or not by_man() or seat < 0 or broken() < INF or age < num("grope_s") or age > num("grope_s") + num("grope_for_s"):
+		return
+	var w: Wizard = board._match.wizard(seat)
+	var f := w.f
+	if not f.alive or not f.state in ["down", "rising"] or (f.torso.global_position - global_position).slide(Vector3.UP).length() > 1.3:
+		return
+	var side := ""
+	for s: String in [_hand, CastBody.other(_hand)]:
+		if CastBody.hand_there(w, s) and not f.arm_broken(s):
+			side = s
+			break
+	if side == "":
+		return
+	var since := age - num("grope_s")
+	var face := global_transform * head_rest()
+	# Up over the edge; about on the step, twice; then brow, nose and chin, a pat.
+	var over := global_transform * (out() * 1.05 + Vector3.UP * 0.86)
+	var step_ := global_transform * (out() * 1.26 + Vector3.UP.cross(out()) * (0.25 + 0.2 * sin(since * 17.0)) + Vector3.UP * (0.66 + 0.07 * cos(since * 34.0)))
+	var on_it := face * Vector3(0.05 * sin(since * 19.0), 0.09 * cos(since * 14.0) - 0.02, 0.30 + 0.04 * absf(sin(since * 24.0)))
+	var there := land_s() + num("roll_s") - num("grope_s")
+	var goal := over.lerp(step_, smoothstep(0.12, 0.30, since)).lerp(on_it, smoothstep(there - 0.06, there + 0.10, since))
+	_feel = minf(_feel, f.hand_world(side).distance_to(face * Vector3(0, 0, 0.27)))
+	var spots := _arm_to(f, side, goal)
+	var id := f.get_instance_id()
+	if board.holds.has(id) and board.holds[id].thing == self:
+		var h: Dictionary = board.holds[id]
+		if not h.has("lay"):
+			h["lay"] = h.rel.duplicate()
+		# (He comes to the hole with it.)
+		var more := (out() * 0.32 + Vector3.UP * 0.05) * smoothstep(0.0, 0.24, since)
+		for q: VoxelPart in h.rel:
+			var laid: Transform3D = h.lay[q]
+			h.rel[q] = Transform3D(laid.basis, laid.origin + more)
+		for q: VoxelPart in spots:
+			if h.rel.has(q):
+				h.rel[q] = Transform3D((h.rel[q] as Transform3D).basis, global_transform.affine_inverse() * (spots[q] as Vector3))
+		return
+	for q: VoxelPart in spots:
+		# (Firmly: his own arms go slack when he is let go, and draw in as he rises. His trunk takes the counterpart: he reaches,
+		# he is not dragged out by his hand.)
+		var pull := (((spots[q] as Vector3) - q.global_position) * 18.0).limit_length(5.0) - q.linear_velocity
+		var push := (pull * minf(1.0, dt * 100.0) + Vector3.UP * f.gravity * dt) * q.mass
+		q.apply_central_impulse(push)
+		f.torso.apply_central_impulse(-push)
+
+
+## Where the middles of his upper arm and forearm are when his hand is at `goal`, or as near as they reach (Fighter._reach_arm).
+static func _arm_to(f: Fighter, side: String, goal: Vector3) -> Dictionary:
+	var up: VoxelPart = f.arm[side].upper
+	var fore: VoxelPart = f.arm[side].fore
+	if up.parent_part == null or up.severed or fore.severed:
+		return {}
+	var sh: Vector3 = up.parent_part.global_transform * up.pa
+	var el: Vector3 = up.global_transform * fore.pa + Vector3.UP * 0.05
+	var l1 := (fore.pa - up.ca).length()
+	var l2 := (f.hand_point - fore.ca).length()
+	for i in 8:
+		el = goal + (el - goal).normalized() * l2
+		el = sh + (el - sh).normalized() * l1
+	var hand := el + (goal - el).normalized() * l2
+	return {up: sh.lerp(el, up.ca.length() / maxf(l1, 0.01)), fore: el.lerp(hand, fore.ca.length() / maxf(l2, 0.01))}
+
+
+func bite(at: Vector3, J: float, dir: Vector3) -> void:
+	if state == ACTIVE and not board._replica and at.y - global_position.y > H:
+		_sum += J
+	if not drawn:
+		return
+	var best: Block = null
+	var least := 0.7
+	for s: Block in stones:
+		if s.is_visible_in_tree() and s.far(at) < least:
+			least = s.far(at)
+			best = s
+	if best != null:
+		best.carve(at, bite_m(J))
+		DustFx.specks(at, -dir, 1.5, Color("8d94a5"), J)
+
+
+func mend() -> void:
+	_over.clear()
+	for c: Node in get_children():
+		if c.has_meta("corner"):
+			c.queue_free()
+	for s: Block in stones:
+		s.mend()
+		s.visible = true
+	if figure != null:
+		figure.transform = Transform3D(Basis.IDENTITY, Vector3(0, H, 0))
+		pieces.wingr.transform = Transform3D.IDENTITY
+		pieces.head.transform = Transform3D(Basis.IDENTITY, Vector3(0, 2.94, 0.06))
+		shade.visible = false
+
+
+## Where a skeleton sits in there: against the far side, its face to the hole. And where a dead man lies: along that side.
+func seat_of() -> Transform3D:
+	var o := out()
+	return global_transform * Transform3D(Basis(Vector3.UP, atan2(o.x, o.z)), -o * 0.45 + Vector3.UP * 0.08)
+
+
+func bed() -> Transform3D:
+	return global_transform * Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(0.95, 0.26, -0.30))
