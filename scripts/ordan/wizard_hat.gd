@@ -176,6 +176,9 @@ func _slip(jolt: Vector3) -> void:
 	var way := head.global_transform.basis.orthonormalized().inverse() * -jolt
 	var flat := Vector2(way.z, -way.x)
 	if flat.length() > 0.05:
+		# (thrown straight back or forward it would be seen by nobody before him: it goes over one ear as well)
+		flat = flat.normalized()
+		flat.y = maxf(absf(flat.y), 0.6) * (-1.0 if flat.y < 0.0 else 1.0)
 		tilt = flat.normalized() * deg_to_rad(float(ask[1]))
 
 

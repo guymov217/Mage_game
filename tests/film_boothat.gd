@@ -85,6 +85,12 @@ func _bystander(f: Fighter) -> void:
 		eyes.make_current())
 
 
+func _step_up(f: Fighter, near: float) -> void:
+	var to := (eyes.global_position - f.torso.global_position).slide(Vector3.UP)
+	var at := f.torso.global_position.slide(Vector3.UP) + to.normalized() * minf(near, to.length()) + Vector3.UP * eyes.global_position.y
+	create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(eyes, "global_position", at, 0.9).set_trans(Tween.TRANS_SINE)
+
+
 func _run() -> void:
 	var shot := _env("SHOT", "shinR")
 	for id: String in ["held_part", "slow_hat", "straight_hat"]:
@@ -107,7 +113,7 @@ func _run() -> void:
 	var part: VoxelPart = f.by_name[shot if f.by_name.has(shot) else "torso"]
 	# He stands turned so that nothing of him is before that part from here.
 	var line := m.wizard(0).f.torso.global_position
-	for turn: float in [1.2, 0.8, 1.6, -1.2, -0.8, 0.4, 0.0]:
+	for turn: float in ([1.2, 0.8, 1.6, -1.2, -0.8, 0.4, 0.0] if _env("TURN", "") == "" else [float(_env("TURN", "0"))]):
 		_face(1, f.torso.global_position + (line - f.torso.global_position).rotated(Vector3.UP, turn))
 		await Kit.steps(self, 50)
 		var met := Grip.first(f, m.wizard(0).f.hand_world("R"), Grip.aim(part))
@@ -116,7 +122,7 @@ func _run() -> void:
 			break
 	_face(0, f.torso.global_position)
 	m.casters[0].pool.mana = Tuning.f("mana.max")
-	await _cast(0, stroke("C", "bolt", 0.45, 0.3))
+	await _cast(0, stroke(_env("SIGN", "C"), "bolt", float(_env("SIZE", "0.45")), 0.3))
 	await Kit.steps(self, 10)
 	_face(0, f.torso.global_position)
 	get_viewport().disable_3d = false
@@ -159,6 +165,9 @@ func _run() -> void:
 		print("FILM he met %s J %.0f speed %.1f part %s broken %s" % [h.what, h.J, h.get("speed", 0.0), Grip._name(h.get("part")), h.get("broken", "")])
 	print("FILM end frame %d state %s hat %s" % [Engine.get_frames_drawn(), f.state, hat.flown])
 	if _env("GESTURE", "0") == "1":
+		if eyes != null:   # (the bystander steps up to him, and he looks round)
+			_step_up(f, float(_env("NEAR", "2.1")))
+			await _face(1, eyes.global_position, 0.5)
 		await Kit.steps(self, int(float(_env("WAIT", "0.35")) * 120.0))
 		m.inputs[1].hat()
 		print("FILM hand frame %d" % Engine.get_frames_drawn())

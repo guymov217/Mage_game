@@ -81,17 +81,16 @@ func _settled(w: Wizard, e: Dictionary, dt: float) -> String:
 	var most := Tuning.f("duel.landing_max_s")
 	if on_floor(f) and is_instance_valid(w.hat) and w.hat.airy and not _hat_down(w):
 		most += Tuning.f("duel.landing_hat_more_s")
-	if e.t >= most - 1e-6:
-		return "cap"
+	var late := float(e.t) >= most - 1e-6
 	if f.alive and f.state == "stand" and not f.in_air():
 		return "stood"        # (his hands are gone, he is on his feet: nothing to land from)
 	var held := m.court.knock.grips.any(func(g: Dictionary) -> bool: return is_same(g.f, f) and g.parts.is_empty())
 	var low := on_floor(f)
 	var still := Tuning.arr("duel.landing_still" if low else "duel.landing_rest")
 	e.still = e.still + dt if not held and f.torso.linear_velocity.length() < float(still[0]) else 0.0
-	if e.still < float(still[1]) - 1e-6 or (not low and e.t < float(still[2])) or not _hat_down(w):
-		return ""
-	return "landed" if low else "rest"
+	if e.still < float(still[1]) - 1e-6 or (not low and e.t < float(still[2])) or (not late and not _hat_down(w)):
+		return "cap" if late else ""
+	return "landed" if low else "rest"   # (his hat is waited for, and not for ever)
 
 
 ## His hat may be the last to land.

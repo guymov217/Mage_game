@@ -227,6 +227,8 @@ static func blast_loose(ev: HitEvent) -> int:
 		var b: RigidBody3D = e[1]
 		var P := blast_P(ev.momentum(), k, float(e[0]), ev.radius_m)
 		var dv := minf(Tuning.f("knockback.part_dv_max"), Tuning.f("knockback.loose_k") * absf(soft_dv(P / Tuning.f("knockback.loose_ref_kg"))))
+		if b.has_meta(&"middle"):
+			dv = minf(Tuning.f("knockback.part_dv_max"), dv * float(Tuning.value("party.hat_air").blast))
 		var away := b.global_transform * (b.get_meta(&"middle", Vector3.ZERO) as Vector3) - ev.point
 		away = away.normalized() if away.length() > 0.001 else Vector3.UP
 		if P < 0.0:
@@ -1185,7 +1187,9 @@ func _by_part(g: Dictionary, f: Fighter, up: Vector3, rate: float, dt: float) ->
 		if is_instance_valid(wz.hat.body_):
 			var b: RigidBody3D = wz.hat.body_
 			b.linear_velocity = f.head.linear_velocity.slide(Vector3.UP) * 0.5 + Vector3.UP * float(pull.hat_mps)
-			b.angular_velocity *= float(pull.hat_turn)
+			# (which way it first tips is the moment's own: no two rock down alike)
+			var about := fposmod(b.global_position.x * 97.0 + b.global_position.z * 61.0 + f.head.global_basis.x.x * 13.0, TAU)
+			b.angular_velocity = b.angular_velocity * float(pull.hat_turn) + Vector3(cos(about), 0.0, sin(about)) * float(pull.hat_tip)
 	# By the boot or the wrist, not by the middle of the shin or the forearm.
 	var limb := String(grabbed.part_name).begins_with("shin") or String(grabbed.part_name).begins_with("forearm")
 	var grasp := grabbed.global_transform.basis * Vector3(0.0, -grabbed.half_ext.y * 0.7, 0.0) if limb else Vector3.ZERO

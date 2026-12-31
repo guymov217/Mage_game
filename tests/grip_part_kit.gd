@@ -102,6 +102,8 @@ static func toss(holder: Node, m: DuelMatch, part: String, me: Vector3, him: Vec
 			continue
 		if not out.has("down") and f.torso.global_position.y - f.ground_level < 0.45 * f.S:
 			out.down = i - t0 - int(out.hold)
+		if not out.has("rise") and f.state == "rising":
+			out.rise = i - t0
 		if knock.flights.has(f.get_instance_id()) and knock.flights[f.get_instance_id()].has("slammed"):
 			out.slam = true
 		if f.state == "stand" or not f.alive:
@@ -145,6 +147,8 @@ static func hat_fall(holder: Node, sd: int, o := {}) -> Dictionary:
 				return
 			state.rel = i
 		var t := i - int(state.rel)
+		if OS.get_environment("RISE") == "1" and t % 60 == 0:
+			print("      %d %s at %v up %.2f rise %.2f tilt %.2f feet %s can %s pushed %.2f" % [t, f.state, f.torso.global_position, f.torso.global_basis.y.y, f.rise_t, f.tilt_t, f.on_ground, f.can_stand(), f.push_t])
 		if absf(f.torso.linear_velocity.y) < 0.8 and f.torso.global_position.y - f.ground_level < 0.5 * f.S:
 			state.still = int(state.still) + 1
 			if int(state.still) == 3 and int(out.body) < 0:
@@ -186,8 +190,8 @@ static func hat_fall(holder: Node, sd: int, o := {}) -> Dictionary:
 	if int(out.body) < 0:
 		out.body = out.stand   # (up again before he ever lay still)
 	var end := hat.body_.global_transform if hat.flown else Transform3D.IDENTITY
-	out.row = "flown %d body %.2f hat %.2f last=%s top %.2f turns %d drift %.2f up %.2f stand %.2f slam %s" % [out.flown, int(out.body) / 120.0, int(out.hat) / 120.0,
-		int(out.hat) > int(out.body), out.top, out.turns, (out.at - out.from).length() if out.has("at") else -1.0, end.basis.y.y, out.stand / 120.0, r.slam]
+	out.row = "flown %d body %.2f hat %.2f last=%s top %.2f turns %d drift %.2f up %.2f stand %.2f slam %s alive %s %s" % [out.flown, int(out.body) / 120.0, int(out.hat) / 120.0,
+		int(out.hat) > int(out.body), out.top, out.turns, (out.at - out.from).length() if out.has("at") else -1.0, end.basis.y.y, out.stand / 120.0, r.slam, r.alive, w.f.state]
 	out.end = end
 	await Kit.close(holder, m)
 	return out
