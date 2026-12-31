@@ -453,6 +453,10 @@ func _split() -> void:
 			cs.position = -bc
 		p.linear_velocity = (linear_velocity + angular_velocity.cross(p.global_position - global_position)) * keep
 		p.angular_velocity = angular_velocity * keep
+		# (They part where it broke: each is let go a little further out than the one before, and turned a little askew.)
+		if not bands.is_empty():
+			p.linear_velocity += xf.basis.y.slide(Vector3.UP) * Tuning.f("cover.topple_part_m_s") * bands.size()
+			p.angular_velocity += Vector3.UP * Tuning.f("cover.topple_part_rad_s") * (1.0 if bands.size() % 2 == 0 else -1.0)
 		# (Fixed where it lies cover.topple_settle_s after it lands, still or not: Breakable.Piece fixes a piece at 7 s of
 		# age. A band rocking against the stump or a chip under it never came to rest within that in one run of the gate.)
 		p.age = maxf(0.0, 7.0 - Tuning.f("cover.topple_settle_s"))
@@ -461,28 +465,16 @@ func _split() -> void:
 		# (Not with the stump any more: a band that came down across it rests on it, never in it.)
 		bands.append(p)
 		_count(p)
-	if not Breakable.quiet and Fx.current != null:
-		# Where it struck the ground, all along it: a low rolling cloud out from under it on both sides, and chips of
-		# its stone thrown out (a burst at the middle of each piece read as a few soft blobs).
-		var info: Dictionary = Breakable.KINDS.get(prop_kind, Breakable.KINDS.stone)
-		var side := xf.basis.y.cross(Vector3.UP)
-		side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
-		for grp: Array in groups:
-			if grp.is_empty():
-				continue
-			var y0 := INF
-			var y1 := -INF
-			for c in grp:
-				y0 = minf(y0, float(c.y))
-				y1 = maxf(y1, float(c.y))
-			var steps := maxi(1, int(ceilf((y1 - y0) / 0.45)))
-			for k in steps + 1:
-				var y := lerpf(y0, y1, float(k) / float(steps))
-				var at := xf * (Vector3(_com.x, y, _com.z) - _com)
-				at.y = minf(at.y, 0.25)
-				for sgn in [-1.0, 1.0]:
-					Fx.current.burst("dust", at, 9, (side * sgn + Vector3.UP * 0.35).normalized(), 1.4, info.dust)
-				Breakable.Smash.landed(self, at, xf.basis.y.slide(Vector3.UP).normalized(), prop_kind, 160.0)
+	if not Breakable.quiet:
+		# Where it struck the ground, all along it (Smash.landed).
+		var line := []
+		var kg_all := 0.0
+		for c in _chunks:
+			kg_all += float(c.kg)
+		var steps := maxi(2, int(ceilf(span / 0.45)))
+		for k in steps + 1:
+			line.append(xf * (Vector3(_com.x, lerpf(ys[0], ys[-1], float(k) / float(steps)), _com.z) - _com))
+		Breakable.Smash.landed(self, line, prop_kind, kg_all / float(Breakable.KINDS.get(prop_kind, Breakable.KINDS.stone).density))
 		if Sfx != null:
 			var contact := land_at if land_at.is_finite() else global_position
 			Sfx.play("thud", contact, 1.0)
@@ -528,6 +520,13 @@ func _split_stack() -> void:
 		bands.append(p)
 		_count(p)
 		DustFx.ring(at, info.dust, float(c.litres))
+	if not Breakable.quiet:
+		var line := []
+		var litres := 0.0
+		for c in _chunks:
+			line.append(xf * (c.com as Vector3))
+			litres += float(c.litres)
+		Breakable.Smash.landed(self, line, stack_kind, litres)
 	var contact := land_at if land_at.is_finite() else global_position
 	ChunkSound.burst(String(info.get("chunk", "stone")), 400, contact, 1.0)
 	if not Breakable.quiet and Sfx != null:

@@ -189,21 +189,50 @@ static func scatter(b: Breakable, at: Vector3, dir: Vector3, J: float) -> void:
 	_felt(from, klass, litres, _calm(), false)
 
 
-## Something heavy came down here and split (FallingShaft): chips along where it parted.
-static func landed(holder: Node3D, at: Vector3, along: Vector3, kind: String, litres: float) -> void:
+## Something long and heavy came down along `line` (world points, from its foot out) and split (FallingShaft): out from under
+## it on both sides its own rubble and chips, a low bank of dust that rolls away from it, and the ground's kick. It runs
+## from the foot out, as the fall did.
+static func landed(holder: Node3D, line: Array, kind: String, litres: float) -> void:
 	var m := SmashMatter.of(holder)
-	if m == null:
+	if m == null or line.is_empty():
 		return
 	var way: Dictionary = WAYS.get(kind, WAYS.stone)
+	var info: Dictionary = Breakable.KINDS.get(kind, Breakable.KINDS.stone)
+	var foot: Vector3 = line[0]
+	var along := ((line[-1] as Vector3) - foot).slide(Vector3.UP)
+	var long := along.length()
+	along = along.normalized() if long > 0.05 else Vector3.RIGHT
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([at.snappedf(0.01), kind])
-	m.kick(at, 2.2, 2.2)
-	for k in int(float(Tuning.arr("smash.bits")[MIDDLE]) * clampf(litres / 300.0, 0.3, 1.0) * _crowd() * (0.45 if _calm() else 1.0)):
-		var big := pow(rng.randf(), 2.2)
-		var side := along.cross(Vector3.UP).normalized() * (1.0 if k % 2 == 0 else -1.0)
-		var tint: Color = way.in if rng.randf() < 0.62 else way.out
-		m.send(way.bits[0][0], at + Vector3.UP * 0.15 + along * rng.randf_range(-0.2, 0.2), side * rng.randf_range(0.4, 2.6) + along * rng.randf_range(-0.8, 1.2) + Vector3.UP * rng.randf_range(0.5, 2.8), at.y,
-			Vector3(lerpf(0.02, 0.11, big), lerpf(0.02, 0.09, big), lerpf(0.015, 0.06, big)), rng.randf() * TAU, tint.srgb_to_linear() * rng.randf_range(0.78, 1.12))
+	rng.seed = hash([foot.snappedf(0.01), kind])
+	var low := is_instance_valid(Fx.current) and Fx.current.quality == "low"
+	var much := _crowd() * (0.45 if _calm() else 1.0) * clampf(sqrt(litres / 500.0), 0.4, 1.2)
+	var each := int(ceilf(float(Tuning.arr("smash.bits")[STRONG]) * 1.6 * much / line.size()))
+	var tint := (info.dust as Color).lerp(Color(0.5, 0.49, 0.48), 0.45).srgb_to_linear() * 0.5
+	var thick := (info.dust as Color).a * 0.4
+	var space := holder.get_world_3d().direct_space_state
+	for p: Vector3 in line:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.1, p + Vector3.DOWN * 3.0, VoxelPart.LAYER_WORLD))
+		var floor_y: float = hit.position.y if not hit.is_empty() else p.y - 0.3
+		var out := (p - foot).slide(Vector3.UP).length()
+		var after := out * 0.03
+		var hard := 0.75 + 0.6 * out / maxf(long, 0.5)   # (its head came down the fastest)
+		m.kick(Vector3(p.x, floor_y, p.z), 2.0, 2.2)
+		for k in each:
+			var side := along.cross(Vector3.UP) * (1.0 if k % 2 == 0 else -1.0)
+			var v := (side * rng.randf_range(0.5, 3.6) + along * rng.randf_range(-0.7, 1.5) + Vector3.UP * rng.randf_range(0.5, 3.4)) * hard
+			var from := Vector3(p.x, floor_y + rng.randf_range(0.08, 0.3), p.z) + side * rng.randf_range(0.1, 0.3) + along * rng.randf_range(-0.25, 0.25)
+			var tone := ((way.in if rng.randf() < 0.62 else way.out) as Color).srgb_to_linear() * rng.randf_range(0.78, 1.12)
+			var big := pow(rng.randf(), 2.2)
+			if way.way == "block" and k % 6 == 0:
+				var a := rng.randf_range(0.09, 0.2)
+				m.send("rubble", from, v * 0.62, floor_y, Vector3(a * 1.3, a, a * 0.8), rng.randf() * TAU, tone, after)
+			else:
+				m.send(way.bits[0][0], from, v, floor_y, Vector3(lerpf(0.025, 0.12, big), lerpf(0.02, 0.10, big), lerpf(0.015, 0.07, big)), rng.randf() * TAU, tone, after)
+		for k in int((3 if low else 8) * clampf(much, 0.5, 1.0)):
+			var side := along.cross(Vector3.UP) * (1.0 if k % 2 == 0 else -1.0)
+			m.puff(Vector3(p.x, floor_y + 0.15, p.z) + side * 0.2, (side * rng.randf_range(1.2, 5.5) + along * rng.randf_range(-0.8, 1.6) + Vector3.UP * rng.randf_range(0.1, 1.3)) * hard, floor_y,
+				rng.randf_range(0.4, 0.95), rng.randf_range(1.1, 2.2), tint, thick, after + k * 0.008)
+	_felt(line[line.size() / 2], STRONG, litres, _calm(), false)
 
 
 static func _litres(b: Breakable, box: AABB) -> float:

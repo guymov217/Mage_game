@@ -392,3 +392,27 @@ func test_boards_rubble_and_dust_fly_and_settle() -> void:
 	var m2 := h.get_node_or_null(^"SmashMatter")
 	t.check(m2 != null and not (m2.dust as Dictionary).is_empty() and float(m2.dust.until) - m2.clock < 4.0, "its dust is gone in seconds")
 	await _close(h)
+
+
+func test_a_fallen_column_throws_rubble_that_lies_on_the_floor() -> void:
+	# (Its chips once took the shaft's own height for the floor and lay in the air.)
+	var h := _yard()
+	await _steps(2)
+	Breakable.quiet = false
+	h.set_meta(&"smash_look", true)
+	Smash.landed(h, [Vector3(0, 0.3, 0), Vector3(0, 0.3, 1.0), Vector3(0, 0.3, 2.0)], "marble", 800.0)
+	var m: Node3D = h.get_node_or_null(^"SmashMatter")
+	t.check(m != null and m.count() > 40, "rubble and chips along the whole of it (%d)" % (m.count() if m != null else -1))
+	if m != null:
+		t.check(not (m.dust as Dictionary).is_empty(), "and dust")
+		var high := 0
+		var wide := 0.0
+		for shape: String in m.pools:
+			for row: Array in m.pools[shape].sent:
+				var at: Vector3 = SmashMatter.where(row, m.clock + 6.0)
+				high += int(at.y > 0.15)
+				wide = maxf(wide, absf(at.x))
+		t.eq(high, 0, "none lies in the air")
+		t.check(wide > 0.8, "thrown out to its sides (%.1f m)" % wide)
+	Breakable.quiet = true
+	await _close(h)

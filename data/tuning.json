@@ -448,6 +448,8 @@
   "cover.topple_band_m": {"value": 0.75, "impl": true, "doc": "החלטות על פיזיקה והרס: the fallen shaft breaks into one long piece per this many metres of its length (cover.topple_bands)"},
   "cover.topple_bands": {"value": [2, 4], "impl": true, "doc": "החלטות על פיזיקה והרס: least and most pieces a fallen shaft breaks into (big drums that lie as cover, not gravel)"},
   "cover.topple_band_keep": {"value": 0.5, "impl": true, "doc": "החלטות על פיזיקה והרס: of the shaft's motion at the landing, the share its pieces keep (they roll a little and lie)"},
+  "cover.topple_part_m_s": {"value": 0.45, "impl": true, "doc": "החלטות על פיזיקה והרס: where the fallen shaft breaks, each long piece slides on this much faster (m/s) than the one before it: they part"},
+  "cover.topple_part_rad_s": {"value": 0.9, "impl": true, "doc": "החלטות על פיזיקה והרס: and is turned askew at this speed (rad/s), by turns left and right"},
   "cover.topple_hit_kg": {"value": 25.0, "impl": true, "doc": "מה נלקח כמו שהוא (התנע קובע את הנזק): a falling shaft strikes a wizard as a blunt blow of this mass x its speed at the contact (N s), held to cover.topple_hit_J_max"},
   "cover.topple_fell_J": {"value": 20.0, "impl": true, "doc": "מה נלקח כמו שהוא: a falling column that strikes a wizard this hard (N s) or harder puts him on the ground (Fighter.fall, cover.topple_down_s)"},
   "cover.topple_down_s": {"value": 1.8, "impl": true, "doc": "מה נלקח כמו שהוא: how long a wizard a column put down lies before he gets up (Wrecksmith's fall when tipped over, fighter.gd)"},

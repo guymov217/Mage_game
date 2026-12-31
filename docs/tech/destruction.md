@@ -1119,6 +1119,9 @@ what is seen and heard of it, and into which bodies it parts. Three scripts: `sm
   matter, letting go from the contact outward: clay and glass as sherds and shards (glass glitters too), a crate or a cask as
   its boards, a low wall as the rubble of a breach. Never all of it, nothing of a table or a shelf (they go in their own
   long boards), and the same pieces on every peer.
+- **A column or a stack that comes down** (`Smash.landed`, called by `FallingShaft`): rubble, chips and a bank of dust from
+  under all its length, running from the foot out, and the camera's kick. The long pieces part a little where it broke
+  (`cover.topple_part_m_s`, `cover.topple_part_rad_s`); they are cover as before.
 - **Dust** (`_dust`, `shaders/smash_dust.gdshader`) is lit by the place, seen through at its thickest and torn to wisps
   within two seconds: it never hides a wizard.
 - **Its own colours** (`_own`, `_tint`): what comes off is coloured by the vertices of the piece it came off, so a grey urn

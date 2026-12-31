@@ -223,6 +223,8 @@ func test_a_low_wall_leaves_solid_pieces_headless() -> void:
 	var c := Courtyard.open(self, true)
 	await _steps(2)
 	var wall: Breakable = c.low_walls[0]
+	var wall_model := wall.model
+	var wall_kind := wall.kind
 	var before := Breakable.pieces.size()
 	var J := Tuning.f("cover.strong_hit_J")
 	var at := wall.global_position + Vector3(0, 0.6, 0)
@@ -233,6 +235,16 @@ func test_a_low_wall_leaves_solid_pieces_headless() -> void:
 	var mine: Array = Breakable.pieces.slice(before).filter(func(p): return is_instance_valid(p))
 	var low := mine.filter(func(p): return (p as Node3D).global_position.y < 1.2 and (p as Node3D).global_position.distance_to(at) < 4.0)
 	print("     low wall: %d pieces, %d lying near where it stood" % [mine.size(), low.size()])
-	t.check(mine.size() >= 8, "it comes apart into its pieces, headless (%d)" % mine.size())
+	# (A few big pieces, and the heart of the breach gone to rubble that is only drawn: Smash._rain. What stays solid, and so
+	# still stops a spell, is most of the wall.)
+	var whole := 0.0
+	for l: float in Breakable.template(wall_model).litres:
+		whole += l * float(Breakable.KINDS[wall_kind].density)
+	var solid := 0.0
+	for p: RigidBody3D in mine:
+		solid += p.mass
+	print("     low wall: %.0f of %.0f kg still solid" % [solid, whole])
+	t.check(mine.size() >= 5 and mine.size() <= Tuning.i("smash.bodies_max") + 3, "it comes apart into a few big pieces, headless (%d)" % mine.size())
+	t.check(solid >= whole * 0.6, "and most of it is still solid stone (%.0f of %.0f kg)" % [solid, whole])
 	t.check(low.size() >= mine.size() * 0.75 and mine.all(func(p): return (p as RigidBody3D).freeze), "they lie where it stood, still and fixed (%d of %d)" % [low.size(), mine.size()])
 	_done(c)
