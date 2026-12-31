@@ -60,9 +60,19 @@ static var hulls := {}
 class Piece extends RigidBody3D:
 	var still := 0.0
 	var age := 0.0
+	var apart := 0.0      # so long yet it passes through rubble (it was cut out of what it flies apart from: `free_of`)
+
+	func free_of(s: float) -> void:
+		apart = s
+		collision_mask &= ~Breakable.LAYER_RUBBLE
 
 	func _physics_process(dt: float) -> void:
 		age += dt
+		if apart > 0.0:
+			apart -= dt
+			# (Not where it is only drawn, a guest's: DuelWorld._cosmetic_rubble.)
+			if apart <= 0.0 and collision_layer != 0:
+				collision_mask |= Breakable.LAYER_RUBBLE
 		if global_position.y < -4.0:
 			queue_free()
 			return

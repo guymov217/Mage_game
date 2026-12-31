@@ -684,5 +684,5 @@ func test_a_long_desk_turns_over_and_does_not_stand_again() -> void:
 			stand += int(is_instance_valid(got[i]) and ((got[i] as Node3D).global_basis * (was[i] as Basis).inverse()).y.y > 0.85 and (got[i] as Node3D).global_position.y > 0.4)
 		for p in _bodies(h):
 			p.free()
-	t.check(all >= 6 and stand <= 1, "%d of its %d large pieces stand on their legs again" % [stand, all])
+	t.check(all >= 6 and stand == 0, "%d of its %d large pieces stand on their legs again" % [stand, all])
 	await _close(h)

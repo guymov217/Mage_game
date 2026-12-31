@@ -766,6 +766,10 @@ static func _throw(b: Breakable, groups: Array, at: Vector3, d: Vector3, J: floa
 						v = flat * 0.4 + side * 0.3
 		p.linear_velocity = v.limit_length(7.5)
 		p.angular_velocity = w.limit_length(12.0)
+		if klass == STRONG and b.kind == "wood" and whole.size.y < 1.4 and p is Breakable.Piece:
+			# (Its pieces were cut to lie in one another; let them at each other at once and they stop each other's turning,
+			# and half a desk drops back on its legs.)
+			(p as Breakable.Piece).free_of(0.3)
 
 
 ## The way it goes over: a wall falls on its broad face, whatever the slant of the blow (world).
