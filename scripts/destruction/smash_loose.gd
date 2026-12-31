@@ -225,9 +225,12 @@ static func bits(b: Breakable, ids: Array, at: Vector3, d: Vector3, n: int, rng:
 		var p := thing(b, mesh_of("plank" if wood else ("shard" if pane else "rubble"), tint.call(i)), size, size, size.x * size.y * size.z * 1000.0 * density,
 			Transform3D(Basis.from_euler(_spin(rng, 6.0)), from), v, w, "last" if end else "loose", rolls)
 		if end:
-			p.linear_damp = 0.0
+			p.linear_damp = 0.55 if rolls else 0.0
 		_down_s(p, b.global_position.y)
 		if rolls:
+			# (It rolls on when all the rest lies, but not for ever.)
+			p.angular_damp = 1.4
+			(p as Breakable.Piece).age = 3.0
 			last_s = maxf(last_s, 1.6)
 
 

@@ -2,7 +2,7 @@ extends RefCounted
 ## Where the small matter of one break comes down (docs/tech/destruction.md 22): each bit on the floor under the place it
 ## truly lands, not under the place it was struck off. A bit that flies past an edge (a gallery, a ledge, a step down) falls
 ## to the floor below; one that would slide off an edge or into a step stops before it; walls and wizards stop it too. The
-## floor is read once for each corner of a coarse grid; only near an edge is a bit's own spot asked for.
+## floor is read once for each corner of a coarse grid for the way there; the spot where it lies is asked for itself.
 const Matter := preload("res://scripts/destruction/smash_matter.gd")
 const CELL := 0.5
 const DEEP := 14.0
@@ -28,7 +28,7 @@ static func of(world: World3D, top: float, base: float, skip: Array[RID] = []) -
 	var g := new()
 	g._space = world.direct_space_state
 	g._top = top
-	g._low = base - DEEP
+	g._low = minf(base, 0.0) - DEEP   # (out of a high window, all the way down and out of sight)
 	g._none = g._low
 	g._skip = skip
 	g._down = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.DOWN, VoxelPart.LAYER_WORLD, skip)
@@ -62,8 +62,16 @@ func _ray(x: float, z: float, top: float) -> float:
 	rays += 1
 	_down.from = Vector3(x, top, z)
 	_down.to = Vector3(x, _low, z)
-	var hit := _space.intersect_ray(_down)
-	return hit.position.y if not hit.is_empty() else _none
+	for k in 6:
+		var hit := _space.intersect_ray(_down)
+		if hit.is_empty():
+			break
+		if not (hit.collider is RigidBody3D and not (hit.collider as RigidBody3D).freeze):
+			return hit.position.y
+		# (Something loose, on its own way down: no floor.)
+		_skip.append(hit.rid)
+		_down.exclude = _skip
+	return _none
 
 
 func _corner(x: int, z: int) -> float:
@@ -114,11 +122,12 @@ func lay(from: Vector3, v: Vector3, g := Matter.G) -> Vector3:
 		var drop := maxf(0.0, from.y - f)
 		var touches := from + go * Matter.fall_s(v.y, drop, g)
 		var rests := from + go * Matter.carry(v.y, drop, g)
-		if absf(height(touches.x, touches.z) - f) < SAME and absf(height(rests.x, rests.z) - f) < SAME:
+		# (Where it lies is asked for itself: the grid sees no gap narrower than its cells.)
+		if absf(height(touches.x, touches.z) - f) < SAME and absf(_ray(rests.x, rests.z, _top) - f) < SAME:
 			floor_y = f
 			return v
 		v = Vector3(v.x * 0.6, v.y, v.z * 0.6)
-	floor_y = here
+	floor_y = _ray(from.x, from.z, from.y + 0.01)
 	return Vector3(0, v.y, 0)
 
 

@@ -293,7 +293,7 @@ func _settle_again() -> void:
 					ground = Ground.of(get_world_3d(), 0.0, lies.y)
 				var y := ground._ray(lies.x, lies.z, lies.y + 0.02)
 				var stood := lies.y - (row[4] as Basis).y.length() * 0.5 - LIFT
-				if y < stood - 0.03 and y > ground._none:
+				if y < stood - 0.03:   # (with no floor left under it at all, out of sight)
 					if clock < float(row[2]) + fall_s((row[1] as Vector3).y, float(row[3]), row[7]):
 						# (Still on its way: it only has further to go.)
 						var drop := float(row[3]) + stood - y

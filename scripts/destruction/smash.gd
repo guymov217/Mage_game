@@ -740,7 +740,14 @@ static func _throw(b: Breakable, groups: Array, at: Vector3, d: Vector3, J: floa
 					if box.y > 0.6 and box.y < 1.4:
 						# (What still has its legs under it must not come down on them again as if nothing had happened.)
 						v.y = maxf(v.y, 2.2)
-						w = w.normalized() * maxf(w.length(), 4.6)
+						if maxf(box.x, box.z) > 1.4 * minf(box.x, box.z):
+							# (A long one only turns over about its own length: any other way an end digs in and it stands again.)
+							var long := p.global_basis.x if box.x > box.z else p.global_basis.z
+							var roll := Vector3.UP.cross(v).dot(long)
+							w = w * 0.25 + long * (5.4 if roll >= 0.0 else -5.4)
+							v.y = maxf(v.y, 2.7)
+						else:
+							w = w.normalized() * maxf(w.length(), 4.6)
 				else:
 					# It sags: the ends at the crack go down; a tall one's upper part comes over forward, its foot kicks back.
 					var tall := box.y > 0.9 * maxf(box.x, box.z) or com.y - b.global_position.y > (top - b.global_position.y) * 0.62

@@ -248,3 +248,26 @@ func test_a_low_wall_leaves_solid_pieces_headless() -> void:
 	t.check(solid >= whole * 0.6, "and most of it is still solid stone (%.0f of %.0f kg)" % [solid, whole])
 	t.check(low.size() >= mine.size() * 0.75 and mine.all(func(p): return (p as RigidBody3D).freeze), "they lie where it stood, still and fixed (%d of %d)" % [low.size(), mine.size()])
 	_done(c)
+
+
+func test_its_capital_rolls_off_and_lies_still_the_last() -> void:
+	var c := Courtyard.open(self, true)
+	await _steps(2)
+	var r: Dictionary = await _fell(c, 0)
+	var bands: Array = r.bands
+	t.check(bands.size() >= 3 and bands.size() <= int(Tuning.arr("cover.topple_bands")[1]), "pieces, the capital one of them (%d)" % bands.size())
+	var still := bands.map(func(_p): return 0)
+	var from := bands.map(func(p): return (p as Node3D).global_position)
+	for s in 720:
+		await _steps(1)
+		for i in bands.size():
+			var p: RigidBody3D = bands[i]
+			if is_instance_valid(p) and not p.freeze and p.linear_velocity.length() > 0.25:
+				still[i] = s
+	var head: RigidBody3D = bands[-1]
+	var gone: Vector3 = (head.global_position - from[-1]).slide(Vector3.UP)
+	t.check(gone.length() > 0.8, "it rolled %.2f m (%s)" % [gone.length(), gone])
+	t.check(absf(gone.dot(FALL)) < gone.length() * 0.9, "off to a side, not only on along the fall")
+	t.check(still.slice(0, -1).all(func(s): return s <= still[-1]), "the last of it to lie still (steps %s)" % [still])
+	t.check(head.freeze and head.global_position.y < 0.6 and head.global_position.y > 0.0, "and it lies on the floor (%.2f m)" % head.global_position.y)
+	_done(c)

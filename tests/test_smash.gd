@@ -647,3 +647,42 @@ func test_in_a_crowd_what_is_not_drawn_stays_solid() -> void:
 			p.free()
 	t.check(share[0] > 60.0 and share[1] <= share[0] * 0.35, "alone %.0f litres of a crate rain, as the eighth in a second %.0f" % share)
 	await _close(h)
+
+
+func test_everything_it_draws_with_is_ready_before_the_first_break() -> void:
+	var h := _yard()
+	await _steps(2)
+	h.set_meta(&"smash_look", true)
+	Breakable.quiet = false
+	SmashMatter.prepare(h)
+	Breakable.quiet = true
+	var m: Node3D = h.get_node_or_null(^"SmashMatter")
+	t.check(m != null and SmashMatter.SHAPES.all(func(s): return m.pools.has(s)), "every shape has its pool")
+	t.check(m.pools.values().all(func(q): return (q.mm as MultiMesh).visible_instance_count == 1 and (q.mm as MultiMesh).get_instance_custom_data(0).a > 1.0e8), "one of each drawn, too small to see")
+	await _steps(4)
+	for k in 6:
+		m._process(0.016)
+	t.check(m.pools.values().all(func(q): return (q.mm as MultiMesh).visible_instance_count == 0) and m.count() == 0, "then none")
+	await _close(h)
+
+
+func test_a_long_desk_turns_over_and_does_not_stand_again() -> void:
+	var h := _yard()
+	await _steps(2)
+	var stand := 0
+	var all := 0
+	for k in 3:
+		var b := _prop(h, PROPS[0], Vector3.ZERO)
+		b.pid = 700 + k
+		Smash._went.clear()
+		b.struck(Vector3(0.15 * k, 0.8, -0.4), _need(b) * 2.0, Vector3.BACK)
+		var got := _bodies(h).filter(func(p): return p.get_meta(&"smash_role") == "board")
+		var was := got.map(func(p): return (p as Node3D).global_basis)
+		await _steps(360)
+		for i in got.size():
+			all += 1
+			stand += int(is_instance_valid(got[i]) and ((got[i] as Node3D).global_basis * (was[i] as Basis).inverse()).y.y > 0.85 and (got[i] as Node3D).global_position.y > 0.4)
+		for p in _bodies(h):
+			p.free()
+	t.check(all >= 6 and stand <= 1, "%d of its %d large pieces stand on their legs again" % [stand, all])
+	await _close(h)

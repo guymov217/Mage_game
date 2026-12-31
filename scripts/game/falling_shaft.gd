@@ -508,14 +508,19 @@ func _head() -> Array:
 	return out if out.size() > 0 and _chunks.size() - out.size() >= 3 else []
 
 
-## It goes on the way the fall went, end over end, and lies still a little after all the rest.
+## It lies across the way the fall went, so it rolls off sideways like a wheel, to where the ground is open (the court's
+## middle), and lies still a little after all the rest.
 func _roll(p: RigidBody3D, up: Vector3) -> void:
 	var along := up.slide(Vector3.UP)
 	along = along.normalized() if along.length() > 0.1 else Vector3.UP.cross(axis)
 	p.linear_damp = 0.1
 	p.angular_damp = 0.5
-	p.linear_velocity = along * Tuning.f("cover.topple_head_m_s") + Vector3.UP * 1.7
-	p.angular_velocity = Vector3.UP.cross(along) * Tuning.f("cover.topple_head_m_s") * 2.1
+	var side := along.cross(Vector3.UP)
+	if side.dot(global_position) > 0.0:
+		side = -side
+	var way := (side + along * 0.3).normalized()
+	p.linear_velocity = way * Tuning.f("cover.topple_head_m_s") + Vector3.UP * 1.3
+	p.angular_velocity = Vector3.UP.cross(side) * Tuning.f("cover.topple_head_m_s") * 2.4
 	(p as Breakable.Piece).age = maxf(0.0, 7.0 - Tuning.f("cover.topple_settle_s") - 1.5)
 
 

@@ -4,6 +4,7 @@ extends Node
 ##   -- --probe film_smash reel table,crate weak,strong [close]   one after another in the real courtyard, as a duellist sees them
 ##   -- --probe film_smash sweep                     one of every breakable of the seven courts broken, and what of it is seen after (needs a display)
 ##   -- --probe film_smash lab table,crate [strong] [close]  the three strengths side by side on a bare floor (cheap: to look at)
+##   -- --probe film_smash lie table|crate...   how each piece of it lies four seconds after a strong blow
 ##   -- --probe film_smash hang [courtyard,library]  one prop of each model in every two metres of the courts broken: does any bit come to rest in the air?
 ##   -- --probe film_smash cost 1|3|8                that many smashed within a second (frame times of the step and of the script)
 const Kit := preload("res://tests/duel_c_kit.gd")
@@ -26,6 +27,7 @@ const THINGS := {
 const FORCE := {"weak": 0.42, "middle": 1.02, "strong": 1.9}   # of the blow that just breaks it whole
 const SPOT := Vector3(-4.8, 0, 3.7)
 var lens: Camera3D
+var _stand := Vector2(1.7, 6.4)
 var match_: DuelMatch
 var floor_: Node3D   # the lab's
 var rate := 24.0
@@ -42,6 +44,7 @@ func _ready() -> void:
 		"reel": _reel.call_deferred(args[i + 1].split(","), args[i + 2].split(","), args.has("close"))
 		"sweep": _sweep_maps.call_deferred()
 		"lab": _lab.call_deferred(args[i + 1].split(","), args[i + 2] if args.size() > i + 2 and FORCE.has(args[i + 2]) else "", args.has("close"))
+		"lie": _lie.call_deferred(args[i + 1] if args.size() > i + 1 else "table")
 		"hang": _hang.call_deferred(args[i + 1].split(",") if args.size() > i + 1 else PackedStringArray(Arenas.SOCIAL))
 		"cost": _cost.call_deferred(int(args[i + 1]))
 		_: get_tree().quit(2)
@@ -127,6 +130,30 @@ func _sweep_maps() -> void:
 	get_tree().quit()
 
 
+func _lie(n: String) -> void:
+	await _court(false)
+	var from: Vector3 = match_.wizard(0).f.torso.global_position
+	for k in 4:
+		Breakable.Smash._went.clear()
+		var b := thing(n, SPOT)
+		b.pid = 700 + k
+		await get_tree().physics_frame
+		var d := (SPOT - from).slide(Vector3.UP).normalized()
+		b.struck(b.global_position + Vector3.UP * float(THINGS[n][6]) - d * 0.3 + d.cross(Vector3.UP) * 0.15 * k, sqrt(b.hp_max / Breakable.DAMAGE_K) * 2.0, d)
+		var got := Breakable.pieces.duplicate()
+		var was := got.map(func(p): return [p.get_meta(&"smash_role", ""), p.global_basis, Breakable.Smash._reach(p), p.mass, p.linear_velocity, p.angular_velocity])
+		for s in 480:
+			await get_tree().physics_frame
+		print("LIE %s %d" % [n, k])
+		for i in got.size():
+			if is_instance_valid(got[i]):
+				var turned: Basis = got[i].global_basis * (was[i][1] as Basis).inverse()
+				print("   %-8s %5.1f kg size %s  v %s w %s  up now %.2f  middle %.2f m" % [was[i][0], was[i][3], (was[i][2] as Vector3).snappedf(0.01), (was[i][4] as Vector3).snappedf(0.1), (was[i][5] as Vector3).snappedf(0.1), turned.y.y, got[i].global_position.y])
+				got[i].queue_free()
+		await get_tree().physics_frame
+	get_tree().quit()
+
+
 ## Every bit of every break followed to its rest: how far under it is something to lie on?
 func _hang(courts: PackedStringArray) -> void:
 	var worst := 0
@@ -143,6 +170,8 @@ func _hang(courts: PackedStringArray) -> void:
 		var air := 0
 		var by := {}
 		var slow := 0.0
+		var slowest := ""
+		var within := 0
 		for one: Variant in Breakable.all.duplicate():
 			if not is_instance_valid(one) or one.broken or not one.is_inside_tree():
 				continue
@@ -159,17 +188,22 @@ func _hang(courts: PackedStringArray) -> void:
 			var mid := b.to_global(box.get_center())
 			var t0 := Time.get_ticks_usec()
 			b.struck(mid - d * 0.5 * absf((b.global_basis.inverse() * d).dot(box.size)), maxf(60.0, sqrt(b.hp / Breakable.DAMAGE_K) * 1.9), d)
-			slow = maxf(slow, (Time.get_ticks_usec() - t0) / 1000.0)
+			var took := (Time.get_ticks_usec() - t0) / 1000.0
+			if took > slow:
+				slow = took
+				slowest = key
 			if m == null:
 				m = c.get_node_or_null(^"SmashMatter")
 				if m == null:
 					continue
 			for k in 3:
 				await get_tree().physics_frame
-			m.clock += 6.0
-			m._process(0.0)
-			m.clock += 6.0
-			m._process(0.0)
+			# (What a block held comes down after it: the bits that lay on that fall again.)
+			for k in 4:
+				for step in 10:
+					await get_tree().physics_frame
+				m.clock += 6.0
+				m._process(0.0)
 			var q := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.DOWN, VoxelPart.LAYER_WORLD)
 			var n := 0
 			var up := 0
@@ -182,6 +216,14 @@ func _hang(courts: PackedStringArray) -> void:
 					var hit := c.get_world_3d().direct_space_state.intersect_ray(q)
 					var gap: float = p.y - hit.position.y if not hit.is_empty() else (0.0 if p.y < -2.0 else 20.0)
 					n += 1
+					if gap > 0.15:
+						# (Come to rest within a block that stands: not to be seen.)
+						q.from = p + Vector3.UP * 0.6
+						q.to = p + Vector3.DOWN * 0.02
+						var over := c.get_world_3d().direct_space_state.intersect_ray(q)
+						if not over.is_empty() and over.position.y > p.y + 0.02:
+							gap = 0.0
+							within += 1
 					up += int(gap > 0.15)
 					high = maxf(high, gap)
 				(m.pools[shape].sent as Array).clear()
@@ -191,7 +233,7 @@ func _hang(courts: PackedStringArray) -> void:
 			if not by.has(key):
 				by[key] = [0, 0, 0, 0.0]
 			by[key] = [by[key][0] + 1, by[key][1] + n, by[key][2] + up, maxf(by[key][3], high)]
-		print("HANG %-12s %d of %d bits over nothing; slowest blow %.1f ms" % [id, air, bits, slow])
+		print("HANG %-12s %d of %d bits over nothing (%d more within what stands); slowest blow %.1f ms (%s)" % [id, air, bits, within, slow, slowest])
 		for key: String in by:
 			if by[key][2] > 0:
 				print("   %-32s broke %d, %d of %d up to %.2f m" % [key, by[key][0], by[key][2], by[key][1], by[key][3]])
@@ -329,18 +371,34 @@ func _frames(s: float) -> void:
 
 
 ## How long each is watched after the blow (s): till the last of it lies.
-const WATCH := {"table": 2.7, "bookcase": 3.4, "crate": 2.7, "wall": 3.4, "pot": 2.3, "glass": 2.3, "column": 6.2}
+const WATCH := {"table": 2.7, "bookcase": 3.4, "crate": 2.7, "wall": 3.4, "pot": 2.3, "glass": 2.3, "column": 5.4}
 
 
 ## The camera beside a fall, across the way the blow goes: its whole length to be seen, then nearer, to where it lands.
-func _beside(at: Vector3, from: Vector3, k: float) -> void:
+func _beside(at: Vector3, from: Vector3, k: float, pick := false) -> void:
 	var way := (at - from).slide(Vector3.UP).normalized()
 	var side := way.cross(Vector3.UP)
 	if (at + side).length() > (at - side).length():
 		side = -side
 	k = smoothstep(0.0, 1.0, k)
 	lens.fov = 52.0
-	lens.global_position = at + way * lerpf(1.7, 3.0, k) + side * lerpf(6.4, 5.0, k) + Vector3.UP * lerpf(1.7, 1.45, k)
+	# (From where no pillar stands before it, nor before him.)
+	if pick:
+		var least := INF
+		for a in 14:
+			for s in 6:
+				var o := Vector2(-0.6 + a * 0.35, 4.4 + s * 0.4)
+				var p := at + way * o.x + side * o.y + Vector3.UP * 1.7
+				var cost := absf(o.x - 1.7) * 0.3 + absf(o.y - 6.0) * 0.5
+				for to: Vector3 in [at + Vector3.UP * 1.0, at + Vector3.UP * 3.8, at + way * 4.0 + Vector3.UP * 0.6, from]:
+					to = to.move_toward(p, 0.7)
+					for off: float in [-0.35, 0.0, 0.35]:
+						cost += 2.0 * float(not lens.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p, to + way * off, VoxelPart.LAYER_WORLD)).is_empty())
+				if cost < least:
+					least = cost
+					_stand = o
+		print("  the lens %s, in the way %.1f" % [_stand, least])
+	lens.global_position = at + way * lerpf(_stand.x, _stand.x + 0.7, k) + side * lerpf(_stand.y, _stand.y - 0.9, k) + Vector3.UP * lerpf(1.7, 1.45, k)
 	lens.look_at(at + way * lerpf(1.6, 3.1, k) + Vector3.UP * lerpf(1.95, 0.75, k))
 
 
@@ -371,7 +429,7 @@ func _reel(names: PackedStringArray, forces: PackedStringArray, close: bool) -> 
 				look.y = 0.6
 			lens.look_at(look if close else look.lerp(from, 0.22))
 			if n == "column":
-				_beside(at, from, 0.0)
+				_beside(at, from, 0.0, true)
 			print("CUT ", n, " ", force, " frame ", Engine.get_process_frames(), "  the wizard is %.2f m from his place" % Vector2(f.torso.global_position.x - home.x, f.torso.global_position.z - home.z).length())
 			f.teleport(home)
 			await _frames(0.4)
@@ -443,6 +501,7 @@ func _cost(n: int) -> void:
 		var t1 := Time.get_ticks_usec()
 		await get_tree().physics_frame
 		steps.append((Time.get_ticks_usec() - t1) / 1000.0)
+	print("COST the first blow's next steps (what is made for the first time is made there): ", steps.slice(0, 8).map(func(x): return snappedf(x, 0.1)))
 	steps.sort()
 	rest.sort()
 	print("COST n %d: blow ms worst %.2f mean %.2f | step ms worst %.2f p99 %.2f median %.2f (at rest %.2f) | bodies %d live peak %d" % [n, strikes.max(), strikes.reduce(func(a, x): return a + x) / strikes.size(),

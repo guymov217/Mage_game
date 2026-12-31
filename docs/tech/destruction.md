@@ -1101,8 +1101,9 @@ blocks changes (MasonryDraw.add_cell / _open_cell), so a whole map is about 200-
 ## 22. How things break (scripts/destruction/smash.gd)
 
 One language for every `Breakable`: `Breakable` still owns hit points, when it goes and what stops blocking; `Smash` decides
-what is seen and heard of it, and into which bodies it parts. Three scripts: `smash.gd` (the rules), `smash_matter.gd` with
-`shaders/smash_matter.gdshader` (the small matter), `smash_shiver.gd` (a standing thing's shudder).
+what is seen and heard of it, and into which bodies it parts. Five scripts: `smash.gd` (the rules), `smash_loose.gd` (the
+small whole things that come off it), `smash_matter.gd` with `shaders/smash_matter.gdshader` (the drawn matter),
+`smash_ground.gd` (where that comes to rest), `smash_shiver.gd` (a standing thing's shudder).
 
 - **The contact.** `Smash.contact`: the blow's point on the thing's own box, on the side it came from (a blast gives its
   foot or its middle; that becomes the near face). Cracks run from it: matter from a seam leaves later the further off it is.
@@ -1111,25 +1112,40 @@ what is seen and heard of it, and into which bodies it parts. Three scripts: `sm
   crack give, a chest falls open, a wall loses a wedge and the rest goes over its edge; strong, the blow goes through: what
   was in its way flies on, 2 to 4 uneven boards lift and tumble, a wedge shears off, clay and glass star and rain.
 - **The big bodies** (`divide`, `weld`): the model's own pieces, welded into at most `smash.bodies_max` bodies, fewer
-  while others break in the same second (`_bodies`, by physics steps, so every peer counts alike). Nothing is added:
+  while others break in the same second (`_bodies`). The host counts them by his own steps (`crowd_now`) and sends the count
+  with the word of the blow (`Breakable.crowd`; `DuelWorld` "hit", the seventh field), so a late word breaks it no
+  differently. Nothing is added:
   every piece's mesh and solid is in one of them, with its own mass, but for the rain below. Each goes by its role
   (through, board, leg, wedge, stump, sherd, last), and what goes over an edge turns on that edge (`over_edge`), with just
   more than the least spin that takes it. They lie as rubble under Debris' caps, and later blows kick them.
 - **The rain** (`_rain`, `_shatter`, `_boards`): of what a blow goes through, the pieces nearest it are no bodies but small
   matter, letting go from the contact outward: clay and glass as sherds and shards (glass glitters too), a crate or a cask as
   its boards, a low wall as the rubble of a breach. Never all of it, nothing of a table or a shelf (they go in their own
-  long boards), and the same pieces on every peer.
+  long boards), nothing of a wall a spell raised (`sp_*`: spell matter is solid), and the same pieces on every peer. In a
+  crowd less of it rains and the rest stays a body: matter is never thinned out of sight.
+- **The small whole things** (`smash_loose.gd`, at most `smash.loose_max`, fewer in a crowd): bodies of their own, the same on
+  every peer. A bookcase empties book by book, in its own bindings, with small books and loose pages drawn between them
+  (every row within reach of a strong blow, the struck shelf of a middle one, one row when a piece is knocked off); what
+  stood on the library's table (books, papers, inkwells: whatever of it is not wood) flies off it; a crate and a cask give a
+  few whole boards, a wall and a pane a few stones and shards.
 - **A column or a stack that comes down** (`Smash.landed`, called by `FallingShaft`): rubble, chips and a bank of dust from
-  under all its length, running from the foot out, and the camera's kick. The long pieces part a little where it broke
+  under all its length, running from the foot out, and the camera's kick. Its head (`cover.topple_head_m`: a capital, a
+  statue's head) comes off and rolls on (`cover.topple_head_m_s`), the last of it to lie still. The long pieces part a little where it broke
   (`cover.topple_part_m_s`, `cover.topple_part_rad_s`); they are cover as before.
 - **Dust** (`_dust`, `shaders/smash_dust.gdshader`) is lit by the place, seen through at its thickest and torn to wisps
   within two seconds: it never hides a wizard.
 - **Its own colours** (`_own`, `_tint`): what comes off is coloured by the vertices of the piece it came off, so a grey urn
   rains grey and an amber pane amber; only wood shows a pale inside of its own.
-- **The small matter** (`SmashMatter`): splinters, shards, slivers, sherds and chips in one MultiMesh ring a shape and a
+- **The small matter** (`SmashMatter`): splinters, shards, slivers, sherds, chips and pages in one MultiMesh ring a shape and a
   court, `smash.pool` at most; the flight, one bounce, the skid and the rest are a closed form on the GPU, so a piece costs
-  nothing after it is sent. They touch nothing, stop short of walls, lie till the round ends, and hop when a later blow lands by them.
-- **The last small thing** goes up highest and comes down after a breath of silence, with one clink.
+  nothing after it is sent. None is longer than `smash.bit_max_m` (0.3 m of thin wood, 0.2 m of anything else): what is
+  bigger reads as an object, so it is a body. They lie till the round ends, and hop when a later blow lands by them.
+  `prepare` (called as the court's Debris is attached) makes and draws the pools and both shaders once, unseen.
+- **Where they come down** (`smash_ground.gd`): each on the floor under the spot it truly lands on (the way there
+  read on a half-metre grid, the spot where it lies by a ray of its own). Past an edge it falls to the lower floor; it stops short of a step, a wall and a wizard.
+  What it lay on may go later: `Breakable._gone` calls `SmashMatter.unsettle`, and it falls on.
+- **The last small thing** goes up highest, or rolls on longest, and comes down after a breath of silence, with one clink: a
+  book, an inkwell, a board end over end, a round stone.
 - **What has no pieces** (bells, lanterns, plaques, relics, signs) is drawn in blocks: `shed_blocks` makes those very
   blocks fall instead of hiding them (`spent`, `crumble`).
 - **Feel**: a camera kick by distance and size; one short beat, only alone in a social room, never over a network, never
@@ -1139,4 +1155,5 @@ what is seen and heard of it, and into which bodies it parts. Three scripts: `sm
 - **A prop with its own script** (`PartyFurniture`) releases its own joints (`_let_go`); it gets the rest from here.
 - To look at it: `-- --probe film_smash lab table,crate` (bare floor, three strengths side by side), `reel` (in
   the courtyard, by a real stone), `sweep` (every kind of breakable, relic and sign of the seven courts broken once: which
-  only vanish?), `cost`; `test_smash`.
+  only vanish?), `hang` (every bit of every break followed to its
+  rest: does any lie on the air?), `cost`; `test_smash`.
