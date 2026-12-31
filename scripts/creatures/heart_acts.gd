@@ -263,15 +263,19 @@ static func _meets(a: Creature, hit: Dictionary) -> bool:
 ## cannot be followed. A new target or a new state is judged at once, and while
 ## it swings its heart away from him what closes stays closed: the words say so in the same moment.
 ## A shot that would graze the trunk is not promised: the words come only when it has room_m to spare on every side, because the
-## tree leans while the spell flies. The jar swings besides: they come only when the way is open to both ends of its swing
-## (swing_m), so he is led on until he really has it before him, not told to strike and to walk on again a moment later. Once
-## they have come they hold as long as a shot can still pass.
+## tree leans while the spell flies. Once it has turned its heart away he is led on until he has it
+## well before him (clear_deg), not told to strike at the first gap beside the trunk and to walk on again a moment later; and as
+## long as it is turning, what has closed stays closed. Once they have come they hold as long as a shot can still pass. From
+## farther than far_m nothing is promised: half a second later, when the spell arrives, the jar is somewhere else.
 static func open_line(a: Creature, at: Vector3) -> bool:
 	var m := a.memory
 	var key := [int(m.stage),int(m.get("clue_slot",-1)) if m.stage == 0 else -1,String(m.get("guard","")) == "turn"]
 	var s: Dictionary = m.get("sight",{})
 	var kept: bool = s.get("key") == key and s.open or a.age-float(m.get("there",-INF)) < 0.5
-	var now: bool = _clear(a,at,0.0 if kept else float(cfg().way.room_m)) and (kept or m.stage == 0 or _steady(a,at))
+	var far := Ground._flat(a.director.player()).distance_to(Ground._flat(at))
+	var now: bool = far < float(cfg().way.far_m)+(1.5 if kept else 0.0) and _clear(a,at,0.0 if kept else float(cfg().way.room_m)) and (kept or int(m.get("turns",0)) == 0 or m.stage == 0 or _before(a,at))
+	if key[2] and s.get("key") == key and not s.open:
+		now = false
 	if s.get("key") != key or a.age < float(s.at) or now == s.open:
 		m.sight = {"key":key,"open":now,"at":a.age}
 	elif s.open and key[2] or a.age-float(s.at) >= float(cfg().way.lose_s if s.open else cfg().way.gain_s):
@@ -279,16 +283,9 @@ static func open_line(a: Creature, at: Vector3) -> bool:
 	return m.sight.open
 
 
-static func _steady(a: Creature, at: Vector3) -> bool:
-	var m := a.memory
-	var hand: Vector3 = a.director.hand()
-	var was: Array = m.get("steady",[-INF,Vector3.INF,Vector3.INF,false])
-	if a.age >= float(was[0]) and a.age-float(was[0]) < float(cfg().way.look_s) and at.distance_to(was[1]) < 0.1 and hand.distance_to(was[2]) < 0.3:
-		return was[3]
-	var side := (at-hand).cross(UP).normalized()*float(cfg().way.swing_m)
-	var open: bool = [side,-side].all(func(o: Vector3) -> bool: return line(a,hand,at+o,float(cfg().way.fist_m)).open)
-	m.steady = [a.age,at,hand,open]
-	return open
+static func _before(a: Creature, at: Vector3) -> bool:
+	var c := Ground._flat(a.memory.crown)
+	return absf((Ground._flat(a.director.player())-c).signed_angle_to(Ground._flat(at)-c,UP)) < deg_to_rad(float(cfg().way.clear_deg))
 
 
 ## It has hidden its heart from him and he has to run: that is his time, not its. The opening waits for him, up to a bound.

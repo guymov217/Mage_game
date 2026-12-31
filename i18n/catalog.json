@@ -3611,13 +3611,7 @@
  "Go round the tree: its heart hangs behind it.": [
   "scripts/creatures/heart_acts.gd"
  ],
- "Follow the arrows for a clear shot at the heart.": [
-  "scripts/creatures/pot_guidance.gd"
- ],
- "Follow the arrows for a clear shot at the root.": [
-  "scripts/creatures/pot_guidance.gd"
- ],
- "Follow the arrows for a clear shot at the glass.": [
+ "Follow the arrows to a better place to strike.": [
   "scripts/creatures/pot_guidance.gd"
  ],
  "Hit the raised root in the gold ring.": [

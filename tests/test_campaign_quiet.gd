@@ -188,7 +188,7 @@ func test_first_boss_helps_only_when_walking_stalls() -> void:
 func test_first_boss_shows_the_way_then_the_target() -> void:
 	var s := View.Clue.row("root","Tear out a glowing root.","telekinesis",Vector3.ZERO,{"slot":2,"via":[Vector3.RIGHT]})
 	var move := View.Pot.plan(s,{})
-	t.check(not move.has("school") and move.goal == Loc.t("Follow the arrows for a clear shot at the root."),"walk before aiming")
+	t.check(not move.has("school") and move.goal == Loc.t("Follow the arrows to a better place to strike."),"walk before aiming")
 	t.eq(View.Pot.direction(s.via,Vector3.ZERO,Vector3.RIGHT),Vector2.RIGHT,"walk right")
 	t.eq(View.Pot.direction(s.via,Vector3.ZERO,Vector3.BACK),Vector2.UP,"turn right and now walk forward")
 	s.via = []
@@ -198,7 +198,7 @@ func test_first_boss_shows_the_way_then_the_target() -> void:
 	t.eq(View.Pot.plan(s,{"loose":[2]}).goal,Loc.t("Hit the raised root in the gold ring."),"finish the half raised root")
 	s.id = "jar_behind"
 	s.via = [Vector3.BACK]
-	t.eq(View.Pot.plan(s,{}).goal,Loc.t("Follow the arrows for a clear shot at the glass."),"the jar, not the heart")
+	t.eq(View.Pot.plan(s,{}).goal,Loc.t("Follow the arrows to a better place to strike."),"the same words on the way to the jar")
 	s.id = "jar"
 	s.via = []
 	var jar := View.Pot.plan(s,{})

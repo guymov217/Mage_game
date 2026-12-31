@@ -1622,14 +1622,30 @@ func _fight_ui(size: Vector2, title: String) -> void:
 	else:
 		_plate_at = Vector2.INF
 	if _story_pot() and not _lesson.is_empty() and not d.drawing() and not d.clue.step.is_empty():
-		pot_tip = Pot.hint(d.clue.step,_lesson,d.clue.pulls>0)
-		pot_tip.move = _pot_walk()
+		pot_tip = _pot_steady(Pot.hint(d.clue.step,_lesson,d.clue.pulls>0))
 		Pot.paint(self,pot_tip,d.clue.step,size)
 		if not pot_tip.move.is_zero_approx():
 			return
 	var point := _focus()
 	if point.is_finite() and not d.drawing() and not _seen(point,size):
 		_pointer(point,size)
+
+
+## New words come when they have held for words_s: a plank that flies through his line does not make them flicker.
+var _pot_said := {}
+var _pot_new := ""
+var _pot_since := 0.0
+func _pot_steady(tip: Dictionary) -> Dictionary:
+	tip.move = _pot_walk()
+	var goal := String(tip.get("goal",""))
+	if goal != _pot_new:
+		_pot_new = goal
+		_pot_since = d.clock
+	if _pot_said.is_empty() or goal == _pot_said.goal or d.clock < _pot_since \
+			or d.clock-_pot_since >= float(d.Boss.Green.Acts.cfg().way.words_s):
+		_pot_said = tip.duplicate()
+		return tip
+	return _pot_said.duplicate()
 
 
 func _seen(point: Vector3, size: Vector2) -> bool:
