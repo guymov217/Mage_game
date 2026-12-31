@@ -229,6 +229,7 @@ func _duel_bells() -> void:
 				bell.visual = preload("res://scripts/ordan/maps/relic_models.gd").dress(bell, "bell")
 				bell.visual.scale = Vector3.ONE * 0.22
 
+				CourtyardDressing.off_the_key(bell)
 
 ## One real lamp per approach. The light and the iron frame share one
 ## body, so taking or breaking either removes the same resource.
@@ -248,6 +249,7 @@ func _court_lanterns() -> void:
 		if not headless:
 			lamp.visual = preload("res://scripts/ordan/maps/relic_models.gd").dress(lamp, "court_lantern")
 
+			CourtyardDressing.off_the_key(lamp)
 
 ## The lake scales these directions to its radius. Keep the four-seat
 ## order for free-for-all and pairs. In trios A/B/C take adjacent lanes

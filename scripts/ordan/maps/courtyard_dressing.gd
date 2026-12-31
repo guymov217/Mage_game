@@ -398,14 +398,8 @@ static func _lights(c: Courtyard, root: Node3D) -> void:
 ## median luma 0.14 -> 0.17, not enough.) The pair is symmetric under the half turn and the x mirror by construction.
 ## Debris a broken prop throws later is on layer 1 too: it catches the keys, which reads fine.
 static func _wizard_key(c: Courtyard, root: Node3D) -> void:
-	var scene_layer := 1 << (Tuning.i("env.scene_layer") - 1)
-	var geo: Array = c.find_children("*", "GeometryInstance3D", true, false)
-	geo.append_array(root.find_children("*", "GeometryInstance3D", true, false))
-	for g: GeometryInstance3D in geo:
-		# The floor also receives ground decals. Keep that bit when moving
-		# the scenery off the duellists' light layer.
-		if g.layers & 1:
-			g.layers = (g.layers & ~1) | scene_layer
+	off_the_key(c)
+	off_the_key(root)
 	var p := deg_to_rad(Tuning.f("env.key_pitch_deg"))
 	for sgn in [1.0, -1.0]:
 		var key := DirectionalLight3D.new()
@@ -416,6 +410,16 @@ static func _wizard_key(c: Courtyard, root: Node3D) -> void:
 		key.light_cull_mask = 1
 		key.transform = Transform3D(Basis.looking_at(Vector3(sgn * cos(p), sin(p), 0.0), Vector3.UP), Vector3.ZERO)
 		root.add_child(key)
+
+
+## Moves what is drawn under `n` off the duellists' light layer. The court's own props that are built after the dressing ask for it.
+static func off_the_key(n: Node) -> void:
+	var scene_layer := 1 << (Tuning.i("env.scene_layer") - 1)
+	for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+		# The floor also receives ground decals. Keep that bit when moving
+		# the scenery off the duellists' light layer.
+		if g.layers & 1:
+			g.layers = (g.layers & ~1) | scene_layer
 
 
 ## Doorway dust: a few motes drifting slowly in each gate's light (2 emitters of env.dust_count; warm-neutral, faint, lit
