@@ -72,7 +72,8 @@ func test_real_body_contact_in_a_creature_room() -> void:
 
 func test_dry_stone_has_one_reflection_and_one_real_contact() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,6.13,5.0)
+	# A dry lane has no metal within mirror_m either: the court's bronze bells (z=2.45) are real mirrors for this spell.
+	await lane(m,6.13,5.5)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
