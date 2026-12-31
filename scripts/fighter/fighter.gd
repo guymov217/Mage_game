@@ -11125,7 +11125,7 @@ func _slot(part: VoxelPart, lp: Vector3, ld: Vector3, n: Vector3, width: float, 
 	var al := part.alive
 	for i in lps.size():
 		var d := lps[i] - lp
-		if d.dot(ld) <= 0.0 or absf(d.dot(n)) >= width:
+		if d.dot(ld) <= 0.0 or absf(d.dot(n)) >= width - ROW_TIE:   # (a row on the very edge is not in the slot: the cut leaves one of the two, ROW_TIE)
 			continue
 		var side := absf(d.dot(la))
 		if al[i]:

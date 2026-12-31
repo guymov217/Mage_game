@@ -284,8 +284,9 @@ func _sword_at(c, part: VoxelPart, spot: Array) -> Dictionary:
 	var b: Basis = part.global_transform.basis.orthonormalized()
 	return c.apply_hit(part, {"impulse": 60.0, "type": "edge", "hardness": 0.9, "sharpness": 1.0, "heavy": 1.0, "wsz": 1.0, "point": part.to_global(spot[0]), "dir": b * spot[1], "axis": b * spot[2], "edge": b * spot[1]})
 
-func _blows_to_sever(c, part: VoxelPart, cap: int) -> int:
-	var spot := _root_spot(part)
+func _blows_to_sever(c, part: VoxelPart, cap: int, spot := []) -> int:
+	if spot.is_empty():
+		spot = _root_spot(part)
 	for n in cap:
 		if part.severed:
 			return n
@@ -320,4 +321,32 @@ func test_a_mans_sword_takes_a_giants_limbs_and_head_off_blow_by_blow() -> void:
 			t.check(n >= 1 and n <= 24, "a man's sword takes the %s's %s off in %s blows at one spot (at most 24)" % [sp, part.part_name, str(n) if n >= 0 else "more than 30"])
 		m.entities.erase(e); m.combat.fighters.erase(f); f.queue_free()
 		await get_tree().physics_frame
+	m.queue_free()
+
+## The same with the blows a quarter and a half of a voxel to either side along the limb: a cut's edges then lie on the middles of
+## rows, or between them, and wherever they lie the limb comes off (with a row on the very edge of the slot counted as flesh
+## still in it, the slot was never through: a gorilla's foreleg hung on by its sides under any number of blows).
+func test_creature_limbs_come_off_wherever_the_edge_falls_between_the_rows() -> void:
+	var m := Match.new()
+	add_child(m)
+	m.setup({"mode": "training", "training": {"enemy": "none"}, "headless": true, "seed": 5})
+	m.me.f.teleport(Vector3(12, 0, 12))
+	for sp in ["lion", "gorilla", "elephant"]:
+		var took := {}
+		for off: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+			for turned: float in [1.0, -1.0]:
+				var e = m.spawn_beast({"beast": sp, "team": 1, "pos": Vector3(0, 0.1, 0), "yaw": 0.0})
+				var f = e.f
+				for i in 10:
+					await get_tree().physics_frame
+				for part: VoxelPart in [f.by_name["legFR"], f.head]:
+					var spot := _root_spot(part)
+					spot[0][int(part._root_axis()[0])] += off * part.vf * part.part_scale
+					spot[2] = (spot[2] as Vector3) * turned
+					var n := _blows_to_sever(f, part, 30, spot)
+					if n < 1 or n > 24:
+						took["%s %+.2f %+.0f" % [part.part_name, off, turned]] = n
+				m.entities.erase(e); m.combat.fighters.erase(f); f.queue_free()
+				await get_tree().physics_frame
+		t.check(took.is_empty(), "the %s's foreleg and head come off within 24 blows with the edge anywhere between two rows, turned either way (not: %s)" % [sp, str(took)])
 	m.queue_free()
