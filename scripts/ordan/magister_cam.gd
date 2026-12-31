@@ -28,6 +28,10 @@ var sight: Fighter              # the man who is out, once the round is decided 
 var _aside := Vector2.ZERO      # how far to the right and up from its own place it stands to see him
 var _aside_to := Vector2.ZERO
 var _aside_n := 0
+var _at := Vector3.INF          # where it stands since then (_glide), where it wants to, and what it last turned about
+var _place := Vector3.INF
+var _about := Vector3.ZERO
+var _turned := 0.0              # how far the mouse has turned it since the last frame, radians
 
 
 ## The visual layer of the marks only `slot`'s caster sees.
@@ -74,6 +78,7 @@ func reset_life(fresh: Wizard) -> void:
 	arm_k = 1.0
 	_pivot_y = NAN
 	sight = null
+	_at = Vector3.INF
 	_aside = Vector2.ZERO
 	_aside_to = Vector2.ZERO
 	yaw = fresh.face_yaw
@@ -86,6 +91,7 @@ func turn(rel: Vector2) -> void:
 	if frozen:
 		return
 	var k := deg_to_rad(Tuning.f("camera.sensitivity_deg_per_px"))
+	_turned += rel.length() * k
 	yaw = wrapf(yaw - rel.x * k, -PI, PI)
 	pitch = clampf(pitch - rel.y * k, deg_to_rad(Tuning.f("camera.pitch_min_deg")), deg_to_rad(Tuning.f("camera.pitch_max_deg")))
 
@@ -177,11 +183,11 @@ func clear_k(from: Vector3, to: Vector3) -> float:
 	return clampf(float(r[0]), 0.0, 1.0)
 
 
-## Whether the camera's ball may be there at all.
+## Whether the lens itself may be there: a smaller ball than the one swept, so that it can pass close by a corner.
 func _open_at(at: Vector3) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	var sp := SphereShape3D.new()
-	sp.radius = Tuning.f("camera.probe_radius_m")
+	sp.radius = Tuning.f("camera.lens_radius_m")
 	q.shape = sp
 	q.transform = Transform3D(Basis(), at)
 	q.collision_mask = VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE
@@ -247,8 +253,32 @@ func _step_aside(p: Vector3, f: Fighter) -> void:
 	_aside_to = best
 
 
+## Whether it stands where it wants to.
 func settled() -> bool:
-	return _aside.is_equal_approx(_aside_to)
+	return _aside.is_equal_approx(_aside_to) and _at.is_finite() and _at.distance_to(_place) < 0.02
+
+
+## Once a round is decided this picture is all there is to see, so it never jumps: the turn after the fallen man may swing the
+## arm into a bookcase, he may drop behind a rim, a wall may come down beside it. It goes where it should at a walking pace,
+## faster only as the player himself moves, or turns it with the mouse, or when something solid comes to where it is.
+func _glide(to: Vector3, p: Vector3, dt: float) -> Vector3:
+	var speed := Tuning.arr("camera.settle_mps")
+	var by := p - _about if _at.is_finite() else Vector3.ZERO
+	_about = p
+	if not _at.is_finite():
+		_at = global_position
+	if dt <= 0.0:
+		_at = to
+		return to
+	var free := dt * float(speed[0]) + _turned * Tuning.f("camera.distance_m")
+	var far := free + by.length()
+	var fast := dt * float(speed[1])
+	for next: Vector3 in [(_at + by).move_toward(to, free), _at.move_toward(to, far), _at.move_toward(p, far), _at.move_toward(p, far + fast)]:
+		if _open_at(next):     # (straight there, or first back towards his head, round what the arm would swing into)
+			_at = next
+			return next
+	_at = _at.move_toward(to, far + fast)
+	return _at
 
 
 ## From there: nothing of him (0), his trunk (1), his trunk and his head (2).
@@ -275,6 +305,12 @@ func _sees(p: Vector3, a: Vector2, f: Fighter) -> int:
 	return whole if near[0].distance_to(near[1]) > Tuning.f("camera.aside_back_m") else 0
 
 
+## How far above the level `to` is, seen from `from`: radians.
+static func _rise(to: Vector3, from: Vector3) -> float:
+	var d := to - from
+	return atan2(d.y, Vector2(d.x, d.z).length())
+
+
 ## Put it in its place for this frame (dt 0: at once).
 func place(dt: float) -> void:
 	if wizard == null or not is_instance_valid(wizard):
@@ -282,26 +318,30 @@ func place(dt: float) -> void:
 	var p := pivot()
 	if is_instance_valid(wizard.f) and not wizard.f.alive and is_instance_valid(wizard.f.torso) and is_inside_tree():
 		sight = wizard.f
-	if is_instance_valid(sight) and is_instance_valid(sight.torso) and sight.torso.is_inside_tree() and is_inside_tree() and is_instance_valid(wizard.f.torso):
+	elif sight == wizard.f and is_instance_valid(sight):     # (he is on his feet again: his own camera, as ever)
+		sight = null
+		_at = Vector3.INF
+		_aside = Vector2.ZERO
+		_aside_to = Vector2.ZERO
+	var decided := is_instance_valid(sight) and is_instance_valid(sight.torso) and sight.torso.is_inside_tree() and is_inside_tree() and is_instance_valid(wizard.f) and is_instance_valid(wizard.f.torso)
+	if decided:
 		_step_aside(p, sight)
 		_aside = _aside.move_toward(_aside_to, dt * minf(Tuning.f("camera.aside_mps"), 0.2 + 3.0 * _aside.distance_to(_aside_to)))
 		p.y += _aside.y
 	var want := wanted(p) + flat_right() * _aside.x
 	var k := clear_k(p, want)
-	var at := Vector3.INF
-	if k < arm_k and dt > 0.0 and sight == wizard.f and is_instance_valid(sight):
-		# He drops behind a rim: the eye is still in the open. It draws in slowly while it steps up, and does not leap at him.
-		var slow := maxf(k, arm_k - dt * Tuning.f("camera.aside_mps") / Tuning.f("camera.distance_m"))
-		if _open_at(p.lerp(want, slow)):
-			arm_k = slow
-			at = p.lerp(want, slow)
-	if not at.is_finite():
-		arm_k = k if (k < arm_k or dt <= 0.0) else minf(k, move_toward(arm_k, k, dt * Tuning.f("camera.ease_out_per_s")))
-		at = _eye(p, want)
+	arm_k = k if (k < arm_k or dt <= 0.0) else minf(k, move_toward(arm_k, k, dt * Tuning.f("camera.ease_out_per_s")))
+	var at := _eye(p, want)
+	if decided:
+		_place = at
+		at = _glide(at, p, dt)
+	_turned = 0.0
 	var look := _held_direction(at)
-	if _aside.y > 0.0 and sight == wizard.f:     # (and down at himself, as far as he is under the picture)
-		var to := wizard.f.torso.global_position - at
-		var low := atan2(to.y, Vector2(to.x, to.z).length()) + deg_to_rad(fov * 0.3)
+	if decided and _aside.y > 0.0:     # (and down: at himself as far as he is under the picture, or his own hat stays in it)
+		var own := sight == wizard.f
+		var low := _rise(wizard.f.torso.global_position if own else p - Vector3.UP * _aside.y, at) + deg_to_rad(fov * (0.3 if own else 0.4))
+		if not own:
+			low = maxf(low, _rise(sight.torso.global_position, at) - deg_to_rad(fov * 0.3))
 		look = look.rotated(look.cross(Vector3.UP).normalized(), minf(0.0, maxf(low, deg_to_rad(Tuning.f("camera.pitch_min_deg"))) - asin(look.y)) * minf(1.0, _aside.y / 0.3))
 	global_transform = Transform3D(Basis.looking_at(look, Vector3.UP), at)
 
