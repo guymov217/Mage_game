@@ -31,6 +31,7 @@ signal respawned(slot: int)
 signal round_ended(info: Dictionary)          ## {round, winner_slot (-1 draw), loser_slot, cause, time_s, voxels_lost: [a, b], score: [a, b]}
 signal match_ended(winner_slot: int, score: Array)   ## winner_slot -1: a drawn match (equal score after duel.max_rounds)
 
+const HatHand := preload("res://scripts/duel/hat_gesture.gd")
 const Arenas = preload("res://scripts/duel/duel_arenas.gd")
 const SealFx := preload("res://scripts/ordan/vfx/seal_fx.gd")
 
@@ -341,6 +342,9 @@ func _next_round() -> void:
 		var spot: Marker3D = c.spawns[1]
 		c.spawns[1] = c.spawns[partner]
 		c.spawns[partner] = spot
+	if opts.party:
+		# Before the wizards and the wire's list of props, the same on every peer.
+		preload("res://scripts/ordan/maps/party_furnish.gd").populate(c, opts.arena)
 	c.rules.teams = opts.teams
 	c.rules.open_arena = opts.open_arena or opts.coop
 	c.spawn_duelists(opts.get("room_looks", []))
@@ -480,6 +484,7 @@ func _duellists(rs: int) -> void:
 			cs.cast.connect(spells.execute)
 		DuelWard.attach(w, ci, cs.pool)
 		DuelDodge.attach(w, ci)
+		HatHand.attach(w, ci)
 		if opts.training and s > 0:
 			training_bots.append(DuelBot.drive(court, cs, int(opts.get("bot_tier", 2)), rs))
 	if opts.players == 2 and not networked and not opts.school_lab and not opts.get("ranked", false):

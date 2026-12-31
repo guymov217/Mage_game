@@ -2,8 +2,12 @@ class_name Debris
 extends Node
 ## The rubble's budgets (docs/tech/destruction.md section 7.3-7.4):
 ##   - every rubble body (a chunk piece, a falling block, a shaft's band, a stump) is counted here (`count`);
-##   - LIVE (moving) bodies are at most debris.live_max: past it the OLDEST moving one is fixed where it is now, unless
-##     it is more than debris.air_fix_max_m above what is under it (never a block fixed in mid-air): then the next oldest;
+##   - LIVE (moving) bodies are at most debris.live_max: past it the OLDEST moving one that lies on ground is fixed where it
+##     is now, a slow one first, then what is within debris.air_fix_max_m of ground is set down on it. Only a social room's
+##     furniture (meta `whole_fall`: the fall is the show) may be debris.live_burst more, and finishes its flight;
+##   - nothing is ever fixed in mid-air. Ground is the world, a heap, or a piece that was itself fixed on ground: never a
+##     piece that still moves or waits, and never a man (`stood_on`: the solver's own contacts, seen from below). And what
+##     lay on something that has gone (a table broken under it, a piece picked up, ice thawed) falls after it (`_wake`);
 ##   - LYING bodies are at most Breakable.CAP (CAP_LOW at low quality): the oldest sinks into the floor over
 ##     debris.sink_s with a puff (never a pop);
 ##   - every debris.merge_every_s, bodies at rest longer than debris.merge_after_s that share a debris.merge_cell_m cell
@@ -23,6 +27,7 @@ var _merge_todo: Array = [] # [cell key, Array of pieces] waiting to merge
 var _sinking: Array = []    # {n, t, y0}
 var _clock := 0.0           # its own time (s): when each body was first seen lying
 var _lying_since := {}      # instance id -> _clock
+var _moved := {}            # a piece's instance id -> the heap that holds its solids now
 
 
 static func attach(holder: Node) -> Debris:
@@ -51,6 +56,8 @@ static func count(p: Node) -> void:
 	Breakable.pieces = Breakable.pieces.filter(func(x): return is_instance_valid(x))
 	Breakable.pieces.append(p)
 	var d := current if current != null and is_instance_valid(current) else null
+	if p is RigidBody3D:
+		(p as RigidBody3D).max_contacts_reported = maxi(12 if p is Breakable.Piece else 4, (p as RigidBody3D).max_contacts_reported)   # (`stood_on`: a slab in its own hole touches all its neighbours before the floor)
 	if d != null and p is RigidBody3D and not (p as RigidBody3D).freeze:
 		d.live.append(p)
 		d._enforce_live()
@@ -103,31 +110,148 @@ func _enforce_live() -> void:
 	var cap := Tuning.i("debris.live_max")
 	var i := 0
 	while live.size() > cap and i < live.size():
-		var p: RigidBody3D = live[i]
-		if _near_ground(p):
-			_fix(p)
+		if _may_fix(live[i], false):
+			_fix(live[i])
+			live.remove_at(i)
+		else:
+			i += 1
+	i = 0
+	while live.size() > cap and i < live.size():
+		if not live[i].has_meta(&"whole_fall") and _set_down(live[i]):
+			live.remove_at(i)
+		else:
+			i += 1
+	i = 0
+	while live.size() > cap + Tuning.i("debris.live_burst") and i < live.size():
+		if _may_fix(live[i], true):
+			_fix(live[i])
 			live.remove_at(i)
 		else:
 			i += 1
 	live_peak = maxi(live_peak, live.size())
 
 
-## Within debris.air_fix_max_m of something under it (one ray, the world and the rubble).
-func _near_ground(p: RigidBody3D) -> bool:
+## Lies on ground now, and slow enough for its kind: a column still going over on its stump touches ground too.
+func _may_fix(p: RigidBody3D, fast: bool) -> bool:
+	if not p.is_inside_tree() or (stood_on(p) as Array).is_empty() or Engine.get_physics_frames() - int((p.get_meta(&"stood_on") as Array)[1]) > 1:
+		return false   # (touching now, not a moment ago: never at the top of a hop)
+	if fast and p is Breakable.Piece:
+		return true
+	return p.linear_velocity.length() < Tuning.f("debris.fix_mps") and p.angular_velocity.length() < Tuning.f("debris.fix_mps") * 3.0
+
+
+## Rubble a hand's breadth over the ground, and no room for one more: it lies there, touching it, and not over it.
+func _set_down(p: RigidBody3D) -> bool:
 	if not p.is_inside_tree():
 		return false
-	var space := p.get_world_3d().direct_space_state
-	var half := 0.25
+	var low := INF
 	for c in p.get_children():
 		if c is CollisionShape3D and (c as CollisionShape3D).shape != null:
-			var r := (c as CollisionShape3D).shape.get_debug_mesh().get_aabb()
-			half = maxf(half, r.size.y * 0.5)
-			break
+			low = minf(low, ((c as CollisionShape3D).global_transform * (c as CollisionShape3D).shape.get_debug_mesh().get_aabb()).position.y)
+	if low == INF:
+		return false
 	var from := p.global_position
-	var q := PhysicsRayQueryParameters3D.create(from, from - Vector3(0, half + Tuning.f("debris.air_fix_max_m"), 0))
+	var q := PhysicsRayQueryParameters3D.create(from, Vector3(from.x, minf(low, from.y) - Tuning.f("debris.air_fix_max_m"), from.z))
 	q.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
-	q.exclude = [p.get_rid()]
-	return not space.intersect_ray(q).is_empty()
+	var past: Array[RID] = [p.get_rid()]
+	for n in 6:   # (through what still flies; on rubble that sinks together it may wait, and `_wake` frees it if that goes on)
+		q.exclude = past
+		var hit := p.get_world_3d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			return false
+		var pile := hit.collider as RigidBody3D
+		if _ground(hit.collider) or (pile != null and not (pile is VoxelPart) and pile.linear_velocity.length() < Tuning.f("debris.fix_mps")):
+			p.global_position.y -= maxf(0.0, low - (hit.position as Vector3).y)
+			p.set_meta(&"stood_on", [[_who(hit.collider, hit.shape)], Engine.get_physics_frames()])
+			_fix(p)
+			return true
+		past.append(hit.rid)
+	return false
+
+
+## What `p` rests on, by the contacts of the last step that hold it up from below: ids of ground (see above). Kept for as
+## long as it sleeps, or for debris.stood_s of a small hop.
+static func stood_on(p: RigidBody3D) -> Array:
+	var last: Array = p.get_meta(&"stood_on", [])
+	var now := Engine.get_physics_frames()
+	if not last.is_empty() and int(last[1]) == now:
+		return last[0]
+	var st := PhysicsServer3D.body_get_direct_state(p.get_rid())
+	var on := []
+	if st != null and p.gravity_scale > 0.0:
+		for i in st.get_contact_count():
+			var other := st.get_contact_collider_object(i)
+			if other != null and st.get_contact_local_normal(i).y > 0.35 and _ground(other):
+				var id := _who(other, st.get_contact_collider_shape(i))
+				if not on.has(id):
+					on.append(id)
+	if on.is_empty() and not last.is_empty() and (p.sleeping or now - int(last[1]) <= int(Tuning.f("debris.stood_s") * Engine.physics_ticks_per_second)):
+		return (last[0] as Array).filter(func(id: int) -> bool: return _ground(_body(id)))
+	if not on.is_empty():
+		p.set_meta(&"stood_on", [on, now])
+	return on
+
+
+## The id of what it touched; of a heap, that of the very piece in it.
+static func _who(o: Object, shape: int) -> int:
+	if (o as Node).has_meta("heap_n"):
+		var h := o as StaticBody3D
+		var i := member_of(h, h.shape_owner_get_owner(h.shape_find_owner(shape)))
+		if i >= 0:
+			return (h.get_meta("members") as Array)[i].get("id", h.get_instance_id())
+	return o.get_instance_id()
+
+
+static func _body(id: int) -> Object:
+	return instance_from_id(current._moved.get(id, id) if current != null and is_instance_valid(current) else id)
+
+
+static func _ground(o: Object) -> bool:
+	if not is_instance_valid(o) or not (o is CollisionObject3D) or (o as Node).is_queued_for_deletion() or (o as CollisionObject3D).collision_layer == 0:
+		return false
+	if o is RigidBody3D:
+		return (o as RigidBody3D).freeze and not (o is VoxelPart)
+	return not (o is Breakable and (o as Breakable).broken)
+
+
+## At rest (a Piece, a FallingBlock): whether it may be fixed for good. Without a map's Debris as it always was.
+static func settled(p: RigidBody3D) -> bool:
+	return current == null or not is_instance_valid(current) or not stood_on(p).is_empty()
+
+
+## What lay on something that is ground no longer moves again. (Only what lies by this rule: a spell may hold a piece up.)
+func _wake() -> void:
+	for p in Breakable.pieces.duplicate():
+		if not is_instance_valid(p):
+			continue
+		if p.has_meta("heap_n"):
+			var members: Array = p.get_meta("members")
+			for i in range(members.size() - 1, -1, -1):
+				if i < members.size() and _undone(members[i].get("on", [])):
+					_loosen(take(p, i))
+					if not is_instance_valid(p) or p.is_queued_for_deletion():
+						break
+		elif p is RigidBody3D and (p as RigidBody3D).freeze and p.has_meta(&"stood_on") and _undone(p.get_meta(&"stood_on")[0]):
+			_loosen(p)
+
+
+func _undone(on: Array) -> bool:
+	return not on.is_empty() and not on.any(func(id: int) -> bool: return _ground(_body(id)))
+
+
+func _loosen(p: RigidBody3D) -> void:
+	if p == null or _sinking.any(func(s: Dictionary) -> bool: return is_same(s.n, p)):
+		return
+	p.remove_meta(&"stood_on")
+	_lying_since.erase(p.get_instance_id())
+	p.freeze = false
+	p.sleeping = false
+	if p is Breakable.Piece:
+		(p as Breakable.Piece).still = 0.0
+		(p as Breakable.Piece).age = 0.0
+	p.set_physics_process(true)
+	if not live.has(p):
+		live.append(p)
 
 
 func _fix(p: RigidBody3D) -> void:
@@ -157,11 +281,15 @@ func _sink(n: Node) -> void:
 			(c as CollisionShape3D).set_deferred("disabled", true)
 	if Fx.current != null and is_instance_valid(Fx.current):
 		Fx.current.burst("dust", nd.global_position, 6, Vector3.UP, 0.4, Color(0.55, 0.5, 0.44, 0.35))
+	if nd is CollisionObject3D:
+		(nd as CollisionObject3D).collision_layer = 0   # (no ground from now on)
 	_sinking.append({"n": nd, "t": 0.0, "y0": nd.global_position.y})
 
 
 func _physics_process(dt: float) -> void:
 	_clock += dt
+	if Engine.get_physics_frames() % 12 == 0:
+		_wake()
 	_prune()
 	if live.size() > Tuning.i("debris.live_max"):
 		_enforce_live()
@@ -276,7 +404,8 @@ static func _forget_heap(h: StaticBody3D, local: Array) -> void:
 ## A piece's shapes and meshes move onto the heap (where they lay); the piece's body goes.
 func _into_heap(h: StaticBody3D, p: RigidBody3D) -> void:
 	var xf := p.global_transform
-	var rec := {"kind": p.get_meta("kind", ""), "litres": p.get_meta("litres", 0.0), "shapes": [], "draw": [], "xf": xf}
+	var rec := {"kind": p.get_meta("kind", ""), "litres": p.get_meta("litres", 0.0), "shapes": [], "draw": [], "xf": xf, "on": (p.get_meta(&"stood_on", [[]]) as Array)[0], "id": p.get_instance_id()}
+	_moved[rec.id] = h.get_instance_id()
 	for c in p.get_children():
 		if c is CollisionShape3D:
 			var cs := CollisionShape3D.new()
@@ -293,6 +422,7 @@ func _into_heap(h: StaticBody3D, p: RigidBody3D) -> void:
 					mats.append(m if m != null else mi.mesh.surface_get_material(s))
 			var mxf := mi.global_transform
 			(rec.draw as Array).append([mi.mesh, mats, mxf])
+			h.set_meta("light_layers", mi.layers)
 			p.remove_child(mi)
 			h.add_child(mi)
 			mi.global_transform = mxf
@@ -341,6 +471,7 @@ func _finish_heap(h: StaticBody3D) -> void:
 	var out := MeshInstance3D.new()
 	out.name = "HeapMesh"
 	out.mesh = am
+	out.layers = int(h.get_meta("light_layers", 1))   # (the light its pieces lay in)
 	out.visibility_range_end = Tuning.f("debris.lod_far_m") * 2.4
 	h.add_child(out)
 
@@ -353,6 +484,7 @@ func take(h: StaticBody3D, index: int) -> RigidBody3D:
 		return null
 	var rec: Dictionary = members[index]
 	members.remove_at(index)
+	_moved.erase(rec.get("id", 0))   # (what lay on it is on its own: _wake)
 	h.set_meta("heap_n", int(h.get_meta("heap_n")) - 1)
 	var p := Breakable.Piece.new()
 	p.collision_layer = Breakable.LAYER_RUBBLE
@@ -376,6 +508,7 @@ func take(h: StaticBody3D, index: int) -> RigidBody3D:
 				mi.set_surface_override_material(s, (dr[1] as Array)[s])
 		p.add_child(mi)
 		mi.global_transform = dr[2]
+		mi.layers = int(h.get_meta("light_layers", 1))
 	p.set_meta("kind", rec.kind)
 	p.set_meta("litres", rec.litres)
 	p.add_to_group("ammo")

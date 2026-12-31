@@ -84,21 +84,25 @@ func step(dt: float) -> void:
 ## "" while he is still coming down.
 func _settled(w: Wizard, e: Dictionary, dt: float) -> String:
 	var f := w.f
-	if e.t >= Tuning.f("duel.landing_max_s") - 1e-6:
-		return "cap"
+	var most := Tuning.f("duel.landing_max_s")
+	if on_floor(f) and is_instance_valid(w.hat) and w.hat.airy and not _hat_down(w):
+		most += Tuning.f("duel.landing_hat_more_s")
+	var late := float(e.t) >= most - 1e-6
 	if f.alive and f.state == "stand" and not f.in_air():
 		return "stood"        # (his hands are gone, he is on his feet: nothing to land from)
 	var low := f.torso.global_position.y - f.ground_level <= Tuning.f("duel.landing_low_m") * f.S
 	var still := Tuning.arr("duel.landing_still" if low else "duel.landing_rest")
 	e.still = e.still + dt if not e.held and f.torso.linear_velocity.length() < float(still[0]) else 0.0
-	if e.still < float(still[1]) - 1e-6 or (not low and e.t < float(still[2])) or not _hat_down(w):
-		return ""
-	return "landed" if low else "rest"
+	if e.still < float(still[1]) - 1e-6 or (not low and e.t < float(still[2])) or (not late and not _hat_down(w)):
+		return "cap" if late else ""
+	return "landed" if low else "rest"   # (his hat is waited for, and not for ever)
 
 
 ## His hat may be the last to land.
 func _hat_down(w: Wizard) -> bool:
 	var h := w.hat
+	if is_instance_valid(h) and h.airy and is_instance_valid(h.body_):
+		return h.still_t > 0.1
 	return not is_instance_valid(h) or not is_instance_valid(h.body_) or h.body_.sleeping \
 		or h.body_.linear_velocity.length() < Tuning.f("duel.landing_hat_mps")
 
@@ -117,7 +121,7 @@ func _wall(slot: int, f: Fighter, e: Dictionary, dt: float) -> void:
 	var least := Tuning.f("duel.landing_wall_mps")
 	# The solver has already stopped him when the contact is read, and a hand may meet the stone before the trunk:
 	# his fastest way across the ground in the last 0.11 s is what he came with (as Knockback._flights keeps it).
-	var hit := PartyThrow.contact(f, e.way, null, least, true) if e.way != Vector3.ZERO else {}
+	var hit := PartyThrow.contact(f, e.way, null, least, false, true) if e.way != Vector3.ZERO else {}
 	if not hit.is_empty():
 		e.slam = true
 		slams.append({"slot": slot, "at": hit.at, "normal": hit.normal, "speed": hit.speed})

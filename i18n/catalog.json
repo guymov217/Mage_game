@@ -323,6 +323,9 @@
  "Bow (click)": [
   "scripts/ordan/ordan_hud.gd"
  ],
+ "H: straighten your hat": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
  "Time. You were wounded less.": [
   "scripts/ordan/ordan_hud.gd"
  ],

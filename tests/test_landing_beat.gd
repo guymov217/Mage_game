@@ -65,7 +65,7 @@ func test_he_lands_first_and_the_next_round_keeps_its_step() -> void:
 	print("   without the wait ", got[0], "\n   with it ", got[1])
 	t.check(not got[0].floor and got[1].floor, "he was in the air when the beat ended, and lies on the floor now")
 	t.check(got[1].how in ["landed", "rest"], "he lies still (%s)" % got[1].how)
-	t.check(got[1].cut > got[0].cut and got[1].cut - got[0].cut <= int(Tuning.f("duel.landing_max_s") * 120.0), "within the cap")
+	t.check(got[1].cut > got[0].cut and got[1].cut - got[0].cut <= int((Tuning.f("duel.landing_max_s") + Tuning.f("duel.landing_hat_more_s")) * 120.0), "within the cap")
 	t.check(got[0].next > 0 and got[0].next == got[1].next, "the next round is built on the same step")
 	t.eq(got[0].slow, got[1].slow, "and the slow motion ends on the same step")
 
@@ -226,7 +226,7 @@ func test_a_larger_room_keeps_its_eyes_on_the_man_who_fell() -> void:
 		await Kit.steps(self, 3)
 		await get_tree().process_frame
 		t.check(roster.watching == -1 and m.beat.holds(0), "the view stays with him")
-		for i in 260:
+		for i in 360:   # (the cap, and his slow hat after it)
 			await Kit.steps(self, 1)
 			if not m.beat.holds(0):
 				break
