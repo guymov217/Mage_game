@@ -19,6 +19,7 @@ var last := ""           ## how the last one ended: "done" or what cut it short 
 var bare := 0.0          ## how far his sleeve has slid down the raised arm (0..1, drawn only)
 var bared := ""          ## of which arm
 var from := Vector2.ZERO ## the hat's tilt when the hand came to it
+var pats := 0            ## (tests) how often his hand came down on a bare head
 
 
 static func attach(w: Wizard, ci: CasterInput) -> Node:
@@ -131,6 +132,10 @@ func _physics_process(dt: float) -> void:
 	if side == "":
 		wizard.f.gaze = _head() * Vector3(0.0, 1.4, 0.9)   # (where it was)
 		return
+	var down := float(at.reach_s) + float(at.set_s) * 0.6
+	if not _hat_on() and t >= down and t - dt < down:
+		pats += 1   # nothing there but his own head: a dry pat
+		Sfx.play("slap", wizard.f.head.global_position, float(at.pat))
 	if _hat_on():
 		# The hand takes it past straight and back: a small firm tug.
 		var k := clampf((t - float(at.reach_s)) / float(at.set_s), 0.0, 1.0)

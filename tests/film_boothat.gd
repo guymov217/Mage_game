@@ -96,7 +96,7 @@ func _bystander(f: Fighter) -> void:
 			# (the picture is 16 : 9; upright room is the scarce one)
 			var tall := absf(asin((man - eyes.global_position).normalized().y) - asin((h - eyes.global_position).normalized().y))
 			wide = clampf(maxf(tall * 1.25 + 0.45, a * 0.7 + 0.4), wide, deg_to_rad(74.0))
-		looked = looked.lerp(both, 0.045)
+		looked = looked.lerp(both, 0.2 if stepping else 0.045)   # (walking up to him he keeps him in his eye)
 		eyes.fov = lerpf(eyes.fov, rad_to_deg(wide), 0.03)
 		eyes.look_at(looked)
 		eyes.make_current())
