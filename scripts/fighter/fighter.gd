@@ -10378,6 +10378,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			var al := part.alive
 			var back := -V * S
 			var deep := depth + open
+			var side := _tie_side(part, n)
 			if hit.get("seam_safe", false):
 				# A strap cutter never carries the depth of a previous wound forward.
 				deep = minf(depth, float(Tuning.arr("blades.cut_depth_cm")[0]) * 0.01)
@@ -10404,9 +10405,10 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				var d := lps[i] - lp
 				var a := d.dot(ld)
 				var along := d.dot(la)
-				var off := d.dot(n)
+				var off := d.dot(n) * side
 				# (Each span takes its near end and leaves its far one. A cut exactly as wide as three rows laid its edges on two rows
-				# at once, and rounding chose none, some or both: the same blow took 12, 16 or 24 voxels and opened an artery or did not.)
+				# at once, and rounding chose none, some or both: the same blow took 12, 16 or 24 voxels and opened an artery or did not.
+				# Across the limb the row it takes is the one away from the great vessel, whichever way the edge was turned: _tie_side.)
 				if a > back - ROW_TIE and a < deep - ROW_TIE and off > -width - ROW_TIE and off < width - ROW_TIE and along > -reach_lo - ROW_TIE and along < reach_hi - ROW_TIE:
 					remove.append(i)
 			# A non-severing surface edge stops at the first bone voxel.
@@ -10872,6 +10874,13 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			seal_owner.fresh_cut(self,part,seal_injury,Vector2(bleed_before,artery_before_seal))
 	hit_taken.emit(self, res)
 	return res
+
+## Which way of a cut's plane counts as near, for a voxel exactly on its edge: down the part, for the artery of an arm, a thigh and a
+## trunk is at their top (Anatomy.artery_at); up a head, whose throat is at its foot. +1 or -1 on `n`.
+static func _tie_side(part: VoxelPart, n: Vector3) -> float:
+	if absf(n.y) < 0.02:
+		return 1.0 if (n.x if absf(n.x) > absf(n.z) else n.z) > 0.0 else -1.0
+	return signf(n.y) * (-1.0 if part.part_name == "head" else 1.0)
 
 ## Where a blow that met a part's box at `lp`, heading `ld`, meets its flesh: where the flesh
 ## begins along its way across a bore `r` wide (or, a blow that skimmed the box, straight in
