@@ -29,6 +29,7 @@ var _force := -1.0        # how hard a body met it, 0 to 1; -1: rung by a spell
 const Print := preload("res://scripts/ordan/maps/bell_print.gd")
 const CLEAR_S := 0.25     # a body rang it: the gold waits this long, so that the blow itself is seen
 const CLEAR_COS := 0.34   # and never rises on the side he hit (70 degrees each way): he and his print are there
+const NEAR_COS := 0.2      # the burst's gold on the watcher's side of the bell (78 degrees each way) is thin and low: he sees who lies there
 const PRINT_S := 0.12     # when his face has met the bronze (the slam is measured a hand's breadth before it)
 var _from := Vector3.ZERO  # the side he came from, in the bell's own frame
 var _face: Node3D
@@ -205,6 +206,20 @@ func keeps_clear(dir: Vector3, age: float) -> bool:
 	return _force >= 0.0 and (age < CLEAR_S or dir.dot(_from) > CLEAR_COS)
 
 
+## How much of the burst's bar number `i`, going off along `dir`, is drawn for somebody who looks from the side `eye` (both in
+## the bell's frame, flat): one in three on his own side, and that one low. Drawn only: the throw is the same all round.
+static func burst_share(i: int, dir: Vector3, eye: Vector3) -> float:
+	if dir.dot(eye) < NEAR_COS:
+		return 1.0
+	return 0.4 if i % 3 == 0 else 0.0
+
+
+## Which way the one who looks at this screen stands, flat, in the bell's frame. Zero when nobody looks.
+func _eye_side() -> Vector3:
+	var watcher := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return Vector3.ZERO if watcher == null else to_local(watcher.global_position).slide(Vector3.UP).normalized()
+
+
 func update_effect(state: int, left: float, duration: float) -> void:
 	var burst := state == 2
 	var t := clampf(1.0 - left / duration, 0.0, 1.0)
@@ -226,6 +241,7 @@ func update_effect(state: int, left: float, duration: float) -> void:
 		_other.scale.y = lerpf(0.08, 1.0, smoothstep(0, 1, t if kind == "seed" else t * 3))
 		if kind == "tomb":
 			_other.position.y = 0.16 + 0.12 * pulse
+	var eye := _eye_side() if burst and kind == "bell" else Vector3.ZERO
 	for i in COUNT:
 		var a := TAU * i / COUNT
 		var dir := Vector3(cos(a), 0, sin(a))
@@ -250,6 +266,9 @@ func update_effect(state: int, left: float, duration: float) -> void:
 				step = Vector3(0.16, 0.42 + k * 0.64, 0.09)
 				pos.y = 0.44 + (6.0 + 5.0 * k) * rise
 				size = Vector3(0.12, 0.21, 0.085)
+				var share := maxf(burst_share(i, dir, eye), 0.0001)
+				step *= share
+				size *= share
 			elif kind == "tomb":
 				step = Vector3(0.10, 0.9 * k + 0.16, 0.10)
 				pos.y = 0.12 + (4.0 + k * 6.0) * rise

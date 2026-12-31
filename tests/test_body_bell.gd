@@ -411,6 +411,37 @@ func test_it_comes_apart_and_nobody_feels_the_pieces() -> void:
 	await Kit.close(self, m)
 
 
+## The burst's gold does not hide who lies at the bell: on the watcher's side it is thin and low, on the far side as before.
+func test_the_burst_does_not_hide_him_from_the_watcher() -> void:
+	var stand := Node3D.new()
+	add_child(stand)
+	stand.rotation.y = 0.7
+	var watcher := Camera3D.new()
+	add_child(watcher)
+	var view: Variant = View.new()
+	stand.add_child(view)
+	view.setup("bell", 4.5)
+	view.change(1, 0)
+	view.change(2, 1)
+	for side: Vector3 in [Vector3(4, 1.5, 1), Vector3(-2, 1.5, -5)]:
+		watcher.global_position = side
+		watcher.make_current()
+		view.update_effect(2, Tuning.f("relics.rearm_s") - 0.1, 1.25)     # (a headless mesh cannot be read back: the shares it uses)
+		var eye: Vector3 = view._eye_side()
+		t.check((stand.global_basis * eye).dot(side.slide(Vector3.UP).normalized()) > 0.99, "it knows where he looks from")
+		var near := 0
+		for i in view.COUNT:
+			var a: float = TAU * i / float(view.COUNT)
+			var dir := Vector3(cos(a), 0, sin(a))
+			var share: float = view.burst_share(i, dir, eye)
+			t.check(share == 1.0 if dir.dot(eye) < view.NEAR_COS else share <= 0.4, "low before him, whole behind: %.2f" % share)
+			near += int(share > 0.0 and share < 1.0)
+		t.check(near >= 4, "and still a ring all round: %d low ones" % near)
+	t.eq(view.burst_share(1, Vector3.RIGHT, Vector3.ZERO), 1.0, "nobody looks: all of it")
+	watcher.free()
+	stand.free()
+
+
 ## Head first: his face stays in the bronze on the side he came from, no gold in front of it, and comes off as a plate of its
 ## own. Back or boots first, or rung by a spell: no face.
 func test_a_face_is_left_in_the_bronze_by_a_head_only() -> void:

@@ -82,7 +82,8 @@ func _run() -> void:
 		# The bell on the left, the flight across the picture, the thrower beyond it and well inside the ring.
 		_place(0, n * 1.75 - s * 1.55)
 		_place(1, n * 3.0)
-		m.court.get_node("PartyRules").set_physics_process(false)   # (the arena's own pulse is not in this story)
+		m.court.get_node("PartyRules").set_physics_process(false)   # (the arena's own pulse is not in this story,
+		m.court.get_node("PartyView").queue_free()                  # nor the ring that gives warning of it)
 	else:
 		_place(2, n * 4.2 + s * 1.0)       # sees it coming
 		_place(3, -n * 0.8 + s * 2.2)      # does not
