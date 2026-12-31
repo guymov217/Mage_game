@@ -61,7 +61,7 @@ var _rel := {}                   # each arm's pose on its way to the one it is s
 var _brace := false              # felled by the landing itself: he keeps himself on hands and knees where he lies
 var _downed := false             # he was in the air, or came down, and is off his feet since
 var _pairs: Array = []           # [arm, part of him] whose contact his getting up has put aside
-var _up_t := 0.0
+var _up_t := 9.0                 # on his feet again for so long
 var _stood := Vector3.INF        # his half size about his trunk as he left the floor
 
 
@@ -87,6 +87,8 @@ func step(dt: float, grounded: bool, inp: Dictionary, floor_y: float, has_floor:
 	_hv = Vector3(v.x, 0.0, v.z)
 	var stand := f.state == "stand"
 	_rise(dt)
+	if on and (k > 0.0 or land_t >= 0.0 or _downed or _up_t < float(c.apart_s)):
+		_calm_limbs()
 	_limp = 1.0 if _tk() else 0.0
 	if not on or not f.alive or f.limp or tor.severed or tor.freeze or not (stand or f.state == "down") or _limp > 0.0 or _held():
 		_quit()
@@ -271,8 +273,8 @@ func _pitch(dt: float) -> void:
 		tilt = lerpf(tilt, float(c.calm_tilt) * (0.55 + 0.45 * sin(_ph * 0.5)), calm)
 		roll = lerpf(roll, 0.16 * sin(_ph * 0.37 + 1.0), calm)
 		tw = lerpf(tw, 0.6 * sin(_ph * 0.21) * (1.0 if _r[2] > 0.5 else -1.0), calm)
-	if kind != "":
-		var near := 1.0 - clampf(_ttg / float(c.reach_s), 0.0, 1.0)
+	if kind != "" and _ttg < float(c.leg_s):
+		var near := 1.0 - clampf(_ttg / float(c.leg_s), 0.0, 1.0)
 		var to: Array = _land_lean(way)
 		tilt = lerpf(tilt, to[1], 0.4 + 0.6 * near)
 		way = way.slerp(to[0], near) if way.dot(to[0]) > -0.98 else to[0]
@@ -357,6 +359,7 @@ func _landing(dt: float, inp: Dictionary, stand: bool, grounded: bool) -> void:
 		_sink = 0.0
 		_back = 0.0
 		_answers(dt)
+		_kneel(dt)
 		return
 	if not stand or (not grounded and f.air_time > 0.12 and land_t > 0.35):
 		_quit()
@@ -395,6 +398,22 @@ func _landing(dt: float, inp: Dictionary, stand: bool, grounded: bool) -> void:
 		_fell = 0.0
 
 
+## On hands and knees his back holds him up from the hips, as his balance does when he stands: a turn of the trunk, no more.
+func _kneel(dt: float) -> void:
+	var b := PD.smooth(float(c.brace_s[0]), float(c.brace_s[1]), land_t)
+	var want := Quaternion(UP, f.yaw) * Quaternion(X, float(c.brace_rad))
+	var tq := (PD.rot_error(want, PD.quat_of(f.torso)) * 100.0 - f.torso.angular_velocity * 20.0) * 4.0 * f.MS * f.S * f.S
+	f.torso.apply_torque_impulse(PD.clamp_len(tq, float(c.brace_nm) * b * f.MS * f.S) * dt)
+
+
+## No limb of his spins faster than a limb does, while this moves it and while he gets up after it.
+func _calm_limbs() -> void:
+	var top := float(c.spin_rps)
+	for p: VoxelPart in f.parts:
+		if p != f.torso and is_instance_valid(p) and not p.severed and p.angular_velocity.length_squared() > top * top:
+			p.angular_velocity = p.angular_velocity.normalized() * top
+
+
 ## Down, he does something himself: crawls, or a blow has him.
 func busy_down(inp: Dictionary) -> bool:
 	return f.state != "down" or _asks(inp) or f.stagger > 0.6 or is_instance_valid(f.grabbed_by)
@@ -424,9 +443,11 @@ func _rise(dt: float) -> void:
 					a.add_collision_exception_with(b)
 					_pairs.append([a, b])
 		return
+	if land_t >= 0.0:
+		_up_t = 0.0
 	if f.state == "stand":
+		_up_t += dt
 		if _downed or not _pairs.is_empty():
-			_up_t += dt
 			if _up_t < float(c.apart_s):
 				return
 		_downed = false
@@ -602,7 +623,7 @@ func leg(side: String, hip: Vector3, t_rot: Quaternion, l1: float, l2: float) ->
 	if kind != "":
 		# On his feet they are under him when he comes down, however his trunk leans: they take it, as they did, and what he does
 		# with the rest of his weight comes after (Fighter._ground_ride: with both soles up his hips fall on to the floor).
-		var near := 1.0 - clampf((_ttg - 0.08) / (float(c.reach_s) - 0.08), 0.0, 1.0)
+		var near := 1.0 - clampf((_ttg - 0.08) / (float(c.leg_s) - 0.08), 0.0, 1.0)
 		var to: Array = {"hands": [0.05, 0.3], "seat": [0.3, 0.3], "roll": [0.2, 0.3], "crouch": [0.2, 0.35], "give": [0.08, 0.2], "fall": [0.6, 0.8]}[kind]
 		var ahead := _lean.dot(Quaternion(UP, f.yaw) * X) if kind != "fall" else 0.0
 		fore = lerpf(fore, float(to[0]) + ahead + 0.12 * s, near)
@@ -669,7 +690,7 @@ func drive_arm(side: String, dt: float) -> bool:
 		line.y += 0.75 * _down * wild
 		if w != null and side == w.wand_side():
 			# (His wand he keeps before him, however he waves it: a spell is never far from it.)
-			var b := 1.15 + 0.95 * sin(_ph + PI * _r[7])
+			var b := 1.15 + 0.7 * sin(_ph + PI * _r[7])
 			line = Vector3(out * 0.5, -cos(b), sin(b))
 			front = Vector3(0, sin(b), cos(b))
 		bend = 0.35 + 0.35 * sin(a + 0.8)
@@ -682,8 +703,8 @@ func drive_arm(side: String, dt: float) -> bool:
 			front = front.lerp(Vector3(-out * 0.6, 0.2, 0.8), calm)
 			bend = lerpf(bend, 0.55 + 0.3 * sin(p), calm)
 		if kind != "" and kind != "give":
-			# (There before he is: an arm takes a fifth of a second round from over his head.)
-			var near := 1.0 - PD.smooth(0.45, 1.0, _ttg / float(c.reach_s))
+			# (There before he is: an arm takes a third of a second round from over his head.)
+			var near := 1.0 - PD.smooth(0.4, 1.0, _ttg / float(c.reach_s))
 			var floor_ := q.inverse() * (Vector3.DOWN + (Vector3(sin(f.yaw), 0, cos(f.yaw)) if kind != "fall" else (_hv.normalized())) * (0.8 if kind != "seat" else -0.6))
 			if kind == "crouch":
 				floor_ = Vector3(out * 0.9, 0.35, 0.3)
