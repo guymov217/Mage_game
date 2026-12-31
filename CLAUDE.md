@@ -88,6 +88,9 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   the points of impact and lose voxels"): every part of him that truly met the thing takes its own share of the blow, by his speed and by
   what it was (glass scratches, wood bruises and splinters, stone craters). The robe tears first, then voxels fly from that very spot.
   It never cuts off a part, and the crash and the landing after it are not both charged in full.
+- EVERY SPELL EARNS ITS PLACE (Guy, 31 Dec: "go over all the spells and combinations and make sure there is a reason to use every one"):
+  each school, form and ordered pair has a situation in which a player would choose it, adds something fun and interesting, can make a
+  funny moment out of its physics, and looks excellent. "It is unique in the data" is not a reason.
 - FUNNY MOMENTS (Guy, 30 Dec): the game must produce funny, shareable moments by itself, out of its physics (docs/plans/fun_plan_he.md:
   comedy rules, order of building). Chaos lives in the social mode; ranked, exams and the campaign stay as they are.
   NO KILLCAM (Guy, 30 Dec): no replay that the game plays by itself to show how somebody was hit, from any side: no side replay, no
