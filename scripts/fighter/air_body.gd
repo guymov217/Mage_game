@@ -144,7 +144,7 @@ func _start(v: Vector3) -> void:
 
 func _fly(dt: float, v: Vector3, speed: float, high: float, stand: bool) -> void:
 	# Something bears his weight (a balloon, a slow lift): his fall is not a fall, and he is moved gently.
-	var borne := _acc > -0.45 * f.gravity and speed < float(c.calm_mps) and t > 0.12
+	var borne := _acc > -0.7 * f.gravity and speed < float(c.calm_mps) and t > 0.12
 	calm = move_toward(calm, 1.0 if borne else 0.0, dt / (float(c.calm_in_s) if borne else 0.12))
 	k = move_toward(k, 1.0, dt / lerpf(float(c.on_s), float(c.calm_in_s), calm))
 	_fell = maxf(_fell, -v.y)
