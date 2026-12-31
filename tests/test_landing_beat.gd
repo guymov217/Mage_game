@@ -237,7 +237,7 @@ func test_a_larger_room_keeps_its_eyes_on_the_man_who_fell() -> void:
 
 
 ## Nothing plays over the live court after a round, so his own eyes are what he sees when he is the one who fell: from over
-## him, never from inside his sleeve, wherever he was thrown (magister_cam.gd _over_him).
+## him, never from inside his sleeve, wherever he was thrown (magister_cam.gd _step_aside).
 func test_his_own_eyes_stay_out_of_his_robe() -> void:
 	for spot: Dictionary in [{"at": Vector3(0.6, 0.0, -3.0), "v": Vector3(-1.3, 2.8, 4.2), "into": "the fountain"}, {"at": Vector3(7.0, 0.0, -5.0), "v": Vector3(-3.0, 3.0, 0.0), "into": "the open floor"}]:
 		var m := await _start()
@@ -249,14 +249,55 @@ func test_his_own_eyes_stay_out_of_his_robe() -> void:
 		await _fling(f, spot.v, 14)
 		t.check(await Kit.wait_phase(self, m, "over", 10), "he is out")
 		var near := INF
+		var leap := 0.0
+		var was := eyes.global_position
 		for i in 380:
 			await Kit.steps(self, 1)
+			leap = maxf(leap, was.distance_to(eyes.global_position) * 120.0)
+			was = eyes.global_position
 			for p: VoxelPart in f.parts:
-				if is_instance_valid(p) and not p.severed:
+				if is_instance_valid(p):     # (what came off him too)
 					near = minf(near, eyes.global_position.distance_to(p.global_position))
 		var to := eyes.global_transform.affine_inverse() * f.torso.global_position
-		print("   %s: he lies at %s, the eyes %.2f m from the nearest part, lifted %.2f, arm %.2f" % [spot.into, f.torso.global_position, near, eyes._lift, eyes.arm_k])
+		print("   %s: he lies at %s, the eyes %.2f m from the nearest part, aside %s, arm %.2f" % [spot.into, f.torso.global_position, near, eyes._aside, eyes.arm_k])
 		t.check(near > 0.9, "%s: the eyes stand off him" % spot.into)
+		t.check(leap < 20.0, "%s: and never leap (%.1f m/s at most)" % [spot.into, leap])
 		t.check(to.z < 0.0 and absf(to.y / to.z) < tan(deg_to_rad(eyes.fov * 0.5)), "%s: and he is in the picture" % spot.into)
-		t.check(spot.into == "the fountain" or eyes._lift == 0.0, "%s: no lift where the way back is free" % spot.into)
+		t.check(spot.into == "the fountain" or eyes._aside == Vector2.ZERO, "%s: and at their own place where nothing is in the way" % spot.into)
 		await Kit.close(self, m)
+
+
+## The one who won sees where his foe went, past his own back and hat; he bleeds no more and may walk about.
+func test_the_winner_sees_him_lie_and_bleeds_no_more() -> void:
+	var m := await _start()
+	var me: Fighter = m.wizard(0).f
+	var f: Fighter = m.wizard(1).f
+	me.teleport(Vector3(-2.0, 0.0, -5.4))
+	f.teleport(Vector3(0.6, 0.0, -5.3))
+	await Kit.steps(self, 40)
+	var eyes: MagisterCam = m.cams[0]
+	eyes.current = true
+	eyes.yaw = PI / 2
+	me.torso.bleed = 6.0
+	me.torso.artery = 0.5
+	await _fling(f, Vector3(4.0, 3.2, 0.0), 14)
+	t.check(await Kit.wait_phase(self, m, "over", 10), "his foe is out")
+	var bled := me.blood
+	await Kit.steps(self, 330)
+	var space := eyes.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(eyes.global_position, f.torso.global_position, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
+	var to := eyes.global_transform.affine_inverse() * f.torso.global_position
+	var own := eyes.global_transform.affine_inverse() * me.torso.global_position
+	var apart := rad_to_deg(absf(atan2(to.x, -to.z) - atan2(own.x, -own.z)))
+	print("   he lies at %s, the eyes at %s, aside %s, %.1f deg from his own back; blood %.2f -> %.2f" % [f.torso.global_position, eyes.global_position, eyes._aside, apart, bled, me.blood])
+	t.check(eyes._aside != Vector2.ZERO, "the eyes stepped aside")
+	t.check(space.intersect_ray(q).is_empty(), "no wall between them")
+	t.check(to.z < 0.0 and absf(to.x / to.z) < tan(deg_to_rad(eyes.fov * 0.5)) * 1.7 and absf(to.y / to.z) < tan(deg_to_rad(eyes.fov * 0.5)), "he is in the picture")
+	t.check(apart > 4.0 or absf(to.y / to.z - own.y / own.z) > 0.45, "and not behind the winner's own back")
+	t.check(me.blood >= bled - 0.01, "the winner bleeds no more")
+	var at := me.torso.global_position
+	m.inputs[0].keys.s = true
+	await Kit.steps(self, 60)
+	m.inputs[0].keys.s = false
+	t.check(m.phase == "over" and at.distance_to(me.torso.global_position) > 0.3, "and he may walk (%.2f m)" % at.distance_to(me.torso.global_position))
+	await Kit.close(self, m)

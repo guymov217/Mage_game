@@ -118,7 +118,7 @@ func _shot(nm: String) -> void:
 		g.erase("f")
 		print("FILM push ", g)
 	print("FILM lies at ", loser.torso.global_position, " trunk ", snappedf(loser.torso.global_position.y - loser.ground_level, 0.01), " slams ", m.beat.slams)
-	print("FILM eyes ", m.cams[0].global_position, " lift ", m.cams[0]._lift, " clear ", m.cams[0].arm_k)
+	print("FILM eyes ", m.cams[0].global_position, " aside ", m.cams[0]._aside, " clear ", m.cams[0].arm_k)
 	var hold := float(OS.get_environment("HOLD")) if OS.get_environment("HOLD") != "" else 1.5
 	var from := Engine.get_frames_drawn()
 	while Engine.get_frames_drawn() < from + int(hold * 24.0):

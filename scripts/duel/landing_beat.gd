@@ -11,6 +11,7 @@ const THUD_MPS := 1.6
 
 var m: DuelMatch
 var falls := {}          ## slot -> {t, still, done, how, thrown, slam, way, way_t, drop, held}; how: "stood" | "landed" | "rest" | "cap"
+var _dressed := false
 var slams: Array = []    ## [{slot, at, normal, speed}]: the walls a dead man was thrown into
 
 
@@ -57,11 +58,16 @@ func _out(w: Wizard, why: String) -> void:
 
 ## One physics step of the match, before its own clock is asked anything.
 func step(dt: float) -> void:
+	if m.phase == "over" and not _dressed:
+		_dressed = true
+		_dress()
 	for slot: int in falls:
 		var e: Dictionary = falls[slot]
-		if e.done:
-			continue
 		var w := m.wizard(slot)
+		if e.done:
+			if e.how != "" and m.phase == "over" and waits() and is_instance_valid(w) and is_instance_valid(w.f) and is_instance_valid(w.f.torso):
+				_watch(w.f, true)
+			continue
 		if w == null or not is_instance_valid(w.f) or not is_instance_valid(w.f.torso) or not w.f.torso.is_inside_tree():
 			e.done = true
 			continue
@@ -143,14 +149,25 @@ func _thud(f: Fighter, e: Dictionary) -> void:
 	e.drop = maxf(float(e.drop), -vy)
 
 
+## Decided is decided: whoever still stands bleeds no more. (He may walk about; his wounds stay as they are.)
+func _dress() -> void:
+	for w: Wizard in m.court.wizards:
+		if is_instance_valid(w) and is_instance_valid(w.f) and w.f.alive:
+			for p: VoxelPart in w.f.parts:
+				if is_instance_valid(p):
+					p.bleed = 0.0
+					p.artery = 0.0
+
+
 ## The player's own eyes follow the man who is flying, when he is about to leave the picture: a turn of the live camera
-## on top of the mouse, never a cut, and none at all with reduced motion.
-func _watch(f: Fighter) -> void:
+## on top of the mouse, never a cut, and none at all with reduced motion. Down: only while the eye still steps aside.
+func _watch(f: Fighter, down := false) -> void:
 	var cam := m.get_viewport().get_camera_3d() as MagisterCam
 	if cam == null or not m.cams.has(cam) or m.court.prefers_reduced_motion() or not is_instance_valid(cam.wizard) or cam.wizard.f == f:
 		return
+	cam.sight = f
 	var to := f.torso.global_position - cam.global_position
-	if to.length() < 0.5:
+	if to.length() < 0.5 or (down and cam.settled()):
 		return
 	var free := Tuning.arr("duel.landing_view_deg")
 	var step_ := deg_to_rad(Tuning.f("duel.landing_turn_dps")) * REAL_STEP

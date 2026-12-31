@@ -24,8 +24,10 @@ var arm_k := 1.0                # how much of its reach back from his head the w
 var overlay: RuneCrosshair      # the crosshair (and the pen while drawing), on the screen
 var _ui: CanvasLayer
 var _pivot_y := NAN
-var _lift := 0.0                # how much higher than his own head it looks from, over a man who is out (_over_him)
-var _lift_to := 0.0
+var sight: Fighter              # the man who is out, once the round is decided (_step_aside)
+var _aside := Vector2.ZERO      # how far to the right and up from its own place it stands to see him
+var _aside_to := Vector2.ZERO
+var _aside_n := 0
 
 
 ## The visual layer of the marks only `slot`'s caster sees.
@@ -71,8 +73,9 @@ func reset_life(fresh: Wizard) -> void:
 	frozen = false
 	arm_k = 1.0
 	_pivot_y = NAN
-	_lift = 0.0
-	_lift_to = 0.0
+	sight = null
+	_aside = Vector2.ZERO
+	_aside_to = Vector2.ZERO
 	yaw = fresh.face_yaw
 	pitch = deg_to_rad(Tuning.f("camera.pitch_default_deg"))
 	place(0.0)
@@ -174,6 +177,18 @@ func clear_k(from: Vector3, to: Vector3) -> float:
 	return clampf(float(r[0]), 0.0, 1.0)
 
 
+## Whether the camera's ball may be there at all.
+func _open_at(at: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var sp := SphereShape3D.new()
+	sp.radius = Tuning.f("camera.probe_radius_m")
+	q.shape = sp
+	q.transform = Transform3D(Basis(), at)
+	q.collision_mask = VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE
+	q.exclude = own_rids()
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
 ## A short arm used to scale the height down too. Backed against a wall, the
 ## wizard's head filled the reticle. Recover the lost height where the swept
 ## sphere fits. The aim ray must start at this same point when turning.
@@ -203,26 +218,61 @@ func _eye(p: Vector3, want: Vector3) -> Vector3:
 	return at
 
 
-## Whoever is out lies where he was thrown: against a rim, in the fountain's basin, over a table. From just over his trunk
-## the ball then has no way back, and the picture was the inside of his own sleeve. Looked for once he is down: how much
-## higher the way is clear, under open air only, and kept (it never sinks back while he lies there).
-func _over_him(p: Vector3) -> float:
-	var best := clear_k(p, wanted(p))
-	var up := 0.0
-	var most := Tuning.f("camera.down_lift_m")
-	if best >= 0.6:
-		return 0.0
-	var from := wizard.f.torso.global_position
-	for i in range(1, 6):
-		var at := p + Vector3.UP * (most * i / 5.0)
-		var q := PhysicsRayQueryParameters3D.create(from, at, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE, own_rids())
-		if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
-			break
-		var k := clear_k(at, wanted(at))
-		if k > best + 0.1:
-			best = k
-			up = at.y - p.y
-	return up
+## Once a round is decided it looks at the man who is out: himself, or his foe (`sight`, set by landing_beat.gd). Where he
+## landed something may stand between: a rim, a low wall, the player's own back. Then the eye steps aside or up, slowly, to
+## the nearest of camera.aside_m from where it has a way back and sees him; it never cuts, and stays there while it does.
+func _step_aside(p: Vector3, f: Fighter) -> void:
+	_aside_n -= 1
+	if _aside_n > 0:
+		return
+	_aside_n = Tuning.i("camera.aside_every")
+	var most := _sees(p, _aside_to, f)
+	if most == 2:
+		return
+	var spots := Tuning.arr("camera.aside_m").map(func(a: Array) -> Vector2: return Vector2(a[0], a[1]))
+	var least := INF
+	var best := _aside_to
+	for a: Vector2 in spots:
+		var far := a.distance_to(_aside_to)
+		var seen := _sees(p, a, f)
+		if seen > most or (seen == most and far < least and best != _aside_to):
+			most = seen
+			least = far
+			best = a
+	if most == 0 and f == wizard.f:     # (under rubble: at least never from inside his own robe)
+		for a: Vector2 in spots:
+			if clear_k(p + Vector3.UP * a.y, wanted(p + Vector3.UP * a.y) + flat_right() * a.x) >= float(Tuning.arr("camera.aside_reach")[0]):
+				best = a
+				break
+	_aside_to = best
+
+
+func settled() -> bool:
+	return _aside.is_equal_approx(_aside_to)
+
+
+## From there: nothing of him (0), his trunk (1), his trunk and his head (2).
+func _sees(p: Vector3, a: Vector2, f: Fighter) -> int:
+	var q := p + Vector3.UP * a.y
+	var space := get_world_3d().direct_space_state
+	if a.y > 0.0 and not space.intersect_ray(PhysicsRayQueryParameters3D.create(p, q, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)).is_empty():
+		return 0     # (under open air only)
+	var want := wanted(q) + flat_right() * a.x
+	var k := clear_k(q, want)
+	var reach := Tuning.arr("camera.aside_reach")
+	if k < float(reach[0 if f == wizard.f else 1]):
+		return 0
+	var at := q.lerp(want, k)
+	var to := f.torso.global_position
+	var walls := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(at, to, walls)).is_empty():
+		return 0
+	var whole := 2 if not is_instance_valid(f.head) or f.head.severed or space.intersect_ray(PhysicsRayQueryParameters3D.create(at, f.head.global_position, walls)).is_empty() else 1
+	if f == wizard.f:
+		return whole
+	var me := wizard.f.torso.global_position
+	var near := Geometry3D.get_closest_points_between_segments(at, to, me + Vector3.DOWN * 1.2, me + Vector3.UP * 1.0)
+	return whole if near[0].distance_to(near[1]) > Tuning.f("camera.aside_back_m") else 0
 
 
 ## Put it in its place for this frame (dt 0: at once).
@@ -231,18 +281,28 @@ func place(dt: float) -> void:
 		return
 	var p := pivot()
 	if is_instance_valid(wizard.f) and not wizard.f.alive and is_instance_valid(wizard.f.torso) and is_inside_tree():
-		_lift_to = maxf(_lift_to, _over_him(p))
-		_lift = move_toward(_lift, _lift_to, dt * Tuning.f("camera.ease_out_per_s"))
-		p.y += _lift
-	var want := wanted(p)
+		sight = wizard.f
+	if is_instance_valid(sight) and is_instance_valid(sight.torso) and sight.torso.is_inside_tree() and is_inside_tree() and is_instance_valid(wizard.f.torso):
+		_step_aside(p, sight)
+		_aside = _aside.move_toward(_aside_to, dt * minf(Tuning.f("camera.aside_mps"), 0.2 + 3.0 * _aside.distance_to(_aside_to)))
+		p.y += _aside.y
+	var want := wanted(p) + flat_right() * _aside.x
 	var k := clear_k(p, want)
-	arm_k = k if (k < arm_k or dt <= 0.0) else minf(k, move_toward(arm_k, k, dt * Tuning.f("camera.ease_out_per_s")))
-	var at := _eye(p, want)
+	var at := Vector3.INF
+	if k < arm_k and dt > 0.0 and sight == wizard.f and is_instance_valid(sight):
+		# He drops behind a rim: the eye is still in the open. It draws in slowly while it steps up, and does not leap at him.
+		var slow := maxf(k, arm_k - dt * Tuning.f("camera.aside_mps") / Tuning.f("camera.distance_m"))
+		if _open_at(p.lerp(want, slow)):
+			arm_k = slow
+			at = p.lerp(want, slow)
+	if not at.is_finite():
+		arm_k = k if (k < arm_k or dt <= 0.0) else minf(k, move_toward(arm_k, k, dt * Tuning.f("camera.ease_out_per_s")))
+		at = _eye(p, want)
 	var look := _held_direction(at)
-	if _lift > 0.0:     # (and down at him, as far as he is under the picture)
+	if _aside.y > 0.0 and sight == wizard.f:     # (and down at himself, as far as he is under the picture)
 		var to := wizard.f.torso.global_position - at
 		var low := atan2(to.y, Vector2(to.x, to.z).length()) + deg_to_rad(fov * 0.3)
-		look = look.rotated(look.cross(Vector3.UP).normalized(), minf(0.0, maxf(low, deg_to_rad(Tuning.f("camera.pitch_min_deg"))) - asin(look.y)) * minf(1.0, _lift / 0.3))
+		look = look.rotated(look.cross(Vector3.UP).normalized(), minf(0.0, maxf(low, deg_to_rad(Tuning.f("camera.pitch_min_deg"))) - asin(look.y)) * minf(1.0, _aside.y / 0.3))
 	global_transform = Transform3D(Basis.looking_at(look, Vector3.UP), at)
 
 
