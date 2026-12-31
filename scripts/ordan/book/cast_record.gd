@@ -3,6 +3,7 @@ extends Node
 ## Never infer a hit from the reticle, a preview, an effect at its travel limit or the last spell.
 const Book = preload("res://scripts/ordan/book/grimoire.gd")
 const Rival := preload("res://scripts/ordan/book/rival_ink.gd")
+const Friends := preload("res://scripts/duel/friends_magic.gd")
 const SURFACES := ["body", "ward", "stone", "wood", "wall", "rune", "ground", "weapon"]
 
 signal entry(row: Dictionary)
@@ -28,7 +29,7 @@ static func attach(c: Courtyard, casters: Array, relay := false) -> Node:
 
 
 func _refused(ev: CastEvent) -> void:
-	if ev != null and ev.spec != null and not ev.has_meta("banned_school"):
+	if ev != null and ev.spec != null and not ev.has_meta("banned_school") and not _unwritten(ev.spec):
 		_finish(ev, "")
 
 
@@ -36,7 +37,7 @@ func _start(ev: CastEvent, effects: Array) -> void:
 	if study != null:
 		study.release(ev, effects)
 	# Unique pairs own their effects. An empty effects array is not a miss.
-	if ev.has_meta(&"field_cast") and not relay_only:
+	if (ev.has_meta(&"field_cast") and not relay_only) or _unwritten(ev.spec):
 		return
 	var s := ev.spec
 	if effects.is_empty() or s.backfire or s.quality in [RecognitionResult.Quality.CRUMBLE, RecognitionResult.Quality.BACKFIRE]:
@@ -51,6 +52,10 @@ func _start(ev: CastEvent, effects: Array) -> void:
 			pending[ev] = effects
 			for fx: SpellFx in effects:
 				fx.physical_contact.connect(_from_effect.bind(ev), CONNECT_ONE_SHOT)
+
+
+func _unwritten(s: SpellSpec) -> bool:
+	return Friends.unwritten(get_parent().get_parent() as DuelMatch, s.subject, s.payload)
 
 
 func _from_effect(surface: String, ev: CastEvent) -> void:

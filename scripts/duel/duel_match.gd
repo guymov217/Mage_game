@@ -379,6 +379,8 @@ func _next_round() -> void:
 			load("res://scripts/duel/school_picker.gd").attach(self)
 		elif not headless():
 			load("res://scripts/duel/party_view.gd").attach(self)
+	if opts.has("full_magic"):
+		load("res://scripts/duel/friends_magic.gd").attach(self)
 	last_contacts.clear()
 	if opts.get("dedicated", false):
 		c.hits.landed.connect(_landed)

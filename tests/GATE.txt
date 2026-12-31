@@ -1524,3 +1524,4 @@ test_prompt_beside
 test_landing_beat
 test_smash
 test_friends_magic_gate
+test_friends_magic_book

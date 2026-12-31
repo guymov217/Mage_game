@@ -77,8 +77,8 @@ func _open_orb(holder: Node) -> void:
 		return
 	var player := caster.input != null and is_instance_valid(caster.input.cam) and caster.input.cam.current
 	var m := DuelMatch.current
-	if player and is_instance_valid(m) and m.court == holder and m.opts.get("school_lab", false) \
-			and m.casters[0] == caster and load("res://scripts/duel/school_bolt.gd").takes(ch.ev.spec):
+	if is_instance_valid(m) and m.court == holder and (m.opts.has("full_magic") \
+			or (player and m.opts.get("school_lab", false) and m.casters[0] == caster)) and load("res://scripts/duel/school_bolt.gd").takes(ch.ev.spec):
 		_school_charge = SchoolCharge.new()
 		add_child(_school_charge)
 		_school_charge.configure(ch.ev.spec)
@@ -167,7 +167,11 @@ func _draw_ghost() -> void:
 	var spec := ch.ev.spec
 	var hit := caster.aim_at()
 	if _school_charge != null:
-		_school_charge.follow(caster.wizard.tip(), hit.point, caster.input.cam.global_basis,
+		# (a foe's seal turns to whoever watches this screen)
+		var watching := caster.input.cam as Camera3D
+		if not watching.current and get_viewport().get_camera_3d() != null:
+			watching = get_viewport().get_camera_3d()
+		_school_charge.follow(caster.wizard.tip(), hit.point, watching.global_basis,
 			caster.clock - ch.t0, ch.left_s(caster.clock))
 		# Lab bolts launch along the reticle and do not use the native arc.
 		return
