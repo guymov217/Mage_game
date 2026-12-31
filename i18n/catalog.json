@@ -3650,9 +3650,6 @@
  "Vines block the way.": [
   "scripts/creatures/pot_guidance.gd"
  ],
- "No clear shot from here.": [
-  "scripts/creatures/pot_guidance.gd"
- ],
  "A root comes loose.": [
   "scripts/creatures/pot_guidance.gd"
  ],

@@ -142,3 +142,58 @@ func test_the_tree_waits_for_him() -> void:
 	var bonus := minf(hidden,float(g.owed_s))+float(g.longer_s)*turned
 	t.check(absf(lasted-long-bonus) < 0.6,"the opening waited while it was hidden: %.1f s, %.1f of them given" % [lasted,bonus])
 	await _close(d)
+
+
+## A wand that hangs low sends its bolt from his belt, and the bolt still goes through the very point the crosshair lies on; what
+## had turned the shot aside turns it as far from there. Where no gold ring steers: another boss, and the Master's trials.
+func test_a_low_wand_meets_the_crosshair() -> void:
+	for id: String in ["pot_heart","ink_whale"]:
+		var d := await _open(id)
+		_calm(d)
+		await _steps(0.3)
+		if id == "pot_heart":
+			d.difficulty = "hard"
+		for row: Array in [[3.0,0.0,0.0],[3.0,0.6,0.0],[6.0,0.3,0.0],[6.0,0.6,0.0],[6.0,0.6,8.0]]:
+			d.projectiles._shots.clear()
+			var p := d.player()
+			var fwd: Vector3 = d.yard.magister.flat_forward()
+			var ev := CastEvent.new()
+			ev.spec = SpellSpec.new()
+			ev.spec.subject = "earth"
+			ev.spec.form = "bolt"
+			ev.spec.radius_m = 0.4
+			ev.spec.speed_mps = 24.0
+			ev.spec.power = 0.2
+			ev.spec.copies = 1
+			ev.stroke = Stroke.new()
+			ev.tip = p+fwd*0.6+UP_*(-0.3-float(row[1]))
+			ev.lock_point = p+fwd*float(row[0])+UP_*-0.3
+			ev.aim_dir = ev.tip.direction_to(ev.lock_point).rotated(UP_,deg_to_rad(row[2]))
+			d.projectiles.launch(ev)
+			for i in 6:
+				if not d.projectiles._shots.is_empty():
+					break
+				await get_tree().physics_frame
+			if not t.check(not d.projectiles._shots.is_empty(),"%s: a spell leaves" % id):
+				continue
+			var s: Dictionary = d.projectiles._shots.back()
+			var v := (s.v as Vector3).normalized()
+			var to: Vector3 = ev.lock_point-s.pos
+			t.check((s.pos as Vector3).y > p.y-0.75,"%s: it begins above his shins" % id)
+			if row[2] == 0.0:
+				t.check((to-v*to.dot(v)).length() < 0.05,"%s, %.0f m, wand %.1f m low: passes %.2f m beside the crosshair" % [id,row[0],row[1],(to-v*to.dot(v)).length()])
+			else:
+				t.check(absf(rad_to_deg(v.angle_to(to.normalized()))-float(row[2])) < 1.5,"%s: a shot turned aside by %.0f degrees stays so (%.1f)" % [id,row[2],rad_to_deg(v.angle_to(to.normalized()))])
+		await _close(d)
+
+
+## The pull of the gold ring belongs to the tree. At another boss a spell let go inside the ring goes where he aimed it.
+func test_only_the_tree_pulls() -> void:
+	var d := await _open("ink_whale")
+	_calm(d)
+	await _steps(0.3)
+	var cam := d.yard.magister
+	var at: Vector3 = d.player()+cam.flat_forward()*5.0
+	d.clue.step = d.Clue.row("eye","","earth",at,{"wide":0.8})
+	t.eq(d.clue.lead(d.hand(),at+cam.flat_right()*0.2,24.0),{},"no pull at the whale")
+	await _close(d)

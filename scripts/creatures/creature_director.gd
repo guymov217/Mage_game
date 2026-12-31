@@ -683,7 +683,7 @@ func paper_cut(a: Creature, power: float) -> void:
 ## (only `target`, when one is given) is found here, so the blow lands, takes voxels and pushes
 ## where it touched him. `velocity` and `spec` give the momentum of a real spell (mass x speed).
 func strike_at(origin: Vector3, school: String, power: float, payload := "", target: VoxelPart = null,
-		hit := {}, velocity := Vector3.ZERO, spec: SpellSpec = null, beast_id := 0) -> bool:
+		hit := {}, velocity := Vector3.ZERO, spec: SpellSpec = null, beast_id := 0, shove := 0.0) -> bool:
 	if finished or not wizard.f.alive:
 		return false
 	var contact := _contact_on_wizard(origin, target, hit)
@@ -716,6 +716,8 @@ func strike_at(origin: Vector3, school: String, power: float, payload := "", tar
 		ev.kind = spec.damage_kind
 	if target != null:
 		ev.kind = "cut"
+	if shove > 0.0:
+		KnockbackModel.set_push(ev,shove)   # (what comes up under him pushes him harder than it wounds)
 	# A creature's blow may sever like any spell (two stages, one part a spell; HitQueue keeps the guards).
 	ev.can_sever = true
 	ev.heat = float(_balance.hostile_heat) if "fire" in [school, payload] else (float(_balance.hostile_cold) if "ice" in [school, payload] else 0.0)

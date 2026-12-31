@@ -1691,6 +1691,7 @@ const PAGE_W := 440.0
 
 ## The tutorial's opening card, right of the lane: a line of story, what the creature does, the glyph to draw.
 func _card(size: Vector2, title: String) -> void:
+	_page_left = false
 	var guide: TrialGuide = d.guide
 	var how := controls(_lesson,d.yard.caster.swap_buttons,d.caster.draw_then_aim,false,false)
 	_page(size,title,[guide.story if not guide.idea.is_empty() else "",guide.idea],"",how if not guide.idea.is_empty() else "",
@@ -1704,15 +1705,26 @@ func _answer_page(size: Vector2, title: String) -> void:
 		goal = word(d.encounters()[d.room].lesson)
 	var how := controls(_lesson,d.yard.caster.swap_buttons,d.caster.draw_then_aim,d.yard.caster.charged(),d.warded())
 	var alert := _alert() if not d.mystery or _combat_first() else ""
+	_page_left = _story_pot() and _covers_less_left(size)
 	_page(size,title,[_tip() if alert.is_empty() else "",alert],goal,how,"",_course_keys())
 	if _story_pot() and _lesson.get("release",false):
-		Pot.arrows(_ui,Vector2(maxf(48,(size.x-PAGE_W-48)*0.5),size.y*0.5),_pot_walk(),MINT,INK,_beat)
+		Pot.arrows(_ui,Vector2(maxf(48,(size.x-PAGE_W-48)*0.5)+(PAGE_W+48.0 if _page_left else 0.0),size.y*0.5),_pot_walk(),MINT,INK,_beat)
 		return
 	var point := _focus() if not d.mystery or _combat_first() else Vector3.INF
 	if _snake_coach != null and _snake_coach.draw_head(_ui,size,String(_lesson.get("school",""))):
 		return
 	if point.is_finite():
 		_pointer(point,size)
+
+
+## The page lies on the right, unless the creature stands there and the left is free: he reads what to strike and sees it too.
+var _page_left := false
+func _covers_less_left(size: Vector2) -> bool:
+	var over := [0.0,0.0]
+	for box in _creature_boxes():
+		over[0] += box.intersection(Rect2(0.0,0.0,PAGE_W+96.0,size.y)).get_area()
+		over[1] += box.intersection(Rect2(size.x-PAGE_W-96.0,0.0,PAGE_W+96.0,size.y)).get_area()
+	return over[0] < over[1]
 
 
 func _page(size: Vector2, title: String, lines: Array, goal: String, how: String, ready: String, keys: String) -> void:
@@ -1723,7 +1735,7 @@ func _page(size: Vector2, title: String, lines: Array, goal: String, how: String
 	for row: Array in rows:
 		if row[0] != "":
 			height += _tall(row[0],inner,row[1])+14.0
-	var at := Vector2(size.x-PAGE_W-48.0,maxf(20.0,(size.y-height)*0.5))
+	var at := Vector2(48.0 if _page_left else size.x-PAGE_W-48.0,maxf(20.0,(size.y-height)*0.5))
 	_ui.draw_rect(Rect2(at,Vector2(PAGE_W,height)),INK)
 	_ui.draw_rect(Rect2(at,Vector2(PAGE_W,height)),Color("aa894aab"),false,1.0)
 	_ui.draw_rect(Rect2(at,Vector2(3,height)),GOLD)

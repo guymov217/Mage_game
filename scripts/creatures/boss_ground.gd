@@ -9,7 +9,7 @@ extends Node3D
 ##   wedge   a slice round `at`: within `half` radians of `dir`, `r0`..`r1`
 ##   arm     a strip that turns round `at` at `spin` rad/s while it is live
 ## `cover` (metres): it is a glare from that high over `at`, and whoever stands behind something solid is safe from it.
-## `J` 0: no danger, a mark.
+## `J` 0: no danger, a mark. `shove`: its push on him, as KnockbackModel.set_push takes it (0: what its school pushes).
 const Look := preload("res://scripts/creatures/boss_ground_look.gd")
 const TABLES := ["res://data/creatures/living_bosses.json","res://data/creatures/living_fights.json"]
 const PAINT_HZ := 30.0
@@ -85,7 +85,7 @@ func open(row: Dictionary, where: Dictionary) -> Dictionary:
 	var k := tier(a)
 	var h := {"id":_n,"name":"","shape":"disc","at":_flat(a.pos()),"dir":Vector3.FORWARD,"r0":0.0,"r1":1.0,"half":0.5,"spin":0.0,
 		"tell":0.9,"lock":0.0,"active":0.3,"stay":0.0,"every":0.0,"J":20.0,"push":"up","school":"","look":"root","low":false,
-		"slow":0.0,"hits":1,"wait":0.0,"cover":0.0,"spared":false,"sweeps":false,"track":Callable(),"when":Callable(),"cue":"","sound":""}
+		"slow":0.0,"hits":1,"wait":0.0,"cover":0.0,"spared":false,"sweeps":false,"track":Callable(),"when":Callable(),"cue":"","sound":"","shove":0.0}
 	h.merge(row,true)
 	h.merge(where,true)
 	# (whoever limps is warned earlier by as much as he is slower: a hurt leg is a trouble, not a sentence)
@@ -442,4 +442,4 @@ func blow(h: Dictionary, p: Vector3) -> bool:
 		d.strike_at(from,String(h.school),j*float(h.ward_k)/float(d._balance.enemy_impulse))
 		if not d.warded():
 			j *= float(cfg("rules").ward_through)
-	return d.strike_at(from,String(h.school),j/float(d._balance.enemy_impulse))
+	return d.strike_at(from,String(h.school),j/float(d._balance.enemy_impulse),"",null,{},Vector3.ZERO,null,0,float(h.shove))

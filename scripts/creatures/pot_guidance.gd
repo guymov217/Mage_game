@@ -61,10 +61,9 @@ static func plan(s: Dictionary, memory: Dictionary, stalled := false) -> Diction
 ## plan. If the guiding thread has already come on its own, offer that plan
 ## until the next successful interaction.
 static func hint(step: Dictionary, full: Dictionary, helped: bool) -> Dictionary:
-	if helped or full.get("hop",false) or step.is_empty():
+	# (on the way round it says at once what to do: "no clear shot" told him what was wrong, and left him standing there)
+	if helped or full.get("hop",false) or step.is_empty() or not step.via.is_empty():
 		return full.duplicate()
-	if not step.via.is_empty():
-		return {"goal":Loc.t("No clear shot from here."),"release":true}
 	var sign := ""
 	match String(step.id).trim_suffix("_behind"):
 		"root": sign = Loc.t("A root comes loose.") if full.goal==Loc.t("Hit the raised root in the gold ring.") else Loc.t("The roots are drinking.")

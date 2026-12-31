@@ -233,7 +233,15 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 	if not enemy and spec.form == "bolt" and ev.stroke != null:
 		# After a stroke that ends low his wand hangs by his shins. A spell as wide as a fist that began there broke on the ice he
 		# stands on or on the chips at his feet, whatever he aimed at: it begins no lower than his belt.
-		tip.y = maxf(tip.y,director.player().y-float(_cfg.belt_m))
+		# From there it is aimed anew at what the crosshair lies on (else it would pass above it by as much), and whatever had turned
+		# the shot aside turns it as far now.
+		var belt := maxf(tip.y,director.player().y-float(_cfg.belt_m))
+		var was := tip.direction_to(focus)
+		if belt > tip.y and focus.is_finite() and tip.distance_to(focus) > 0.3:
+			tip.y = belt
+			var now := tip.direction_to(focus)
+			var bend := axis.normalized().angle_to(was)
+			axis = now if bend < 0.001 else Quaternion(was,axis.normalized())*now
 	var led := {}   # (what is sent off inside the gold ring goes to its middle, along the line that was found open, not lobbed over it)
 	if not enemy and spec.form == "bolt" and ev.stroke != null and is_instance_valid(director.clue):
 		led = director.clue.lead(tip,focus,spec.speed_mps,spec.radius_m*float(_cfg.bolt_core))

@@ -314,6 +314,8 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 		m.torn = 0
 		Acts.struck(a)
 		d.flash(at, HEART, 0.8)
+		if m.heart_hits < m.heart_goal:
+			preload("res://scripts/creatures/boss_death.gd").spray(a,at,5.0,60)
 		if m.heart_hits >= m.heart_goal:
 			d.defeat(a)
 			return

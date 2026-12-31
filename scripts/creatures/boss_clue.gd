@@ -154,11 +154,13 @@ func refuse(at: Vector3, s: Dictionary) -> void:
 		_sparks.append([at+back*0.12,(side+back*0.5)*float(w.side_mps)*(0.6+0.4*absf(sin(i*3.7))),0.0])
 
 
-## The ring promises that a spell sent off inside it strikes the place it stands round. So the spell he lets go there flies to
-## that place, and to where it will have swung by then. Outside the ring, without one, or in the Master's trials his aim is
+## The ring round the Heart of the Pot promises that a spell sent off inside it strikes the place it stands round. So the spell he
+## lets go there flies to that place, and to where it will have swung by then. Outside the ring, without one, or in the Master's trials his aim is
 ## his own. `point`: where his crosshair lies. Returns {from, to, over}, or {} when it is left as he aimed it.
 func lead(tip: Vector3, point: Vector3, mps: float, thick := 0.28) -> Dictionary:
 	var at: Vector3 = step.get("at",Vector3.INF)
+	if d.active.is_empty() or not d.active[0].memory.has("anchors"):
+		return {}   # (the tree alone: its vines, benches and dead roots leave narrow ways. At every other boss his aim is his own)
 	if d.difficulty == "hard" or d.finished or not at.is_finite() or step.shut or step.walk or not point.is_finite():
 		return {}
 	var eye: Vector3 = d.yard.magister.global_position
@@ -168,18 +170,13 @@ func lead(tip: Vector3, point: Vector3, mps: float, thick := 0.28) -> Dictionary
 		return {}
 	var now := at
 	at += (drift*tip.distance_to(at)/maxf(mps,1.0)).limit_length(0.7)
-	for a: Creature in d.active:
-		if a.cid == "pot_heart":
-			# (a line that passes the trunk by a finger's breadth is taken only when none leaves it more room)
-			for spare: float in cfg("lead").spare_m:
-				for to: Vector3 in [at,now]:
-					var way: Dictionary = d.Boss.Green.Acts.line(a,tip,to,thick,spare)
-					if way.open:
-						return {"from":way.from,"to":way.to,"over":way.over}
-			return {}
-	if not (step.via as Array).is_empty():
-		return {}
-	return {"from":tip,"to":at,"over":0.0}
+	# (a line that passes the trunk by a finger's breadth is taken only when none leaves it more room)
+	for spare: float in cfg("lead").spare_m:
+		for to: Vector3 in [at,now]:
+			var way: Dictionary = d.Boss.Green.Acts.line(d.active[0],tip,to,thick,spare)
+			if way.open:
+				return {"from":way.from,"to":way.to,"over":way.over}
+	return {}
 
 
 func _sound(name_: String, at: Vector3, db := 0.0) -> void:
