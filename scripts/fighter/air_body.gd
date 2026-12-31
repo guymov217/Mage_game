@@ -517,7 +517,9 @@ func drive_arm(side: String, dt: float) -> bool:
 	f.motor_rel(fo, up, Quaternion(Vector3(-1, 0, 0), clampf(bend, 0.0, 2.2)), hz * sqrt(af), float(c.arm_nm) * 0.5 * af * f.MS * f.S, dt, 0.6)
 	var wand: Weapon = f.weapons[side]
 	if wand != null and is_instance_valid(wand):
-		f.pd_axis(wand, UP, PD.quat_of(fo) * Vector3(0, -0.55, 1.0).normalized(), 14.0, 1.0, 12.0 * f.MS, dt)
+		var err := PD.dir_error(PD.quat_of(wand) * UP, PD.quat_of(fo) * Vector3(0, -0.55, 1.0).normalized())
+		var tq := PD.torque_for(wand, err * 196.0 - (wand.angular_velocity - fo.angular_velocity) * 28.0)
+		wand.apply_torque_impulse(PD.clamp_len(tq, 12.0 * f.MS) * dt)
 	return true
 
 
