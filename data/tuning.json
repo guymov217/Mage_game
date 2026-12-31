@@ -4902,10 +4902,8 @@
     "impl": true,
     "doc": "Upper speed, m/s, supplied by the magnetic pull and the hammer throw. Also bounded by room.limits().dv_mps."
   },
-  "combo.true_push": {
-    "value": {
-      "max_mps": 9.0
-    },
+  "combo.true_push.max_mps": {
+    "value": 9.0,
     "impl": true,
     "doc": "scripts/duel/pairs/true_push.gd: the fastest any pair that names its own speed may move a man, m/s (the others keep combo.max_push and the room's dv_mps)."
   },
@@ -30293,6 +30291,11 @@
     "value": 7.61,
     "impl": true,
     "doc": "Target upward speed on a spring jump, clamped by the room and the speed already gained."
+  },
+  "combo.springboard.rise_m": {
+    "value": 3.0,
+    "impl": true,
+    "doc": "Springboard (data/interactions.json): whoever steps onto the pad, either side, is thrown this high straight up at normal size and power."
   },
   "combo.springboard.life_s": {
     "value": 2.47,
