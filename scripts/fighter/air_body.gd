@@ -55,6 +55,7 @@ var _legs := false
 var _legs_mine := false
 var _wide := 0.0
 var _limp := 0.0                 # telekinesis has thrown him: he hangs loose
+var _stood := Vector3.INF        # his half size about his trunk as he left the floor
 
 
 func _init(fighter: Fighter, wizard: Wizard) -> void:
@@ -124,6 +125,7 @@ func _taken(stand: bool, speed: float, high: float) -> bool:
 
 func _start(v: Vector3) -> void:
 	flights += 1
+	_stood = _size() if k < 0.05 else _stood
 	_limp = 0.0
 	_seed = hash([f.slot, flights, int(v.length() * 4.0)])
 	for i in _r.size():
@@ -140,6 +142,31 @@ func _start(v: Vector3) -> void:
 	wild = float(c.wild0)
 	for side: String in _arm:
 		_arm[side] = 0.0 if _his(side) else 1.0
+
+
+## How much room he takes about his trunk (x, z: half; y: up from it), arms and wand and all.
+func _size() -> Vector3:
+	var out := Vector3.ZERO
+	var at := f.torso.global_position
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.severed and not p.missing:
+			out = out.max(_room(p, p.half_ext, at))
+	for hand in f.weapons:
+		var held: Variant = f.weapons[hand]
+		if is_instance_valid(held) and held.holder == f:
+			out = out.max(_room(held, Vector3.ONE * 0.12, at))
+	return out
+
+
+static func _room(b: Node3D, half: Vector3, at: Vector3) -> Vector3:
+	var m := b.global_basis
+	var off := b.global_position - at
+	return Vector3(absf(off.x), off.y, absf(off.z)) + m.x.abs() * half.x + m.y.abs() * half.y + m.z.abs() * half.z
+
+
+## The room a spell asks for him in the air: flung arms and legs are a picture, they take him no more of it than he stood in.
+func room(ext: Vector3, over: float) -> Vector3:
+	return ext.min(Vector3(_stood.x, over + _stood.y, _stood.z)) if k > 0.0 and _stood.is_finite() else ext
 
 
 func _fly(dt: float, v: Vector3, speed: float, high: float, stand: bool) -> void:

@@ -62,8 +62,8 @@ func test_a_gentle_lift_is_calm_and_a_throw_is_wild() -> void:
 	await _stand()
 	await put(Vector3(-2.0, 0, 2.6), PI * 0.5)
 	var calm := [0.0, 1.0]
-	await throw("lift", Vector3.ZERO, 400, func(i: int) -> void:
-		if i > 120 and i < 260:
+	await throw("lift", Vector3.ZERO, 400, func(_i: int) -> void:
+		if f.air.t > 0.5:     # (calm takes a third of a second to come)
 			calm[0] = maxf(calm[0], f.air.calm)
 			calm[1] = minf(calm[1], f.air.calm))
 	t.check(calm[1] > 0.7, "borne gently he is calm (%.2f to %.2f)" % calm)

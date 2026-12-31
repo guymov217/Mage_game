@@ -24,7 +24,7 @@ func _ready() -> void:
 func _run() -> void:
 	cam = Camera3D.new()
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	cam.fov = 46.0
+	cam.fov = 34.0
 	add_child(cam)
 	for s: String in OS.get_environment("SHOT").split(","):
 		await _shot(s.split(":")[1], s.split(":")[0] == "is")
@@ -54,11 +54,11 @@ func _shot(id: String, on: bool) -> void:
 	m.wizard(0).f.teleport(Vector3(-7.0, 0, -3.0))
 	var at := Vector3(-1.6, 0, 2.4)
 	_side = Vector3(0, 0, 4.7)
-	cam.fov = 46.0
+	cam.fov = 34.0
 	if id == "wall":
 		at = Vector3(7.9, 0, -4.8)
 		_side = Vector3(-0.9, 0.0, 3.2)
-		cam.fov = 43.0
+		cam.fov = 32.0
 	await put(at, sh[3])
 	_spot = Vector3.INF
 	rolling = true

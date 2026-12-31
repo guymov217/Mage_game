@@ -62,6 +62,8 @@ static func clear(c: Node, f: Fighter, base: Vector3, to: Vector3, rise: float) 
 		var off := (item.global_position - centre).abs()
 		off.y = item.global_position.y - base.y
 		ext = ext.max(off + span)
+	if f.air != null:
+		ext = f.air.room(ext, centre.y - base.y).max(Vector3(0.39, 1.92, 0.39))
 	# A great creature with no room through the threshold is not dragged.
 	if ext.x > 1.67 or ext.z > 1.67 or ext.y > 2.93:
 		return false
