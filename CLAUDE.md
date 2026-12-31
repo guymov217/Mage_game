@@ -89,8 +89,14 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   what it was (glass scratches, wood bruises and splinters, stone craters). The robe tears first, then voxels fly from that very spot.
   It never cuts off a part, and the crash and the landing after it are not both charged in full.
 - EVERY SPELL EARNS ITS PLACE (Guy, 31 Dec: "go over all the spells and combinations and make sure there is a reason to use every one"):
-  each school, form and ordered pair has a situation in which a player would choose it, adds something fun and interesting, can make a
-  funny moment out of its physics, and looks excellent. "It is unique in the data" is not a reason.
+  each school, form and ordered pair has a situation in which a player would choose it, adds something fun and interesting, and looks
+  excellent. "It is unique in the data" is not a reason.
+  WHAT A SPELL IS FOR (Guy, 31 Dec): a spell may be IMPRESSIVE, or FUNNY, or ENTERTAINING, or any mix of them. Not every spell must be a
+  joke: name which it is and make it excel at that. An impressive spell keeps its weight and is never turned into slapstick; a
+  spell that is none of the three is the one to rebuild.
+- THE LAB'S SPELLS OPEN IN FRIENDS' BATTLES (Guy's yes, 31 Dec): what works today only in the School Lab and in practice (waking furniture,
+  space doors, glass boots, the doubles, marks, tethers, orbits, raises that do something) also works in friends' rooms. Ranked, exams and
+  the campaign stay closed to it until each is measured fair and Guy says so.
 - FUNNY MOMENTS (Guy, 30 Dec): the game must produce funny, shareable moments by itself, out of its physics (docs/plans/fun_plan_he.md:
   comedy rules, order of building). Chaos lives in the social mode; ranked, exams and the campaign stay as they are.
   NO KILLCAM (Guy, 30 Dec): no replay that the game plays by itself to show how somebody was hit, from any side: no side replay, no

@@ -930,6 +930,8 @@ func _on_prop_broke(prop: Breakable) -> void:
 	# have already left the tree. There is no world position or crash.
 	if not is_inside_tree() or not prop.is_inside_tree():
 		return
+	if not prop.masonry and prop.kind in ["wood", "straw", "clay", "glass", "ice"]:
+		return   # (a table has no column's groan and no column's crash: its own are Smash's)
 	var at := prop.global_position
 	play("world.column_groan", at + Vector3(0.0, 1.5, 0.0), "prop%d" % prop.pid)
 	_falling.append({"at": at, "t": clock, "crashed": false, "pid": prop.pid})
@@ -967,7 +969,7 @@ func _pieces_step() -> void:
 				_falling[crash].crashed = true
 				play("world.column_crash", at, "prop%d" % int(_falling[crash].pid))
 			else:
-				play("world.rubble", at, "pieces", clampf(linear_to_db(-prev / Tuning.f("sound.crash_vy")), -12.0, 0.0))
+				play("world.wood_hit" if rb.has_meta(&"smash_wood") else "world.rubble", at, "pieces", clampf(linear_to_db(-prev / Tuning.f("sound.crash_vy")), -12.0, 0.0))
 	for id in _pieces.keys():
 		if not seen.has(id):
 			_pieces.erase(id)

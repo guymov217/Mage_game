@@ -12,6 +12,8 @@ extends StaticBody3D
 
 ## The pieces' own layer (they meet the sand, each other, the men, the blades and the dead).
 const LAYER_RUBBLE := preload("res://scripts/voxel/world_layers.gd").RUBBLE
+## (Ordan) How it breaks: what the blow does to it, its big pieces, its small matter, its sound (docs/tech/destruction.md 22).
+const Smash := preload("res://scripts/destruction/smash.gd")
 ## A blow of less than this (N s) only taps: a blade's flat, a fist, a man leaning on it.
 const J_MIN := 7.0
 ## Hit points lost for a blow of J N s: J squared times this (a sword's 12 takes 14, a mace's 30 takes 90, a war hammer's 41 takes 168).
@@ -58,9 +60,19 @@ static var hulls := {}
 class Piece extends RigidBody3D:
 	var still := 0.0
 	var age := 0.0
+	var apart := 0.0      # so long yet it passes through rubble (it was cut out of what it flies apart from: `free_of`)
+
+	func free_of(s: float) -> void:
+		apart = s
+		collision_mask &= ~Breakable.LAYER_RUBBLE
 
 	func _physics_process(dt: float) -> void:
 		age += dt
+		if apart > 0.0:
+			apart -= dt
+			# (Not where it is only drawn, a guest's: DuelWorld._cosmetic_rubble.)
+			if apart <= 0.0 and collision_layer != 0:
+				collision_mask |= Breakable.LAYER_RUBBLE
 		if global_position.y < -4.0:
 			queue_free()
 			return
@@ -97,6 +109,9 @@ var _chunks: Array = []          # per piece: {node, c (centre), mesh, alive, gr
 var _root: Node3D = null         # the assembled pieces
 var _assembled := false
 var _hits := 0
+## (Ordan) How many props broke in the last second, this one with them, by the host's count (0: not told; Smash.crowd_now):
+## it goes with the word of the blow, so that every peer parts the prop into the same bodies.
+var crowd := 0
 var _note_frame := -1
 var _note_J := 0.0
 var _note_at := Vector3.ZERO
@@ -167,6 +182,7 @@ func _exit_tree() -> void:
 static func warm(model_: String, headless_too := false) -> void:
 	if (quiet and not headless_too) or _shapes.has("%s:0" % model_):
 		return
+	Smash.Loose.ready(model_)
 	var hp: Array = (hulls[model_] as Dictionary).get("chunks", []) if hulls.has(model_) else []
 	if not hp.is_empty():
 		# (Its pieces' hulls were made beforehand: the shapes come from them, and the pieces' meshes are read only when
@@ -319,6 +335,7 @@ func struck(at: Vector3, J: float, dir: Vector3) -> bool:
 			exchange_k = exchange.entry_wear(self,at)
 	hp -= J * J * DAMAGE_K * exchange_k
 	_hits += 1
+	crowd = Smash.crowd_now()
 	hit.emit(self, at, J, dir)
 	RuneTrap.floor_struck(at, J)   # (a heavy blow on a floor piece under a waiting glyph breaks it: DESIGN's runes, rule 2)
 	if hp <= 0.0:
@@ -329,9 +346,10 @@ func struck(at: Vector3, J: float, dir: Vector3) -> bool:
 
 ## A guest's: the blow the host says it took (Match, "mapb"). It is drawn and heard as the host's was, and the prop goes when the host says it went (`gone`), never by a count of the
 ## guest's own (a blow that did not reach him would leave his prop standing where the host's is rubble, or the other way about).
-func told(at: Vector3, J: float, dir: Vector3, gone: bool) -> void:
+func told(at: Vector3, J: float, dir: Vector3, gone: bool, crowd_ := 0) -> void:
 	if broken:
 		return
+	crowd = crowd_
 	if gone:
 		hp = 0.0
 		collapse(at, dir, J)
@@ -405,6 +423,8 @@ func _show_blow(at: Vector3, J: float, dir: Vector3) -> void:
 		if hp < hp_max * 0.45:
 			n += 1
 		_chip(at, dir, J, mini(n, 3))
+	if not broken:
+		Smash.stood(self, at, J, dir)
 
 ## (Ordan) A masonry block struck and still standing: chips and dust fly from the blow (Fx specks, the material's grains),
 ## and only once its hit points are below masonry.chip_below_frac does each blow shed a chunk (so a strong first hit leaves
@@ -423,6 +443,8 @@ func _masonry_blow(at: Vector3, J: float, dir: Vector3, info: Dictionary) -> voi
 		_assemble()
 		_chip(at, dir, J, 1)
 		_check_carry()
+	if not broken:
+		Smash.stood(self, at, J, dir)
 
 ## Every piece goes at once.
 func collapse(at: Vector3, dir: Vector3, J: float) -> void:
@@ -443,22 +465,14 @@ func collapse(at: Vector3, dir: Vector3, J: float) -> void:
 	if topples and (solid_rubble or not quiet):
 		_assemble()
 		if FallingShaft.fell(self, at, dir, J):
-			_dust(at, dir, maxf(J, 40.0), 1.0)
+			Smash.scatter(self, at, dir, J)
 			_sound(at, String((info.snd as Array)[1]), clampf(J / 60.0, 0.6, 1.0))
 			_gone()
 			broke.emit(self)
 			return
 	if _assembled or (not quiet and visual != null) or solid_rubble:
 		_assemble()
-		var live := []
-		for i in _chunks.size():
-			if _chunks[i].alive:
-				live.append(i)
-		for i in live:
-			_release(i, at, dir, J, 1.0)
-	_dust(at, dir, maxf(J, 40.0), 1.6)
-	_sound(at, String((info.snd as Array)[1]), clampf(J / 60.0, 0.6, 1.0))
-	_sound(at, String((info.snd as Array)[0]), 0.7)
+	Smash.breaks(self, at, dir, J)
 	_gone()
 	broke.emit(self)
 
@@ -480,11 +494,14 @@ func burst_now(at: Vector3, dir: Vector3, J: float) -> void:
 	DustFx.burst_cloud(global_position, info.dust, litres_total, kind)
 	ChunkSound.burst(String(info.get("chunk", "stone")), int(litres_total * 8.0), at, 1.0)
 	_sound(at, String((info.snd as Array)[1]), clampf(J / 80.0, 0.35, 0.8))
+	Smash.scatter(self, at, dir, J)
 	_gone()
 	broke.emit(self)
 
 ## Remove its shapes and its footprint; the node itself goes at the end of the frame.
 func _gone() -> void:
+	if not quiet:
+		Smash.SmashMatter.unsettle(self)
 	if structure != null and is_instance_valid(structure) and node >= 0:
 		structure.gone(node)
 	if is_instance_valid(whole_shape):
@@ -644,6 +661,9 @@ func _release(i: int, at: Vector3, dir: Vector3, J: float, spread: float) -> voi
 		(c.shape as CollisionShape3D).queue_free()
 	var mi: MeshInstance3D = c.node
 	if not is_instance_valid(mi):
+		return
+	if Smash.row_off(self, i, at, dir):
+		mi.queue_free()
 		return
 	var info: Dictionary = KINDS.get(kind, KINDS.stone)
 	var kg := maxf(0.3, float(c.litres) * float(info.density))

@@ -40,6 +40,8 @@ static func attach(holder: Node) -> Debris:
 func _ready() -> void:
 	current = self
 	process_physics_priority = 13
+	# (What will be seen of a break is made with the court, not in the first blow.)
+	(func() -> void: Breakable.Smash.SmashMatter.prepare(get_parent() as Node3D)).call_deferred()
 
 
 func _exit_tree() -> void:
@@ -109,18 +111,22 @@ func _enforce_live() -> void:
 	_prune()
 	var cap := Tuning.i("debris.live_max")
 	var i := 0
-	while live.size() > cap and i < live.size():
-		if _may_fix(live[i], false):
-			_fix(live[i])
-			live.remove_at(i)
-		else:
-			i += 1
-	i = 0
-	while live.size() > cap and i < live.size():
-		if not live[i].has_meta(&"whole_fall") and _set_down(live[i]):
-			live.remove_at(i)
-		else:
-			i += 1
+	# (A book or a stray board before a table's half: what is small is not missed.)
+	for small: bool in [true, false]:
+		i = 0
+		while live.size() > cap and i < live.size():
+			if (not small or _loose(live[i])) and _may_fix(live[i], false):
+				_fix(live[i])
+				live.remove_at(i)
+			else:
+				i += 1
+	for small: bool in [true, false]:
+		i = 0
+		while live.size() > cap and i < live.size():
+			if (not small or _loose(live[i])) and not live[i].has_meta(&"whole_fall") and _set_down(live[i]):
+				live.remove_at(i)
+			else:
+				i += 1
 	i = 0
 	while live.size() > cap + Tuning.i("debris.live_burst") and i < live.size():
 		if _may_fix(live[i], true):
@@ -129,6 +135,10 @@ func _enforce_live() -> void:
 		else:
 			i += 1
 	live_peak = maxi(live_peak, live.size())
+
+
+static func _loose(p: RigidBody3D) -> bool:
+	return p.get_meta(&"smash_role", "") == "loose"
 
 
 ## Lies on ground now, and slow enough for its kind: a column still going over on its stump touches ground too.
