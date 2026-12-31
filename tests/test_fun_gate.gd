@@ -145,7 +145,9 @@ func test_ranked_and_quiet_rooms_play_the_same_whatever_is_switched() -> void:
 		t.eq(on.listeners, 0, name_ + ": nobody listens for a slam")
 		if (Tuning.value("party.fun") as Dictionary).size() > 1:
 			for id: String in before:
-				await _alike(name_, plain, id)
+				# (The maps' special things are never placed in these rooms: all of them on at once, above, is enough.)
+				if not id in preload("res://scripts/ordan/maps/map_things.gd").KINDS:
+					await _alike(name_, plain, id)
 	for id: String in before:
 		Bells.gag(id, before[id])
 

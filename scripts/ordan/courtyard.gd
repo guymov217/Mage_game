@@ -22,6 +22,7 @@ var low_walls: Array = []        # Breakable
 var group_size := 2
 var open_arena := false
 var relics: Variant # Only interactive college arenas own a prop controller.
+var things: Variant # The social map's one special physical thing (maps/map_things.gd); null everywhere else.
 
 
 func prefers_reduced_motion() -> bool:
@@ -332,6 +333,8 @@ func safe_return(point: Vector3) -> bool:
 	var radius := Tuning.f("open.return_margin_m")
 	if not point.is_finite() or not is_zero_approx(point.y) or point.x < ward.x0 + radius or point.x > ward.x1 - radius \
 			or point.z < ward.z0 + radius or point.z > ward.z1 - radius:
+		return false
+	if things != null and not things.safe(point):
 		return false
 	# Ignore floor seams. Check all the way above the head for shelves,
 	# new spell walls, columns and settled solid debris. Distances to

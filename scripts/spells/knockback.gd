@@ -40,6 +40,7 @@ const TIER_NAMES := KnockbackModel.TIER_NAMES
 const PartyThrow := preload("res://scripts/duel/party_throw.gd")
 const GripFx := preload("res://scripts/ordan/vfx/grip_fx.gd")
 const PartyRise := preload("res://scripts/duel/party_rise.gd")
+const MapThings := preload("res://scripts/ordan/maps/map_things.gd")
 signal wall_slam(at: Vector3, normal: Vector3, speed: float)
 signal slammed(f: Fighter, hit: Dictionary, thrower: int)   ## the same slam for the referee: who met which wall (PartyThrow.contact), thrown by which seat
 signal pushed(f: Fighter, info: Dictionary)       ## every push of a wizard: {P, dv, tier, dir, at, blast, tk}
@@ -1351,6 +1352,9 @@ func _flights(dt: float) -> void:
 				fl.launch = before
 				fl.approach = fl.age
 				recent = true
+		# The map's special thing before all (map_things.gd): whoever flies into it sets it off, however he was thrown.
+		if not gripped(f) and MapThings.meet(self, f, fl, fl.launch if recent else before):
+			continue
 		# Furniture first: what he breaks is not a wall to bounce off. (And a man come back off a wall may still come down on a table.)
 		if not gripped(f) and _meet_furniture(f, fl, fl.launch if recent else before, dt):
 			continue
@@ -1550,7 +1554,8 @@ func _strike_props(f: Fighter, fl: Dictionary, vel: Vector3, before: Vector3) ->
 	for r: Dictionary in found:
 		var b = r.get("collider")
 		if not (b is Breakable) or (b as Breakable).broken or (fl.struck as Dictionary).has((b as Breakable).get_instance_id()) \
-				or (b as Breakable).is_in_group(PartyThrow.FURNITURE):   # (its own contact rule: _meet_furniture)
+				or (b as Breakable).is_in_group(PartyThrow.FURNITURE) \
+				or (b as Breakable).has_meta(&"map_thing"):   # (their own contact rules: _meet_furniture, MapThings.meet)
 			continue
 		(fl.struck as Dictionary)[(b as Breakable).get_instance_id()] = true
 		var J := Tuning.f("knockback.impact_J_k") * M * sp

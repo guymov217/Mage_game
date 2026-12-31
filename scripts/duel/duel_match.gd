@@ -347,6 +347,7 @@ func _next_round() -> void:
 	if opts.party:
 		# Before the wizards and the wire's list of props, the same on every peer.
 		preload("res://scripts/ordan/maps/party_furnish.gd").populate(c, opts.arena)
+		preload("res://scripts/ordan/maps/map_things.gd").place(c, opts)
 	c.rules.teams = opts.teams
 	c.rules.open_arena = opts.open_arena or opts.coop
 	c.spawn_duelists(opts.get("room_looks", []))
@@ -364,6 +365,8 @@ func _next_round() -> void:
 		load("res://scripts/duel/rival_lesson.gd").teach(self)
 	if c.relics != null:
 		c.relics.bind(self)
+	if c.things != null:
+		c.things.bind(self)
 	if open_rules != null:
 		open_rules.begin()
 	if opts.party:
@@ -517,6 +520,8 @@ func _physics_process(dt: float) -> void:
 			clock += dt
 			if court.relics != null:
 				court.relics.advance()
+			if court.things != null:
+				court.things.advance(dt)
 			if _music != null:
 				_music.advance(clock)
 			if replay != null:

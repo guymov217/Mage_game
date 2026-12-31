@@ -91,6 +91,22 @@ func hang(at: Vector3, yaw: float, theme: String) -> void:
 	layout.append(["sign", signboard.transform])
 
 
+## Before anybody has counted them (map_things.gd, while the court is built): the sign that hangs where a special thing stands.
+func take_down(at: Vector3, r: float) -> void:
+	for board: Sign in signs.duplicate():
+		if board.home.slide(Vector3.UP).distance_to(at) > r:
+			continue
+		for i in layout.size():
+			if layout[i][0] is String and layout[i][0] == "sign" and layout[i][1].origin.distance_to(board.position) < 0.01:
+				layout.remove_at(i)
+				break
+		signs.erase(board)
+		remove_child(board)
+		board.queue_free()
+	for i in signs.size():
+		signs[i].body.set_meta("hanging_sign", i)
+
+
 func safe(at: Vector3) -> bool:
 	for board in signs:
 		if not board.safe(at):
@@ -248,10 +264,7 @@ func _toll_mps(p: Dictionary, f: Fighter, reach: float) -> float:
 	var speed := Tuning.f("relics.guard_mps") * sqrt(reach)
 	if p.blow == Vector3.ZERO or not Knockback.guarded(f):
 		return speed
-	var tiers := Tuning.arr("knockback.tier_dv")
-	if f.state == "down" or f.state == "rising":
-		return minf(speed, float(tiers[0]) * Tuning.f("knockback.lying_k"))
-	return minf(speed, float(tiers[1]) * Tuning.f("knockback.tier_edge_k"))
+	return preload("res://scripts/ordan/maps/map_things.gd").gentle(f, speed)
 
 
 func _piece(piece: SolidPieces.Piece, hit: Dictionary) -> void:

@@ -42,6 +42,10 @@ var _route := PackedVector3Array()
 var _waypoint := 0
 var _check_at := 0.0
 var _check_pos := Vector3.INF
+var _leaving := Vector2.ZERO          # the way out of the ground the map's special thing is about to strike
+var _danger_at := -1.0                # since when he stands in it
+var _held_at := -1.0                  # since when that thing holds him
+var _wriggle := false                 # and whether he will think of freeing himself
 var _pairs: RefCounted                # BotSense: null in a duel whose books hold no unique pair
 
 
@@ -139,6 +143,8 @@ func _physics_process(dt: float) -> void:
 			_pairs = load("res://scripts/duel/pairs/bot_sense.gd").join(self)
 	elif _pairs.leave(me):
 		_next_walk = clock + float(brain.rules.walk_s) * 0.5
+	if court.things != null:
+		_beware(me)
 	if hand.path != null:
 		if court.rules.teams and input.drawing and _unsafe(me.pos, input.lock_point):
 			input.cancel("button")
@@ -226,6 +232,41 @@ func _aim_high(origin: Vector3, dt: float) -> void:
 	BotAim.turn(input, origin + Vector3.UP * float(brain.rules.close_from_m), Vector2.ZERO, float(brain.rank.turn_deg_s), dt)
 
 
+## The map's special thing (court.things): he walks out of the ground it is about to strike once he has had his time to see it,
+## with a dash when it is far; and held by it, a good one thinks of the jump that frees him.
+func _beware(me: Dictionary) -> void:
+	_leaving = Vector2.ZERO
+	var late := float(brain.rank.reaction_s)
+	if court.things.held(wizard.f):
+		if _held_at < 0.0:
+			_held_at = clock
+			_wriggle = brain.rng.randf() < float(brain.rank.read_p)
+		elif _wriggle and clock - _held_at > late:
+			_wriggle = false
+			input.jump()
+			_note("free")
+		return
+	_held_at = -1.0
+	var c: Dictionary = Tuning.value("party.things")
+	var out: Vector3 = court.things.way_out(me.pos, float(c.bot_margin_m))
+	if out.is_zero_approx() or me.down:
+		_danger_at = -1.0
+		return
+	if _danger_at < 0.0:
+		_danger_at = clock
+	if clock - _danger_at < late:
+		return
+	var way := out.normalized()
+	_leaving = Vector2(way.dot(cam.flat_right()), way.dot(cam.flat_forward()))
+	input.move_axis = _leaving
+	_next_walk = clock + float(brain.rules.walk_s) * 0.5
+	if clock - _danger_at < late + 1.0:
+		_note("leave_thing")
+		if out.length() > float(c.bot_dash_m) and me.can_dash:
+			input.dodge()
+		_danger_at = -1.0e6   # (told and tried once; he keeps walking)
+
+
 ## Search known terrain, never an unseen player's transform. The library
 ## has tall cases between every starting pair. Cut inside the nearest
 ## shelf before circling the cistern. On the lake take the open centre.
@@ -250,7 +291,7 @@ func _search(pos: Vector3, dt: float) -> void:
 	if advance:
 		_waypoint = (_waypoint + 1) % _route.size()
 	var dir := here.direction_to(_route[_waypoint])
-	if _escape == Vector2.ZERO:
+	if _escape == Vector2.ZERO and _leaving == Vector2.ZERO:
 		input.move_axis = Vector2(dir.dot(cam.flat_right()), dir.dot(cam.flat_forward()))
 		_next_walk = clock
 	var gaze := pos + dir * float(brain.rules.close_from_m)
