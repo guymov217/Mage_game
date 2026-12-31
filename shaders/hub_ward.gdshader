@@ -30,5 +30,6 @@ void fragment() {
 	float hit = flash * (1.0 - smoothstep(0.0, 2.5, distance(wpos, flash_pos)));
 	float pulse = 0.75 + 0.25 * sin(TIME * 2.1 + wpos.y * 1.3);
 	float a = clamp(max(max(near, strength), hit) * pulse, 0.0, 1.0);
+	a *= smoothstep(2.0, 4.0, length(VERTEX));   // (a camera that stands behind it does not look through a grille)
 	ALBEDO = tint * (line * 0.9 + node * 0.5 + 0.03) * a * gain;
 }

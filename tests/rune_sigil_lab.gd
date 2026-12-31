@@ -3,10 +3,11 @@ extends Node3D
 ## the VFX lab's night floor and light (vfx.lab.light), no wizards. Stills, one per school and view, into SHOT_DIR:
 ##   sig_<school>_<view>.png   views: close (3/4 from 4 m), foe12 / foe25 (the foe's eye line at 12 and 25 m: 4.0), top
 ## STAGE=carve|wait|warn|burst|scar (default wait: each sigil is shown at that beat; carve at its half), SIZE=0|1|2,
-## ONLY=fire,ice. Prints SIGIL <school> <view> <path>. Not in the gate.
+## ONLY=fire,ice, SCHOOLS=space,gravity (others than the seven), VIEWS=top. Prints SIGIL <school> <view> <path>. Not in the gate.
 
 const SPACING := 14.0
-const SCHOOLS := ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]
+var SCHOOLS: Array = ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"] if OS.get_environment("SCHOOLS") == "" \
+	else Array(OS.get_environment("SCHOOLS").split(","))   # (any others of the 28)
 
 var sigils := {}
 var cam: Camera3D = null
@@ -81,7 +82,7 @@ func _stage() -> void:
 
 
 func _views() -> Array:
-	return ["close", "foe12", "foe25", "top"]
+	return ["close", "foe12", "foe25", "top"] if OS.get_environment("VIEWS") == "" else Array(OS.get_environment("VIEWS").split(","))
 
 
 func _pose(sc: String, view: String) -> void:
