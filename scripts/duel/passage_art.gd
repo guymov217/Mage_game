@@ -260,8 +260,37 @@ static func _ring_mesh(tear: int, radius: float, upper: bool, cheap: bool) -> Mu
 	var key := "%d/%.2f/%s/%s" % [tear, radius, upper, cheap]
 	if _meshes.has(key):
 		return _meshes[key]
+	var rows := _ring_rows(tear, radius, upper, cheap)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = _cube
+	mm.instance_count = rows.size()
+	var buf := PackedFloat32Array()
+	buf.resize(rows.size() * 20)
+	for i in rows.size():
+		var row: Array = rows[i]
+		var b := Basis(UP, -float(row[4])).scaled_local(row[1])
+		var p: Vector3 = row[0]
+		var col: Color = row[3]
+		var cu: Color = row[2]
+		var v := [b.x.x, b.y.x, b.z.x, p.x, b.x.y, b.y.y, b.z.y, p.y, b.x.z, b.y.z, b.z.z, p.z, col.r, col.g, col.b, 1.0, cu.r, cu.g, cu.b, cu.a]
+		for k in 20:
+			buf[i * 20 + k] = v[k]
+	mm.buffer = buf
+	_meshes[key] = mm
+	return mm
+
+
+## The blocks of one mouth of a passage as [place in the world, size]: for whoever must know its outline and draws nothing.
+static func blocks(tear: int, radius: float, upper: bool, at: Vector3) -> Array:
+	return _ring_rows(absi(tear) % 4, radius, upper, true).filter(func(row): return is_equal_approx((row[2] as Color).b, KIND[0])).map(func(row): return [at + row[0], (row[1] as Vector3).x])
+
+
+static func _ring_rows(tear: int, radius: float, upper: bool, cheap: bool) -> Array:
 	var c := (0.16 if cheap else 0.105) if radius < 1.7 else (0.24 if cheap else 0.16)
-	var rows := []                   # [place, size, custom, colour]
+	var rows := []                   # [place, size, custom, colour, turn]
 	# The slabs round the hole. The lower ones lie in their floor; the upper ones are what is left of it in the air.
 	var layers := 3 if upper else 1
 	for l in layers:
@@ -306,23 +335,4 @@ static func _ring_mesh(tear: int, radius: float, upper: bool, cheap: bool) -> Mu
 			var rr := radius * (0.70 + 0.27 * h(i, 78))
 			var s := 0.024 + 0.05 * h(i, 79) * h(i, 80)
 			rows.append([Vector3(cos(a) * rr, 0.0, sin(a) * rr), Vector3.ONE * s, Color(slab_of(a) / 16.0, (i + 0.5) / (22.0 if cheap else 72.0), KIND[2], 0.0), Color(h(i, 81), 1.0 if h(i, 82) > 0.6 else 0.0, 0.0), 0.0])
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.use_custom_data = true
-	mm.mesh = _cube
-	mm.instance_count = rows.size()
-	var buf := PackedFloat32Array()
-	buf.resize(rows.size() * 20)
-	for i in rows.size():
-		var row: Array = rows[i]
-		var b := Basis(UP, -float(row[4])).scaled_local(row[1])
-		var p: Vector3 = row[0]
-		var col: Color = row[3]
-		var cu: Color = row[2]
-		var v := [b.x.x, b.y.x, b.z.x, p.x, b.x.y, b.y.y, b.z.y, p.y, b.x.z, b.y.z, b.z.z, p.z, col.r, col.g, col.b, 1.0, cu.r, cu.g, cu.b, cu.a]
-		for k in 20:
-			buf[i * 20 + k] = v[k]
-	mm.buffer = buf
-	_meshes[key] = mm
-	return mm
+	return rows

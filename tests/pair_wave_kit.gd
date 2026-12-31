@@ -1233,6 +1233,11 @@ func distinct_walls(batch: Array) -> void:
 				renderer.free()
 		else:
 			c.paint(cubes)
+		if id == "freefall":
+			# The torn mouths are drawn by the card (PassageArt), which the headless engine omits: their own blocks, where they stand.
+			for torn: Node3D in c.holes:
+				for upper in 2:
+					cubes.append_array(preload("res://scripts/duel/passage_art.gd").blocks(torn._slot, torn.r, upper == 1, torn.far() if upper == 1 else torn.at))
 		if id in ["left_behind", "false_cover"]:
 			# The real stone face is a separate Breakable mesh. Reuse its
 			# exact local cubes and pose alongside the cast's painted copies.
