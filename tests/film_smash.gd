@@ -5,7 +5,7 @@ extends Node
 ##   -- --probe film_smash sweep                     one of every breakable of the seven courts broken, and what of it is seen after (needs a display)
 ##   -- --probe film_smash lab table,crate [strong] [close]  the three strengths side by side on a bare floor (cheap: to look at)
 ##   -- --probe film_smash lie table|crate...   how each piece of it lies four seconds after a strong blow
-##   -- --probe film_smash hang [courtyard,library]  one prop of each model in every two metres of the courts broken: does any bit come to rest in the air?
+##   -- --probe film_smash hang [courtyard,library]  (dry: with nothing drawn, for the times) one prop of each model in every two metres of the courts broken: does any bit come to rest in the air?
 ##   -- --probe film_smash cost 1|3|8                that many smashed within a second (frame times of the step and of the script)
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Arenas := preload("res://scripts/duel/duel_arenas.gd")
@@ -181,7 +181,8 @@ func _hang(courts: PackedStringArray) -> void:
 			if done.has(cell) or b.family == "tile":
 				continue
 			done[cell] = true
-			b.set_meta(&"smash_look", true)
+			if not "dry" in OS.get_cmdline_user_args():
+				b.set_meta(&"smash_look", true)
 			var in_ := Vector3(-b.global_position.x, 0, -b.global_position.z)
 			var d := -in_.normalized() if in_.length() > 0.5 else Vector3.BACK
 			var box: AABB = Breakable.Smash._box_of(b)
@@ -189,15 +190,19 @@ func _hang(courts: PackedStringArray) -> void:
 			var t0 := Time.get_ticks_usec()
 			b.struck(mid - d * 0.5 * absf((b.global_basis.inverse() * d).dot(box.size)), maxf(60.0, sqrt(b.hp / Breakable.DAMAGE_K) * 1.9), d)
 			var took := (Time.get_ticks_usec() - t0) / 1000.0
+			if took > 20.0:
+				print("      a blow of %.1f ms: %s (%s), number %d of its kind" % [took, key, b.model, by.get(key, [0])[0] + 1])
 			if took > slow:
 				slow = took
 				slowest = key
+			for k in 3:
+				await get_tree().physics_frame
 			if m == null:
 				m = c.get_node_or_null(^"SmashMatter")
 				if m == null:
+					for k in 40:
+						await get_tree().physics_frame
 					continue
-			for k in 3:
-				await get_tree().physics_frame
 			# (What a block held comes down after it: the bits that lay on that fall again.)
 			for k in 4:
 				for step in 10:
