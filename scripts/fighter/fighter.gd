@@ -11627,6 +11627,10 @@ func _neck_through(before: int) -> PackedInt32Array:
 	var nn: Vector3 = (_neck_plane[1] as Vector3).normalized() if plane else Vector3.ZERO
 	var w: float = _neck_plane[2] if plane else 0.0
 	var his := signf((head.ca - p0).dot(nn)) if plane else 0.0
+	# (A cut across his neck has him on the side towards his trunk, wherever it crosses the neck's line: a steep slant crosses it
+	# just under the joint as well, and by the joint's own side the head was taken for him, and never came off.)
+	if plane and _through_neck(p0, nn):
+		his = -signf(nn[ax])
 	var al := head.alive
 	var nv := lps.size()
 	var foot := INF

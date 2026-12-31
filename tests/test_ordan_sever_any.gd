@@ -322,6 +322,82 @@ func test_head_off_at_any_slant() -> void:
 		k += 2
 
 
+## Wherever along his neck the blow lands: the same slants a quarter and a half of a voxel to either side, and every blow somewhere
+## else by up to that. A steep slant half a voxel lower crosses the neck's line just under the joint, and the head's side of it was
+## then taken for his: nothing came off in any number of blows, a third of the head gone (Fighter._neck_through).
+const SWEEP := ["tilt45", "tilt60", "tilt65", "tilt68", "tilt70", "obl65", "up60", "front"]
+const SWEEP_OFF := [-0.5, -0.25, 0.0, 0.25, 0.5, 9.0]   # in voxels along the plane's normal; 9: somewhere else each blow
+func test_head_off_wherever_along_the_neck_the_blow_lands() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var bad := []
+	var most := 0
+	for ang: String in SWEEP:
+		var k := 0
+		while k < SWEEP_OFF.size():
+			var c := await _open(19)
+			var cases := []
+			for wi in 2:
+				var s := _setup((c.wizards[wi] as Wizard).f, "head", "", ang)
+				s.at = s.lp
+				s.shift = SWEEP_OFF[k + wi]
+				cases.append(s)
+			for r in MAXB:
+				for s: Dictionary in cases:
+					var p: VoxelPart = s.p
+					if not p.severed:
+						var off: float = s.shift if float(s.shift) < 5.0 else rng.randf_range(-0.5, 0.5)
+						s.lp = (s.at as Vector3) + (s.np as Vector3) * off * p.vf * p.part_scale
+						_strike(s)
+				if cases.all(func(s: Dictionary) -> bool: return (s.p as VoxelPart).severed):
+					break
+				await _steps(GAP)
+			for s: Dictionary in cases:
+				var p: VoxelPart = s.p
+				most = maxi(most, int(s.off))
+				if not p.severed or int(s.off) < 2 or int(s.off) > 6 or p.alive_count < int(0.4 * float(p.fx.size())) or (s.f as Fighter).state != "dead":
+					bad.append("%s %s: blow %d, %d voxels on the head" % [ang, str(s.shift), int(s.off), p.alive_count])
+			await _close(c)
+			k += 2
+	t.check(bad.is_empty(), "the head comes off in 2 to 6 blows at every slant wherever along the neck they land (the most: %d; not: %s)" % [most, str(bad)])
+
+
+## The row a cut leaves on the very edge of the blade does not hold the head on, whichever way its place rounds: a slot at 45
+## degrees whose edges lie on the middles of rows, cut by hand and asked with the blade a hair narrower and a hair wider.
+func test_a_row_on_the_blades_edge_does_not_hold_the_head() -> void:
+	var c := await _open(29)
+	var f := (c.wizards[0] as Wizard).f
+	var h := f.head
+	var vfs := h.vf * h.part_scale
+	var lps := h.local_positions()
+	var ax: int = h._root_axis()[0]
+	var A := Vector3.ZERO
+	A[ax] = 1.0
+	var B := Vector3.ZERO
+	B[(ax + 1) % 3] = 1.0
+	var n := (A + B).normalized()
+	var p0 := lps[0]
+	for i in lps.size():
+		if lps[i].distance_to(h.ca + A * vfs) < p0.distance_to(h.ca + A * vfs):
+			p0 = lps[i]
+	var w := sqrt(2.0) * vfs
+	var cut := []
+	var edge := 0
+	for i in lps.size():
+		var d := absf((lps[i] - p0).dot(n))
+		if d < w - 0.001:
+			cut.append(i)
+		elif d < w + 0.001:
+			edge += 1
+	h.remove_voxels(cut, false)
+	var off := []
+	for hair: float in [-0.00001, 0.00001]:
+		f._neck_plane = [p0, n, w + hair]
+		off.append(f._neck_through(h.alive_count).size())
+	t.check(edge > 0 and off[0] > 0 and off[0] == off[1], "the head is off with %d voxels on the blade's very edge, a hair in or a hair out (%s voxels come off)" % [edge, str(off)])
+	await _close(c)
+
+
 func test_head_off_is_death_and_ends_the_round() -> void:
 	var c := await _open(31)
 	var fb := (c.wizards[1] as Wizard).f
