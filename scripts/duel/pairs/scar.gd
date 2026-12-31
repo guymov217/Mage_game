@@ -48,6 +48,36 @@ func mark(at: Vector3, r: float, kind := "char") -> void:
 		marks.pop_front()
 
 
+## Where a body came down: the stone sunk and split, its cracks running out past the place, broken edges standing round it.
+## `stone`: the floor's own colours [dark, mid, light].
+func crater(at: Vector3, r: float, stone: Array) -> void:
+	_count += 1
+	if floor_vox == null:
+		return
+	var cubes := []
+	var dark: Color = (stone[0] as Color).darkened(0.72)
+	for i in 9:
+		var a := (i + 0.7 * h(i, _count)) / 9.0 * TAU
+		var d := r * 0.12
+		var far := r * lerpf(0.75, 1.5, h(i, _count + 3))
+		var k := 0
+		while d < far:
+			var s := lerpf(0.10, 0.035, d / far)
+			cubes.append(VoxelShape.cube(at + Vector3(cos(a) * d, 0.012 - s * 0.5, sin(a) * d), s, dark, 0.0))
+			d += s * 0.92
+			if k % 3 == 2:
+				a += (h(k, i + _count) - 0.5) * 0.55
+			k += 1
+	for i in 34:
+		var a := i * 2.39996 + _count
+		var d := r * lerpf(0.16, 0.86, sqrt(h(i, _count + 7)))
+		var s := lerpf(0.17, 0.05, h(i, _count + 9)) * (1.0 if i % 3 else 0.6)
+		cubes.append(VoxelShape.cube(at + Vector3(cos(a) * d, s * lerpf(-0.36, 0.12, h(i, _count + 11)), sin(a) * d), s, stone[i % 3], 0.0))
+	marks.append({"at": at, "r": r, "kind": "soil", "t0": age, "seed": _count, "cubes": cubes})
+	if marks.size() > MARKS:
+		marks.pop_front()
+
+
 ## Blocky dark smoke that keeps coming from `at` for `secs`.
 func smoke(at: Vector3, r: float, secs: float) -> void:
 	_count += 1
@@ -81,6 +111,15 @@ func _mark(out: Array, m: Dictionary) -> void:
 	var t: float = age - float(m.t0)
 	var row: Dictionary = KINDS[m.kind]
 	var gone := smoothstep(life - 2.0, life, t)
+	if m.has("cubes"):
+		if gone <= 0.0:
+			out.append_array(m.cubes)
+		else:
+			for c: Array in m.cubes:
+				var small := c.duplicate()
+				small[1] = float(small[1]) * (1.0 - gone)
+				out.append(small)
+		return
 	var n := clampi(int(float(m.r) / 0.045), 4, 11)
 	for i in n:
 		var a := i * 2.39996 + float(m.seed)

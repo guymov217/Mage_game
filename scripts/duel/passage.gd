@@ -62,8 +62,9 @@ static func open(host: Node, o: Dictionary) -> Node3D:
 	p.alone = bool(o.get("alone", false))
 	p.tint = o.get("tint", Color(0, 0, 0, 0))
 	p._bite = PackedFloat32Array(o.get("reach", []))
+	# (in its place before it is in the tree: the drawing is built there, in the world)
+	p.transform = Transform3D(Basis.IDENTITY, p.at)
 	host.add_child(p)
-	p.global_transform = Transform3D(Basis.IDENTITY, p.at)
 	return p
 
 
@@ -351,7 +352,7 @@ func _process(dt: float) -> void:
 		art.rim(i, "grow", grow)
 		art.rim(i, "wedge", 1.0 if i == 0 or w >= 1.0 else grow)
 		# (the struck floor shows itself; the far mouth's shut slabs hang as stone until they crumble)
-		var hole := struck_at < 0.0 and going < 0.0 and not (done[i] and i == 1)
+		var hole: bool = struck_at < 0.0 and going < 0.0 and not (done[i] and i == 1)
 		art.show_mouth(i, hole and (i == 0 or since >= 0.0) and not (alone and i == 0), slabs and gone < 1.0 and not (alone and i == 0))
 		art.hole(i, "lid", 1.0 if since >= 0.0 or w > 0.42 else 0.0)
 	w = clampf(clock / warn_s, 0.0, 1.0)

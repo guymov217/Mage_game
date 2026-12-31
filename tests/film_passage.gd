@@ -250,7 +250,7 @@ func _answer(what: String) -> void:
 		return
 	await _told("passes", 500)
 	await Kit.steps(self, int(float(_env("DO_AT", "0.25")) * 120.0))
-	var c := pairs_of(m).last
+	var c: Node = pairs_of(m).last
 	match what:
 		"dash": print("FILM dash ", DuelDodge.of_fighter(watched).dodge(side))
 		"lift": pairs_of(m).touch("levitation", "push", c.wells[0].at)

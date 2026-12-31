@@ -212,6 +212,46 @@ func _hold_up(w: Dictionary) -> void:
 	w.hole.cover(under)
 
 
+## Room for a man in the shaft and over it: his trunk all the way down, the whole of him, arms and all, where he comes out.
+## A low wall beside the hole is no roof, and loose stones on the floor are no wall.
+func _room(f: Fighter, base: Vector3, rise: float, first: bool) -> bool:
+	if first:
+		# (A floor, though an earlier fall may have broken it and a wall may stand close on one side of him.)
+		var bad := 0
+		for o: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+			var p := Path._floor(self, base + o * 0.53)
+			if not p.is_finite() or absf(p.y - base.y) > float(cfg.uneven_m):
+				bad += 5 if o == Vector3.ZERO else 1
+		if bad > 1:
+			return false
+	var ext := Vector3(0.39, 1.92, 0.39)
+	var skip: Array[RID] = []
+	for item: RigidBody3D in Path.limbs(f):
+		if item.freeze:
+			return false
+		skip.append(item.get_rid())
+		var half: Vector3 = item.half_ext if item is VoxelPart else Vector3.ONE * 0.12
+		var b := item.global_basis
+		var off := (item.global_position - f.torso.global_position).abs()
+		off.y = item.global_position.y - base.y
+		ext = ext.max(off + b.x.abs() * half.x + b.y.abs() * half.y + b.z.abs() * half.z)
+	var here := Vector3(f.torso.global_position.x, base.y, f.torso.global_position.z)
+	for part: Array in [[Vector3(0.48, rise + 1.0, 0.48), 0.5], [Vector3(ext.x * 2.0, ext.y - 0.35, ext.z * 2.0), rise + 0.35]]:
+		var box := BoxShape3D.new()
+		box.size = part[0]
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = box
+		q.exclude = skip
+		q.collision_mask = Path.SOLID
+		q.transform = Transform3D(Basis.IDENTITY, here + UP * (float(part[1]) + box.size.y * 0.5))
+		for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, 12):
+			var on: Object = hit.collider
+			if on is RigidBody3D and not (on as RigidBody3D).freeze and not on is VoxelPart:
+				continue
+			return false
+	return true
+
+
 func _limit(f: Fighter) -> int:
 	if f is Creature:
 		return mini(2, int(cfg.pass_limit))
@@ -235,7 +275,7 @@ func _begin(w: Dictionary, f: Fighter) -> void:
 		flight.soft = true
 	# A blocked ceiling or an immovable boss receives only the weight at
 	# ground level. The creature director still checks the actual body part.
-	if not permitted or not Path.clear(self, f, base, base, float(w.h) + (0.0 if f is Creature else float(cfg.return_m)), float(cfg.uneven_m)):
+	if not permitted or not (Path.clear(self, f, base, base, float(w.h)) if f is Creature else _room(f, base, float(w.h), true)):
 		note("grounded", f)
 		_land(flight, float(cfg.shallow_k))
 		return
@@ -376,7 +416,7 @@ func _descent(drop: Dictionary, dt: float) -> void:
 		return
 	var base := ground(f.torso.global_position, float(w.h) + 1.6)
 	if w.shut or drop.stuck > 5 or flat_gap(f, w.at) > float(w.r) + 0.3 or not base.is_finite() or absf(base.y - drop.base.y) > 0.2 \
-			or not Path.clear(self, f, base, base, float(w.h), float(cfg.uneven_m)):
+			or not _room(f, base, float(w.h), false):
 		_last_time(drop)
 		return
 	_pass(drop)
@@ -557,13 +597,13 @@ static func _sole(p: VoxelPart) -> Vector3:
 func _break_floor(at: Vector3, speed: float, k: float) -> void:
 	cue("freefall_land", at)
 	cue("freefall_land_deep", at)
-	home.scar.mark(Vector3(at.x, at.y, at.z), 1.15 * lerpf(0.8, 1.0, k), "soil")
 	var tile: Breakable = court.block_at(at, ["floor"]) if court.has_method(&"block_at") else null
 	if tile != null and not tile.broken and (tile.global_transform * tile.local_box).grow(0.2).has_point(at):
 		tile.struck(at, sqrt(tile.hp_max / Breakable.DAMAGE_K) * lerpf(0.75, 1.03, clampf(speed / float(cfg.fall_cap_mps), 0.0, 1.0)) * lerpf(0.8, 1.0, k), Vector3.DOWN)
 		note("broke", tile.broken)
 	_dust(at, 1.0)
 	var stone := Passage.Art.stones(court, at)
+	home.scar.crater(at, 1.05 * lerpf(0.8, 1.0, k), stone)
 	splash(at + UP * 0.05, UP, 26, 4.6, 0.09, stone, 0.0)
 	splash(at + UP * 0.05, UP, 16, 2.6, 0.06, [Art.SLATE[0], Art.SLATE[3]], 0.0)
 
