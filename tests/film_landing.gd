@@ -1,13 +1,14 @@
 extends "res://tests/duel_a_kit.gd"
-## Three knockouts through the player's own eyes, live (main.gd -- --probe film_landing; not in the gate). SHOT=wall,air,me
+## Three knockouts through the player's own eyes, live (main.gd -- --probe film_landing; not in the gate). SHOT=wall,basin,column
 ## (those alone). Each goes on until the loser has landed and lies still (scripts/duel/landing_beat.gd) and HOLD seconds more:
 ## the live court under the HUD's end of round, as the game shows it. The frame numbers it prints say where each one is in
-## the movie. The spells are drawn through the recognizer; the blow that lands is the loser's last.
+## the movie. The spells are drawn through the recognizer; the blow that lands is the loser's last. wall: his foe goes head
+## first over the low wall; basin: he is the one, thrown into the fountain; column: he is the one, blown into a column's foot.
 const Kit := preload("res://tests/duel_c_kit.gd")
 const SHOTS := {
-	"wall": {"by": 0, "sym": "C", "late": 5, "me": Vector3(3.6, 0, -6.4), "him": Vector3(7.4, 0, -4.9)},
-	"air": {"by": 0, "sym": "spiral", "end": "burst", "late": 5, "me": Vector3(2.0, 0, 3.4), "him": Vector3(1.0, 0, -0.6)},
-	"me": {"by": 1, "sym": "C", "late": 5, "me": Vector3(1.0, 0, -3.0), "him": Vector3(2.2, 0, -7.4)}}
+	"wall": {"by": 0, "sym": "C", "late": 5, "me": Vector3(8.2, 0, -0.1), "him": Vector3(5.8, 0, -0.1), "to": Vector3(0.0, 4.6, 0.0)},
+	"basin": {"by": 1, "sym": "C", "late": 5, "me": Vector3(1.0, 0, -3.0), "him": Vector3(2.2, 0, -7.4)},
+	"column": {"by": 1, "sym": "spiral", "end": "burst", "late": 5, "me": Vector3(1.0, 0, -4.6), "him": Vector3(-3.0, 0, -7.0), "at": Vector3(-0.8, 0.05, -0.2)}}
 var m: DuelMatch
 var cut_at := -1
 var last_ := false
@@ -31,6 +32,14 @@ func _face(slot: int, at: Vector3) -> void:
 		cam.yaw = atan2(to.x, to.z)
 		cam.pitch = asin(to.y / to.length())
 		cam.place(0.0)
+
+
+## A flick of the wrist while the grip holds him: the look turns towards `at`, and the throw goes where he looks.
+func _flick(slot: int, at: Vector3) -> void:
+	var cam: MagisterCam = m.cams[slot]
+	var to := at - cam.global_position
+	cam.yaw = lerp_angle(cam.yaw, atan2(to.x, to.z), 0.09)
+	cam.pitch = lerpf(cam.pitch, asin(to.y / to.length()), 0.09)
 
 
 func _cast(slot: int, st: Stroke) -> void:
@@ -81,7 +90,7 @@ func _shot(nm: String) -> void:
 	await Kit.steps(self, 30)
 	if not shot.has("late"):
 		loser.hit_taken.connect(func(_f: Fighter, _res: Dictionary) -> void: loser.die("heart"), CONNECT_ONE_SHOT)
-	_face(by, loser.torso.global_position)
+	_face(by, Vector3(loser.torso.global_position.x, loser.ground_level, loser.torso.global_position.z) + shot.at if shot.has("at") else loser.torso.global_position)
 	var ci: CasterInput = m.inputs[by]
 	ci.press(ci.wand_hand())
 	ci.unpress(ci.wand_hand())
@@ -89,6 +98,8 @@ func _shot(nm: String) -> void:
 	var away := 0
 	while m.phase != "over" and n < 240:
 		await get_tree().physics_frame
+		if shot.has("to") and m.court.knock.grips.any(func(g: Dictionary) -> bool: return is_same(g.f, loser)):
+			_flick(by, shot.to)
 		if shot.has("late") and m.court.knock.flights.has(loser.get_instance_id()):
 			away += 1
 			if away == int(shot.late):
@@ -107,6 +118,7 @@ func _shot(nm: String) -> void:
 		g.erase("f")
 		print("FILM push ", g)
 	print("FILM lies at ", loser.torso.global_position, " trunk ", snappedf(loser.torso.global_position.y - loser.ground_level, 0.01), " slams ", m.beat.slams)
+	print("FILM eyes ", m.cams[0].global_position, " lift ", m.cams[0]._lift, " clear ", m.cams[0].arm_k)
 	var hold := float(OS.get_environment("HOLD")) if OS.get_environment("HOLD") != "" else 1.5
 	var from := Engine.get_frames_drawn()
 	while Engine.get_frames_drawn() < from + int(hold * 24.0):

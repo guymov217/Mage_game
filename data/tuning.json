@@ -835,6 +835,7 @@
   "camera.height_m": {"value": 1.05, "impl": true, "doc": "מצלמת המגיסטר: and how far above that (higher than a shoulder camera: he sits in the lower third, both hands seen)"},
   "camera.side_m": {"value": 0.3, "impl": true, "doc": "מצלמת המגיסטר: a shift to his wand side (still behind him): his hat is off the crosshair's line and the glyph in front of his wand is not behind his hat"},
   "camera.pivot_h_m": {"value": 1.55, "impl": true, "doc": "מצלמת המגיסטר: the point the camera turns about: this high over his feet (his head)"},
+  "camera.down_lift_m": {"value": 1.5, "impl": true, "doc": "מצלמת המגיסטר: over a man who is out and lies where the way back is blocked, the point it turns about rises at most this much, to where it is clear (since 30 Dec nothing plays over the live court after a round)"},
   "camera.pitch_default_deg": {"value": -6.0, "impl": true, "doc": "מצלמת המגיסטר: the look's pitch when a duel starts (negative: a little down)"},
   "camera.pitch_min_deg": {"value": -50.0, "impl": true, "doc": "מצלמת המגיסטר: the lowest the mouse can pitch the look"},
   "camera.pitch_max_deg": {"value": 40.0, "impl": true, "doc": "מצלמת המגיסטר: the highest"},

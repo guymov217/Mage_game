@@ -24,6 +24,8 @@ var arm_k := 1.0                # how much of its reach back from his head the w
 var overlay: RuneCrosshair      # the crosshair (and the pen while drawing), on the screen
 var _ui: CanvasLayer
 var _pivot_y := NAN
+var _lift := 0.0                # how much higher than his own head it looks from, over a man who is out (_over_him)
+var _lift_to := 0.0
 
 
 ## The visual layer of the marks only `slot`'s caster sees.
@@ -69,6 +71,8 @@ func reset_life(fresh: Wizard) -> void:
 	frozen = false
 	arm_k = 1.0
 	_pivot_y = NAN
+	_lift = 0.0
+	_lift_to = 0.0
 	yaw = fresh.face_yaw
 	pitch = deg_to_rad(Tuning.f("camera.pitch_default_deg"))
 	place(0.0)
@@ -199,16 +203,47 @@ func _eye(p: Vector3, want: Vector3) -> Vector3:
 	return at
 
 
+## Whoever is out lies where he was thrown: against a rim, in the fountain's basin, over a table. From just over his trunk
+## the ball then has no way back, and the picture was the inside of his own sleeve. Looked for once he is down: how much
+## higher the way is clear, under open air only, and kept (it never sinks back while he lies there).
+func _over_him(p: Vector3) -> float:
+	var best := clear_k(p, wanted(p))
+	var up := 0.0
+	var most := Tuning.f("camera.down_lift_m")
+	if best >= 0.6:
+		return 0.0
+	var from := wizard.f.torso.global_position
+	for i in range(1, 6):
+		var at := p + Vector3.UP * (most * i / 5.0)
+		var q := PhysicsRayQueryParameters3D.create(from, at, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE, own_rids())
+		if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			break
+		var k := clear_k(at, wanted(at))
+		if k > best + 0.1:
+			best = k
+			up = at.y - p.y
+	return up
+
+
 ## Put it in its place for this frame (dt 0: at once).
 func place(dt: float) -> void:
 	if wizard == null or not is_instance_valid(wizard):
 		return
 	var p := pivot()
+	if is_instance_valid(wizard.f) and not wizard.f.alive and is_instance_valid(wizard.f.torso) and is_inside_tree():
+		_lift_to = maxf(_lift_to, _over_him(p))
+		_lift = move_toward(_lift, _lift_to, dt * Tuning.f("camera.ease_out_per_s"))
+		p.y += _lift
 	var want := wanted(p)
 	var k := clear_k(p, want)
 	arm_k = k if (k < arm_k or dt <= 0.0) else minf(k, move_toward(arm_k, k, dt * Tuning.f("camera.ease_out_per_s")))
 	var at := _eye(p, want)
-	global_transform = Transform3D(Basis.looking_at(_held_direction(at), Vector3.UP), at)
+	var look := _held_direction(at)
+	if _lift > 0.0:     # (and down at him, as far as he is under the picture)
+		var to := wizard.f.torso.global_position - at
+		var low := atan2(to.y, Vector2(to.x, to.z).length()) + deg_to_rad(fov * 0.3)
+		look = look.rotated(look.cross(Vector3.UP).normalized(), minf(0.0, maxf(low, deg_to_rad(Tuning.f("camera.pitch_min_deg"))) - asin(look.y)) * minf(1.0, _lift / 0.3))
+	global_transform = Transform3D(Basis.looking_at(look, Vector3.UP), at)
 
 
 func _physics_process(dt: float) -> void:

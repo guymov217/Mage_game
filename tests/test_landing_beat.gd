@@ -234,3 +234,29 @@ func test_a_larger_room_keeps_its_eyes_on_the_man_who_fell() -> void:
 			await get_tree().process_frame
 		t.check(Beat.on_floor(m.wizard(0).f) and roster.watching > 0, "and moves on when he is down (%d, %s)" % [roster.watching, m.beat.falls[0].how])
 	await Kit.close(self, m)
+
+
+## Nothing plays over the live court after a round, so his own eyes are what he sees when he is the one who fell: from over
+## him, never from inside his sleeve, wherever he was thrown (magister_cam.gd _over_him).
+func test_his_own_eyes_stay_out_of_his_robe() -> void:
+	for spot: Dictionary in [{"at": Vector3(0.6, 0.0, -3.0), "v": Vector3(-1.3, 2.8, 4.2), "into": "the fountain"}, {"at": Vector3(7.0, 0.0, -5.0), "v": Vector3(-3.0, 3.0, 0.0), "into": "the open floor"}]:
+		var m := await _start()
+		var f: Fighter = m.wizard(0).f
+		f.teleport(spot.at)
+		await Kit.steps(self, 40)
+		var eyes: MagisterCam = m.cams[0]
+		eyes.yaw = PI
+		await _fling(f, spot.v, 14)
+		t.check(await Kit.wait_phase(self, m, "over", 10), "he is out")
+		var near := INF
+		for i in 380:
+			await Kit.steps(self, 1)
+			for p: VoxelPart in f.parts:
+				if is_instance_valid(p) and not p.severed:
+					near = minf(near, eyes.global_position.distance_to(p.global_position))
+		var to := eyes.global_transform.affine_inverse() * f.torso.global_position
+		print("   %s: he lies at %s, the eyes %.2f m from the nearest part, lifted %.2f, arm %.2f" % [spot.into, f.torso.global_position, near, eyes._lift, eyes.arm_k])
+		t.check(near > 0.9, "%s: the eyes stand off him" % spot.into)
+		t.check(to.z < 0.0 and absf(to.y / to.z) < tan(deg_to_rad(eyes.fov * 0.5)), "%s: and he is in the picture" % spot.into)
+		t.check(spot.into == "the fountain" or eyes._lift == 0.0, "%s: no lift where the way back is free" % spot.into)
+		await Kit.close(self, m)
