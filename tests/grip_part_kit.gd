@@ -195,6 +195,9 @@ static func hat_fall(holder: Node, sd: int, o := {}) -> Dictionary:
 	var end := hat.body_.global_transform if hat.flown else Transform3D.IDENTITY
 	out.row = "flown %d body %.2f hat %.2f last=%s top %.2f turns %d drift %.2f up %.2f stand %.2f slam %s alive %s %s getting up %.2f" % [out.flown, int(out.body) / 120.0, int(out.hat) / 120.0,
 		int(out.hat) > int(out.body), out.top, out.turns, (out.at - out.from).length() if out.has("at") else -1.0, end.basis.y.y, out.stand / 120.0, r.slam, r.alive, w.f.state, out.getting_up]
+	if int(r.stand) < 0:   # (never up again in seven seconds: why)
+		out.row += "\n      LEFT LYING: can stand %s, blood %.0f, concussion %.2f, a leg off %s, limp %s, timer %.1f, at %v up %.2f, followed %s, flight %s, legs %s" % [w.f.can_stand(), w.f.blood, w.f.concussion, w.f.leg_off(), w.f.limp, w.f.down_timer, w.f.torso.global_position, w.f.torso.global_basis.y.y,
+			knock.risers.has(w.f.get_instance_id()), knock.flights.get(w.f.get_instance_id(), {}).keys(), ["thighL", "shinL", "thighR", "shinR"].map(func(n): return snappedf(w.f.by_name[n].function(), 0.01) if is_instance_valid(w.f.by_name[n]) and not w.f.by_name[n].severed else -1.0)]
 	out.end = end
 	await Kit.close(holder, m)
 	return out
