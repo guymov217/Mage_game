@@ -25,6 +25,7 @@ var m: DuelMatch
 var lens: Camera3D
 var live := {}                         # the take in hand
 var _tick := 0
+var _still: Image                      # the lane before the release, the same for every pair of a run
 var _lights: Array = []                # those that throw shadows
 
 
@@ -136,7 +137,9 @@ func _cast(symbols: Array) -> Node:
 		_look(true)
 		_pose(true)
 		aim_at(m, m.wizard(1).f.torso.global_position)
-		live.before = await _photo()
+		if _still == null:
+			_still = await _photo()
+		live.before = _still
 		live.cast = Engine.get_physics_frames()
 		live.reel = []
 		await tap(m.court, ci.wand_hand())
