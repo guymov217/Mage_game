@@ -855,7 +855,7 @@ Animation. The page of his book that holds his old stroke shows the sign as it i
 new ones: two of them are the very lines this change was made to keep apart.
 Beam and Bolt were never exchanged by a hand that watches the ring, before or after. These are scripted hands. A person has not drawn the new signs yet.
 The profiles without the new signs left Fire read as Space at 24% with a lost leg, so the shapes had to change. All 756 ordered pairs with 4 endings each at a
-light noise: both signs right in 2990 of 3024 (`tests/casting/pair_chain_probe.gd`).
+light noise: both signs right in 2992 of 3024 (`tests/casting/pair_chain_probe.gd`).
 
 **A full-length Imbue hook** (`Recognizer._long_hook`). With a rounded tip the box of a hook passes `ending.imbue_max_size_frac` though neither leg does, and what was
 left was a stab from the tip with the leg out counted to the sign. A way back of 0.75 of the sign, second in a chain after five first signs, 25 hands each: Space
