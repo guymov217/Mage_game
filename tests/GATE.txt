@@ -1515,3 +1515,4 @@ test_late_motion
 test_default_hands
 test_prompt_beside
 test_court_props_lane
+test_blade_same_cut
