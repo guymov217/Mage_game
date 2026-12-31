@@ -62,7 +62,7 @@ func test_paid_air_guide_reels_a_target_carries_pages_and_opens_a_sight_line() -
 				var mid := line.a.at().lerp(line.b.at(), 0.5)
 				var axis := line.a.at().direction_to(line.b.at())
 				var page := _scrap(c, mid, 0.8)
-				var brick := _scrap(c, mid + Vector3.RIGHT * 0.12, 2.0)
+				var brick := _scrap(c, mid + Vector3.LEFT * 0.12, 2.0)   # (clear of the way the struck limb swings: a brick in the line is cover)
 				c.matter.surface._cloud(c.matter, 91001, mid)
 				c.matter.surface._cloud(c.matter, 91002, mid + Vector3.LEFT * 4.0)
 				t.check(c.matter.obscures(mid - axis, mid + axis), "steam hid this lane")

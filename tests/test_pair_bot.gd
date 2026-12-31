@@ -114,6 +114,9 @@ func test_each_pair_has_its_one_reason() -> void:
 		"telekinesis+metal": "rune", "metal+telekinesis": "raise",
 		"earth+psychic": "rune", "psychic+earth": "rune",
 		"telekinesis+psychic": "rune", "psychic+telekinesis": "rune", "blades+psychic": "rune",
+		# A drop from above comes down behind a front Ward (data/interactions.json), so the shield does not stop these.
+		"gravity+shadow": "wall", "gravity+beasts": "wall", "gravity+illusion": "wall",
+		"gravity+lightning": "rune", "gravity+light": "rune", "gravity+psychic": "rune",
 		"water+shadow": "wall", "ice+shadow": "wall"}
 	var eye := m.wizard(1).f.torso.global_position
 	var lane_dir := eye.direction_to(m.wizard(0).f.torso.global_position)
@@ -1973,7 +1976,7 @@ func test_stock_for_a_prop_trees_and_a_floating_shadow() -> void:
 		_shadow_plays(sense,me,view,"nothing to animate",barren)
 	var slab := BoxShape3D.new()
 	slab.size = Vector3(0.89, 0.73, 0.43)
-	var base: Vector3 = m.wizard(1).f.torso.global_position.slide(UP) + axis.cross(UP) * 1.87
+	var base: Vector3 = m.wizard(1).f.torso.global_position.slide(UP) - axis.cross(UP) * 1.87   # (the other side of the lane is behind the court's low wall: he rightly cannot reach it)
 	var bench := Breakable.make(m.court, "env_bench", "wood", base, 0.0, slab, UP * 0.37, [], {}, false)
 	await Kit.steps(self,3)
 	var item := Shelf.nearest(m.court, me.pos, false)
