@@ -10423,7 +10423,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 					_edge_on_bone(part, remove, lp, ld, J, res, n if blade.x > 0.0 else Vector3.ZERO)
 				# (And how much of a limb the blade's own cut leaves across it: break_loose.)
 				if blade.x > 0.0 and part != torso and not remove.is_empty():
-					_cut_left = part.left_across(lp, n, width, remove)
+					_cut_left = part.left_across(lp, n, width - ROW_TIE, remove)
 	elif type == "point":
 		var eff := hardness * sharpness * maxf(0.15, la.dot(ld))
 		# Driven home in a thrust the point goes in deep, the body's weight behind it: a
@@ -11635,7 +11635,7 @@ func _neck_through(before: int) -> PackedInt32Array:
 	# Across the core yet? (Not: the whole foot holds, wherever the plane runs.)
 	if plane:
 		for i in nv:
-			if al[i] == 0 or absf((lps[i] - p0).dot(nn)) >= w:
+			if al[i] == 0 or absf((lps[i] - p0).dot(nn)) >= w - ROW_TIE:   # (a row on the very edge is not in the way: the cut leaves it, ROW_TIE)
 				continue
 			var q: Vector3 = lps[i] - head.ca
 			var h := q[ax]
