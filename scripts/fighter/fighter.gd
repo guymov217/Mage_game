@@ -7848,7 +7848,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 		# way the guard wants it (the punch rolls the straight arm about its length, and left to
 		# the guard's own pace the hand, pulled up to its mark, swung the straight arm up with it,
 		# and the elbow bent the wrong way, up and out, or stayed jammed straight).
-		var home := 2.5 if fist_home[side] > 0.0 else 1.0
+		var home := 2.5 if fist_home[side] > 0.0 or not on_head.is_empty() else 1.0
 		pd_axis(upper, Vector3(0, -1, 0), e_dir, 14.0 * home, 0.8, 90.0 * home * af * MS * S, dt)
 		pd_axis(fore, Vector3(0, -1, 0), f_dir, 10.0 * home, 0.8, 60.0 * home * af * MS * S, dt)
 		if fist_home[side] > 0.0 or not on_head.is_empty():

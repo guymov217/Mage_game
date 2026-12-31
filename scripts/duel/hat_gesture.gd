@@ -22,6 +22,7 @@ var bare := 0.0          ## how far his sleeve has slid down the raised arm (0..
 var bared := ""          ## of which arm
 var since := 0.0         ## since the last one ended
 var from := Vector2.ZERO ## the hat's tilt when the hand came to it
+var let_by := []         ## [part, part]: pairs that pass each other meanwhile
 var wrist_to := Vector3.ZERO ## (tests) where his wrist belongs on a bare head
 var pats := 0            ## (tests) how often his hand came down on a bare head
 
@@ -61,9 +62,28 @@ func ask() -> bool:
 	t = 0.0
 	from = wizard.hat.tilt if _hat_on() else Vector2.ZERO
 	since = 0.0
+	if side != "" and not _hat_on():
+		_let_by()
 	wizard.f.set_meta(META, self)
 	wizard.f.set_meta(CUFF, self)
 	return true
+
+
+## His arm goes over his own head (the bodies of the two would shove each other: the forearm bent his head back and never got
+## there), until the hand is down again.
+func _let_by() -> void:
+	var head := wizard.f.head
+	for p: VoxelPart in [wizard.f.arm[side].upper, wizard.f.arm[side].fore]:
+		if is_instance_valid(p) and is_instance_valid(head) and not head in p.get_collision_exceptions():
+			p.add_collision_exception_with(head)
+			let_by.append([p, head])
+
+
+func _apart_again() -> void:
+	for pr: Array in let_by:
+		if is_instance_valid(pr[0]) and is_instance_valid(pr[1]):
+			pr[0].remove_collision_exception_with(pr[1])
+	let_by.clear()
 
 
 ## What else he is doing ("": nothing).
@@ -113,6 +133,7 @@ func stop(why: String) -> void:
 	if t < 0.0:
 		return
 	t = -1.0
+	since = 0.0
 	last = why
 	if is_instance_valid(wizard) and is_instance_valid(wizard.f):
 		wizard.f.remove_meta(META)
@@ -122,6 +143,9 @@ func stop(why: String) -> void:
 
 func _physics_process(dt: float) -> void:
 	if t < 0.0:
+		since += dt
+		if not let_by.is_empty() and (since > float(Tuning.value("party.hat_hand").cuff_up_s) or not _hand_high()):
+			_apart_again()
 		return
 	var why := busy()
 	if why != "":
@@ -153,7 +177,6 @@ func _physics_process(dt: float) -> void:
 ## shoulder (let go beside his head, the wide sleeve stood up over half his face), or `cuff_up_s` after the end at the latest.
 func _process(dt: float) -> void:
 	var at: Dictionary = Tuning.value("party.hat_hand")
-	since = 0.0 if t >= 0.0 else since + dt
 	var up := t >= 0.0 and side != "" and t > 0.1 * float(at.reach_s)
 	if up:
 		bared = side
@@ -169,10 +192,10 @@ func _process(dt: float) -> void:
 
 
 func _hand_high() -> bool:
-	if not is_instance_valid(wizard) or not is_instance_valid(wizard.f) or bared == "" or not CastBody.hand_there(wizard, bared):
+	if not is_instance_valid(wizard) or not is_instance_valid(wizard.f) or side == "" or not CastBody.hand_there(wizard, side):
 		return false
 	var f := wizard.f
-	return f.hand_world(bared).y > (f.torso.global_transform * (f.shoulder[bared] as Vector3)).y - 0.12 * f.S
+	return f.hand_world(side).y > (f.torso.global_transform * (f.shoulder[side] as Vector3)).y - 0.12 * f.S
 
 
 ## Which sleeve and how far, in one number for the pose a guest gets (WizardLook.sleeves_back).
