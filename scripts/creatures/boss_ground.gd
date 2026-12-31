@@ -20,6 +20,7 @@ var list: Array[Dictionary] = []
 var lumps                    # what his blows knocked out of him (boss_lump.gd; the first ground of a fight steps it)
 var _wedged := false               # part of him is in the bound of the hall (_off_the_wall)
 var last_blow := -INF        # when the ground last hit him (the mercy after a blow)
+var fed := 0                 # how many blows of the ground he took since he last stepped out of one (`drink` in `story`)
 var _clock := 0.0
 var _n := 0
 signal opened(hazard: Dictionary)
@@ -75,7 +76,8 @@ static func tier(boss: Creature) -> Dictionary:
 	return tiers.get("hard" if boss.director.difficulty == "hard" else "story")
 
 
-## What a boss's own row (`story`) takes off its blows in the story: `J` times their strength, `rest_s` more between them.
+## What a boss's own row (`story`) changes of its blows in the story: `J` times their strength, `rest_s` more between them, and
+## `drink`: each blow he takes without stepping out of one makes the next `J` stronger, `most` times.
 static func gentle(boss: Creature) -> Dictionary:
 	return {} if boss.director.difficulty == "hard" else cfg(boss.cid).get("story",{})
 
@@ -85,7 +87,7 @@ func open(row: Dictionary, where: Dictionary) -> Dictionary:
 	var k := tier(a)
 	var h := {"id":_n,"name":"","shape":"disc","at":_flat(a.pos()),"dir":Vector3.FORWARD,"r0":0.0,"r1":1.0,"half":0.5,"spin":0.0,
 		"tell":0.9,"lock":0.0,"active":0.3,"stay":0.0,"every":0.0,"J":20.0,"push":"up","school":"","look":"root","low":false,
-		"slow":0.0,"hits":1,"wait":0.0,"cover":0.0,"spared":false,"sweeps":false,"track":Callable(),"when":Callable(),"cue":"","sound":"","shove":0.0}
+		"slow":0.0,"hits":1,"wait":0.0,"cover":0.0,"spared":false,"sweeps":false,"track":Callable(),"when":Callable(),"cue":"","sound":"","shove":0.0,"fed":0.0,"meant":false}
 	h.merge(row,true)
 	h.merge(where,true)
 	# (whoever limps is warned earlier by as much as he is slower: a hurt leg is a trouble, not a sentence)
@@ -93,6 +95,11 @@ func open(row: Dictionary, where: Dictionary) -> Dictionary:
 	h.tell = maxf(float(h.tell)*float(k.tell_k),float(cfg("rules").tell_floor_s))*limp+float(h.wait)
 	h.lock = float(h.lock)*limp
 	h.J = float(h.J)*float(k.damage_k)*float(gentle(a).get("J",1.0))
+	# What its last blows drank from him makes the next one higher, redder and harder. Stepping off one danger empties it.
+	var drink: Dictionary = gentle(a).get("drink",{})
+	if not drink.is_empty() and float(h.J) > 0.0:
+		h.fed = clampf(float(fed)/float(drink.most),0.0,1.0)
+		h.J = float(h.J)*(1.0+float(drink.J)*float(mini(fed,int(drink.most))))
 	h.born = _clock
 	h.age = 0.0
 	h.phase = "tell"
@@ -334,6 +341,7 @@ func _step(h: Dictionary, dt: float) -> void:
 				h.phase = "gone"
 				h.age = 0.0
 			else:
+				h.meant = h.meant or float(h.J) > 0.0 and inside(h,d.player(),float(cfg("rules").body_m))
 				if (h.track as Callable).is_valid() and float(h.tell)-float(h.age) > float(h.lock):
 					(h.track as Callable).call(h)
 				if float(h.get("ward_k",1.0)) > 1.0:
@@ -353,6 +361,8 @@ func _step(h: Dictionary, dt: float) -> void:
 			if not over:
 				_touch(h)
 			if over or h.age >= float(h.active)+float(h.stay):
+				if h.meant and h.landed == 0 and _clock-last_blow > float(cfg("rules").mercy_s) and not inside(h,d.player(),float(cfg("rules").body_m)):
+					fed = 0   # (it was meant for him, and he stepped out of it)
 				h.phase = "gone"
 				h.age = 0.0
 		"gone":
@@ -418,6 +428,7 @@ func _touch(h: Dictionary) -> void:
 	h.landed += 1
 	h.next = _clock+maxf(float(h.every),0.05)
 	last_blow = _clock
+	fed += int(landed)
 	struck.emit(h,landed)
 
 

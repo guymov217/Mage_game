@@ -197,3 +197,37 @@ func test_only_the_tree_pulls() -> void:
 	d.clue.step = d.Clue.row("eye","","earth",at,{"wide":0.8})
 	t.eq(d.clue.lead(d.hand(),at+cam.flat_right()*0.2,24.0),{},"no pull at the whale")
 	await _close(d)
+
+
+## Whoever stands still feeds it: each blow he takes makes the next root harder, higher and redder. Out of one of them, and it is
+## as it began. In the Master's trials it never drinks.
+func test_the_roots_drink_from_who_stands_still() -> void:
+	var Ground := preload("res://scripts/creatures/boss_ground.gd")
+	for row: Array in [["story",true],["hard",false]]:
+		var d := await _tree()
+		d.difficulty = row[0]
+		var g = Ground.of(d.active[0])
+		var full: Dictionary = Ground.cfg("pot_heart").lane
+		var js := []
+		for k in 5:
+			var p := d.player()
+			var from := Vector3(p.x-4.0,0.0,p.z)
+			var h: Dictionary = g.open(full,{"at":from,"dir":Vector3.RIGHT,"wait":0.0})
+			js.append(h.J)
+			var gone := false
+			for i in 400:
+				await get_tree().physics_frame
+				_calm(d)
+				if k == 3 and h.phase == "tell" and h.age > float(h.tell)*0.6 and not gone:
+					gone = true
+					h.at = (h.at as Vector3)+Vector3.BACK*4.0   # (the floor under him is free: he is out of it)
+				if h.phase == "over":
+					break
+			await _steps(0.9)
+		print("DRINK ",row[0]," ",js)
+		if row[1]:
+			t.check(js[1] > js[0]*1.1 and js[2] > js[1]*1.05,"each blow he takes makes the next harder: %s" % [js])
+			t.check(is_equal_approx(js[4],js[0]),"out of one, and it is as it began: %s" % [js])
+		else:
+			t.check(js.all(func(j: float) -> bool: return is_equal_approx(j,js[0])),"the Master's tree never drinks: %s" % [js])
+		await _close(d)

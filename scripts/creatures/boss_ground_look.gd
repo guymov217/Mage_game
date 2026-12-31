@@ -19,6 +19,7 @@ const STYLE := {
 }
 const MOST := 150      # cubes of one danger at the most
 const GRAIN := 0.52    # metres between the standing pieces
+const DRUNK := Color("ff2f4a")   # the points of roots that have drunk from him (`fed`, boss_ground.gd)
 static var _tone := {}
 
 
@@ -123,6 +124,8 @@ static func paint(h: Dictionary) -> void:
 	if not is_instance_valid(v):
 		return
 	var s := _style(h.look)
+	var fed := float(h.get("fed",0.0))
+	var tip: Color = (s.tip as Color).lerp(DRUNK,minf(1.0,fed*1.5))
 	var strip := String(h.shape) in ["lane","arm"]
 	var dir: Vector3 = h.dir
 	v.global_transform = Transform3D(Basis(dir.cross(Vector3.UP),Vector3.UP,-dir),h.at)
@@ -161,9 +164,9 @@ static func paint(h: Dictionary) -> void:
 			continue
 		var c: Color = s.body[i%3]
 		var grow := 1.0-0.65*sink
-		out.append([at+Vector3.UP*(0.035-0.08*sink),size*(1.15+0.5*float(g[3]))*open*grow,(s.crack as Color).lerp(s.tip,hot if rim else 0.1*p),
+		out.append([at+Vector3.UP*(0.035-0.08*sink),size*(1.15+0.5*float(g[3]))*open*grow,(s.crack as Color).lerp(tip,hot if rim else 0.1*p),
 			warn if rim else 0.0,0.0 if rim else 1.0])
-		var tall := float(s.high)*(0.55+0.75*float(g[3]))
+		var tall := float(s.high)*(0.55+0.75*float(g[3]))*(1.0+0.45*fed)
 		var shake := 0.05*p*sin(age*34.0+i*2.1) if h.phase == "tell" else 0.0
 		var y := tall*up
 		if y > 0.04 and i%2 == 0 or rim and y > 0.1:
@@ -172,13 +175,13 @@ static func paint(h: Dictionary) -> void:
 			for k in n:
 				var f := float(k+1)/n
 				var top := k == n-1
-				out.append([at+lean*f+Vector3(shake,y*f-size*0.4,0.0),size*(1.12-0.42*f),s.tip if top else c,1.5 if top else 0.0,0.0 if top else 1.0])
+				out.append([at+lean*f+Vector3(shake,y*f-size*0.4,0.0),size*(1.12-0.42*f),tip if top else c,1.5 if top else 0.0,0.0 if top else 1.0])
 		elif h.phase == "tell" and rim and i%2 == 0:
 			# The points of what is coming already stand out of the floor along the whole rim, higher and higher: he sees them
 			# past his own feet while he looks up at the boss.
-			var peak := (0.10+0.42*p)*(0.7+0.6*float(g[3]))
+			var peak := (0.10+0.42*p)*(0.7+0.6*float(g[3]))*(1.0+0.9*fed)
 			out.append([at+Vector3(shake,peak*0.4,0.0),size*0.62,c,0.0,1.0])
-			out.append([at+Vector3(shake*1.6,peak,0.0),size*0.46,(c as Color).lerp(s.tip,0.35+0.65*p*p),0.5+2.4*p*p,0.0])
+			out.append([at+Vector3(shake*1.6,peak,0.0),size*0.46,(c as Color).lerp(tip,0.35+0.65*p*p),0.5+2.4*p*p,0.0])
 		if spray >= 0.0 and spray < 0.75 and i%2 == 1:
 			var fly := Vector3(cos(i*1.7)*1.3,3.0+2.4*float(g[4]),sin(i*1.7)*1.3)*spray+Vector3.DOWN*4.9*spray*spray
 			if fly.y > -0.05:
