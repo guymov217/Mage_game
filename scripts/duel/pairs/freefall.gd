@@ -645,9 +645,17 @@ func _lose_hem(f: Fighter) -> void:
 	var shin: VoxelPart = f.by_name.get("shinL" if cast_id % 2 else "shinR")
 	if shin == null or shin.severed:
 		return
+	# (Along the top and down both sides: one strip of it comes away, the rest of the skirt stays on him.)
 	var side := f.torso.global_transform.basis.x.normalized()
-	var mid := shin.global_position + UP * shin.half_ext.y * 0.4
-	if ClothLayer.sweep(f, mid - side * 0.45, mid + side * 0.45, 0.05, "cut", 0.0, f.torso.global_transform.basis.z.normalized() * 0.5) > 0:
+	side *= 1.0 if (shin.global_position - f.torso.global_position).dot(side) > 0.0 else -1.0
+	var fwd := f.torso.global_transform.basis.z.normalized()
+	var top := shin.global_position + UP * shin.half_ext.y * 0.5
+	var out_ := (top - f.torso.global_position).slide(UP).length()
+	top = Vector3(f.torso.global_position.x, top.y, f.torso.global_position.z) + side * out_ * 0.5
+	var n := ClothLayer.sweep(f, top, top + side * 0.5, 0.04, "cut", 0.0, fwd * 0.26)
+	for z: float in [-0.14, 0.14]:
+		n += ClothLayer.sweep(f, top + side * 0.22 + fwd * z, top + side * 0.22 + fwd * z - UP * 0.7, 0.03, "cut", 0.0, side * 0.4)
+	if n > 0:
 		note("hem")
 
 

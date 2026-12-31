@@ -250,7 +250,7 @@ func lamps() -> Array:
 		var e := _open_k(i) if i == 0 or not late or used_at >= 0.0 else 0.0
 		if e > 0.03:
 			var c := Art.TEAL.lerp(Color(tint, 1.0), tint.a)
-			out.append({"at": (at + UP * 0.32) if i == 0 else (far() - UP * 0.3), "c": c, "e": (1.7 if i == 0 else 1.25) * e, "r": 2.2 + r})
+			out.append({"at": (at + UP * 0.32) if i == 0 else (far() - UP * 0.3), "c": c, "e": (1.3 if i == 0 else 0.6) * e, "r": 2.2 + r})
 	return out
 
 
@@ -352,7 +352,7 @@ func _process(dt: float) -> void:
 		art.rim(i, "grow", grow)
 		art.rim(i, "wedge", 1.0 if i == 0 or w >= 1.0 else grow)
 		# (the struck floor shows itself; the far mouth's shut slabs hang as stone until they crumble)
-		var hole: bool = struck_at < 0.0 and going < 0.0 and not (done[i] and i == 1)
+		var hole: bool = (struck_at < 0.0 or i == 1) and going < 0.0 and not (done[i] and i == 1)
 		art.show_mouth(i, hole and (i == 0 or since >= 0.0) and not (alone and i == 0), slabs and gone < 1.0 and not (alone and i == 0))
 		art.hole(i, "lid", 1.0 if since >= 0.0 or w > 0.42 else 0.0)
 	w = clampf(clock / warn_s, 0.0, 1.0)
@@ -386,7 +386,8 @@ func _limbs() -> Array:
 		var cloth := Color("5b4a78")
 		var w := f.get_parent() as Wizard
 		if w != null:
-			cloth = WizardLook.hat_color(w)
+			var l := WizardLook.look_of(w)
+			cloth = w.robe if l.is_empty() else WizardLook.LookData.color("robe", String(l.robe))
 		var from := far() + UP * float(row.drift)
 		for p: VoxelPart in f.parts:
 			if not is_instance_valid(p) or p.severed or p.missing or out.size() >= 12:

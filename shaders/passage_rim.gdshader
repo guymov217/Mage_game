@@ -64,35 +64,44 @@ void vertex() {
 		float rr = length(off.xz);
 		off.y += side_y * (lift[s] * 0.55 * smoothstep(0.0, radius, rr) + open * 0.03);
 		size = wedge * step(rr, radius * 1.0);
-		hot = INSTANCE_CUSTOM.a * 0.85 * (0.35 + 0.65 * step(0.45, h11(id * 7.0)));
+		hot = INSTANCE_CUSTOM.a * 0.85 * step(0.4, h11(id * 7.0));
 	} else {
 		// The ring: its inner edge is thrown up, its outer edge stays in the floor.
 		float w = clamp(1.0 - (r - radius) / 0.36, 0.0, 1.0);
 		off += out_ * max(open - 1.0, 0.0) * radius;
-		off.y += side_y * lift[s] * (0.15 + 0.85 * w);
+		// (what lies together moves together: three or four blocks are one broken piece, higher or lower than the next)
+		float bit = COLOR.r - 0.42;
+		off += out_ * bit * 0.09;
+		off.y += side_y * (lift[s] * (0.15 + 0.85 * w) + bit * 0.10 * w * step(0.001, lift[s]));
 		size = step(id, grow);
-		hot = INSTANCE_CUSTOM.a * 0.8;
+		hot = INSTANCE_CUSTOM.a * 0.8 * step(0.42, h11(id * 11.0));
 	}
 	if (shock >= 0.0 && kind < 0.5) {
-		// Struck from above: the pieces jump, the nearest highest, and lie where they fall.
-		vec2 clump = floor(off.xz / 0.34);
-		float n1 = h11(dot(clump, vec2(3.7, 11.3)) + 0.7);
-		float n2 = h11(dot(clump, vec2(9.1, 2.9)) + 4.1);
-		vec3 from = at + off - shock_at;
-		float far = length(from.xz);
-		float k = shock_k * clamp(1.25 - far / (radius * 1.5), 0.0, 1.0);
-		float v = k * (2.6 + 2.9 * n1);
-		float t = min(shock, v / 4.9);
-		vec3 way = far > 0.02 ? vec3(from.x, 0.0, from.z) / far : vec3(1.0, 0.0, 0.0);
-		off += way * k * (0.5 + 1.1 * n2) * t;
-		off.y += v * t - 4.9 * t * t;
-		// (each clump turns as one)
-		float turn = (n2 - 0.5) * 9.0 * t * k;
+		// Struck from above: the slabs jump whole, the nearest highest, turn over once in the air and lie where they fall.
+		vec3 mid_ = at + off;
+		vec2 cell = floor((mid_.xz - at.xz) / 0.36);
+		vec2 own = at.xz + (cell + 0.5) * 0.36;
+		float n1 = h11(dot(cell, vec2(3.7, 11.3)) + 0.7);
+		float n2 = h11(dot(cell, vec2(9.1, 2.9)) + 4.1);
+		vec2 from = own - shock_at.xz;
+		float far = length(from);
+		float k = shock_k * clamp(1.2 - far / (radius * 1.05), 0.0, 1.0);
+		float v = k * (2.2 + 2.9 * n1 * n1);
+		float air = v / 4.9;
+		float t = min(shock, air);
+		vec2 way = far > 0.02 ? from / far : vec2(1.0, 0.0);
+		// (nothing stays under him: what he struck is driven out from there)
+		float push = k * (0.6 + 1.3 * n2) + 1.4 * smoothstep(0.55, 0.0, far) * k;
+		float done = air > 0.001 ? smoothstep(0.75, 1.0, shock / air) : 1.0;
+		float turn = mix((n2 - 0.5) * 11.0 * t, (n2 - 0.5) * 0.7 * k, done) * step(0.001, k);
+		vec3 arm = vec3(mid_.x - own.x, mid_.y - at.y, mid_.z - own.y) + rel;
+		vec3 ax = normalize(vec3(-way.y, 0.0, way.x) + vec3(n1 - 0.5, 0.0, 0.0));
 		float ca = cos(turn);
 		float sa = sin(turn);
-		vec3 lean = vec3((fract(off.x / 0.34) - 0.5) * 0.34, 0.0, 0.0);
-		rel = vec3(rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca, rel.z);
-		off.y += lean.x * sa;
+		arm = arm * ca + cross(ax, arm) * sa + ax * dot(ax, arm) * (1.0 - ca);
+		arm.xz += way * push * t;
+		arm.y += v * t - 4.9 * t * t;
+		off = vec3(own.x, at.y, own.y) + arm - rel - at;
 		hot *= max(0.0, 1.0 - shock * 5.0);
 	}
 	size *= 1.0 - smoothstep(id * 0.6, id * 0.6 + 0.4, gone * 1.001);
@@ -108,7 +117,7 @@ void vertex() {
 void fragment() {
 	vec3 rock = COLOR.r < 0.33 ? stone_a : (COLOR.r < 0.75 ? stone_b : stone_c);
 	vec3 col = mix(rock, soil, step(0.5, COLOR.g)) * (0.84 + 0.3 * fract(COLOR.r * 7.0));
-	ALBEDO = col * shade * (1.0 - min(hot, 1.0));
+	ALBEDO = col * 0.55 * shade * (1.0 - min(hot, 1.0));
 	EMISSION = seam * hot;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.1;

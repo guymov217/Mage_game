@@ -71,7 +71,7 @@ bool solid(ivec3 c, out float edge) {
 }
 
 vec3 stone(float n) {
-	return n < 0.33 ? stone_a : (n < 0.75 ? stone_b : stone_c);
+	return (n < 0.33 ? stone_a : (n < 0.75 ? stone_b : stone_c)) * 0.62;
 }
 
 // A round limb from a to b: the first meeting along the ray, or -1.
@@ -187,7 +187,7 @@ void fragment() {
 			float lip = fract(d / 0.45);
 			bool rim = (ledge > 0.5 && lip < cell / 0.45) || (axis == 1 && edge < 0.07);
 			float beat = 0.82 + 0.18 * sin(clock * 9.0 - ledge * 1.7);
-			if (rim && h > 0.18) {
+			if (rim && h > 0.4) {
 				lit = seam * glow * beat * mix(1.0, 0.34, ledge / float(max(ledges, 1)));
 				col = deep;
 			} else {
@@ -235,7 +235,7 @@ void fragment() {
 				n = an.y > max(an.x, an.z) ? vec3(0.0, sign(nb.y), 0.0) : (an.x > an.z ? vec3(sign(nb.x), 0.0, 0.0) : vec3(0.0, 0.0, sign(nb.z)));
 				float sink = clamp(-hb.y / 3.0, 0.0, 1.0);
 				col = body_c[i].rgb * (0.8 + 0.35 * hh) * mix(1.0, 0.45, sink);
-				lit = col * 0.25 + seam * 0.05 * (1.0 - an.y) * glow;
+				lit = col * (0.42 + 0.2 * abs(an.x)) + seam * 0.012 * glow;
 				ao = 1.0;
 			}
 		}

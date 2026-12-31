@@ -210,9 +210,32 @@ func _stills() -> void:
 			for i in 2:
 				await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s/%s_%+05.2f.png" % [dir, n, want])
+			if _env("STATS", "") != "" and n == names[0]:
+				await _stats("%s %+05.2f" % [n, want])
 		print("FILM still ", want, " ", watched.state, " y ", snappedf(watched.torso.global_position.y, 0.01))
 		get_viewport().disable_3d = true
 		get_tree().paused = false
+
+
+## What the passage costs this picture: the same standing world with it and without it (draw calls, triangles, this machine's drawing time).
+func _stats(what: String) -> void:
+	var v := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(v, true)
+	var holes := get_tree().root.find_children("Passage*", "Node3D", true, false)
+	var line := ""
+	for on: bool in [true, false]:
+		for h: Node3D in holes:
+			h.visible = on
+		var ms := 0.0
+		for i in 8:
+			await RenderingServer.frame_post_draw
+			if i > 2:
+				ms += (RenderingServer.viewport_get_measured_render_time_gpu(v) + RenderingServer.viewport_get_measured_render_time_cpu(v)) / 5.0
+		line += "  %s: draws %d  triangles %d  %.1f ms" % ["with" if on else "without", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), ms]
+	for h: Node3D in holes:
+		h.visible = true
+	print("STATS ", what, " passages ", holes.size(), " second bodies ", preload("res://scripts/duel/passage.gd").second_drawings, line)
 
 
 func _run() -> void:

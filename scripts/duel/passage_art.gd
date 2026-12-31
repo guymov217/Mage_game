@@ -274,7 +274,10 @@ static func _ring_mesh(tear: int, radius: float, upper: bool, cheap: bool) -> Mu
 			var out := wide + 0.16 * (h(int(a * 5.0), tear + 31 + l) - 0.5)
 			var u := fposmod(a, TAU) / TAU * N
 			var seam := absf(u - roundf(u)) / N * TAU * radius < c * 0.55
-			for j in maxi(1, ceili(out / c)):
+			var most := maxi(1, ceili(out / c))
+			for j in most:
+				if j == most - 1 and j > 0 and h(i / 2, tear + 41 + l) > 0.55:
+					continue             # (a corner of it has broken off)
 				var rr := edge + (j + 0.5) * c
 				var y := (0.052 + l * 0.105) if upper else -0.035
 				y += (h(i * 7 + j, tear + l) - 0.5) * 0.03
