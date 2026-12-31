@@ -4292,15 +4292,22 @@ func arms_settled() -> bool:
 ## The ground under him and the height his hips ride at over it (control, with the sand or a body found under the trunk, `hit`): whether he stands on it (returned), the
 ## push that holds his weight up at that height, the give of his knees under a landing; `ground_level`, `stance_h`, `lowered` and `land_sag` are left as the step has them.
 ## Its own function so that the C++ core's one call for it (VoxelCore.ground_ride, in `control`) can be held to these lines, to the bit (tests/test_native.gd).
+## A jump under way, for the ride: with both soles off it his hips are brought down until one is on it, and a man who kicks in the
+## air, or sits on the floor or kneels on it after a fall (AirBody), was driven into the floor by that. The ride alone.
+func _ride_hop() -> float:
+	return maxf(jump_t, 0.01) if air != null and air.holds() else jump_t
+
+
 func _ground_ride(hit: Dictionary, t_pos: Vector3, t_rot: Quaternion, rising: bool, e2: float, walk_amt: float, crouch_h: float, one_leg: bool, support: float, bob: float, lv0: Vector3,
 		standing: bool, total_mass: float, dt: float) -> bool:
 	var dist = t_pos.y - hit.position.y
 	var ground_y: float = hit.position.y
+	var hop_t := _ride_hop()
 	# Stepping down off a ledge, the trunk goes out over the drop before the leading foot is
 	# down: the foot still planted up on the ledge carries him till it is (by the sand under
 	# the trunk he was in the air there, both legs let go, and he dropped).
 	var ledge_held := false
-	if state == "stand" and not rising and hop_phase <= 0.0 and jump_t <= 0.0:
+	if state == "stand" and not rising and hop_phase <= 0.0 and hop_t <= 0.0:
 		for sd in ["L", "R"]:
 			var ftp = feet[sd]
 			if ftp == null or ftp.swing or _legs[sd][1].severed or _legs[sd][0].severed:
@@ -4341,7 +4348,7 @@ func _ground_ride(hit: Dictionary, t_pos: Vector3, t_rot: Quaternion, rising: bo
 	# speed with the soles in the sand and the knees on it, then sprang up at the end (user: he
 	# smeared on the floor instead of bending like a man). The height is let down, and up, at a
 	# pace the legs keep up with.
-	if S >= 1.3 and state == "stand" and not rising and hop_phase <= 0.0 and jump_t <= 0.0 and not one_leg and (stoop > 0.02 or lowered >= 0.0):
+	if S >= 1.3 and state == "stand" and not rising and hop_phase <= 0.0 and hop_t <= 0.0 and not one_leg and (stoop > 0.02 or lowered >= 0.0):
 		if lowered < 0.0:
 			lowered = dist
 		lowered = clampf(move_toward(lowered, desired, STOOP_RATE * sqrt(S) * dt), dist - STOOP_LAG, dist + STOOP_LAG)
@@ -4377,7 +4384,7 @@ func _ground_ride(hit: Dictionary, t_pos: Vector3, t_rot: Quaternion, rising: bo
 				sole_planted = minf(sole_planted, sp.y - minf(float((ftp.anchor as Vector3).y), ground_y))
 		if sole_planted < -0.03 * S:
 			desired = maxf(desired, dist - sole_planted - 0.01 * S)
-		elif sole_lo < INF and sole_lo > FOOT_AIR * S and jump_t <= 0.0 and lowered < 0.0:
+		elif sole_lo < INF and sole_lo > FOOT_AIR * S and hop_t <= 0.0 and lowered < 0.0:
 			# Both soles off the sand (a blow, a step, a stride): the hips down until one is on
 			# it, and nothing more that lifts him (the spring's push and the blow's lift). (Not
 			# in a stoop: the heel comes up as the shin leans on over the foot, and that was read
@@ -4427,7 +4434,7 @@ func _ground_ride_native(hit: Dictionary, t_pos: Vector3, t_rot: Quaternion, ris
 	_ride_k[4] = 1.0 if state == "stand" else 0.0
 	_ride_k[5] = 1.0 if rising else 0.0
 	_ride_k[6] = hop_phase
-	_ride_k[7] = jump_t
+	_ride_k[7] = _ride_hop()
 	_ride_k[8] = walk_amt
 	_ride_k[9] = clampf(load_kg() / 25.0, 0.0, 1.0)
 	_ride_k[10] = torso_y

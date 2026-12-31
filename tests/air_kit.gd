@@ -24,6 +24,9 @@ func open(o := {}) -> void:
 	await Kit.fight(self, m)
 	for s in 2:
 		m.inputs[s].human = false
+	for b: Node in m.court.find_children("*", "", true, false):
+		if b is Breakable and (str(b.name).begins_with("CourtBell") or b.has_meta(&"ord_lantern")):
+			(b as Node3D).global_position.y -= 40.0     # (nothing small under his feet, or between him and the camera)
 	who = m.wizard(1)
 	f = who.f
 

@@ -33,7 +33,7 @@ func _run() -> void:
 
 func _light() -> void:
 	# (An open lamp by the camera: the court is a night, and this film is about a body.)
-	for e: Array in [[Vector3(-3, 6, 7), 2.2], [Vector3(6, 5, 5), 1.4], [Vector3(6, 3.5, -8), 1.6]]:
+	for e: Array in [[Vector3(-3, 6, 7), 2.2], [Vector3(6, 5, 5), 1.4], [Vector3(7, 3.5, -1.5), 1.6]]:
 		var o := OmniLight3D.new()
 		o.light_energy = float(e[1])
 		o.omni_range = 16.0
@@ -51,17 +51,14 @@ func _shot(id: String, on: bool) -> void:
 	for layer: Node in m.find_children("*", "CanvasLayer", true, false):
 		(layer as CanvasLayer).hide()
 	_light()
-	for b: Node in m.court.find_children("*", "", true, false):
-		if b is Breakable and (str(b.name).begins_with("CourtBell") or b.has_meta(&"ord_lantern")):
-			(b as Node3D).global_position.y -= 40.0     # (nothing small between him and the camera)
 	m.wizard(0).f.teleport(Vector3(-7.0, 0, -3.0))
 	var at := Vector3(-1.6, 0, 2.4)
 	_side = Vector3(0, 0, 4.7)
 	cam.fov = 46.0
 	if id == "wall":
-		at = Vector3(7.0, 0, -4.8)
-		_side = Vector3(-0.5, 0.1, -2.9)
-		cam.fov = 58.0
+		at = Vector3(7.9, 0, -4.8)
+		_side = Vector3(-0.7, 0.1, 3.2)
+		cam.fov = 54.0
 	await put(at, sh[3])
 	_spot = Vector3.INF
 	rolling = true

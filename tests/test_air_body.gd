@@ -65,7 +65,9 @@ func test_a_gentle_lift_is_calm_and_a_throw_is_wild() -> void:
 	await throw("lift", Vector3.ZERO, 400, func(i: int) -> void:
 		if i > 120 and i < 260:
 			calm[0] = maxf(calm[0], f.air.calm)
-			calm[1] = minf(calm[1], f.air.calm))
+			calm[1] = minf(calm[1], f.air.calm)
+		if i % 20 == 0:
+			print("AIR calm %d %.2f t %.2f acc %.1f v %s high %.2f" % [i, f.air.calm, f.air.t, f.air._acc, f.torso.linear_velocity, com().y]))
 	t.check(calm[1] > 0.7, "borne gently he is calm (%.2f to %.2f)" % calm)
 	await steps(60)
 	var wild := [0.0]

@@ -328,7 +328,8 @@ func _landing(dt: float, inp: Dictionary, stand: bool, grounded: bool) -> void:
 	_answers(dt)
 	_wide = move_toward(_wide, 0.0, dt * 2.0)
 	k = maxf(k, 0.0)
-	if _back >= 1.0:
+	# (Up, or as good as up: let go while he still lay over, his balance would call it a fall.)
+	if _back >= 1.0 and ((PD.quat_of(f.torso) * UP).y > 0.85 or land_t > _hold + float(c.rise_s[LAND.find(kind)]) + 1.0):
 		_give_legs()
 		land_t = -1.0
 		kind = ""
