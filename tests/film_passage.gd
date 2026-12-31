@@ -22,6 +22,7 @@ var spot := Vector3.ZERO
 var opened := -1.0
 var landed := -1.0
 var walking := -1.0
+var _flank := float(_env("FLANK", "0"))
 var _eye_at := Vector3.INF
 var _eye_to := Vector3.ZERO
 var now := 0.0
@@ -152,6 +153,26 @@ func _physics_process(dt: float) -> void:
 		print("TRACE t ", snappedf(now - opened, 0.01), " y ", snappedf(f.torso.global_position.y, 0.01), " low ", snappedf(low, 0.01), " vy ", snappedf(f.torso.linear_velocity.y, 0.1), " up ", snappedf(f.torso.global_transform.basis.y.y, 0.01), " ", f.state, " blood ", snappedf(f.blood, 0.1))
 
 
+## The side of his way on which nothing stands between him and the eye, for the next steps he takes.
+func _clear_side(p: Vector3) -> float:
+	var space := watched.get_world_3d().direct_space_state
+	var best := 1.0
+	var most := -1
+	for k: float in [1.0, -1.0]:
+		var free := 0
+		for go: float in [0.0, 0.6, 1.2, 1.8, 2.4]:
+			for y: float in [-0.75, -0.3, 0.3]:
+				var a := Vector3(p.x, p.y + y, p.z) + ahead * go
+				var b := Vector3(p.x, 0.95, p.z) + side * 3.6 * k + ahead * (go + 0.9)
+				var q := PhysicsRayQueryParameters3D.create(b, a, 0xFFFFFFFF & ~VoxelPart.LAYER_BODY)
+				free += int(space.intersect_ray(q).is_empty())
+		print("FILM side ", k, " free ", free)
+		if free > most:
+			most = free
+			best = k
+	return best
+
+
 ## The leg film's own eye: the side view, close enough that he fills half of it; the shin as it goes; then beside him as he limps.
 func _leg_eye(dt: float) -> void:
 	var p := watched.torso.get_global_transform_interpolated().origin
@@ -161,7 +182,7 @@ func _leg_eye(dt: float) -> void:
 	var fast := 9.0
 	if _env("VIEW", "side") == "leg" and (landed < 0.0 or (watched.state == "down" and now - landed < 1.6)):
 		eyes.fov = 40.0
-		from = spot + side * 1.75 + ahead * 0.95 + Vector3.UP * 0.62
+		from = spot + side * 1.95 * (1.0 if _flank == 0.0 else _flank) + ahead * 0.95 + Vector3.UP * 0.85
 		to = spot + ahead * 0.05 + Vector3.UP * 0.42
 	elif landed < 0.0 or (watched.state == "down" and now - landed < 1.6):
 		eyes.fov = 50.0
@@ -170,7 +191,11 @@ func _leg_eye(dt: float) -> void:
 	else:
 		fast = 2.6
 		eyes.fov = 44.0
-		from = flat + side * 3.3 + ahead * 0.9 + Vector3.UP * 0.95
+		if _flank == 0.0:
+			_flank = _clear_side(p)
+			if _flank < 0.0:
+				_eye_at = Vector3.INF
+		from = flat + side * 3.3 * _flank + ahead * 0.9 + Vector3.UP * 0.95
 		to = flat + Vector3.UP * 0.88
 	if not _eye_at.is_finite():
 		_eye_at = from

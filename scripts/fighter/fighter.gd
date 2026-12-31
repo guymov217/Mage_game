@@ -4946,6 +4946,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			# The rise is over and he is not up: held by something he cannot lift (a dead giant's leg across his shins held a man sat on the sand in "rising" for ever, user). The dead do
 			# not hold a man who is getting up (a man on his feet walks over them: set_standing), and a rise that still comes to nothing is begun again.
 			rise_stall += dt
+			if rise_stall > RISE_KNOT:
+				_limbs_pass(true)
 			if rise_stall > RISE_STALL and rise_stall - dt <= RISE_STALL:
 				_pass_the_dead()
 			elif rise_stall > RISE_STALL * 3.0:
@@ -9644,6 +9646,25 @@ func _orient_shield(w: Weapon, target_w: Vector3, t_pos: Vector3, yaw_q: Quatern
 
 ## A rise held where it is for this long (s) lets go of the dead (_pass_the_dead); held three times as long it is begun again.
 const RISE_STALL := 1.0
+## A rise that is over for this long (s) and has not brought him up: his own limbs are in a knot under him (a shin across the other leg, against his chest: after a hard fall he hung so
+## for five seconds, fell and began again). They pass each other until he stands or lies.
+const RISE_KNOT := 0.12
+var _unknotted := false
+
+func _limbs_pass(on: bool) -> void:
+	if on == _unknotted:
+		return
+	_unknotted = on
+	for a in parts:
+		if not _is_leg(a):
+			continue
+		for b in parts:
+			if b == a or a.parent_part == b or b.parent_part == a or (_is_leg(b) and String(a.part_name).right(1) == String(b.part_name).right(1)):
+				continue
+			if on:
+				a.add_collision_exception_with(b)
+			elif not _is_leg(b):
+				a.remove_collision_exception_with(b)   # (leg and leg: _legs_apart)
 
 ## What lies dead is no obstacle to him: his parts no longer meet the dead's layer (the sand and the living are as they were); lying down again (fall) he meets them as ever.
 func _pass_the_dead() -> void:
@@ -9655,6 +9676,7 @@ func set_standing(on: bool) -> void:
 	if on:
 		state = "stand"
 		stood_at = time
+	_limbs_pass(false)
 	_legs_touch_ground(not on)
 	_legs_apart(not on)
 	# Standing, he walks on over the dead (his feet on what is under them, a body's top among it):

@@ -29,6 +29,8 @@ uniform vec3 soil = vec3(0.075, 0.048, 0.03);
 uniform vec3 seam = vec3(0.033, 1.0, 0.68);
 uniform vec4 clear_at = vec4(0.0);   // nothing is drawn within w of xyz (an eye that came too near)
 
+uniform vec4 window = vec4(0.0);     // where the wearer's own eye looks: a direction, and the cosine within which nothing stands in its way
+
 varying float shade;
 varying float hot;
 
@@ -115,6 +117,11 @@ void vertex() {
 	vec3 where = at + off;
 	if (clear_at.w > 0.0 && distance(where, clear_at.xyz) < clear_at.w) {
 		size = 0.0;
+	}
+	if (window.w > 0.0) {
+		// (His rival stays in sight past the mouth over his head: what hangs before the crosshair shrinks to crumbs, then to nothing.)
+		float c = dot(normalize(where - clear_at.xyz), window.xyz);
+		size *= 1.0 - smoothstep(window.w - 0.03, window.w, c);
 	}
 	VERTEX = where + rel * size;
 	hot *= glow;

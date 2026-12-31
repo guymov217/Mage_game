@@ -8,6 +8,7 @@ const Draw := preload("res://scripts/destruction/masonry_draw.gd")
 const UP := Vector3.UP
 const TEAL := Color("33ffd6")
 const N := 9
+const MOST := 40                     # round limbs one mouth can show
 const LOWER := 0
 const UPPER := 1
 const KIND := [0.0, 0.33, 0.66]      # slab, wedge, grain
@@ -159,37 +160,56 @@ func tick(dt: float, rush: float) -> void:
 		var e := cam.global_position
 		for i in 2:
 			rim_mat[i].set_shader_parameter("clear_at", Vector4(e.x, e.y, e.z, 0.7))
+		# A player's own eye under the far mouth: what would hang between him and the crosshair is left out.
+		var own: bool = cam is MagisterCam and where[UPPER].y > e.y - 0.4 and (e - (where[UPPER] as Vector3)).slide(UP).length() < 6.5
+		var way := -cam.global_basis.z
+		rim_mat[UPPER].set_shader_parameter("window", Vector4(way.x, way.y, way.z, cos(deg_to_rad(cam.fov * 0.24)) if own else 0.0))
 
 
-## Who is part way through, in the holes' own frame: rows of [a, b, radius, colour, radius at b], measured from the near mouth.
-func bodies(rows: Array, span: float) -> void:
+## Who is part way through, in the holes' own frame: for each man rows of [a, b, radius, colour, radius at b], measured from the near mouth.
+## On the cheap setting only who stands in the plane is drawn on (never a chopped man), not his image one fall further down.
+func bodies(men: Array, span: float) -> void:
 	for i in 2:
 		var a := PackedVector4Array()
 		var b := PackedVector4Array()
 		var c := PackedVector4Array()
-		if rich:
-			var turn := Vector3(1, 1, 1) if i == LOWER else Vector3(1, -1, -1)
-			for down: float in [0.0, span]:
+		var ball := PackedVector4Array()
+		var part := PackedVector4Array()
+		var turn := Vector3(1, 1, 1) if i == LOWER else Vector3(1, -1, -1)
+		for down: float in [0.0, span] if rich else [0.0]:
+			for rows: Array in men:
+				if a.size() + rows.size() > MOST or ball.size() >= 4:
+					break
+				var from := a.size()
+				var box := AABB()
 				for row: Array in rows:
-					if a.size() >= 24:
-						break
 					var p: Vector3 = (row[0] as Vector3) * turn - UP * down
 					var q: Vector3 = (row[1] as Vector3) * turn - UP * down
-					if minf(p.y, q.y) - maxf(row[2], row[4]) > 0.0:
+					var w := maxf(row[2], row[4])
+					if minf(p.y, q.y) - w > 0.0:
 						continue
 					var col: Color = (row[3] as Color).srgb_to_linear()
 					a.append(Vector4(p.x, p.y, p.z, row[2]))
 					b.append(Vector4(q.x, q.y, q.z, row[4]))
 					c.append(Vector4(col.r, col.g, col.b, 1.0))
-		var n := a.size()
-		hole_mat[i].set_shader_parameter("bodies", n)
-		if n > 0:
-			a.resize(24)
-			b.resize(24)
-			c.resize(24)
+					var own := AABB(p, Vector3.ZERO).expand(q).grow(w)
+					box = own if a.size() == from + 1 else box.merge(own)
+				if a.size() > from:
+					var m := box.get_center()
+					ball.append(Vector4(m.x, m.y, m.z, box.size.length() * 0.5))
+					part.append(Vector4(from, a.size(), 0.0, 0.0))
+		hole_mat[i].set_shader_parameter("copies", ball.size())
+		if a.size() > 0:
+			a.resize(MOST)
+			b.resize(MOST)
+			c.resize(MOST)
+			ball.resize(4)
+			part.resize(4)
 			hole_mat[i].set_shader_parameter("body_a", a)
 			hole_mat[i].set_shader_parameter("body_b", b)
 			hole_mat[i].set_shader_parameter("body_c", c)
+			hole_mat[i].set_shader_parameter("copy_ball", ball)
+			hole_mat[i].set_shader_parameter("copy_rows", part)
 
 
 ## The floor's own stone where it tears: the vertex colours of the block that lies there, else its material's.

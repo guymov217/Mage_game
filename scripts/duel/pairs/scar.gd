@@ -5,6 +5,7 @@ const UP := Vector3.UP
 const KINDS := {
 	"char": {"dark": [Color("16100e"), Color("241814"), Color("0d0a09")], "hot": [Color("ff6a14"), Color("c2320c")]},
 	"frost": {"dark": [Color("8fd0e4"), Color("74bcd4"), Color("5fb6d6")], "hot": [Color("eafcff"), Color("eafcff")]},
+	"blood": {"dark": [Color("6e0d10"), Color("8c1216"), Color("4d080b")], "hot": []},
 	"soil": {"dark": [Color("3a2d1f"), Color("4b3c2c"), Color("2b2118")], "hot": []},
 }
 const SMOKE := [Color("0d0b0c"), Color("141112"), Color("1b1718"), Color("231e20")]
