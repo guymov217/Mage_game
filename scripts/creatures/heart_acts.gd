@@ -194,6 +194,8 @@ static func line(a: Creature, hand: Vector3, at: Vector3, r: float) -> Dictionar
 	for go: Array in [[0.0,0.0],[1.0,0.0],[1.0,0.35],[1.0,0.7],[1.0,1.0]]:
 		var from := low+UP*float(cfg().way.lift_m)*float(go[0])
 		var over := float(cfg().way.over_m)*float(go[1])
+		if over > 0.0 and a.memory.stage > 0:
+			break   # (over a dead root, not over the tree: to its heart he has to come round)
 		var legs := 1 if over == 0.0 else 8
 		var hit := {}
 		var was := from

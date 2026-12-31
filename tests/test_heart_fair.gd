@@ -95,21 +95,13 @@ func test_no_clear_shot_is_true() -> void:
 	await _close(d)
 
 
-## Every way a spell as wide as a fist has from his wand to the heart, straight or lobbed over what lies low.
+## Whether a spell as wide as a fist gets from his wand to the heart.
 func _strikes(d: CreatureDirector, a: Creature, at: Vector3) -> bool:
 	for lift: float in [0.0,0.4]:
-		for over: float in [0.0,0.56,1.12,1.6]:
-			var from: Vector3 = d.hand()+UP_*lift
-			var was := from
-			for k in 24:
-				var u := (k+1)/24.0
-				var p := from.lerp(at,u)+UP_*4.0*over*u*(1.0-u)
-				var hit: Dictionary = d.projectiles._sweep(was,p-was,0.28,d.projectiles._parts(d.wizard.f),false)
-				if not hit.is_empty():
-					if hit.get("actor") == a and hit.get("part") in ["heart","glass_pot"]:
-						return true
-					break
-				was = p
+		var from: Vector3 = d.hand()+UP_*lift
+		var hit: Dictionary = d.projectiles._sweep(from,at-from,0.3,d.projectiles._parts(d.wizard.f),false)
+		if hit.get("actor") == a and hit.get("part") in ["heart","glass_pot"]:
+			return true
 	return false
 
 

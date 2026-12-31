@@ -11,6 +11,7 @@ var told := {}
 var told_at := -INF
 var told_done: Variant = null
 var asks := []
+var flung_at := -INF
 var round_until := -INF
 
 
@@ -24,6 +25,13 @@ func _ready() -> void:
 
 func _watch(d: CreatureDirector) -> void:
 	super(d)
+	if not stopped and is_instance_valid(d) and not d.finished:
+		var v: Vector3 = d.wizard.f.torso.linear_velocity
+		if v.length() > 7.0 and _seconds() > flung_at+0.5:
+			flung_at = _seconds()
+			_say("PERSON_FLUNG",{"t":_seconds(),"v":_xyz(v),"feet":_xyz(d.player()),"state":str(d.wizard.f.state),
+				"shots":d.projectiles._shots.map(func(x: Dictionary) -> String: return "%s %s" % [x.school,"foe" if x.enemy else "his"]),
+				"ground":(d.active[0].memory.ground.list as Array).map(func(h: Dictionary) -> String: return "%s %s" % [h.name,h.phase]) if not d.active.is_empty() and is_instance_valid(d.active[0].memory.get("ground")) else []})
 	if immortal and not stopped and is_instance_valid(d) and not d.finished:
 		var f = d.wizard.f
 		f.blood = 100.0
