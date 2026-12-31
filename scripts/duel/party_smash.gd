@@ -193,7 +193,7 @@ static func up(f: Fighter, fl: Dictionary) -> void:
 	if float(fl.age) > 0.6 and f.torso.linear_velocity.length() < 2.0 and f.torso.global_basis.y.y < (0.95 if fl.smash.has("set") else 0.7):
 		_off_ledge(f, fl)
 	# (On one good leg, or with a foot on the sill, his rise comes to nothing: the hand that helps him sets him on his feet.)
-	if (f.state == "rising" and f.rise_stall > 0.05) or (f.state == "stand" and float(fl.smash.get("set", 0.0)) > float(fl.age)):
+	if (f.state == "rising" and (f.rise_stall > 0.05 or (f.rise_t > 0.7 and f.torso.global_basis.y.y < 0.2))) or (f.state == "stand" and float(fl.smash.get("set", 0.0)) > float(fl.age)):
 		var t := f.torso
 		t.angular_velocity += (t.global_basis.y.normalized().cross(Vector3.UP) * 6.0 - t.angular_velocity) * 0.15
 	if f.state == "stand" and float(fl.smash.get("set", 0.0)) > float(fl.age):
