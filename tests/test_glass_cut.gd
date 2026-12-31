@@ -84,7 +84,7 @@ func test_a_warm_target_takes_a_real_cut_without_a_lock_or_snap() -> void:
 func test_the_measured_shard_size_decides_whether_a_frozen_leg_breaks() -> void:
 	for big: bool in [false,true]:
 		var m := await plain()
-		await lane(m,5.5)
+		await lane(m,5.5,5.93)  # (clear of the low bell before the shin)
 		var f := m.wizard(1).f
 		var c := await _aim_shin(m,0.42 if big else 0.21)
 		if t.check(c != null and c.thrown.size() == 1,"a paid edge in flight"):
@@ -108,7 +108,7 @@ func test_the_measured_shard_size_decides_whether_a_frozen_leg_breaks() -> void:
 func test_fire_and_earth_offer_different_saves() -> void:
 	for answer: String in ["fire","earth","thaw"]:
 		var m := await plain()
-		await lane(m,5.5)
+		await lane(m,5.5,5.93)  # (clear of the low bell before the shin)
 		var f := m.wizard(1).f
 		var c := await _aim_shin(m,0.42)
 		if t.check(c != null and c.thrown.size() == 1,"one large shard"):
