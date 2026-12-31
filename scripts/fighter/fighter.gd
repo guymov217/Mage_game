@@ -594,6 +594,7 @@ var ground_level := 0.0   # the sand under the fighter, from the stance ray
 var prev_vy := 0.0        # the torso's fall speed last step (a hard landing hurts)
 var land_sag := 0.0       # how far the knees are giving under his weight just now (a landing, a footfall)
 var air_time := 0.0       # how long his feet have been off the sand
+var air: RefCounted = null   # (ORDAN: AirBody, a wizard's: how he holds himself while something throws or lifts him, and how he lands)
 var jump_t := 0.0         # a jump of his own under way: the one time his feet leave the sand standing
 ## Standing, a foot is always on the sand (user: never in the air unless thrown): both soles this
 ## far over the ground under them and the hips are brought down at once.
@@ -4893,6 +4894,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	# roll, his limb was wrenched off the teeth.)
 	var jolted := time - jolt_t < JOLT_GRACE or stagger > 0.25 or grabbed_by != null or torso.linear_velocity.length() > 5.0 or (has_meta("rolled_by") and is_instance_valid(get_meta("rolled_by"))) or (has_meta("beast_hold") and is_instance_valid(get_meta("beast_hold")))
 	var tipped := tilt_t > (0.45 if fresh else 0.2) or (tilt > 1.5 and (not fresh or tilt_t > 0.25))
+	if tipped and air != null and air.holds():
+		tipped = false
 	if state == "stand" and ((tipped and (jolted or tilt_t > 2.5)) or not can_stand()):
 		fall(1.8 if can_stand() else 99.0, true)
 	if state == "down":
@@ -5049,6 +5052,9 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	air_time = 0.0 if grounded else air_time + dt
 	jump_t = maxf(0.0, jump_t - dt)
 	land_sag *= exp(-dt * 10.0)
+	if air != null:
+		air.step(dt, grounded, inp, ground_y, not hit.is_empty())
+		land_sag = maxf(land_sag, air.sink())
 	# Off the sand he comes down like the weight he is: a jump or a stumble off a ledge falls
 	# faster than a feather (gravity alone, with the legs held up by nothing, let him hang in
 	# the air and drift down: user). Only on his own feet: a man thrown, held or lying falls as
@@ -5225,7 +5231,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	arm_slack_t = maxf(0.0, arm_slack_t - dt)
 	if grounded and standing:
 		# He moves himself by pushing off the sand: with no foot down there is next to nothing to push on.
-		var accel := (2.5 + 18.5 * minf(1, planted)) * stand_f * float(mods.accel) * (0.55 + 0.45 * heavy)
+		var accel := (2.5 + 18.5 * minf(1, planted if air == null else maxi(planted, air.footing()))) * stand_f * float(mods.accel) * (0.55 + 0.45 * heavy)
 		if one_leg:
 			accel *= (0.2 + 2.2 * hop_k) if hop_phase > 0.0 else 1.0
 		var ix := Vector2(move_world.x - lv.x, move_world.z - lv.z).limit_length(6.0) * accel * total_mass * dt
@@ -5238,6 +5244,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			torso.apply_central_impulse(Vector3(0, total_mass * JUMP_V * maxf(0.3, leg_avg), 0))
 			stamina -= 15.0
 			jump_t = 0.9
+			if air != null:
+				air.jumped()
 	# Down but alive: drag yourself along on your arms, slowly, slower still the worse you are.
 	crawling = false
 	if live and state == "down" and grounded and move_local.length_squared() > 0.05 and net_timer <= 0.0:
@@ -5314,6 +5322,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		var desired_q := yaw_q * Quaternion(UP, twist) * lean
 		if reel_tilt_t > 0.0 and not rising and reel_tilt.length() > 0.001:
 			desired_q = Quaternion(reel_tilt.normalized(), reel_tilt.length() * _tilt_env()) * desired_q   # (a push leans him back and he comes upright: reel)
+		if air != null and not rising:
+			desired_q = air.trunk(desired_q)
 		if rising and rise_q0 != null:
 			desired_q = (rise_q0 as Quaternion).normalized().slerp(desired_q.normalized(), e1)
 		var err := PD.rot_error(desired_q, t_rot)
@@ -5360,6 +5370,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		lp += PUSH_HEAD * _push_lean()   # (a push kick: the trunk is leaning back, and the head stays on the man he kicks, not on the sky)
 		lp = clampf(lp, -0.4 - (0.3 if S >= 1.3 else 0.0), 0.45)
 		var look_q := Quaternion(UP, ly) * Quaternion(Vector3(1, 0, 0), -lp)
+		if air != null:
+			look_q = air.head(look_q, t_rot)
 		pd_relative(head, torso, look_q, 20.0 * neck, 0.95, 90.0 * neck * MS * S, dt)
 
 	# ----- Legs -----
@@ -5444,7 +5456,14 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		var hip := t_pos + t_rot * (thigh.pa)
 		var thigh_q := Quaternion.IDENTITY
 		var bend := 0.2
-		if kicking:
+		var mine: Array = air.leg(side, hip, t_rot, l1, l2) if air != null and not kicking and not rising and live else []
+		if not mine.is_empty():
+			thigh_q = mine[0]
+			bend = mine[1]
+			f = maxf(f, float(mine[2]) * maxf(0.15, leg_f)) if not leg_broken(side) else f
+			if feet[side]:
+				feet[side].swing = true
+		elif kicking:
 			var chamber := kick_timer > (STOMP_CHAMBER if stomp_at != null or punt_at != null else 0.3)
 			# A stamp follows the man under it while the knee is up: rolled or dragged aside, the
 			# foot comes down where he is now, not where he lay when the kick began.
@@ -5542,6 +5561,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			arm_skips += 1
 	else:
 		_arm_quiet = 0
+	if air != null and air.holds():
+		rest = false
 	for side in [two_side, two_off()]:
 		var weapon_arm: bool = weapons[side] != null and not weapons[side].is_shield
 		_arm_wait_drive[side] += dt
@@ -5550,7 +5571,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			var dd: float = _arm_wait_drive[side]
 			_arm_wait_drive[side] = 0.0
 			_arm_kept = false
-			_drive_arm(side, inp, live and not limp, power, stam_f, blood_f, t_pos, t_rot, yaw_q, dd, -1.0 if rest else float(_arm_wait_keep[side]))
+			if air == null or not live or not air.drive_arm(side, dd):
+				_drive_arm(side, inp, live and not limp, power, stam_f, blood_f, t_pos, t_rot, yaw_q, dd, -1.0 if rest else float(_arm_wait_keep[side]))
 		# The breath goes with the work of the swing while the button is down: how far the hand
 		# is sent across the pane and how sharply it is turned, more with a heavy weapon in it.
 		# Held still it costs little; whirled hard it winds him fast.
@@ -5578,7 +5600,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 				_arm_kept = false   # (kept out in the core's own call, after the drive: VoxelCore.arm_keep)
 			elif not arm[side].upper.severed:
 				_keep_arm_out(side, dk)
-				_keep_elbow_low(side, dk)
+				if air == null or not air.holds():
+					_keep_elbow_low(side, dk)
 	_arm_phase = false
 
 	# A blade whirled hard winds him: the swing's own speed, the weapon turning against his
@@ -5655,6 +5678,8 @@ func _process_frame(_dt: float) -> void:
 	_bend_drawing()
 	_foot_drawing()
 	_sway_hair(_dt)
+	if air != null:
+		air.draw(_dt)
 	_clip_arm_armor()
 
 ## A light hit along the sightline has almost no screen travel. The hips

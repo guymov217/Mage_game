@@ -11,6 +11,7 @@ extends Node3D
 
 ## The only look a wizard is drawn in (Physique.STYLES): the detailed one. Not a number, so not in tuning.
 const PHYSIQUE := "human"
+const AirBody := preload("res://scripts/fighter/air_body.gd")
 
 ## The duelling stance (Fighter.control's arm marks, data/tuning.json wizard.stance_*): a wizard stands upright and calm,
 ## the wand arm forward and low with the wand pointing ahead, the empty hand OPEN and low at his side, held a little
@@ -138,6 +139,7 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	w._make_glow()
 	w.conduct = WandConduct.attach(w)
 	w.f.hit_taken.connect(w._note_cut)
+	w.f.air = AirBody.new(w.f, w)
 	return w
 
 

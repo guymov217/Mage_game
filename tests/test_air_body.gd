@@ -1,0 +1,204 @@
+extends "res://tests/air_kit.gd"
+## The body in the air (scripts/fighter/air_body.gd; Guy, 31 Dec: a man thrown or lifted stood stiff as a post). Whoever is thrown or
+## lifted leaves the pose he stands in, his own jump does not count, he flies and lands where he did, he can cast up there, and he is
+## on his feet again after it.
+
+func _stand() -> void:
+	AirBody.on = true
+	await open({"headless": true})
+
+
+func _shut() -> void:
+	AirBody.on = true
+	await Kit.close(self, m)
+
+
+## The same throws with the piece and without it: how he held himself, and where he went.
+func test_he_leaves_the_standing_pose_and_flies_the_same_way() -> void:
+	for th: Array in [["toss", Vector3(3.0, 6.0, 0), 170], ["toss", Vector3(-2.6, 6.2, 0), 170], ["spring", Vector3.ZERO, 230], ["lift", Vector3.ZERO, 400]]:
+		var got := []
+		for on in [false, true]:
+			await open({"headless": true})
+			AirBody.on = on
+			await put(Vector3(-2.0, 0, 2.6), PI * 0.5)
+			var hits: int = 0
+			var seen := f.parts.reduce(func(a: int, p: VoxelPart) -> int: return a + p.alive_count, 0)
+			await throw(th[0], th[1], th[2])
+			hits = seen - f.parts.reduce(func(a: int, p: VoxelPart) -> int: return a + p.alive_count, 0)
+			var top := 0.0
+			var lean := 0.0
+			var swing := AABB()
+			var fast := 0.0
+			var n := 0
+			for e: Dictionary in trace:
+				top = maxf(top, e.com.y)
+				fast = minf(fast, e.v.y)
+				if e.ground:
+					continue
+				lean = maxf(lean, acos(clampf(e.up, -1.0, 1.0)))
+				swing = AABB(e.arm, Vector3.ZERO) if n == 0 else swing.expand(e.arm)
+				n += 1
+			got.append({"down": down_at(), "top": top, "lean": lean, "swing": swing.size.length(), "fast": fast, "state": f.state, "lost": hits,
+				"upright": (PD.quat_of(f.torso) * UP).y, "own": f.air.flights})
+			await _shut()
+		var a: Dictionary = got[0]
+		var b: Dictionary = got[1]
+		var what := "%s %s" % [th[0], str(th[1])]
+		print("AIR ", what, "\n  was ", a, "\n  is  ", b)
+		t.check(b.lean > a.lean + (0.12 if th[0] == "lift" else 0.35), "%s: his trunk goes over (%.2f rad, it was %.2f)" % [what, b.lean, a.lean])
+		t.check(b.swing > a.swing + (0.05 if th[0] == "lift" else 0.3), "%s: his wand arm swings (%.2f m, it was %.2f)" % [what, b.swing, a.swing])
+		t.check(absf(b.top - a.top) < 0.12, "%s: as high as before (%.2f, %.2f)" % [what, b.top, a.top])
+		t.check(not a.down.is_empty() and not b.down.is_empty() and ((a.down.com - b.down.com) as Vector3).slide(UP).length() < 0.35, "%s: down in the same place (%s, %s)" % [what, str(b.down), str(a.down)])
+		t.check(absi(int(a.down.get("i", 0)) - int(b.down.get("i", 999))) <= 14, "%s: down at the same time (%s, %s steps)" % [what, str(b.down.get("i")), str(a.down.get("i"))])
+		t.check(b.lost == a.lost, "%s: no wound more than before (%d, %d)" % [what, b.lost, a.lost])
+		t.check(b.state == "stand" and b.upright > 0.9, "%s: on his feet and upright after it (%s, %.2f)" % [what, b.state, b.upright])
+		t.check(b.own == 1, "%s: one flight counted (%d)" % [what, b.own])
+
+
+## A gentle lift is a calm one, a throw is not.
+func test_a_gentle_lift_is_calm_and_a_throw_is_wild() -> void:
+	await _stand()
+	await put(Vector3(-2.0, 0, 2.6), PI * 0.5)
+	var calm := [0.0, 1.0]
+	await throw("lift", Vector3.ZERO, 400, func(i: int) -> void:
+		if i > 120 and i < 260:
+			calm[0] = maxf(calm[0], f.air.calm)
+			calm[1] = minf(calm[1], f.air.calm))
+	t.check(calm[1] > 0.7, "borne gently he is calm (%.2f to %.2f)" % calm)
+	await steps(60)
+	var wild := [0.0]
+	await throw("toss", Vector3(3.0, 6.0, 0), 150, func(_i: int) -> void: wild[0] = maxf(wild[0], f.air.calm))
+	t.check(wild[0] < 0.4, "thrown he is not (%.2f)" % wild[0])
+	await _shut()
+
+
+## Two throws in a row do not look alike.
+func test_two_throws_in_a_row_differ() -> void:
+	await _stand()
+	var arms := []
+	for i in 2:
+		await put(Vector3(-2.0, 0, 2.6), PI * 0.5)
+		await throw("toss", Vector3(3.0, 6.0, 0), 80)
+		arms.append(trace.map(func(e: Dictionary) -> Vector3: return e.arm))
+		await steps(150)
+	var most := 0.0
+	for i in 80:
+		most = maxf(most, (arms[0][i] as Vector3).distance_to(arms[1][i]))
+	t.check(most > 0.25, "the wand arm goes another way (%.2f m apart at most)" % most)
+	await _shut()
+
+
+## His own jump and his own dash are not this.
+func test_his_own_jump_and_dash_are_not_it() -> void:
+	await _stand()
+	await put(Vector3(-2.0, 0, 2.6), PI * 0.5)
+	var before: int = f.air.flights
+	who.jump()
+	var up := false
+	var k := 0.0
+	for i in 160:
+		await get_tree().physics_frame
+		up = up or not f.on_ground
+		k = maxf(k, f.air.k)
+	t.check(up, "he jumped")
+	t.check(f.air.flights == before and k == 0.0, "his jump is his own (%d flights, %.2f)" % [f.air.flights - before, k])
+	who.dash_v = Vector3(6.0, 0, 0)
+	for i in 24:
+		await get_tree().physics_frame
+		k = maxf(k, f.air.k)
+	who.dash_v = Vector3.ZERO
+	await steps(40)
+	t.check(f.air.flights == before and k == 0.0, "his dash is his own (%.2f)" % k)
+	# Thrown out of his own jump, he is thrown.
+	who.jump()
+	await steps(20)
+	kick(Vector3(4.0, 5.0, 0))
+	await steps(30)
+	t.check(f.air.flights == before + 1 and f.air.k > 0.9, "thrown out of his jump he knows it (%d, %.2f)" % [f.air.flights - before, f.air.k])
+	await _shut()
+
+
+## The wand hand comes back for a spell, and a stroke drawn up there is cast up there.
+func test_he_can_cast_in_the_air() -> void:
+	await _stand()
+	await put(Vector3(-2.0, 0, 2.6), PI * 0.5)
+	var ci: CasterInput = m.inputs[1]
+	var side := who.wand_side()
+	var share := [1.0, 1.0]
+	var held := [false]
+	await throw("spring", Vector3.ZERO, 150, func(i: int) -> void:
+		if i == 40:
+			share[0] = f.air._arm[side]
+			ci.press(ci.wand_hand())
+			held[0] = who.aim_point != null
+		elif i == 70:
+			share[1] = f.air._arm[side]
+			held[0] = held[0] or who.aim_point != null
+			ci.unpress(ci.wand_hand()))
+	t.check(held[0], "the stroke is begun in the air")
+	t.check(share[0] > 0.9 and share[1] < 0.1, "his wand arm is his own within a quarter of a second (%.2f, then %.2f)" % share)
+	await _shut()
+
+
+## What cannot wave does not: a severed arm, a stoned man, a dead one; and none of it breaks.
+func test_the_severed_the_stoned_and_the_dead_go_through_it() -> void:
+	await _stand()
+	await put(Vector3(-2.0, 0, 2.6), PI * 0.5)
+	Kit.cut(f, "L", 400.0)
+	await steps(10)
+	await throw("toss", Vector3(2.0, 6.0, 0), 130)
+	t.check(f.air.flights >= 1, "one with a cut arm flies as the others do")
+	await steps(120)
+	f.air.t = 0.0
+	preload("res://scripts/fighter/stone.gd").petrify(f, "armR")
+	kick(Vector3(0, 5.0, 0))
+	await steps(60)
+	f.die("test")
+	kick(Vector3(0, 5.0, 0))
+	await steps(60)
+	t.check(f.alive or f.air.k == 0.0, "the dead do not wave (%.2f)" % f.air.k)
+	await _shut()
+
+
+## Off his feet by the model's own push (down, loose) he is the piece's as well, and gets up when he did.
+func test_a_knockdown_push_gets_up_as_before() -> void:
+	var up := []
+	var far := []
+	for on in [false, true]:
+		await open({"headless": true})
+		AirBody.on = on
+		await put(Vector3(-2.0, 0, 2.6), PI * -0.5)
+		var x := com().x
+		await throw("push", Vector3(1, 0.1, 0), 420)
+		var last := 0
+		for i in trace.size():
+			if trace[i].state != "stand":
+				last = i
+		up.append(last)
+		far.append(com().x - x)
+		await _shut()
+	print("AIR push up ", up, " far ", far)
+	t.check(absi(up[0] - up[1]) <= 40, "he is up when he was (%s steps)" % str(up))
+	t.check(absf(far[0] - far[1]) < 0.6, "as far as he went (%s m)" % str(far))
+
+
+## Four men in the air cost what four men standing do, near enough.
+func test_the_cost_is_small() -> void:
+	await _stand()
+	await put(Vector3(-2.0, 0, 2.6), PI * 0.5)
+	kick(Vector3(1.0, 7.0, 0))
+	f.jump_t = 0.5
+	await steps(40)
+	t.check(f.air.k > 0.9, "he is in the air")
+	var torso := PD.quat_of(f.torso)
+	var a := Time.get_ticks_usec()
+	for i in 2000:
+		f.air._fly(0.0, f.torso.linear_velocity, 5.0, 2.0, true)
+		f.air.trunk(Quaternion.IDENTITY)
+		f.air.head(Quaternion.IDENTITY, torso)
+		f.air.leg("L", f.torso.global_position, torso, 0.38, 0.38)
+		f.air.leg("R", f.torso.global_position, torso, 0.38, 0.38)
+	var us := float(Time.get_ticks_usec() - a) / 2000.0
+	print("AIR cost ", us, " us a step a man")
+	t.check(us < 400.0, "%.1f us a step for a man in the air" % us)
+	await _shut()
