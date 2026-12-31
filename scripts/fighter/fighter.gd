@@ -5019,7 +5019,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	# on his own legs, and fell.)
 	if lv0.y < -3.0:
 		if stoop < 0.05 and holding == null:
-			prev_vy = minf(prev_vy, lv0.y)
+			prev_vy = minf(prev_vy, lv0.y if air == null else air.fall_vy(lv0.y))
 	elif prev_vy < -5.5 and lv0.y > -1.0:
 		if live:
 			_land_hard(-prev_vy)

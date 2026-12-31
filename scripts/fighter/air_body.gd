@@ -53,6 +53,7 @@ var _back := 0.0                 # 0..1: getting up again
 var _legs := false
 var _legs_mine := false
 var _wide := 0.0
+var _limp := 0.0                 # telekinesis has thrown him: he hangs loose
 
 
 func _init(fighter: Fighter, wizard: Wizard) -> void:
@@ -119,6 +120,7 @@ func _taken(stand: bool, speed: float, high: float) -> bool:
 
 func _start(v: Vector3) -> void:
 	flights += 1
+	_limp = 0.0
 	_seed = hash([f.slot, flights, int(v.length() * 4.0)])
 	for i in _r.size():
 		_r[i] = float(hash([_seed, i]) & 0xffff) / 65535.0
@@ -158,6 +160,28 @@ func _fly(dt: float, v: Vector3, speed: float, high: float, stand: bool) -> void
 	_wide = move_toward(_wide, 1.0 if _top > 0.6 and calm < 0.4 or _ttg < 0.4 else 0.0, dt * 8.0)
 	if stand:
 		_pitch(dt)
+	else:
+		_go_over(dt)
+
+
+## Knocked off his feet he goes over the way he flies, and does not stand in the air: his trunk is turned about itself up to the speed
+## of a man toppling, never held; one already turning faster (a rune's tumble) is let be. Telekinesis's throw is limp: nothing here.
+func _go_over(dt: float) -> void:
+	var kb := Knockback.current
+	var fl: Dictionary = kb.flights.get(f.get_instance_id(), {}) if kb != null and is_instance_valid(kb) else {}
+	_limp = move_toward(_limp, 1.0 if fl.has("thrower") else 0.0, dt * 8.0)
+	var vh := _hv.length()
+	if _limp > 0.0 or vh < 0.8 or calm > 0.5:
+		return
+	var way := _hv / vh
+	var ax := UP.cross(way)
+	var up := PD.quat_of(f.torso) * UP
+	var over := atan2(up.dot(way), up.y)
+	var want := clampf((float(c.over) - over) * 5.0, 0.0, float(c.over_rps) * lerpf(0.75, 1.15, _r[2]))
+	var lack := want - f.torso.angular_velocity.dot(ax)
+	if lack > 0.0:
+		var tq := PD.torque_for(f.torso, ax * lack * 20.0)
+		f.torso.apply_torque_impulse(PD.clamp_len(tq, float(c.over_nm) * f.MS * f.S) * dt)
 
 
 ## An arm he uses himself is his: the wand arm the moment a stroke is begun or a spell waits at the tip, a hauled arm.
@@ -184,7 +208,7 @@ func _pitch(dt: float) -> void:
 	way = way.normalized() if way.length() > 0.05 else -fwd
 	# At first his middle goes and his head stays behind; then he goes over.
 	var early := 1.0 - PD.smooth(0.05, 0.3, t)
-	var top := float(c.tilt) * lerpf(0.45, 1.0, wild) * PD.smooth(0.1, 0.75, t)
+	var top := float(c.tilt) * lerpf(0.6, 1.0, wild) * PD.smooth(0.02, 0.45, t)
 	var tilt := lerpf(top, -0.35, early * PD.smooth(0.8, 3.0, vh))
 	var roll := sin(_ph * 0.5) * 0.22 * wild
 	var tw := (_r[2] * 2.0 - 1.0)
@@ -344,6 +368,19 @@ func _held() -> bool:
 
 # ------------------------------------------------------------------------------------------------ what Fighter.control asks
 
+## How fast he falls: his weight, not his trunk swinging under him (a landing's wound is by how fast he came: Fighter._land_hard).
+func fall_vy(trunk_vy: float) -> float:
+	if k <= 0.02:
+		return trunk_vy
+	var sum := 0.0
+	var mass := 0.0
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.severed and not p.missing:
+			sum += p.linear_velocity.y * p.mass
+			mass += p.mass
+	return maxf(trunk_vy, sum / mass) if mass > 0.0 else trunk_vy
+
+
 ## How far down his hips go into the landing (Fighter.land_sag's own line).
 func sink() -> float:
 	return _sink
@@ -437,7 +474,7 @@ func leg(side: String, hip: Vector3, t_rot: Quaternion, l1: float, l2: float) ->
 		fore = lerpf(fore, float(to[0]) + 0.12 * s, near)
 		bend = lerpf(bend, to[1], near)
 	var q := Quaternion(Vector3(0, 0, 1), out * wide * k) * Quaternion(Vector3(-1, 0, 0), fore)
-	return [q, bend, float(c.leg_f[0 if f.state == "stand" else 1]) * k]
+	return [q, bend, float(c.leg_f[0 if f.state == "stand" else 1]) * k * (1.0 - 0.7 * _limp)]
 
 
 ## That arm is moved here (true), or it is his own (false: Fighter._drive_arm).
@@ -512,7 +549,7 @@ func drive_arm(side: String, dt: float) -> bool:
 	front = front.normalized() if front.length() > 0.05 else (Vector3(0, 0, 1) - line * line.z).normalized()
 	var y := -line
 	var rel := PD.quat_from_axes(y.cross(front), y, front)
-	var af := f.arm_func(side) * (1.0 if f.state == "stand" else float(c.down_arm))
+	var af := f.arm_func(side) * (1.0 if f.state == "stand" else float(c.down_arm) * (1.0 - 0.7 * _limp))
 	f.motor_rel(up, f.torso, rel, hz * sqrt(af), float(c.arm_nm) * af * f.MS * f.S, dt, 0.6)
 	f.motor_rel(fo, up, Quaternion(Vector3(-1, 0, 0), clampf(bend, 0.0, 2.2)), hz * sqrt(af), float(c.arm_nm) * 0.5 * af * f.MS * f.S, dt, 0.6)
 	var wand: Weapon = f.weapons[side]

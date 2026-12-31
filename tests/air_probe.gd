@@ -10,6 +10,8 @@ func _run() -> void:
 		AirBody.on = on
 		await open({"headless": true})
 		for th: Array in THROWS:
+			if OS.get_environment("STEPS") != "" and th[0] not in OS.get_environment("STEPS").split(","):
+				continue
 			await put(Vector3(-2.0, 0, 2.6), PI * 0.5)
 			var hp := f.blood
 			var lost := f.parts.reduce(func(a, p): return a + p.fx.size() - p.alive_count, 0)
@@ -28,6 +30,10 @@ func _run() -> void:
 				if not e.ground:
 					back = i
 			print("AIR %s %-6s %s down %s com %s top %.2f vmin %.2f end %s up_min %.2f last_air %d state %s lost %d %s" % [on, th[0], th[1], d.get("i"), d.get("com"), hi, vm, trace[-1].at, lean, back, f.state, f.parts.reduce(func(a, p): return a + p.fx.size() - p.alive_count, 0) - lost, f.air.landings.back() if on and not f.air.landings.is_empty() else ""])
+			if OS.get_environment("STEPS") != "":
+				for i in range(0, mini(trace.size(), 240), 4):
+					var e: Dictionary = trace[i]
+					print("  %d %s y %.2f vy %.2f x %.2f k %.2f up %.2f %s" % [i, e.state, e.com.y, e.v.y, e.com.x, e.k, e.up, e.kind])
 			await steps(300)
 		await Kit.close(self, m)
 	get_tree().quit()
