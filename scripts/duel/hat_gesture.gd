@@ -135,7 +135,8 @@ func _physics_process(dt: float) -> void:
 	var down := float(at.reach_s) + float(at.set_s) * 0.6
 	if not _hat_on() and t >= down and t - dt < down:
 		pats += 1   # nothing there but his own head: a dry pat
-		Sfx.play("slap", wizard.f.head.global_position, float(at.pat))
+		if SoundDirector.current != null:   # (Sfx is hushed while the director is there)
+			SoundDirector.current.play("body.flesh_hit", wizard.f.head.global_position, wizard.name + "_hat", float(at.pat_db))
 	if _hat_on():
 		# The hand takes it past straight and back: a small firm tug.
 		var k := clampf((t - float(at.reach_s)) / float(at.set_s), 0.0, 1.0)
