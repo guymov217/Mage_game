@@ -405,9 +405,11 @@ func _form(id: String, form: String) -> void:
 	# Its Rune entrant must reach and hold an open stance through the warning.
 	# The side lane is clear of the low bell beside the centre paving.
 	# These runes still require a free line to the ground and a later crossing.
-	var clear_rune := form=="rune" and id in ["chime_lane","bell_shirt","rebel_plate","tidal_joint","falling_star","glance","silvering","light_puppet","soil_lot","fault_bell"]
+	# The three added here cast low light or open a low mouth at the trap: a bell beside it is real cover.
+	var clear_rune := form=="rune" and id in ["afterglow_decoy","sniper_shatter","plate_pass","chime_lane","bell_shirt","rebel_plate","tidal_joint","falling_star","glance","silvering","light_puppet","soil_lot","fault_bell"]
 	var guard_wall := form=="wall" and id in ["prop_blast","ash_newt","hearth_hound","iron_guard","lamp_guard","hedge_charge"]
-	var wide_exit := (id=="firewild" and form=="wall") or clear_rune or guard_wall or (id=="patchwork" and form in ["bolt","rune"]) or (id=="ceiling_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="prop_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
+	# Left Behind raises a stone slab almost four metres wide. The fountain, the bell and the column leave no room for it at z=2.6.
+	var wide_exit := (id in ["firewild","left_behind"] and form=="wall") or clear_rune or guard_wall or (id=="patchwork" and form in ["bolt","rune"]) or (id=="ceiling_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="prop_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
 	if id=="wound_siphon" and form=="burst":
 		# Meet the middle aperture at its actual travel distance.
 		close_gap = float(Tuning.value("lab.wound_siphon").blast_m)
@@ -577,7 +579,8 @@ func _form(id: String, form: String) -> void:
 			f.teleport(spot + Vector3(1.0, 0, 0), true)       # (he comes near the heap)
 		# These advancing fronts reach the rival before the usual half-second
 		# entry. Do not erase that paid impact with the later teleport.
-		var advancing := form=="wall" and id in ["seam_roots","root_jack","stride_fold"]
+		# Left Behind's slab rises within its gate reach of him and shoves at once.
+		var advancing := form=="wall" and id in ["seam_roots","root_jack","stride_fold","left_behind"]
 		if form == "wall" and not advancing:
 			if id in ["blind_hem", "snuffer"]:
 				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s: the warning precedes the hit" % id)
@@ -661,6 +664,9 @@ func _form(id: String, form: String) -> void:
 		if fold_wall:
 			t.check(told.get("pressure")==recipient_id and told.get("paid_off")==f and told.get("folded")==recipient_id
 				and given.has(recipient_id) and float(given[recipient_id])>0.0,"one paid Wall carried the struck rival")
+		elif advancing and id=="left_behind":
+			t.check(told.has("solid") and told.get("gate")==recipient_id and told.get("paid_off")==f and told.get("pressure")==recipient_id,
+				"the risen slab itself shoved this rival")
 		elif advancing:
 			var limb := told.get("rock_hit" if id=="seam_roots" else "levered") as VoxelPart
 			t.check(told.has("crack") and is_instance_valid(limb) and limb.fighter==f and told.get("paid_off")==f,
