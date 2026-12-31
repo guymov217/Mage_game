@@ -76,6 +76,7 @@ void vertex() {
 		size = step(id, grow);
 		hot = INSTANCE_CUSTOM.a * 0.8 * step(0.42, h11(id * 11.0));
 	}
+	float pit = 1.0;
 	if (shock >= 0.0 && kind < 0.5) {
 		// Struck from above: the slabs jump whole, the nearest highest, turn over once in the air and lie where they fall.
 		vec3 mid_ = at + off;
@@ -93,7 +94,7 @@ void vertex() {
 		// (nothing stays under him: what he struck is driven out from there)
 		float push = k * (0.6 + 1.3 * n2) + 1.4 * smoothstep(0.55, 0.0, far) * k;
 		float done = air > 0.001 ? smoothstep(0.75, 1.0, shock / air) : 1.0;
-		float turn = mix((n2 - 0.5) * 11.0 * t, (n2 - 0.5) * 0.7 * k, done) * step(0.001, k);
+		float turn = mix((n2 - 0.5) * 11.0 * t, (0.12 + 0.5 * n2) * k, done) * step(0.001, k);
 		vec3 arm = vec3(mid_.x - own.x, mid_.y - at.y, mid_.z - own.y) + rel;
 		vec3 ax = normalize(vec3(-way.y, 0.0, way.x) + vec3(n1 - 0.5, 0.0, 0.0));
 		float ca = cos(turn);
@@ -102,6 +103,11 @@ void vertex() {
 		arm.xz += way * push * t;
 		arm.y += v * t - 4.9 * t * t;
 		off = vec3(own.x, at.y, own.y) + arm - rel - at;
+		// (They come to rest as a bowl: the middle driven in and dark, each slab leaning towards it, a lip pushed up outside.)
+		float bowl = 1.0 - smoothstep(0.1, 0.78, far / radius);
+		float lip = exp(-pow((far / radius - 0.92) / 0.2, 2.0));
+		off.y += shock_k * done * (0.075 * lip * (0.4 + n1) - 0.13 * bowl);
+		pit = 1.0 - 0.6 * bowl * done * shock_k;
 		hot *= max(0.0, 1.0 - shock * 5.0);
 	}
 	size *= 1.0 - smoothstep(id * 0.6, id * 0.6 + 0.4, gone * 1.001);
@@ -111,13 +117,13 @@ void vertex() {
 	}
 	VERTEX = where + rel * size;
 	hot *= glow;
-	shade = 1.0 + 0.2 * clamp(dot(NORMAL, normalize(vec3(-0.6, 1.0, 0.2))), -1.0, 1.0);
+	shade = pit + 0.2 * clamp(dot(NORMAL, normalize(vec3(-0.6, 1.0, 0.2))), -1.0, 1.0);
 }
 
 void fragment() {
 	vec3 rock = COLOR.r < 0.33 ? stone_a : (COLOR.r < 0.75 ? stone_b : stone_c);
 	vec3 col = mix(rock, soil, step(0.5, COLOR.g)) * (0.84 + 0.3 * fract(COLOR.r * 7.0));
-	ALBEDO = col * 0.55 * shade * (1.0 - min(hot, 1.0));
+	ALBEDO = col * vec3(0.46, 0.41, 0.45) * shade * (1.0 - min(hot, 1.0));
 	EMISSION = seam * hot;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.1;
