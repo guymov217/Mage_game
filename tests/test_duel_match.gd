@@ -154,7 +154,15 @@ func test_draw_draw_draw_is_a_drawn_match() -> void:
 	await Kit.close(self, m)
 
 
+## A physics world of its own for each round, as the runner gives each test and duel_core.md each round of a bot series: the
+## engine works contacts and joints in the order of the bodies' slots, and the first match's freed bodies leave them in another
+## order. In one shared world the second man's pose left the first's on the very first tick.
 func _one_round(sd: int) -> Array:
+	var before := get_tree().root.world_3d
+	get_tree().root.world_3d = World3D.new()
+	before = null
+	await get_tree().process_frame
+	await get_tree().physics_frame
 	var m := Kit.start(self, {"seed": sd, "round_s": 1.5, "final_test_at_s": 1.0, "max_rounds": 1})
 	await Kit.fight(self, m)
 	await Kit.steps(self, 30)
@@ -162,18 +170,29 @@ func _one_round(sd: int) -> Array:
 	await Kit.steps(self, 10)
 	Kit.cut((m.wizard(0) as Wizard).f, "R", 18.0)
 	await Kit.wait_phase(self, m, "match_over", 600)
-	var out := [JSON.stringify(m.round_log), JSON.stringify(m.rounds)]
+	var out := [JSON.stringify(m.round_log), JSON.stringify(m.rounds), _poses(m)]
 	await Kit.close(self, m)
 	return out
+
+
+## Every part of both bodies where the round left it, bit for bit.
+func _poses(m: DuelMatch) -> PackedByteArray:
+	var all := []
+	for seat in 2:
+		for p: VoxelPart in m.wizard(seat).f.parts:
+			if is_instance_valid(p):
+				all.append([p.part_name, p.alive_count, p.global_transform, p.linear_velocity, p.angular_velocity])
+	return var_to_bytes(all)
 
 
 func test_the_same_seed_gives_the_same_round_log() -> void:
 	var a: Array = await _one_round(11)
 	var b: Array = await _one_round(11)
 	print("   %s" % a[1])
-	t.check(a == b, "the same seed, the same round: the same log and the same voxels lost")
+	t.check(a.slice(0, 2) == b.slice(0, 2), "the same seed, the same round: the same log and the same voxels lost")
+	t.check((a[2] as PackedByteArray).size() > 1000 and a[2] == b[2], "and both men stand in the same pose, bit for bit")
 	if a != b:
-		print("   a: %s\n   b: %s" % [a, b])
+		print("   a: %s\n   b: %s" % [a.slice(0, 2), b.slice(0, 2)])
 	t.check(String(a[1]).contains("\"time\"") or String(a[1]).contains("\"draw\""), "the round went to the time")
 
 
