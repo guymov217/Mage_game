@@ -21,6 +21,9 @@ func _env(k: String, d: String) -> String:
 
 
 func _run() -> void:
+	Tuning.value("party.fun").slow_hat = _env("HAT", "1") == "1"
+	if _env("CAP", "") != "":
+		Tuning.entry("duel.landing_max_s").value = float(_env("CAP", ""))
 	var span := _env("SEEDS", "1-20").split("-")
 	for sd in range(int(span[0]), int(span[-1]) + 1):
 		await _round(sd)

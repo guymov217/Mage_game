@@ -41,6 +41,7 @@ signal hold_broken(k: float)            ## the held flick was let go before its 
 signal hold_committed()                 ## the held flick became a Beam: the hold ring closed (casting.beam_hold_s)
 # (duel core, docs/tech/duel_core.md: the interface stub; package A owns this file and wires the mouse and keys onto it)
 signal ward_button(down: bool)          ## the EMPTY hand's button went down / up (package B: DuelWard raises / lowers the Ward)
+signal hat_pressed                       ## H: he straightens his hat (social rooms: HatGesture)
 signal dodge_pressed(dir: Vector3)      ## Shift: a dash along his move (world, flat; zero: backwards) (package B: DuelDodge)
 signal jump_pressed()                   ## Space (package B: Wizard.jump)
 signal bow_pressed()                    ## either hand's button while holds["bow"] is set: he bows (package C: DuelMatch)
@@ -314,6 +315,8 @@ func _input(ev: InputEvent) -> void:
 			dodge()
 		elif code == KEY_SPACE and k.pressed and not k.echo:
 			jump()
+		elif code == KEY_H and k.pressed and not k.echo:
+			hat()
 
 
 ## Whether a stroke may begin with hand `h` now: he can cast, the wand is in that hand and not on its way to the other, and
@@ -688,6 +691,11 @@ func jump() -> void:
 	if not holds.is_empty():
 		return
 	jump_pressed.emit()
+
+
+## H: he straightens his hat (social rooms: HatGesture; nobody listens anywhere else).
+func hat() -> void:
+	hat_pressed.emit()
 
 
 ## J: the wand goes over to the other hand ("J מחליף ידיים"), in casting.hand_swap_s; not while drawing ("אי אפשר להחליף

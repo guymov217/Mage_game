@@ -206,6 +206,11 @@ static func blast_loose(ev: HitEvent) -> int:
 	for b in Breakable.pieces:
 		if is_instance_valid(b) and b is RigidBody3D and (b as RigidBody3D).is_inside_tree() and not (b as RigidBody3D).freeze:
 			things.append(b)
+	if Combat.current != null and is_instance_valid(Combat.current):
+		for f in Combat.current.fighters:   # (social rooms: a flown hat is as light as it looks)
+			var wz: Node = (f as Fighter).get_parent() if is_instance_valid(f) else null
+			if wz is Wizard and is_instance_valid(wz.hat) and wz.hat.airy and is_instance_valid(wz.hat.body_) and wz.hat.body_.is_inside_tree():
+				things.append(wz.hat.body_)
 	var near := []
 	for b: RigidBody3D in things:
 		var d := b.global_position.distance_to(ev.point)
@@ -222,7 +227,7 @@ static func blast_loose(ev: HitEvent) -> int:
 		var b: RigidBody3D = e[1]
 		var P := blast_P(ev.momentum(), k, float(e[0]), ev.radius_m)
 		var dv := minf(Tuning.f("knockback.part_dv_max"), Tuning.f("knockback.loose_k") * absf(soft_dv(P / Tuning.f("knockback.loose_ref_kg"))))
-		var away := b.global_position - ev.point
+		var away := b.global_transform * (b.get_meta(&"middle", Vector3.ZERO) as Vector3) - ev.point
 		away = away.normalized() if away.length() > 0.001 else Vector3.UP
 		if P < 0.0:
 			away = -away
@@ -274,7 +279,7 @@ static func _hit(k: Knockback, ev: HitEvent, f: Fighter, part: VoxelPart, J: flo
 		way = dir   # (the law's own direction, its vertical part clamped: _push keeps it)
 	if tk:
 		var slot := PartyThrow.source(ev, f) if not ev.has_meta(&"mark_motion") and wk == 1.0 and P > 0.0 and ek > 0.0 else -1
-		_grip(k, f, absf(P), way, part, at, slot)
+		_grip(k, f, absf(P), way, part, at, slot, ev.get_meta(&"line", []))
 		return
 	_push(k, f, absf(P), way, Vector3.ZERO, part, at, false, ev, wk < 1.0, vert)
 
@@ -915,7 +920,7 @@ func _note(f: Fighter, info: Dictionary, follow: bool) -> void:
 ## (his drift and spin stopped), then moved at that tier (a rock, a stagger's step), never felled (Fighter.fall is not
 ## called). Gripped since its start, until cc_immunity_s after he stands, he cannot be gripped again (the throw alone) and
 ## a push on him is held to a stagger (guarded). A corpse: _grip_dead.
-static func _grip(k: Knockback, f: Fighter, P: float, way: Vector3, part: VoxelPart, at: Vector3, thrower := -1) -> void:
+static func _grip(k: Knockback, f: Fighter, P: float, way: Vector3, part: VoxelPart, at: Vector3, thrower := -1, line := []) -> void:
 	var M := body_mass(f)
 	if M <= 0.0:
 		return
@@ -960,12 +965,44 @@ static func _grip(k: Knockback, f: Fighter, P: float, way: Vector3, part: VoxelP
 		if lift and thrower >= 0:
 			k.grips.back()["thrower"] = thrower
 			info.thrower = thrower
+			if is_instance_valid(part) and PartyThrow.Rules.gag("held_part"):
+				# (_by_part; a little longer than the plain grip: he hangs by it before he flies)
+				var more: float = Tuning.value("party.held_part").hold_s
+				k.grips.back().merge({"part": aimed_part(f, line, part), "t": k.grips.back().t + more}, true)
+				f.down_timer += more
 		k.grip_guard[fid] = INF   # (until he stands again, then cc_immunity_s: _guards)
 		k.downs[fid] = f          # (and the no-juggling guard with it)
 		k.record.append(info.merged({"f": f, "grip": true}))
 		k.pushed.emit(f, info.merged({"grip": true}))
 		return
 	_throw(k, f, v, info)
+
+
+## The part of him in the middle of the bolt's way (`line`: its middle and its velocity as it met him): the one the thrower
+## aimed at. A big bolt is an arm wide, and a man holds his wand arm out before him: its corner brushes that arm first
+## whatever it was sent at. Nothing right in the middle: the nearest to it. `struck` when there is no line.
+static func aimed_part(f: Fighter, line: Array, struck: VoxelPart) -> VoxelPart:
+	if line.size() != 2:
+		return struck
+	var from: Vector3 = line[0]
+	var way := (line[1] as Vector3).normalized()
+	for wide: float in [0.02, 0.1, 0.2]:
+		var best: VoxelPart = null
+		var least := INF
+		for q: VoxelPart in _held_parts(f, []):
+			if q.missing:
+				continue
+			var inv := q.global_transform.affine_inverse()
+			var hit: Variant = AABB(-q.half_ext, q.half_ext * 2.0).grow(wide).intersects_ray(inv * from, inv.basis * way)
+			if hit == null:
+				continue
+			var far := (hit as Vector3).distance_to(inv * from)
+			if far < least:
+				least = far
+				best = q
+		if best != null:
+			return best
+	return struck
 
 
 ## Telekinesis on a corpse or on a severed part (`parts`: those; empty: every part still on the corpse): lifted at
@@ -1101,6 +1138,9 @@ func _grips(dt: float) -> void:
 		# with his feet down, only his drift and his spin are stopped (his legs carry him).
 		var rate := minf(1.0, dt * 14.0)
 		var hold := String(g.mode) == "hold"
+		if g.has("part") and _by_part(g, f, up, rate, dt):
+			keep.append(g)
+			continue
 		for q: VoxelPart in _held_parts(f, parts):
 			var fix: Vector3
 			if hold:
@@ -1111,6 +1151,35 @@ func _grips(dt: float) -> void:
 			q.apply_torque_impulse(-q.angular_velocity * rate * 0.02 * q.mass)
 		keep.append(g)
 	grips = keep
+
+
+## Held by what the bolt took (social rooms, party.fun held_part): that part goes up first, and a little on along the bolt
+## (straight up through a man who stands is a pull in balance: nothing turns), and the rest of him hangs after it, his spin
+## left alone. What the one part gets beyond the plain grip is taken from all of him by mass, so his middle rises exactly
+## as it does there, and the throw is the same.
+func _by_part(g: Dictionary, f: Fighter, up: Vector3, rate: float, dt: float) -> bool:
+	var grabbed: VoxelPart = g.part if is_instance_valid(g.part) else null
+	if grabbed == null or grabbed.severed or grabbed.missing:
+		return false
+	var pull: Dictionary = Tuning.value("party.held_part")
+	var way := Vector3(g.v.x, 0.0, g.v.z).normalized() * float(pull.on_mps) + Vector3.UP * float(pull.up_mps)
+	var held := _held_parts(f, [])
+	var fixes := []
+	var over := Vector3.ZERO   # (what they got between them beyond the plain grip's)
+	var M := 0.0
+	for q: VoxelPart in held:
+		var plain := ((up - q.linear_velocity) * rate + Vector3.UP * f.gravity * dt) * q.mass
+		var fix := (way - q.linear_velocity) * float(pull.stiff) * q.mass if q == grabbed else plain * float(pull.rest)
+		over += fix - plain
+		fixes.append(fix)
+		M += q.mass
+	# By the boot or the wrist, not by the middle of the shin or the forearm.
+	var limb := String(grabbed.part_name).begins_with("shin") or String(grabbed.part_name).begins_with("forearm")
+	var grasp := grabbed.global_transform.basis * Vector3(0.0, -grabbed.half_ext.y * 0.7, 0.0) if limb else Vector3.ZERO
+	for i in held.size():
+		var q: VoxelPart = held[i]
+		q.apply_impulse(fixes[i] - over * (q.mass / M), grasp if q == grabbed else Vector3.ZERO)
+	return true
 
 
 ## Release an unthrown living grip in place. The original recovery

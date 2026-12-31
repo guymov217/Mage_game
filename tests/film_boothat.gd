@@ -1,0 +1,145 @@
+extends "res://tests/duel_a_kit.gd"
+## Live pictures of the boot grip, the slow hat and the straightened hat, through the thrower's own eyes in the furnished
+## courtyard (main.gd -- --probe film_boothat; not a gate suite). The spell is drawn through the recognizer and fired at
+## the part; nothing is replayed and no camera is anybody's but the player's.
+##   SHOT=shinR|torso|head   the same throw by that part, from the same places   |   SHOT=hat SEED=..  he throws, the hat
+##   comes down, the man stands and straightens it (WITH=1: the hat stays on his head)
+##   LOOK=me|side  DIST=..  AFTER=s kept running after he stands
+const Kit := preload("res://tests/duel_c_kit.gd")
+const Grip := preload("res://tests/grip_part_kit.gd")
+var m: DuelMatch
+
+
+func _ready() -> void:
+	t = self
+	get_viewport().scaling_3d_scale = float(_env("SCALE3D", "1.0"))
+	get_viewport().disable_3d = true
+	_run.call_deferred()
+
+
+func check(ok: bool, _what := "") -> bool:
+	return ok
+
+
+func _env(k: String, d: String) -> String:
+	var v := OS.get_environment(k)
+	return v if v != "" else d
+
+
+func _vec(k: String, d: Vector3) -> Vector3:
+	var a := _env(k, "").split_floats(",")
+	return Vector3(a[0], 0, a[1]) if a.size() == 2 else d
+
+
+## Seat `slot`'s eyes on `at`, in one frame or over `s` seconds.
+func _face(slot: int, at: Vector3, s := 0.0) -> void:
+	var cam: MagisterCam = m.cams[slot]
+	var n := maxi(1, int(s * 120.0))
+	for i in n:
+		var to := at - cam.global_position
+		var k := 1.0 / float(n - i)
+		cam.yaw = wrapf(cam.yaw + wrapf(atan2(to.x, to.z) - cam.yaw, -PI, PI) * k, -PI, PI)
+		cam.pitch += (asin(to.y / to.length()) - cam.pitch) * k
+		if s <= 0.0:
+			cam.place(0.0)
+		else:
+			await get_tree().physics_frame
+	if s <= 0.0:
+		for i in 3:
+			var to := at - cam.global_position
+			cam.yaw = atan2(to.x, to.z)
+			cam.pitch = asin(to.y / to.length())
+			cam.place(0.0)
+
+
+func _cast(slot: int, st: Stroke) -> void:
+	var ci: CasterInput = m.inputs[slot]
+	ci.frame_clock = true
+	ci.press(ci.wand_hand())
+	var i := 1
+	var n := 0
+	while i < st.size() or n / 120.0 < st.released_at:
+		n += 1
+		while i < st.size() and st.times[i] <= n / 120.0:
+			ci.look(st.points[i] - st.points[i - 1])
+			i += 1
+		await get_tree().physics_frame
+	ci.unpress(ci.wand_hand())
+
+
+func _run() -> void:
+	var shot := _env("SHOT", "shinR")
+	for id: String in ["held_part", "slow_hat", "straight_hat"]:
+		Grip.gag(id, _env("OFF", "").find(id) < 0)
+	Tuning.entry("party.first_s").value = 80.0   # (none of the room's own events in the picture)
+	m = DuelMatch.start(self, {"seed": int(_env("SEED", "5")), "party": true, "mode": "bot", "foe": "dummy", "headless": false, "probe": true,
+		"first_matches": false, "round_s": 90.0, "final_test_at_s": 89.0, "arena": "courtyard"})
+	await Kit.fight(self, m)
+	m.inputs[0].human = false
+	m.inputs[0].capture_mouse = false
+	var me := _vec("ME", Vector3(4.75, 0, -5.9))
+	var him := _vec("HIM", Vector3(6.0, 0, -3.2))
+	m.wizard(0).f.teleport(me)
+	m.wizard(1).f.teleport(him)
+	await Kit.steps(self, 80)
+	var f: Fighter = m.wizard(1).f
+	_face(0, f.torso.global_position)
+	_face(1, m.wizard(0).f.torso.global_position)
+	await Kit.steps(self, 20)
+	var part: VoxelPart = f.by_name[shot if f.by_name.has(shot) else "torso"]
+	# He stands turned so that nothing of him is before that part from here.
+	var line := m.wizard(0).f.torso.global_position
+	for turn: float in [1.2, 0.8, 1.6, -1.2, -0.8, 0.4, 0.0]:
+		_face(1, f.torso.global_position + (line - f.torso.global_position).rotated(Vector3.UP, turn))
+		await Kit.steps(self, 50)
+		var met := Grip.first(f, m.wizard(0).f.hand_world("R"), Grip.aim(part))
+		print("FILM turned %.1f the way meets %s" % [turn, Grip._name(met)])
+		if met == part:
+			break
+	_face(0, f.torso.global_position)
+	m.casters[0].pool.mana = Tuning.f("mana.max")
+	await _cast(0, stroke("C", "bolt", 0.45, 0.3))
+	await Kit.steps(self, 10)
+	_face(0, f.torso.global_position)
+	get_viewport().disable_3d = false
+	print("FILM from %d charge %s" % [Engine.get_frames_drawn(), m.casters[0].charge != null])
+	await Kit.steps(self, 24)
+	await _face(0, Grip.aim(part), 0.25)
+	_face(0, Grip.aim(part))
+	var ci: CasterInput = m.inputs[0]
+	ci.press(ci.wand_hand())
+	ci.unpress(ci.wand_hand())
+	var knock: Knockback = m.court.knock
+	for i in 90:
+		await get_tree().physics_frame
+		if not knock.grips.is_empty():
+			break
+	print("FILM bolt met %s" % [m.court.solid.blows])
+	print("FILM grip frame %d by %s" % [Engine.get_frames_drawn(), Grip._name(knock.grips[0].get("part")) if not knock.grips.is_empty() else "NONE"])
+	# He looks where he wants him to go: over the table.
+	var goal := _vec("GOAL", Vector3(7.75, 0, -1.95)) + Vector3.UP * float(_env("GOALY", "1.1"))
+	await _face(0, goal, 0.22)
+	var n := 0
+	while not knock.grips.is_empty() and n < 90:
+		await get_tree().physics_frame
+		n += 1
+	print("FILM thrown frame %d pose %s" % [Engine.get_frames_drawn(), Grip.pose(f)])
+	n = 0
+	var hat := m.wizard(1).hat
+	var said := false
+	while n < int(float(_env("MOST", "4.0")) * 120.0):
+		await get_tree().physics_frame
+		n += 1
+		if hat.flown and not said:
+			said = true
+			print("FILM hat off frame %d" % Engine.get_frames_drawn())
+		if f.state == "stand" and n > 40 and _env("STAND", "0") == "1":
+			break
+	print("FILM end frame %d state %s hat %s" % [Engine.get_frames_drawn(), f.state, hat.flown])
+	if _env("GESTURE", "0") == "1":
+		await Kit.steps(self, int(float(_env("WAIT", "0.35")) * 120.0))
+		m.inputs[1].hat()
+		print("FILM hand frame %d" % Engine.get_frames_drawn())
+		await Kit.steps(self, int(float(_env("AFTER", "1.9")) * 120.0))
+		print("FILM done frame %d %s" % [Engine.get_frames_drawn(), m.wizard(1).get_node("HatGesture_" + m.wizard(1).name).last])
+	get_tree().quit()

@@ -78,7 +78,10 @@ func step(dt: float) -> void:
 ## "" while he is still coming down.
 func _settled(w: Wizard, e: Dictionary, dt: float) -> String:
 	var f := w.f
-	if e.t >= Tuning.f("duel.landing_max_s") - 1e-6:
+	var most := Tuning.f("duel.landing_max_s")
+	if on_floor(f) and is_instance_valid(w.hat) and w.hat.airy and not _hat_down(w):
+		most += Tuning.f("duel.landing_hat_more_s")
+	if e.t >= most - 1e-6:
 		return "cap"
 	if f.alive and f.state == "stand" and not f.in_air():
 		return "stood"        # (his hands are gone, he is on his feet: nothing to land from)
@@ -94,6 +97,8 @@ func _settled(w: Wizard, e: Dictionary, dt: float) -> String:
 ## His hat may be the last to land.
 func _hat_down(w: Wizard) -> bool:
 	var h := w.hat
+	if is_instance_valid(h) and h.airy and is_instance_valid(h.body_):
+		return h.still_t > 0.1
 	return not is_instance_valid(h) or not is_instance_valid(h.body_) or h.body_.sleeping \
 		or h.body_.linear_velocity.length() < Tuning.f("duel.landing_hat_mps")
 

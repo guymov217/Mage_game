@@ -31,6 +31,7 @@ signal respawned(slot: int)
 signal round_ended(info: Dictionary)          ## {round, winner_slot (-1 draw), loser_slot, cause, time_s, voxels_lost: [a, b], score: [a, b]}
 signal match_ended(winner_slot: int, score: Array)   ## winner_slot -1: a drawn match (equal score after duel.max_rounds)
 
+const HatHand := preload("res://scripts/duel/hat_gesture.gd")
 const Arenas = preload("res://scripts/duel/duel_arenas.gd")
 const SealFx := preload("res://scripts/ordan/vfx/seal_fx.gd")
 
@@ -485,6 +486,7 @@ func _duellists(rs: int) -> void:
 			cs.cast.connect(spells.execute)
 		DuelWard.attach(w, ci, cs.pool)
 		DuelDodge.attach(w, ci)
+		HatHand.attach(w, ci)
 		if opts.training and s > 0:
 			training_bots.append(DuelBot.drive(court, cs, int(opts.get("bot_tier", 2)), rs))
 	if opts.players == 2 and not networked and not opts.school_lab and not opts.get("ranked", false):

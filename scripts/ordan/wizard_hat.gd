@@ -12,6 +12,7 @@ extends Node3D
 ##   as does a jolt to his head (its speed changed by wizard.hat_jolt_mps in one step: a fall on his head).
 
 const FineSmooth := preload("res://scripts/fighter/fine_smooth.gd")
+const Gag := preload("res://scripts/duel/social_gag.gd")
 const FELT_KIND := 8          # (voxel_body.gdshader: fur and hide, matte, as the robe's cloth)
 
 var f: Fighter
@@ -21,11 +22,21 @@ var mi: MultiMeshInstance3D
 var flown := false
 var body_: RigidBody3D
 var cell_count := 0
+var _middle := Vector3.ZERO    # the flown hat's middle, its body's frame
 var top_local := 0.0          # the hat's tip, the head's frame (its highest cell's top)
 var cell_xf: Array = []       # each cell's transform in the head's frame (what the multimesh draws; ClothLayout.of_hat)
 var _was := Vector3.ZERO      # his head's velocity the step before (the jolt)
 var _seen := false
 var _struck := false          # a hard blow on his head this step (_on_hit): off it goes
+var airy := false             # (social rooms, party.fun slow_hat) flown, it comes down as felt does: _air
+var slips := false            # (social rooms, party.fun straight_hat) a fall it stays on through leaves it sitting askew
+var tilt := Vector2.ZERO:      # how it sits on his head, drawn only (rad: forward and back, to the side): a guest gets it with the pose
+	set(v):
+		tilt = v
+		set_process(v != Vector2.ZERO or _tilted)
+var _tilted := false
+var still_t := 0.0            # (airy) how long it has lain still (s): a hat hanging at the top of its way has not come down
+var _knock := 0.0             # the hardest jolt of this fall (m/s in a step)
 var hold_t := 0.0             # (ORDAN, Knockback: a rock tilts the hat, never knocks it off) the jolt test is off this long
 
 
@@ -42,6 +53,8 @@ static func put_on(w: Node, identity: String, felt: Color, band: Color) -> Wizar
 	h.name = "Hat"
 	h.f = fi
 	h.head = fi.head
+	h.process_priority = 1   # (after the head's own drawing)
+	h.set_process(false)
 	w.add_child(h)
 	h._draw(hat_d, felt, band)
 	fi.hit_taken.connect(h._on_hit)
@@ -129,10 +142,14 @@ func tip_world() -> Vector3:
 
 
 func _physics_process(dt: float) -> void:
+	if airy:
+		_air(dt)
 	if flown or ad.is_empty() or head == null or not is_instance_valid(head):
 		return
 	var gone: bool = int(ad.get("alive", 0)) < (ad.on as PackedByteArray).size() or head.severed or head.missing
 	var v := head.linear_velocity
+	if slips:
+		_slip(v - _was if _seen else Vector3.ZERO)
 	if hold_t > 0.0:
 		hold_t = maxf(0.0, hold_t - dt)
 		_was = v   # (a rock's snap: the hat tilts with his head and stays on)
@@ -143,6 +160,35 @@ func _physics_process(dt: float) -> void:
 	_seen = true
 	if gone:
 		fly()
+
+
+## His head stopped and the hat went on a little: it sits the way the hardest jolt of the fall threw it (party.hat_askew:
+## the least jolt, the most degrees). Straight again only by his own hand (HatGesture).
+func _slip(jolt: Vector3) -> void:
+	if f.state != "down":
+		_knock = 0.0
+		return
+	var ask: Array = Tuning.arr("party.hat_askew")
+	var hard := jolt.length()
+	if hard < float(ask[0]) or hard <= _knock:
+		return
+	_knock = hard
+	var way := head.global_transform.basis.orthonormalized().inverse() * -jolt
+	var flat := Vector2(way.z, -way.x)
+	if flat.length() > 0.05:
+		tilt = flat.normalized() * deg_to_rad(float(ask[1]))
+
+
+## Drawn where his head is drawn (VoxelPart.draw_with), turned about the middle of the brim.
+func _process(_dt: float) -> void:
+	_tilted = tilt != Vector2.ZERO
+	if flown or mi == null or not is_instance_valid(mi) or not is_instance_valid(head) or has_meta(&"hood_owner"):
+		return
+	var on: Transform3D = head.mmi.global_transform if is_instance_valid(head.mmi) else head.global_transform
+	var brim := Vector3(0.0, head.half_ext.y, 0.0)
+	mi.global_transform = on * Transform3D(Basis.IDENTITY, brim) * Transform3D(Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.BACK, tilt.y), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -brim)
+	if not _tilted:
+		set_process(false)
 
 
 func _on_hit(_fi: Fighter, res: Dictionary) -> void:
@@ -184,6 +230,9 @@ func fly() -> void:
 	shape.shape = cyl
 	shape.position = Vector3(0.0, head.half_ext.y + cyl.height * 0.5, 0.0) if head != null and is_instance_valid(head) else Vector3.ZERO
 	body_.add_child(shape)
+	_middle = shape.position
+	airy = Gag.on("slow_hat", self)
+	body_.set_meta(&"middle", _middle)
 	# (Into the scene that holds him - the courtyard, the arena - and so gone with it: left at the tree's root, a hat
 	# outlived its round, lay at the next round's wizard's feet and moved him; the same blows came out a voxel apart.)
 	var w := get_parent()
@@ -202,7 +251,32 @@ func fly() -> void:
 	body_.angular_velocity = Vector3(v.z, 0.0, -v.x).normalized() * Tuning.f("wizard.hat_fly_spin") if v.length() > 0.01 else Vector3(1.0, 0.0, 0.0) * Tuning.f("wizard.hat_fly_spin")
 	# (Once it is clear of his head, it never props him up: a 0.25 kg felt hat he was thrown down onto heaved his trunk up at
 	# 2 m/s. He lies on it, it does not lift him.)
+	if airy:
+		_clear_wearer()   # (it hangs about him: it never touches him at all)
+		return
 	get_tree().create_timer(Tuning.f("wizard.hat_clear_s"), true, true).timeout.connect(_clear_wearer)
+
+
+## A wide felt brim takes much air and a tip next to none (party.hat_air), so brim down is how it comes to hang, and as it
+## swings the brim's push goes sideways with it: it rocks down, left and right, each time its own way. No axis gives back
+## more than half of what it moves with in a step.
+func _air(dt: float) -> void:
+	if not is_instance_valid(body_) or body_.freeze or not body_.is_inside_tree():
+		return
+	var v := body_.linear_velocity
+	var speed := v.length()
+	still_t = still_t + dt if body_.sleeping or speed < 0.25 else 0.0
+	if speed < 0.1:
+		return
+	var air: Dictionary = Tuning.value("party.hat_air")
+	var tip := body_.global_transform.basis.y.normalized()
+	var along := v.dot(tip)
+	var side := v - tip * along
+	var most := 0.5 * body_.mass / dt
+	var push := -tip * along * minf(most, speed * float(air.brim if along < 0.0 else air.tip)) - side * minf(most, speed * float(air.side))
+	body_.apply_force(push, body_.global_transform.basis * _middle + tip * float(air.over_m))
+	var w := body_.angular_velocity
+	body_.apply_torque(-w * minf(w.length() * float(air.spin), 0.5 * float(air.spin_most)))
 
 
 func _clear_wearer() -> void:
