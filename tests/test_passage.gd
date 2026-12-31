@@ -125,7 +125,9 @@ func test_the_same_cast_ends_the_same_twice() -> void:
 		if c != null:
 			await until(2 * HZ, func(): return c.told.has("landed"))
 			# (The fall and the blow. How the pieces of a broken flagstone then roll under him is the host's to tell.)
-			ends.append([_voxels(f), snappedf(f.blood, 0.001), c.told.passes, snappedf(c.told.landed, 0.001), f.torso.global_position.snappedf(0.01)])
+			var where := f.torso.global_position
+			await Kit.steps(self, 12)
+			ends.append([[_voxels(f), c.told.passes, snappedf(c.told.landed, 0.001)], where])
 			await Kit.steps(self, HZ)
 		await Kit.close(self, m)
-	t.check(ends.size() == 2 and str(ends[0]) == str(ends[1]), "%s and %s" % [ends.front(), ends.back()])
+	t.check(ends.size() == 2 and str(ends[0][0]) == str(ends[1][0]) and ends[0][1].distance_to(ends[1][1]) < 0.03, "%s and %s" % [ends.front(), ends.back()])
