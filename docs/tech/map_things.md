@@ -36,4 +36,18 @@ One ordinary physical thing stands in each social map (Guy, 31 Dec 2026). The sh
 - **Open arena.** It stands again after `rearm_s` (60 s), when nobody and nothing is in its `room`. Every new round has a whole one.
 - **The arena's own pulses** are silent while it plays. A hanging sign that hung over its place is taken down before the match.
 
+## Measured on the bare block (31 Dec, the aimed throw of `game/fun2-2026-12-30`; the harder throw is to be measured again after the join)
+
+Fifty throws each, from 1.8 to 4.6 m, the thrower anywhere within 70 degrees of straight behind him, 5 degrees of error (least / median / most):
+
+| Shape | She looks along the line from him to it | She looks at the thing itself | First touch, height | His middle then | Speed | Touch to standing |
+|---|---|---|---|---|---|---|
+| boiler (1.86 m wide, 2.2 m high) | 50 of 50 | 45 of 50 | 0.34 / 1.0 / 1.85 m | 0.32 / 1.3 / 1.56 m | 5.3 / 6.8 / 7.5 m/s | 2.15 / 2.7 / 3.09 s |
+| tomb (2.2 m wide, 1.3 m high, a statue on it) | 48 of 50 | 46 of 50 | 0.18 / 1.0 / 1.64 m | 0.59 / 1.3 / 1.57 m | 6.0 / 6.8 / 7.5 m/s | 2.22 / 2.6 / 2.97 s |
+
+- It is mostly a shin or a thigh that touches first (127 of 189), and his middle is at 1.3 m then: a thing that swallows or dents him starts from where
+  **he** is (`Knockback.com(f)`), not from the touch.
+- She who looks at the thing sends him past its middle by 0.75 m on the median. `blow` is the way he flew; from the middle to him is another way.
+- A man held 1.4 m up is let down after 1.2 to 1.5 s, so that he stands in time. A longer play goes on without him.
+
 Numbers: `party.things` in `data/tuning.json`. Checks: `test_map_things`; `-- --probe map_things_throws` throws fifty men at the bare shapes.
