@@ -3,11 +3,27 @@ extends Node3D
 ## The tea table: its boards fold round whoever came through, the pot goes up in one slow somersault, and the cup, thrown
 ## higher, comes down after it with a short clink. The cabinet: its shelf lets go first and the great book spins off it with
 ## its pages coming out; then the upper books, and last the crown, which has nothing under it any more.
+## The others follow the same two beats: one great thing goes over in the air (the fish, a melon, the still, the can), and one
+## small proud thing, thrown higher, comes down last (the mug, his head in its hat, the pumpkin, a flask, the sprout).
+## Fish slide, fruit rolls and skulls do both: that is their matter, and it is what the feet meet afterwards.
 ## The pieces are physics from the first step (gravity, the floor, each other). The host's may strike ONE other prop they
 ## truly run into, once, and what that breaks starts nothing further. Pages, tea and sound are for the eye and ear only.
 const DEBRIS := &"ord_furniture_debris"
 const GRAVITY := 9.8
 const RATE := 22050
+
+## The thing that goes over in the air, and the one that comes down last.
+const OVER := {"tea": "pot", "catch": "fish", "stall": "melon0", "still": "retort", "pots": "can"}
+const LAST := {"tea": "cup", "catch": "cup", "casket": "skull", "stall": "pumpkin", "still": "flask0", "pots": "sprout"}
+## What is spilled at the break: joint -> its colour.
+const SPILL := {
+	"tea": {"pot": Color(0.55, 0.27, 0.1), "cup": Color(0.55, 0.27, 0.1), "saucer": Color(0.55, 0.27, 0.1)},
+	"catch": {"plank0a": Color(0.9, 0.95, 1.0), "plank0b": Color(0.9, 0.95, 1.0), "pail": Color(0.7, 0.86, 0.95)},
+	"casket": {"back1": Color(0.5, 0.46, 0.42), "crown": Color(0.5, 0.46, 0.42), "base": Color(0.5, 0.46, 0.42)},
+	"stall": {"melon1": Color(0.86, 0.2, 0.2), "melon2": Color(0.86, 0.2, 0.2), "fruit0": Color(0.95, 0.55, 0.14)},
+	"still": {"flask1": Color(0.3, 0.85, 0.34), "flask2": Color(0.2, 0.5, 0.95), "rack": Color(0.95, 0.3, 0.4), "jar2": Color(0.95, 0.7, 0.2)},
+	"pots": {"pot0": Color(0.26, 0.17, 0.1), "pot1": Color(0.26, 0.17, 0.1), "pot4": Color(0.26, 0.17, 0.1), "sack": Color(0.26, 0.17, 0.1)},
+}
 
 static var _clinks: Array = []   # AudioStreamWAV
 
@@ -55,24 +71,32 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 	p.mass = float(kg.get(joint, kg.get(joint.rstrip("0123456789ab"), 3.0)))
 	p.add_to_group(DEBRIS)
 	p.max_contacts_reported = 4
+	_matter(p, joint)
 	var v := h * s * 0.8 + side * lean * s * 0.35 + Vector3.UP * (1.2 + r)
 	var w := side * (2.0 + 3.0 * r) + Vector3.UP * lean * 2.0
 	var wait := 0.0
 	if not going:
 		v = h * minf(s, 1.8) * 0.6 + Vector3.UP * 1.5
 		w = side * 5.0
-		if style == "study":   # (out of its open front, never into its back)
+		if style == "casket":
+			v = _front * 1.5 + Vector3.UP * 1.6
+			w = Vector3.UP.cross(_front) * 3.0
+		elif style == "study":   # (out of its open front, never into its back)
 			v = _front * 1.3 + Vector3.UP * (0.2 if joint == "shelf" else 1.4)
 			w = Vector3.UP.cross(_front) * (1.6 if joint == "shelf" else 4.0)
 	else:
-		match joint:
-			"pot":
+		var role := "over" if OVER.get(style) == joint else ("last" if LAST.get(style) == joint else joint)
+		match role:
+			"over":
 				# One turn between leaving the table and the floor.
 				v = h * (0.9 + s * 0.12) + Vector3.UP * 4.5
 				w = side * (TAU / _air(4.5, p.global_position.y - 0.16))
+				if joint == "fish":   # (head over tail across the thrower's view, once and a half)
+					v = h * (1.1 + s * 0.15) + Vector3.UP * 5.2
+					w = h * (TAU * 1.5 / _air(5.2, p.global_position.y - 0.12))
 				p.linear_damp = 0.0
 				p.angular_damp = 0.0
-			"cup":
+			"last":
 				# Higher, so it is down after the pot; upright all the way, as if somebody meant it.
 				v = h * (1.1 + s * 0.1) + side * 0.35 + Vector3.UP * 6.6
 				w = Vector3.UP * 5.0
@@ -106,8 +130,27 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 				wait = 0.24
 				v = h * s * 0.25
 				w = side * -1.2
+			"sidel0", "sidel1", "sider0", "sider1":
+				# The box opens like a flower round him.
+				v = h * s * (0.35 + 0.1 * int(joint.right(1))) + side * signf(lean) * 1.3 + Vector3.UP * 0.5
+				w = side * 1.2 - h * signf(lean) * 1.6
+			"back0", "back1":
+				v = h * s * 0.8 + Vector3.UP * (0.3 + 0.8 * int(joint.right(1)))
+				w = side * (0.8 + 1.4 * int(joint.right(1)))
+			"arml", "armr", "shinl", "shinr", "hips", "ribs":
+				v = h * s * (0.35 + 0.35 * r) + side * lean * 2.2 + Vector3.UP * (2.0 + 2.0 * r)
+				w = (h * (1.0 if lean >= 0.0 else -1.0) + side * (r - 0.3)) * (5.0 + 5.0 * r)
+			"awna", "awnb":
+				# Nothing holds it up any more: it comes down last over whoever is under it.
+				wait = 0.3
+				v = h * s * 0.3
+				w = side * -0.5 - h * signf(lean) * 0.5
+				p.linear_damp = 0.9
 			_:
-				if joint.begins_with("bookt"):
+				if joint.begins_with("fruit") or joint.begins_with("melon") or joint.begins_with("sprat"):
+					v = h * s * (0.3 + 0.6 * r) + side * lean * 1.8 + Vector3.UP * (1.6 + 2.2 * r)
+					w = side * (4.0 + 8.0 * r)
+				elif joint.begins_with("bookt"):
 					wait = 0.09 + 0.02 * int(joint.right(1))
 					v = h * s * (0.4 + 0.3 * r) + side * lean * 1.4 + Vector3.UP * (0.8 + 1.4 * r)
 				elif joint.begins_with("book") or joint == "orb":
@@ -120,13 +163,25 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 	else:
 		p.linear_velocity = v
 		p.angular_velocity = w
-	var rising := going and joint in ["pot", "cup"]
+	var rising := going and joint in [OVER.get(style), LAST.get(style)]
 	if rising:
 		# Up and out of the wreck first: it meets boards and people again from the top of its arc (`_watch`).
 		p.set_meta(&"solid_as", [p.collision_layer, p.collision_mask])
 		p.collision_layer = 0
 		p.collision_mask = VoxelPart.LAYER_WORLD
 	bodies.append({"p": p, "joint": joint, "v": v, "met": false, "rising": rising})
+
+
+## Wet fish hardly stop on ice or stone; what is round goes on rolling.
+func _matter(p: RigidBody3D, joint: String) -> void:
+	var fish := joint == "fish" or joint.begins_with("sprat")
+	if not fish and not (joint in ["pumpkin", "skull"] or joint.begins_with("fruit") or joint.begins_with("melon")):
+		return
+	var m := PhysicsMaterial.new()
+	m.friction = 0.03 if fish else 0.45
+	m.bounce = 0.2 if fish else 0.4
+	p.physics_material_override = m
+	p.angular_damp = 0.2
 
 
 ## Seconds from `up` m/s at height `y` until the floor.
@@ -140,11 +195,11 @@ func curtain(at: Vector3, dir: Vector3, J: float) -> void:
 	if Breakable.quiet or not is_instance_valid(Fx.current) or Fx.current.headless:
 		return
 	var h := Vector3(dir.x, 0, dir.z).normalized()
-	if style == "tea":
-		for b: Dictionary in bodies:
-			if b.joint in ["pot", "cup", "saucer"] and is_instance_valid(b.p):
-				Fx.current.burst("debris", (b.p as Node3D).global_position, 9, (Vector3.UP + h * 0.3).normalized(), 0.8, Color(0.55, 0.27, 0.1))
-	else:
+	var spill: Dictionary = SPILL.get(style, {})
+	for b: Dictionary in bodies:
+		if spill.has(b.joint) and is_instance_valid(b.p):
+			Fx.current.burst("debris", (b.p as Node3D).global_position, 9, (Vector3.UP + h * 0.3).normalized(), 0.8, spill[b.joint])
+	if style == "study":
 		for b: Dictionary in bodies:
 			if b.joint == "folio" and is_instance_valid(b.p):
 				pages = Pages.new()
@@ -245,10 +300,20 @@ func _landed(joint: String, at: Vector3, into: float) -> void:
 			_clink(at, 0, 0.8, 1.0)
 		"saucer":
 			_clink(at, 1, 0.4, 1.18)
+		"fish":
+			Sfx.play("flat", at, 0.8)
+		"sprout":
+			Sfx.play("thud", at, 0.3)
+			_clink(at, 1, 0.6, 0.7)
+		"retort", "can":
+			Sfx.play("thud", at, 0.5)
+			_clink(at, 1, 0.5, 0.45)
 		_:
-			if _taps < 5 and into > 1.5:
+			if joint.begins_with("flask") or joint.begins_with("jar"):
+				_clink(at, 0, 0.7 if joint == LAST.get(style) else 0.35, 0.85)
+			elif _taps < 5 and into > 1.5:
 				_taps += 1
-				Sfx.play("flat" if joint.begins_with("book") or joint == "folio" else "chop", at, clampf(into * 0.09, 0.2, 0.55))
+				Sfx.play("flat" if joint.left(4) in ["book", "foli", "frui", "melo", "pump", "spra", "awna", "awnb"] else "chop", at, clampf(into * 0.09, 0.2, 0.55))
 
 
 ## China on stone: a few partials that do not agree, gone in a sixth of a second (made here, once).

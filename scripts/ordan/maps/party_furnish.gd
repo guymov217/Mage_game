@@ -2,39 +2,99 @@ extends RefCounted
 ## Where the social rooms' furniture stands. Called once by DuelMatch when a party court is built, on the host, a server
 ## that draws nothing and every guest, in this order: the pieces take the same place in the world's list of props
 ## (DuelWorld) and in the room's fingerprint (DuelArenas.layout). Ranked, cup, exam and campaign courts never come here.
+##
+## Places are said from a seat, not from the map: every starting seat has the same thing in the same place behind it, so
+## nobody has more, or closer, to fly into. A table stands a throw's length behind the start, to one side of the way back
+## (a miss with the same force meets the court's edge or the masonry beside it); on the lake for four a second ring stands with
+## its back to the beacons, and who goes through one of those meets the stone behind it.
 const Furniture := preload("res://scripts/ordan/maps/party_furniture.gd")
-## arena -> [kind, foot, yaw in degrees], and each again a half turn about the middle (neither side has more to fly into).
-const PLACES := {
-	# Beside each approach, faces to the duel. The wall behind each start and the lanes along the side walls stay open.
-	"courtyard": [["tea", Vector3(7.75, 0, -1.95), -90.0], ["study", Vector3(7.75, 0, 1.95), -90.0]],
+## arena -> [kind, metres further out than the start, metres to its side (the left hand of who faces the middle)].
+const BEHIND := {
+	"courtyard": [["tea", 1.75, -1.95], ["study", 1.75, 1.95]],
+	"lake": [["catch", 2.4, 1.95]],
+	"alchemy_lab": [["still", 2.6, -1.7]],
+	"greenhouse": [["pots", 2.6, 1.7]],
+	"graveyard": [["casket", 2.4, -1.5]],
+	"bell_market": [["stall", 2.7, 1.6]],
 }
+## A duel for two has room for a second one on its other side.
+const PAIRED := {
+	"lake": [["tea", 2.4, -1.95]],
+	"alchemy_lab": [["study", 2.6, 1.7]],
+	"greenhouse": [["tea", 2.6, -1.7]],
+	"graveyard": [["casket", 2.4, 1.5]],
+}
+## The library's seats follow its nave and not a ring: the same at the ends of the hall, half a turn apart.
+## seats -> [kind, foot, yaw in degrees]; 0: any other number of seats.
+const LIBRARY := {
+	2: [["study", Vector3(8.2, 0, -2.3), -90.0], ["tea", Vector3(8.2, 0, 2.3), -90.0]],
+	0: [["study", Vector3(9.3, 0, -5.2), -58.0], ["tea", Vector3(9.3, 0, 5.2), -122.0]],
+}
+
+
+## The specs of one room: [[kind, foot, yaw in radians], ...].
+static func places(court: Courtyard, arena: String) -> Array:
+	var out := []
+	var seats := court.spawns.size()
+	if arena == "library":
+		for spec: Array in LIBRARY.get(seats, LIBRARY[0]):
+			for turn in 2:
+				var foot: Vector3 = spec[1]
+				out.append([spec[0], foot if turn == 0 else Vector3(-foot.x, foot.y, -foot.z), deg_to_rad(float(spec[2])) + PI * turn])
+		return out
+	var specs: Array = BEHIND.get(arena, []).duplicate()
+	if seats == 2:
+		specs.append_array(PAIRED.get(arena, []))
+	for spec: Array in specs:
+		for marker: Marker3D in court.spawns:
+			var n := marker.position.normalized()
+			var side := Vector3(-n.z, 0, n.x)
+			out.append([spec[0], n * (marker.position.length() + float(spec[1])) + side * float(spec[2]), atan2(-n.x, -n.z)])
+	if arena == "lake" and seats == 4:
+		for post: Breakable in court.columns:
+			var n := post.position.normalized()
+			out.append(["tea", n * (post.position.length() + 0.98), atan2(n.x, n.z)])
+	return out
 
 
 static func populate(court: Courtyard, arena: String) -> Array:
 	var out := []
-	for spec: Array in PLACES.get(arena, []):
-		for turn in 2:
-			var foot: Vector3 = spec[1]
-			if turn == 1:
-				foot = Vector3(-foot.x, foot.y, -foot.z)
-			var b := Furniture.build(court, spec[0], foot, deg_to_rad(float(spec[2])) + PI * turn, not court.headless)
-			# Its floor can go from under it like any other prop's.
-			var tile := court.block_at(foot, ["floor"])
-			if tile != null:
-				tile.broke.connect(_undermined.bind(b), CONNECT_ONE_SHOT)
-			var layers := 1 << (Tuning.i("env.scene_layer") - 1)
-			b.set(&"light_layers", layers)
-			if b.visual != null:
-				# The court's own light, without the key that picks out the wizards (CourtyardDressing).
-				for g: GeometryInstance3D in b.visual.find_children("*", "GeometryInstance3D", true, false):
-					g.layers = layers
-			out.append(b)
+	for spec: Array in places(court, arena):
+		var foot: Vector3 = spec[1]
+		var b := Furniture.build(court, spec[0], foot, spec[2], not court.headless)
+		_stands_on(court, foot, b)
+		# The court's own light, without the key that picks out the wizards (CourtyardDressing, the library's hall). Where the
+		# scenery has no layer of its own the furniture stays in the common one.
+		var layers := 1 << (Tuning.i("env.scene_layer") - 1) if arena in ["courtyard", "library"] else 1
+		b.set(&"light_layers", layers)
+		if b.visual != null:
+			for g: GeometryInstance3D in b.visual.find_children("*", "GeometryInstance3D", true, false):
+				g.layers = layers
+		if court.open_arena and b.has_node(^"Lamp"):
+			b.get_node(^"Lamp").queue_free()   # (eight more lamps in the widest courts would cost more than they show)
+		out.append(b)
 	return out
 
 
-## The flagstone under its middle is gone: it loses its stand and falls apart where it is.
-static func _undermined(_tile: Breakable, b: Breakable) -> void:
-	if is_instance_valid(b) and not b.broken and b.is_inside_tree():
+## Its floor can go from under it like any other prop's: a flagstone broken, or the ice under its middle thawed.
+static func _stands_on(court: Courtyard, foot: Vector3, b: Breakable) -> void:
+	var id := b.get_instance_id()   # (it may be long gone when the floor goes)
+	var ice := court.get_node_or_null(^"LakeIce")
+	if ice != null:
+		var cell: Vector2i = ice.cell_at(foot)
+		ice.changed.connect(func(at: Vector2i, frozen: bool) -> void:
+			if at == cell and not frozen:
+				_undermined(null, id))
+		return
+	var tile := court.block_at(foot, ["floor"])
+	if tile != null:
+		tile.broke.connect(_undermined.bind(id), CONNECT_ONE_SHOT)
+
+
+## It loses its stand and falls apart where it is.
+static func _undermined(_tile: Breakable, id: int) -> void:
+	var b := instance_from_id(id) as Breakable
+	if b != null and not b.broken and b.is_inside_tree():
 		var m := DuelMatch.current
 		if is_instance_valid(m) and m.opts.get("replica", false):
 			return   # (the host says when)

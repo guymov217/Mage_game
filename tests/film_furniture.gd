@@ -2,13 +2,24 @@ extends Node
 ## Films and stills of the social courtyard's furniture (scripts/ordan/maps/party_furniture.gd). Not a suite.
 ##   -- --probe film_furniture look     the two pieces close, and as a duellist sees them across the lane
 ##   -- --probe film_furniture film     throws into the table and the cabinet, a miss, a weak blow, a Ward (24 fps)
-##   -- --probe film_furniture film     with ORDAN_FILM_ONLY=eyes_tea,eyes_study: the same through the thrower's own camera, each
+##   -- --probe film_furniture film     with ORDAN_FILM_ONLY=eyes_tea,eyes_lake,...: the same (EYES) through the thrower's own camera, each
 ##                                      drawn with the hand, paid for and let fly
 ##   -- --probe film_furniture stills   three moments of those throws
 ## Every throw is a solid Telekinesis Bolt from the thrower's wand and an ordinary aim packet in the grip; contact,
 ## breaking, flight and getting up are the game's own.
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Commands := preload("res://scripts/duel/duel_commands.gd")
+## Scenes through the thrower's eyes: name, arena, seats, where he stands, where the rival stands, seconds after the throw.
+const EYES := [
+	["eyes_tea", "courtyard", 2, Vector3(1.9, 0, -2.3), Vector3(5.5, 0, -1.95), 5.0],
+	["eyes_study", "courtyard", 2, Vector3(1.9, 0, 2.3), Vector3(5.5, 0, 1.95), 5.4],
+	["eyes_lake", "lake", 4, Vector3(4.0, 0, -0.3), Vector3(8.2, 0, 1.0), 5.0],
+	["eyes_beacon", "lake", 4, Vector3(9.6, 0, 8.9), Vector3(6.6, 0, 6.5), 4.6],
+	["eyes_market", "bell_market", 2, Vector3(2.2, 0, 0.4), Vector3(6.4, 0, 1.2), 5.0],
+	["eyes_graves", "graveyard", 2, Vector3(2.0, 0, 0.5), Vector3(6.1, 0, 1.4), 5.4],
+	["eyes_still", "alchemy_lab", 2, Vector3(2.0, 0, -0.5), Vector3(6.2, 0, -1.5), 4.6],
+	["eyes_pots", "greenhouse", 2, Vector3(2.0, 0, 0.5), Vector3(6.2, 0, 1.5), 4.6],
+]
 const TEA := Vector3(7.75, 0, -1.95)
 const STUDY := Vector3(7.75, 0, 1.95)
 var lens: Camera3D
@@ -72,9 +83,9 @@ func _process(dt: float) -> void:
 	lens.current = true
 
 
-func _court() -> DuelMatch:
+func _court(arena := "courtyard", players := 2) -> DuelMatch:
 	get_viewport().disable_3d = not OS.get_cmdline_user_args().has("look")
-	var m := Kit.start(self, {"mode": "net", "party": true, "dedicated": true, "headless": false, "probe": true, "arena": "courtyard", "round_s": 60.0, "final_test_at_s": 58.0})
+	var m := Kit.start(self, {"mode": "net", "party": true, "dedicated": true, "headless": false, "probe": true, "arena": arena, "players": players, "round_s": 60.0, "final_test_at_s": 58.0})
 	await Kit.fight(self, m)
 	m.court.get_node("PartyRules").set_physics_process(false)   # (the room's own timed pulse would push both: not this film's subject)
 	for overlay: CanvasLayer in m.find_children("*", "CanvasLayer", true, false):
@@ -247,6 +258,8 @@ func _eyes(m: DuelMatch, from: Vector3, stand: Vector3, goal: Vector3, after_s: 
 			broke = k
 			print("FILM furniture ", hit.map(func(x): return [snappedf(x.J, 0.1), snappedf(x.speed, 0.01), x.broken]))
 	_roll(false)
+	var into := knock.hits.filter(func(x): return x.get("slam", false))
+	print("FILM slams ", into.map(func(x): return [x.what.name, snappedf(x.speed, 0.01)]))
 	print("FILM broke ", broke, " alive ", f.alive, " ", f.state, " at ", f.torso.global_position.snappedf(0.01))
 
 
@@ -269,12 +282,15 @@ func _scene(label: String) -> bool:
 func _film() -> void:
 	var m: DuelMatch
 	if only.contains("eyes"):
-		for row: Array in [["eyes_tea", Vector3(1.5, 0, -1.2), Vector3(5.5, 0, -1.95), TEA + Vector3.UP * 1.2, 5.6],
-				["eyes_study", Vector3(1.5, 0, 1.2), Vector3(5.5, 0, 1.95), STUDY + Vector3.UP * 1.3, 6.2]]:
+		for row: Array in EYES:
 			if _scene(row[0]):
-				m = await _court()
+				m = await _court(row[1], row[2])
 				note.text = ""
-				await _eyes(m, row[1], row[2], row[3], row[4])
+				var goal := Vector3.INF
+				for b: Breakable in Breakable.all:   # the piece he stands before
+					if b.is_in_group(&"party_furniture") and m.court.is_ancestor_of(b) and b.position.distance_to(row[4]) < goal.distance_to(row[4]):
+						goal = b.position
+				await _eyes(m, row[3], row[4], goal + Vector3.UP * 1.25, row[5])
 				await Kit.close(self, m)
 		get_tree().quit()
 		return
