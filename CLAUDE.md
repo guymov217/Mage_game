@@ -112,6 +112,9 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
 - A MOVE ENDS IN A BLOW THAT IS SEEN (Guy, 31 Dec, on Freefall: "he does not look as if he takes damage, this is not an impressive move at
   all"): speed is kept until contact, never braked just before it; the wound is where he hit, with voxels, cloth and blood; the place is marked;
   the body shows it afterwards. A pair that is only funny may spare the blood, not the weight.
+- A FULL PORTAL FALL BREAKS A LEG (Guy, 31 Dec, "yes, let it break a leg"): the whole Freefall, landed at full speed, breaks one leg, the
+  one he lands on first, and he limps on it afterwards. Never both, never off; a soft landing (guard, a column or wall beside him) breaks
+  nothing.
 - FUNNY MOMENTS (Guy, 30 Dec): the game must produce funny, shareable moments by itself, out of its physics (docs/plans/fun_plan_he.md:
   comedy rules, order of building). Chaos lives in the social mode; ranked, exams and the campaign stay as they are.
   NO KILLCAM (Guy, 30 Dec): no replay that the game plays by itself to show how somebody was hit, from any side: no side replay, no
