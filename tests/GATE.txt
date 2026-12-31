@@ -529,6 +529,7 @@ test_blind_spot
 test_ossuary
 test_pairs_open_grave
 test_freefall
+test_passage
 test_snatch
 test_pairs_shell_game
 test_firewood
