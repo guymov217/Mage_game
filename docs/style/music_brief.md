@@ -217,7 +217,7 @@ next, no event more than 4 dB over the second before it.
   in A phrygian, whose second is flat, 1-5-11: A-E-D). Bright and open. Lose: the stroke turned downward, ending
   on a low dark chord of 1-5 and the final test's lowered note (D-A-Bb in the courtyard). The tail rings to
   silence within 2.5 s.
-- **Between rounds (10 s replay):** no new file. The engine plays layer A's first 4 bars through a 1.2 kHz
+- **Between rounds (6 s, live):** no new file. The sting is heard whole: the next round is built after it. The engine plays layer A's first 4 bars through a 1.2 kHz
   low-pass at -6 dB, or silence (a choice for the integration and Guy).
 - **Next round:** back to layer A, bar 1.
 

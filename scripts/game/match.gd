@@ -376,9 +376,9 @@ func _setup(opts: Dictionary) -> void:
 		add_child(jupiter_fx)
 		gaze_fx = GazeFx.new()
 		add_child(gaze_fx)
-	# The kill cam, if the player wants it (Settings): alone, the host and every guest each tape
-	# the fight as they see it and replay the best kill at its end.
-	if (opts.get("killcam", false) or (not headless and bool(Save.get_value("settings", {}).get("killcam", true)))) and not opts.get("autopilot", false) and not attract:
+	# The kill cam of the old arena, only for a caller that asks for it (nothing in Ordan does): the
+	# game plays no recording by itself (Guy, 30 Dec).
+	if opts.get("killcam", false) and not opts.get("autopilot", false) and not attract:
 		killcam = KillCam.new(self)
 		add_child(killcam)
 	hazards = Hazards.new()

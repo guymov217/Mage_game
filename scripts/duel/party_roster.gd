@@ -143,6 +143,8 @@ func _follow() -> void:
 	if not duel.is_out(slot):
 		if previous >= 0:
 			_select(-1)
+	elif duel.beat != null and duel.beat.holds(slot if previous < 0 else previous):
+		return     # (offline: the view stays with him until he has landed)
 	elif not _eligible(watching):
 		var start := slot if previous < 0 else previous
 		var next := -1

@@ -32,8 +32,7 @@ func attach(m: DuelMatch) -> void:
 		if layer.visible:
 			_hidden.append(layer)
 			layer.hide()
-	for path in ["VfxDirector", "ReplayTraces"]:
-		_hide(m.court.get_node_or_null(path) as Node3D)
+	_hide(m.court.get_node_or_null("VfxDirector") as Node3D)
 	for s in 2:
 		var w := m.wizard(s)
 		_hide(w._tip_light)

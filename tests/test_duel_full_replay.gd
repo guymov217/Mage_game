@@ -1,5 +1,5 @@
 extends "res://tests/duel_a_kit.gd"
-## Full-duel archive, independent of the short rolling defeat camera.
+## The full-duel archive a player may open after a match.
 ## The suite runs with ordinary headless courts. No GUI or server needed.
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Archive := preload("res://scripts/duel/replay_archive.gd")
@@ -18,7 +18,7 @@ func test_every_round_survives_rebuilding_the_court() -> void:
 		var samples: Array = reel.frames
 		t.check(samples.size() >= 15 and samples.size() <= 16, "30 Hz for half a second, including the opening pose")
 		t.check(float(samples[0].t) == 0.0 and Archive.duration(reel) >= 0.46, "both ends survive")
-		var last: Dictionary = m.replay.tape[-1]
+		var last: Dictionary = m.replay.last
 		for s in 2:
 			var k: int = reel.torso[s]
 			var live: Transform3D = last.bodies[s][k]
@@ -33,7 +33,7 @@ func test_every_round_survives_rebuilding_the_court() -> void:
 	t.check(a.complete(3) and a.reels[0].frames.size() >= 15, "pure samples outlive every court")
 
 
-func test_a_real_cast_and_both_strokes_outlive_the_killcam() -> void:
+func test_a_real_cast_and_both_strokes_are_kept() -> void:
 	var m := Kit.start(self, {"full_replay": true, "round_s": 12.0, "final_test_at_s": 10.0})
 	m.court.caster.frame_clock = true
 	t.check(await Kit.fight(self, m), "both bow")
@@ -46,7 +46,7 @@ func test_a_real_cast_and_both_strokes_outlive_the_killcam() -> void:
 	other.cancel()
 	await draw(m.court, stroke("M", "bolt", 0.23, 0.25, 2))
 	t.check(m.court.casting.fire({"point": Vector3(0, 8, 4)}), "a committed fire bolt")
-	await Kit.steps(self, int((Tuning.f("duel.replay_s") + 0.35) * Engine.physics_ticks_per_second))
+	await Kit.steps(self, int(3.35 * Engine.physics_ticks_per_second))
 	var reel: Dictionary = m.archive.reels[0]
 	for s in 2:
 		var seen := false
@@ -61,9 +61,7 @@ func test_a_real_cast_and_both_strokes_outlive_the_killcam() -> void:
 		var ev: Dictionary = reel.casts[0][0]
 		t.eq(ev.title, m.court.casting.last_event.name_local, "the original localized title")
 		t.check(ev.glyph.size() > 2 and ev.glyph.size() <= 64, "readable bounded glyph")
-		t.check(float(m.replay.tape[0].t) > float(ev.t), "the release already left the short replay")
-		t.eq(Archive.spell_at(reel, 0, ev.t, false), ev, "it can still be studied in the archive")
-	t.check(m.replay.tape_s() <= Tuning.f("duel.replay_s") + 0.001, "the killcam remains short")
+		t.eq(Archive.spell_at(reel, 0, ev.t, false), ev, "long after the release it can still be studied")
 	await Kit.close(self, m)
 
 
@@ -123,7 +121,6 @@ func test_packed_budget_and_overflow_fail_closed() -> void:
 	t.check(a.frames == Archive.MAX_FRAMES and not a.exhausted, "last legal sample")
 	m.replay.record(1.1)
 	t.check(a.exhausted and a.frames == 0 and a.reels.is_empty() and not a.complete(1), "never offer a truncated match")
-	t.check(not m.replay.tape.is_empty(), "overflow does not affect the ordinary replay")
 	await Kit.close(self, m)
 
 
