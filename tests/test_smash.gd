@@ -83,7 +83,10 @@ func test_it_is_all_there_in_a_few_bodies() -> void:
 			var kg: float = Smash.last.rained * float(Breakable.KINDS[spec[1]].density)
 			var shapes: int = Smash.last.rain
 			var meshes := shapes
-			t.check((shapes > 0) == (spec[1] == "clay" and k > 2.0) and float(Smash.last.rained) <= litres * 0.65, "%s x%.1f: only clay rains, and not all of it (%.0f of %.0f litres)" % [spec[0], k, Smash.last.rained, litres])
+			var may: bool = Smash.last.klass == Smash.STRONG and (spec[1] in ["clay", "stone"] or maxf(size.x, maxf(size.y, size.z)) < 1.2)
+			var must: bool = Smash.last.klass == Smash.STRONG and spec[0] in ["env_urn", "hub_crate", "hub_barrel", "ac_low_wall"]
+			t.check((shapes > 0 or not must) and (shapes == 0 or may) and float(Smash.last.rained) <= litres * 0.65,
+				"%s x%.1f: clay, small boards and a breach rain, nothing long and never all of it (%.0f of %.0f litres)" % [spec[0], k, Smash.last.rained, litres])
 			for p: Breakable.Piece in got:
 				kg += p.mass
 				shapes += p.find_children("*", "CollisionShape3D", false, false).size()
@@ -365,4 +368,27 @@ func test_what_comes_off_has_its_own_colours() -> void:
 	for p: RigidBody3D in _bodies(h):
 		crown = maxf(crown, p.global_position.y)
 	t.check(crown > 0.9, "the crown is not among what falls (highest body %.2f m)" % crown)
+	await _close(h)
+
+
+func test_boards_rubble_and_dust_fly_and_settle() -> void:
+	var h := _yard()
+	await _steps(2)
+	for row: Array in [[PROPS[6], "plank"], [PROPS[2], "rubble"]]:
+		var b := _drawn(h, row[0])
+		Smash._went.clear()
+		b.struck(b.global_position + Vector3(0, 0.4, -0.3), _need(b) * 1.9, Vector3.BACK)
+		Breakable.quiet = true
+		var m := h.get_node_or_null(^"SmashMatter")
+		t.check(m != null and m.pools.has(row[1]) and (m.pools[row[1]].sent as Array).size() >= 7, "%s goes as %s" % [row[0][0], row[1]])
+		if m == null:
+			continue
+		var wall := 0
+		for sent: Array in m.pools.get(row[1], {"sent": []}).sent:
+			wall += int(SmashMatter.where(sent, 60.0).z > 11.9)
+		t.eq(wall, 0, "%s bits beyond the yard's wall" % row[1])
+		for p in _bodies(h):
+			p.free()
+	var m2 := h.get_node_or_null(^"SmashMatter")
+	t.check(m2 != null and not (m2.dust as Dictionary).is_empty() and float(m2.dust.until) - m2.clock < 4.0, "its dust is gone in seconds")
 	await _close(h)

@@ -14,7 +14,7 @@ const THINGS := {
 	"column": ["ac_column", "marble", Vector3(0.64, 4.5, 0.64), "cover.column_hp_mul", 0.0, true, 1.2],
 	"wall": ["ac_low_wall", "stone", Vector3(3.1, 0.92, 0.6), "cover.wall_hp_mul", 0.4, false, 0.6],
 	"pot": ["env_urn", "clay", Vector3(0.6, 0.62, 0.6), "", 0.0, false, 0.45],
-	"glass": ["ms_pane_glass_v0", "glass", Vector3.ZERO, "", 0.4, false, 0.4],
+	"glass": ["ms_pane_glass_v0", "glass", Vector3(1.0, 1.0, 0.06), "", 0.4, false, 0.1],   # (drawn about its middle)
 	"crate": ["hub_crate", "wood", Vector3(0.62, 0.62, 0.62), "", 0.5, false, 0.35],
 	"barrel": ["hub_barrel", "wood", Vector3(0.68, 0.9, 0.68), "", 0.0, false, 0.5],
 	"screen": ["ac_wood_screen", "wood", Vector3(2.4, 1.82, 0.16), "", 0.4, false, 1.1],
@@ -148,11 +148,13 @@ func thing(name_: String, at: Vector3) -> Breakable:
 	var size: Vector3 = t[2]
 	if t[0] == "":
 		return load("res://scripts/ordan/maps/party_furniture.gd").build(floor_ if floor_ != null else match_.court, name_, at, t[4] + PI, DisplayServer.get_name() != "headless")
-	if size == Vector3.ZERO:
-		size = VoxelArt.make(t[0]).find_children("*", "MeshInstance3D", true, false)[0].mesh.get_aabb().size
+	var mid := Vector3.UP * size.y * 0.5
+	if name_ == "glass":
+		at.y += 0.52
+		mid = Vector3.ZERO
 	var solid := BoxShape3D.new()
 	solid.size = size
-	var b := Breakable.make(floor_ if floor_ != null else match_.court, t[0], t[1], at, t[4], solid, Vector3.UP * size.y * 0.5, [], {}, DisplayServer.get_name() != "headless", Tuning.f(t[3]) if t[3] != "" else 1.0)
+	var b := Breakable.make(floor_ if floor_ != null else match_.court, t[0], t[1], at, t[4], solid, mid, [], {}, DisplayServer.get_name() != "headless", Tuning.f(t[3]) if t[3] != "" else 1.0)
 	b.solid_rubble = true
 	b.topples = t[5]
 	Breakable.warm(b.model, true)
@@ -268,6 +270,11 @@ func _reel(names: PackedStringArray, forces: PackedStringArray, close: bool) -> 
 			var look := at + Vector3.UP * minf(float(THINGS[n][6]), 1.2)
 			lens.global_position = at + Vector3(-2.7, 1.2, -0.9) * (1.6 if n in ["bookcase", "column", "wall"] else 1.0) if close else Vector3(-8.3, 2.05, -0.9)
 			lens.fov = 50.0 if close else 52.0
+			if n == "column":
+				look.y = 2.0
+				lens.fov = 64.0
+			if n == "glass":
+				look.y = 0.6
 			lens.look_at(look if close else look.lerp(from, 0.22))
 			print("CUT ", n, " ", force, " frame ", Engine.get_process_frames(), "  the wizard is %.2f m from his place" % Vector2(f.torso.global_position.x - home.x, f.torso.global_position.z - home.z).length())
 			f.teleport(home)
@@ -277,10 +284,10 @@ func _reel(names: PackedStringArray, forces: PackedStringArray, close: bool) -> 
 			b.hit.connect(func(_b: Breakable, _at: Vector3, J: float, _d: Vector3): print("  J %.1f of %.1f, breaks: %s" % [J, sqrt(b.hp_max / Breakable.DAMAGE_K), b.hp <= 0.0]))
 			# A true stone of the earth school, from the wizard, with the momentum asked for.
 			var hand: Vector3 = f.torso.global_position + Vector3.UP * 0.25 + (at - f.torso.global_position).normalized() * 0.7
-			var aim := at + Vector3.UP * float(THINGS[n][6]) + Vector3.UP.cross((at - hand).normalized()) * 0.12
+			var aim := b.global_position + Vector3.UP * float(THINGS[n][6]) + Vector3.UP.cross((at - hand).normalized()) * 0.12
 			SpellPhysics.bolt({"school": "earth", "caster": f, "from": hand, "to": aim, "size": [0, 1, 2][FORCE.keys().find(force)], "charge": 1.0,
 				"J": sqrt(b.hp_max / Breakable.DAMAGE_K) * float(FORCE[force]), "speed": 17.0, "cast": 800100 + Engine.get_process_frames()})
-			await _frames(1.9 if not close else 3.1)
+			await _frames((2.6 if n == "column" else 2.0) if not close else 3.4)
 			Engine.time_scale = 1.0
 			print("  pieces ", Breakable.pieces.size())
 			if is_instance_valid(b):
@@ -291,6 +298,8 @@ func _reel(names: PackedStringArray, forces: PackedStringArray, close: bool) -> 
 			for stone: Node in match_.court.find_children("*", "RigidBody3D", true, false):
 				if not stone in there and stone.get_parent() == match_.court:
 					stone.queue_free()
+			for all: Node in match_.find_children("*", "SolidPieces", true, false):
+				all.clear()
 			_sweep()
 			await get_tree().process_frame
 	get_tree().quit()

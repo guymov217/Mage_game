@@ -5,6 +5,7 @@ extends Node3D
 ## no rubble feels them, and each peer has its own. They stay where they fell for as long as the court stands (it is their
 ## parent), a later blow or blast nearby kicks them again, and when a pool is full the oldest sink away.
 const SHADER := preload("res://shaders/smash_matter.gdshader")
+const DUST := preload("res://shaders/smash_dust.gdshader")
 const G := 9.8
 const BOUNCE := 0.3
 const KEEP := 0.42
@@ -16,6 +17,7 @@ static var _meshes := {}
 
 var clock := 0.0
 var pools := {}                  # shape -> {mm, mat, head, sent: [[from, velocity, t0, drop, basis, colour]], fade}
+var dust := {}                   # {mm, mat, node, head, until}: the puffs
 var cues: Array = []             # [when, Callable]: what is heard as something lands
 var _busy_until := 0.0
 
@@ -57,7 +59,7 @@ func _pool(shape: String) -> Dictionary:
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
 	mat.set_shader_parameter(&"glint", 1.0 if shape == "shard" else 0.0)
-	mat.set_shader_parameter(&"rough", {"shard": 0.12, "sherd": 0.6}.get(shape, 0.88))
+	mat.set_shader_parameter(&"rough", {"shard": 0.12, "sliver": 0.12, "sherd": 0.6}.get(shape, 0.88))
 	var mi := MultiMeshInstance3D.new()
 	mi.name = shape.capitalize()
 	mi.multimesh = mm
@@ -91,6 +93,43 @@ func send(shape: String, from: Vector3, v: Vector3, floor_y: float, size: Vector
 	_busy_until = maxf(_busy_until, down + 1.6)
 	set_process(true)
 	return down
+
+
+## A breath of dust leaves `from` at `v`, `after` seconds from now, over a floor at `floor_y`: it slows, spreads to twice
+## `wide` metres, thins and is gone after `life`. One draw for all of them, and no work a frame either.
+func puff(from: Vector3, v: Vector3, floor_y: float, wide: float, life: float, tint: Color, thick: float, after := 0.0) -> void:
+	if dust.is_empty():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		var quad := QuadMesh.new()
+		mm.mesh = quad
+		mm.instance_count = 160
+		mm.visible_instance_count = 0
+		var mat := ShaderMaterial.new()
+		mat.shader = DUST
+		var mi := MultiMeshInstance3D.new()
+		mi.name = "Dust"
+		mi.multimesh = mm
+		mi.material_override = mat
+		mi.custom_aabb = AABB(Vector3(-40, -6, -40), Vector3(80, 30, 80))
+		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		dust = {"mm": mm, "mat": mat, "node": mi, "head": 0, "until": 0.0}
+	var mm: MultiMesh = dust.mm
+	var i: int = dust.head
+	dust.head = (i + 1) % mm.instance_count
+	mm.visible_instance_count = maxi(mm.visible_instance_count, i + 1)
+	# (Not a pose: its size, how high it is over the floor, how long it lasts.)
+	mm.set_instance_transform(i, Transform3D(Basis(Vector3(wide, from.y - floor_y, life), Vector3(0, 1, 0), Vector3(0, 0, 1)), from))
+	mm.set_instance_custom_data(i, Color(v.x, v.y, v.z, clock + after))
+	mm.set_instance_color(i, Color(tint.r, tint.g, tint.b, thick))
+	dust.until = maxf(dust.until, clock + after + life)
+	_busy_until = maxf(_busy_until, dust.until)
+	(dust.node as Node3D).visible = true
+	set_process(true)
 
 
 func _write(mm: MultiMesh, i: int, row: Array) -> void:
@@ -186,6 +225,9 @@ func _process(dt: float) -> void:
 				fading = true
 		(q.mat as ShaderMaterial).set_shader_parameter(&"now", clock)
 		(q.mat as ShaderMaterial).set_shader_parameter(&"oldest", q.oldest)
+	if not dust.is_empty():
+		(dust.mat as ShaderMaterial).set_shader_parameter(&"now", clock)
+		(dust.node as Node3D).visible = clock < float(dust.until)
 	if clock > _busy_until and cues.is_empty() and not fading:
 		set_process(false)
 
@@ -204,6 +246,15 @@ static func mesh_of(shape: String) -> Mesh:
 			_brick(st, Vector3(0.24, 0.14, 0.1), Vector3(0.24, 0.66, 0.62))
 			_brick(st, Vector3(0.43, 0.24, 0.2), Vector3(0.14, 0.34, 0.3))
 			_brick(st, Vector3(-0.38, -0.2, -0.14), Vector3(0.24, 0.5, 0.56))
+		"plank":
+			# A board torn off its nails: three laths of one width, each broken where it liked.
+			_brick(st, Vector3(-0.02, 0, -0.33), Vector3(0.80, 1.0, 0.34))
+			_brick(st, Vector3(0.0, 0, 0.0), Vector3(1.0, 1.0, 0.34))
+			_brick(st, Vector3(-0.11, 0, 0.33), Vector3(0.68, 1.0, 0.34))
+		"rubble":
+			# A broken building stone: two faces still dressed, the rest torn off.
+			_hull(st, [Vector3(-0.5, -0.5, -0.5), Vector3(0.5, -0.5, -0.42), Vector3(0.42, -0.5, 0.5), Vector3(-0.44, -0.5, 0.36),
+				Vector3(-0.5, 0.42, -0.5), Vector3(0.36, 0.5, -0.4), Vector3(0.2, 0.36, 0.3), Vector3(-0.4, 0.5, 0.1)])
 		"shard":
 			_prism(st, [Vector2(-0.5, -0.28), Vector2(0.1, -0.5), Vector2(0.5, 0.18), Vector2(-0.16, 0.5)])
 		"sliver":

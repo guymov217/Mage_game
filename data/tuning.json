@@ -1175,6 +1175,7 @@
   "smash.bits": {"value": [14, 52, 105], "impl": true, "doc": "החלטות על פיזיקה והרס: splinters, shards or chips for a thing of 120 litres: it stood the blow, it just broke, the blow went through (drawn only, never bodies)"},
   "smash.pool": {"value": 720, "impl": true, "doc": "החלטות על פיזיקה והרס: how many of one shape lie about at most in a court (a third at low quality); the oldest sink away"},
   "smash.bodies_max": {"value": 9, "impl": true, "doc": "החלטות על פיזיקה והרס: the most bodies one prop that is not masonry breaks into (its pieces are welded into these: nothing is lost)"},
+  "smash.rain_box_m3": {"value": 0.7, "impl": true, "doc": "החלטות על פיזיקה והרס: a wooden thing no bigger than this (and no side over a metre: a crate, a cask) that a blow goes through comes apart half in its boards"},
   "smash.beat_m": {"value": 7.0, "impl": true, "doc": "החלטות על פיזיקה והרס: alone in a social room, a thing broken right through this near holds the picture one short beat"},
   "smash.beat_every_s": {"value": 4.0, "impl": true, "doc": "החלטות על פיזיקה והרס: never twice within this long; never over a network and never with reduced motion"},
   "ward.behind_m": {"value": 2.4, "impl": true, "doc": "כללי בניית מפות ל-PvP: the academy ward stands at least this far behind an outer wall's outer face (there is more academy behind the wall)"},

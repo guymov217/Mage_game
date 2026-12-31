@@ -13,6 +13,7 @@ const float BOUNCE = 0.3;
 const float KEEP = 0.42;         // of its way along the floor after the bounce
 const float SKID = 5.0;
 varying vec3 tint;
+varying float air;               // glass on its way flashes as it turns
 
 mat3 turn(vec3 axis, float a) {
 	float c = cos(a), s = sin(a), t = 1.0 - c;
@@ -50,6 +51,7 @@ void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX;
 	MODELVIEW_NORMAL_MATRIX = mat3(VIEW_MATRIX);
 	tint = COLOR.rgb;
+	air = step(0.0, t) * (1.0 - smoothstep(down, down + hop + 0.1, t)) * pow(abs(sin(w * left * 0.5 + seed * 6.0)), 14.0);
 }
 
 void fragment() {
@@ -58,5 +60,5 @@ void fragment() {
 	ALBEDO = tint;
 	ROUGHNESS = rough;
 	SPECULAR = 0.35 + 0.4 * glint;
-	EMISSION = tint * glint * 0.18 * pow(1.0 - abs(dot(n, VIEW)), 2.0);
+	EMISSION = tint * glint * (0.18 * pow(1.0 - abs(dot(n, VIEW)), 2.0) + 0.9 * air);
 }
