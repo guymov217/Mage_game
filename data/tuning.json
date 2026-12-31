@@ -695,7 +695,7 @@
   "party.interval_s": {"value": 8.0, "impl": true, "doc": "Party duel: Time between pulses"},
   "party.warning_s": {"value": 2.0, "impl": true, "doc": "Party duel: Countdown before a pulse"},
   "party.after_s": {"value": 1.0, "impl": true, "doc": "Party duel: Show the pulse after it fires"},
-  "party.magic": {"value": {"open": {"space:bolt:1": {"wire": false}, "space:bolt:2": {"wire": false}}}, "impl": true, "doc": "Friends' rooms (option full_magic): what of the academy's book has power there. open: school:form:glyphs -> {wire: also over the network}"},
+  "party.magic": {"value": {"open": {"space:bolt:1": {"wire": false}, "space:bolt:2": {"wire": false}, "alchemy:rune:1": {"wire": false}, "alchemy:bolt:1": {"wire": false}}}, "impl": true, "doc": "Friends' rooms (option full_magic): what of the academy's book has power there. open: school:form:glyphs -> {wire: also over the network}"},
   "party.pull_mps": {"value": 6.0, "impl": true, "doc": "Party duel: Speed towards the other wizard"},
   "party.launch_mps": {"value": 4.5, "impl": true, "doc": "Party duel: Upwards impulse per unit mass"},
   "party.repel_mps": {"value": 5.0, "impl": true, "doc": "Party duel: Speed away from the other wizard"},

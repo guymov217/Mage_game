@@ -82,17 +82,28 @@ func _ready() -> void:
 			spells.released.connect(_ground)
 	elif friends != null:
 		serial = 1 << 20   # (never a number of the ordinary spells: a piece is known by its cast)
+		var spells := duel.court.get_node_or_null("DuelSpells") as DuelSpells
+		if spells != null:
+			spells.released.connect(_ground)
 
 
 func _ground(ev: CastEvent, effects: Array) -> void:
+	if friends != null:
+		if ev.spec.form == "rune" and ev.spec.subject == "alchemy" and friends.allows(ev.spec):
+			_boots(ev, effects)
+		return
 	if ev.spec.form in ["raise", "rune"]:
 		preload("res://scripts/duel/ordered_ground.gd").bind_cast(self, ev, effects)
 		Ground.bind_cast(self, ev, effects)
 		if ev.spec.form == "rune" and ev.spec.subject == "alchemy" and ev.spec.payload == "":
-			if glass == null:
-				glass = GlassBoots.new()
-				add_child(glass)
-			glass.bind_cast(ev, effects)
+			_boots(ev, effects)
+
+
+func _boots(ev: CastEvent, effects: Array) -> void:
+	if glass == null:
+		glass = GlassBoots.new()
+		add_child(glass)
+	glass.bind_cast(ev, effects)
 
 
 static func takes(s: SpellSpec) -> bool:

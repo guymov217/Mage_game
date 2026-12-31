@@ -1,5 +1,5 @@
 extends Node
-## Offline School Lab. RuneTrap owns the first skid, leg hits, Ward
+## The School Lab, and every seat of a friends' room. RuneTrap owns the first skid, leg hits, Ward
 ## duration and immunity. Only the stance motor's braking changes here.
 const Glaze := preload("res://scripts/duel/glass_boot_art.gd")
 const Impact := preload("res://scripts/duel/school_impact.gd")
@@ -20,13 +20,15 @@ func _ready() -> void:
 
 
 func _enabled() -> bool:
+	if lab.friends != null:
+		return is_instance_valid(duel) and lab._active()
 	return is_instance_valid(duel) and not duel.networked and duel.opts.get("school_lab", false) \
 		and duel.opts.players == 2 and not duel.opts.get("ranked", false) and lab._active()
 
 
 func bind_cast(ev: CastEvent, effects: Array) -> void:
 	var s := ev.spec
-	if not _enabled() or ev.slot != 0 or not is_instance_valid(ev.caster) or not lab._live(ev.caster.f) \
+	if not _enabled() or (ev.slot != 0 and lab.friends == null) or not is_instance_valid(ev.caster) or not lab._live(ev.caster.f) \
 			or s.backfire or s.quality != RecognitionResult.Quality.CLEAN \
 			or s.polarity != RecognitionResult.Polarity.NORMAL or effects.size() != 1 or not is_instance_valid(effects[0]):
 		return
@@ -51,6 +53,9 @@ func _coat(trap: RuneTrap, f: Fighter, rec: Dictionary) -> void:
 		return
 	var id := f.get_instance_id()
 	if boots.has(id):
+		return
+	if SpellHits.teammate(trap.caster.slot, f):
+		trap._end_status(f, "glassed")   # (two partners: his own side's rune only shakes him)
 		return
 	var left := float(RuneTrap.statuses(f).get("glassed", 0.0))
 	if left <= 0.0 or RuneTrap.shins_of(f).is_empty() or _earth(f) or duel.clock < float(ready_at.get(id, -1.0)):
