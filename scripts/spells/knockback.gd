@@ -1230,8 +1230,8 @@ func _flights(dt: float) -> void:
 				fl.launch = before
 				fl.approach = fl.age
 				recent = true
-		# Furniture first: what he breaks is not a wall to bounce off.
-		if not fl.has("slammed") and not gripped(f) and _meet_furniture(f, fl, fl.launch if recent else before, dt):
+		# Furniture first: what he breaks is not a wall to bounce off. (And a man come back off a wall may still come down on a table.)
+		if not gripped(f) and _meet_furniture(f, fl, fl.launch if recent else before, dt):
 			continue
 		if recent and not PartyThrow.open_touch(fl.struck):
 			var hit := PartyThrow.contact(f, fl.launch)

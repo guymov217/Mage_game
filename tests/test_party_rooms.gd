@@ -92,10 +92,10 @@ func test_fair_places_among_graves_and_bells() -> void:
 
 
 ## A throw at the piece nearest `stand`, from behind him; `over` and `last` must be heard to land, in that order.
-func _through(m: DuelMatch, model: String, stand: Vector3, over: String, last: String) -> Dictionary:
+func _through(m: DuelMatch, model: String, stand: Vector3, over: String, last: String, pitch := 0.0) -> Dictionary:
 	var b := _near(m, model, stand)
 	var way := (b.position - stand).slide(Vector3.UP).normalized()
-	var row := await _throw(m, b, stand, atan2(way.x, way.z), -way)
+	var row := await _throw(m, b, stand, atan2(way.x, way.z), -way, 420, pitch)
 	if not t.check(row.gripped and row.has("mess"), model + ": lifted, and through it"):
 		return row
 	t.check(row.flight_hits.size() == 1 and row.flight_hits[0].broken, model + ": one blow, and it gives way: " + str(row.flight_hits.map(func(h): return [h.J, h.broken])))
@@ -132,7 +132,7 @@ func test_through_the_fish_and_the_fish_slides() -> void:
 func test_the_table_before_a_beacon_and_then_the_beacon() -> void:
 	var m := await _room({"arena": "lake", "players": 4})
 	var post: Breakable = m.court.columns.filter(func(c): return c.position.x > 0.0 and c.position.z > 0.0)[0]
-	var row := await _through(m, "party_tea", Vector3(7.0, 0, 4.9), "", "cup")
+	var row := await _through(m, "party_tea", Vector3(7.0, 0, 4.4), "", "cup", 0.3)   # (a little up, as the film's thrower looks)
 	var bumps := m.court.knock.hits.filter(func(h): return h.get("what") == post)
 	print("   beacon ", bumps.map(func(h): return [h.get("slam", false), snappedf(h.get("speed", 0.0), 0.01), snappedf(h.J, 0.1)]))
 	t.check(bumps.any(func(h): return h.get("slam", false)), "he goes through the table into the stone behind it, and comes back off it")

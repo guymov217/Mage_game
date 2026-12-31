@@ -69,6 +69,17 @@ func test_aimed_throw_goes_through_the_tea_table() -> void:
 	await Kit.close(self, m)
 
 
+## The highest lob comes down on its edge or its top: he never ends up standing on a whole table.
+func test_a_lob_comes_down_through_the_table() -> void:
+	for x: float in [5.5, 5.8]:
+		var m := await _room()
+		var tea := _find(m, "party_tea")
+		var row := await _throw(m, tea, Vector3(x, 0, Z - 0.3), PI / 2.0, Vector3.BACK, 420, 0.6)
+		t.check(row.flight_hits.size() == 1 and row.flight_hits[0].broken, "from %.1f: down through it: %s" % [x, row.flight_hits.map(func(h): return [h.normal, h.speed, h.J, h.broken])])
+		t.check(row.alive and row.stood > 0, "and he gets up")
+		await Kit.close(self, m)
+
+
 func test_aimed_throw_goes_through_the_cabinet() -> void:
 	var m := await _room()
 	var study := _find(m, "party_study")
