@@ -114,9 +114,6 @@ func test_each_pair_has_its_one_reason() -> void:
 		"telekinesis+metal": "rune", "metal+telekinesis": "raise",
 		"earth+psychic": "rune", "psychic+earth": "rune",
 		"telekinesis+psychic": "rune", "psychic+telekinesis": "rune", "blades+psychic": "rune",
-		# A drop from above comes down behind a front Ward (data/interactions.json), so the shield does not stop these.
-		"gravity+shadow": "wall", "gravity+beasts": "wall", "gravity+illusion": "wall",
-		"gravity+lightning": "rune", "gravity+light": "rune", "gravity+psychic": "rune",
 		"water+shadow": "wall", "ice+shadow": "wall"}
 	var eye := m.wizard(1).f.torso.global_position
 	var lane_dir := eye.direction_to(m.wizard(0).f.torso.global_position)
@@ -143,8 +140,12 @@ func test_each_pair_has_its_one_reason() -> void:
 			runner["pos"] = eye + lane_dir * 9.0
 		t.eq(options.call(runner, key), ground_plays[key], key + " protects a patch of ground against a guarded runner")
 		t.eq(options.call(runner.merged({"airborne": true}), key), "", key + " holds fire against a jumping guarded runner")
+	# A drop comes down behind a front Ward, so a raised shield does not put these away (their own ranges and forms are asked below).
+	var drops := ["gravity+shadow", "gravity+beasts", "gravity+illusion", "gravity+lightning", "gravity+light", "gravity+psychic"]
+	for key: String in drops:
+		t.check(options.call({"ward": true}, key) != "", key + " falls past a guarded runner's front shield")
 	var early := func(foe: Dictionary) -> Array:
-		return names.call(foe).filter(func(id): return not ground_plays.has(id) and id not in ["earth+fire", "water+earth", "ice+earth", "earth+air", "blades+ice", "ice+fire", "nature+ice"])
+		return names.call(foe).filter(func(id): return not ground_plays.has(id) and id not in drops and id not in ["earth+fire", "water+earth", "ice+earth", "earth+air", "blades+ice", "ice+fire", "nature+ice"])
 	t.eq(options.call({"ward": true}, "nature+ice"), "wall", "Hoarfrost places a barrier across a guarded runner's path")
 	t.eq(options.call({"ward": true, "airborne": true}, "nature+ice"), "", "no Hoarfrost over an airborne opponent")
 	t.eq(options.call({"ward": true}, "ice+fire"), "rune", "Runoff catches the guarded runner at the floor")
