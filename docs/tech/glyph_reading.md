@@ -828,13 +828,31 @@ Measured with 75 scripted strokes a sign a level (Burst, Bolt and Beam), the sam
 
 | Hand | right, before | right, after | Fire read as Space, before | after | pairs over 5%, before | after |
 |---|---|---|---|---|---|---|
-| 0.5 careful | 97.3% | 99.4% | 1.3% | 0% | 3 | 0 |
-| 1.0 typical | 89.7% | 96.4% | 5.3% | 0% | 12 | 3 |
-| 1.5 hurried | 75.5% | 89.2% | 10.7% | 0% | 44 | 13 |
-| 2.0 scrawl | 64.2% | 81.8% | 10.7% | 2.7% | 72 | 30 |
-| 1.5 with a lost leg | 42.9% | 55.8% | 25.3% | 2.7% | 114 | 74 |
+| 0.5 careful | 97.3% | 99.5% | 1.3% | 0% | 3 | 0 |
+| 1.0 typical | 89.7% | 96.6% | 5.3% | 0% | 12 | 3 |
+| 1.5 hurried | 75.5% | 89.4% | 10.7% | 0% | 44 | 13 |
+| 2.0 scrawl | 64.2% | 82.7% | 10.7% | 2.7% | 72 | 26 |
+| 1.5 with a lost leg | 42.9% | 56.3% | 25.3% | 2.7% | 114 | 77 |
 
-**Still confused at the typical hand:** Necromancy read as Light 9.3%, Animation as Water 9.3%, Time as Lightning 6.7%. Under half of those (8 of 19) come out as a clean cast of the wrong school.
+**Still confused at the typical hand:** Necromancy read as Light 9.3%, Time as Lightning 6.7%, Animation as Water 5.3%. Under half of those (7 of 16) come out as a clean cast of the wrong school.
+
+**Three rules by structure** (`GlyphStructure.contradictions`). Fire without a leg stopped reading as Space and began reading as Nature: 22 of 75 before the rule, 9 after, and as
+Fire 40 before, 45 after. A Y comes back up to the middle the way it went down (`structure.y_fork`), an M does not. The steeper seven was read as Water by a hurried hand more often than
+the old one (9% to 13%, and right 81% to 75%). A wave lies on both sides of the line from its start to its end, a seven on one (`structure.wave_sides`, only for a line with a sharp corner):
+now 5% as Water and 83% right. The price: a Water that has lost a part of itself reads as Water 57 times of 75, it was 67. A leaf on its stem has an end that hangs low, horns do not (`structure.horn_tips`).
+An eye is wider than high and its line does not end at the very bottom (`structure.eye_round`, `structure.eye_tips`): that was a Light with a ring round it.
+
+**Beasts both ways round.** The circle of the head may be drawn back against the way the horn came, as the book shows it, or on the way the hand already moves. The two give the same
+finished picture, so there is no second set of templates (`GlyphShapes.SAME_OUTLINE`, `QPointRecognizer.set_other_way`): only the corners and the way round are compared with
+both. Before, the flowing way backfired. 150 freehand strokes that do not come from the drawing in the data, levels 0.5 to 1.5, from the left horn and from the right: read as
+Beasts 150 and 149 times the flowing way, none backfiring, and 150 and 149 times the way of the book, two of each backfiring.
+
+**A ring straight on from a crossed sign.** A Nova round a Light can run on from the last bar with no cut of its own, and was then taken for one curl with the sign. `_crossed_ring_exit`
+accepts it when the ring itself is whole and the sign has two sharp elbows and crossing bars. Size and Light in a Nova, 200 hands: 192 whole casts with the old Size, 190 with the new one before this, 198 after.
+
+**A returning player.** His hand knows the old signs, and most of them are still read, as something else: the old Space N as Fire or Nature, the old Gravity X as Fire, Light or Nature, the old Size as a clean
+Animation. The page of his book that holds his old stroke shows the sign as it is drawn now, marked "New glyph", until he has cast it (`Grimoire.redrawn`). The old signs are not taken as the
+new ones: two of them are the very lines this change was made to keep apart.
 Beam and Bolt were never exchanged by a hand that watches the ring, before or after. These are scripted hands. A person has not drawn the new signs yet.
 The profiles without the new signs left Fire read as Space at 24% with a lost leg, so the shapes had to change. All 756 ordered pairs with 4 endings each at a
 light noise: both signs right in 2990 of 3024 (`tests/casting/pair_chain_probe.gd`).
