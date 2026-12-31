@@ -185,7 +185,7 @@ static func _spill(b: Breakable, m: Node3D, ground: Ground, rows: Array, at: Vec
 	var few := func(i: int, box: AABB) -> void:
 		if m == null:
 			return
-		var own := _own(b.model, i)
+		var own := Loose.bindings(b.model, i)
 		var out := b.global_basis.orthonormalized().z * (1.0 if box.get_center().z >= -0.02 else -1.0)
 		for q in int((4.0 if klass == STRONG else 3.0) * maxf(1.0, box.size.x / 2.2) * thin) + pages:
 			var page := q >= pages
@@ -200,8 +200,8 @@ static func _spill(b: Breakable, m: Node3D, ground: Ground, rows: Array, at: Vec
 				m.send("page", from, v, ground.floor_y, Vector3(0.17, 0.125, 0.011) * looks.randf_range(0.8, 1.15), looks.randf() * TAU, Color(0.62, 0.55, 0.42) * looks.randf_range(0.75, 1.1), late)
 			else:
 				v = ground.lay(from, v)
-				m.send("book", from, v, ground.floor_y, Vector3(0.19, 0.14, 0.042) * looks.randf_range(0.8, 1.05), looks.randf() * TAU, Loose.binding(own, looks.randi() if not own.is_empty() else 0), late)
-	Loose.spill(b, rows, at, d, n if n > 0 else Loose.many(12 if klass == STRONG else 7, b.crowd), rng, 1.0 if klass == STRONG else 0.6, func(i: int) -> PackedColorArray: return _own(b.model, i), few, n == 0)
+				m.send("book", from, v, ground.floor_y, Vector3(0.19, 0.14, 0.042) * looks.randf_range(0.8, 1.05), looks.randf() * TAU, own[looks.randi() % own.size()], late)
+	Loose.spill(b, rows, at, d, n if n > 0 else Loose.many(12 if klass == STRONG else 7, b.crowd), rng, 1.0 if klass == STRONG else 0.6, few, n == 0)
 
 
 ## A row of books knocked off a case that still stands comes off book by book (Breakable._release). True when it was one.
@@ -740,14 +740,13 @@ static func _throw(b: Breakable, groups: Array, at: Vector3, d: Vector3, J: floa
 					if box.y > 0.6 and box.y < 1.4:
 						# (What still has its legs under it must not come down on them again as if nothing had happened.)
 						v.y = maxf(v.y, 2.2)
+						var fall := Vector3.UP.cross(v).normalized()
 						if maxf(box.x, box.z) > 1.4 * minf(box.x, box.z):
 							# (A long one only turns over about its own length: any other way an end digs in and it stands again.)
 							var long := p.global_basis.x if box.x > box.z else p.global_basis.z
-							var roll := Vector3.UP.cross(v).dot(long)
-							w = w * 0.25 + long * (5.4 if roll >= 0.0 else -5.4)
-							v.y = maxf(v.y, 2.7)
-						else:
-							w = w.normalized() * maxf(w.length(), 4.6)
+							fall = long * (1.0 if fall.dot(long) >= 0.0 else -1.0)
+						w = w * 0.25 + fall * 5.6
+						v.y = maxf(v.y, 2.7)
 				else:
 					# It sags: the ends at the crack go down; a tall one's upper part comes over forward, its foot kicks back.
 					var tall := box.y > 0.9 * maxf(box.x, box.z) or com.y - b.global_position.y > (top - b.global_position.y) * 0.62

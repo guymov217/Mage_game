@@ -14,6 +14,7 @@ const ROW := "bk"
 static var _things := {}      # "shape:tint" -> its mesh
 static var _look: ShaderMaterial
 static var _forms := {}       # shape -> its corners [points, normals]
+static var _bound := {}       # "model:row" -> its books' colours
 static var _cut := {}         # model -> {"rest": {piece: Mesh}, "mats": {piece: [Material]}, "things": [[mesh, box]]}
 static var last_s := 0.0      # when the last thing of the last break comes down (s after it)
 
@@ -146,7 +147,7 @@ static func rows(b: Breakable, p: Vector3, strong: bool, crowd: int) -> Array:
 
 ## Rows of books come off their shelves book by book: the nearest to the blow first and fastest, out of the side they stood
 ## on. `n` of them are bodies, the rest small ones and loose pages (`draw`: called with what each is, SmashMatter's).
-static func spill(b: Breakable, ids: Array, at: Vector3, d: Vector3, n: int, rng: RandomNumberGenerator, power: float, own: Callable, draw: Callable, last := true) -> void:
+static func spill(b: Breakable, ids: Array, at: Vector3, d: Vector3, n: int, rng: RandomNumberGenerator, power: float, draw: Callable, last := true) -> void:
 	if ids.is_empty():
 		return
 	var flat := Vector3(d.x, 0, d.z)
@@ -178,8 +179,8 @@ static func spill(b: Breakable, ids: Array, at: Vector3, d: Vector3, n: int, rng
 			w = turned.x * 4.0 + Vector3.UP * 1.5
 		# (It stood on its shelf spine out.)
 		var pose := turned * Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)).orthonormalized()
-		var tints: PackedColorArray = own.call(ids[k])
-		var tint := binding(tints, rng.randi() if not tints.is_empty() else 0)
+		var tints := bindings(b.model, ids[k])
+		var tint := tints[rng.randi() % tints.size()]
 		var p := thing(b, mesh_of("book", tint), Vector3(size.x, size.y, size.z), size, size.x * size.y * size.z * 620.0, Transform3D(pose, from), v, w, "last" if end else "loose")
 		if end:
 			p.linear_damp = 0.0
@@ -188,15 +189,32 @@ static func spill(b: Breakable, ids: Array, at: Vector3, d: Vector3, n: int, rng
 		draw.call(ids[k], boxes[k])
 
 
-## A binding's colour out of a row's own, the `r`th or the next that is one (the pale ones are the edges of leaves): as it
-## was, a little richer (a row's darkest are the gaps between its books).
-static func binding(tints: PackedColorArray, r: int) -> Color:
-	for k in mini(24, tints.size()):
-		var c := tints[(r + k * 7) % tints.size()]
-		var top := maxf(c.r, maxf(c.g, c.b))
-		if top <= 0.3 and top > 0.015:
-			return c * clampf(0.16 / top, 1.0, 2.6)
-	return Color(0.12, 0.06, 0.035)
+## The bindings' colours of a row (linear), as many of each as the row has of it, a little richer than on the shelf: its
+## cloth without the gaps between the books and the gold on their spines. The leaves are of another stuff.
+static func bindings(model: String, i: int) -> PackedColorArray:
+	var key := "%s:%d" % [model, i]
+	if _bound.has(key):
+		return _bound[key]
+	var out := PackedColorArray()
+	var meshes: Array = Breakable.template(model).get("meshes", [])
+	if i >= 0 and i < meshes.size() and meshes[i] is Mesh:
+		var mesh: Mesh = meshes[i]
+		for s in mesh.get_surface_count():
+			var stuff := mesh.surface_get_material(s)
+			if stuff == null or not stuff.resource_name.begins_with("cloth"):
+				continue
+			var c: Variant = mesh.surface_get_arrays(s)[Mesh.ARRAY_COLOR]
+			if not c is PackedColorArray:
+				continue
+			for k in range(0, (c as PackedColorArray).size(), maxi(1, (c as PackedColorArray).size() / 120)):
+				var one: Color = c[k]
+				var top := maxf(one.r, maxf(one.g, one.b))
+				if top > 0.035 and top < 0.13 and minf(one.r, minf(one.g, one.b)) < top * 0.62:
+					out.append(Color(one.r, one.g, one.b) * clampf(0.17 / top, 1.0, 3.2))
+	if out.is_empty():
+		out.append(Color(0.12, 0.06, 0.035))
+	_bound[key] = out
+	return out
 
 
 # ------------------------------------------------------------------------------------------------ boards and stones
