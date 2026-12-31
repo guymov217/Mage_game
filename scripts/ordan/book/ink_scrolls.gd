@@ -191,7 +191,7 @@ static func follows(id: String, guide: PackedVector2Array, copy: PackedVector2Ar
 	if _same_path(guide,copy):
 		return true
 	var symbol := String(Grammar.school(id).symbol)
-	if symbol not in GlyphShapes.SINGLE_PASS:
+	if symbol not in GlyphShapes.TWO_WAYS:
 		return false
 	var previous := GlyphBank.legacy_path(symbol)
 	return not previous.is_empty() and _same_path(_unit(previous), copy)

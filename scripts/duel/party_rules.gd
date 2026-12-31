@@ -136,6 +136,12 @@ static func _authority(m: DuelMatch) -> bool:
 	return m.opts.get("party", false) and not m.opts.get("ranked", false) and not m.opts.get("replica", false)
 
 
+## The physical gags of the social rooms, one switch each (party.fun). They
+## are asked only behind _authority, so ranked and quiet rooms never see one.
+static func gag(id: String) -> bool:
+	return bool((Tuning.value("party.fun") as Dictionary).get(id, false))
+
+
 static func attach(m: DuelMatch) -> Node:
 	if not _authority(m):
 		return null

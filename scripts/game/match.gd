@@ -376,9 +376,9 @@ func _setup(opts: Dictionary) -> void:
 		add_child(jupiter_fx)
 		gaze_fx = GazeFx.new()
 		add_child(gaze_fx)
-	# The kill cam, if the player wants it (Settings): alone, the host and every guest each tape
-	# the fight as they see it and replay the best kill at its end.
-	if (opts.get("killcam", false) or (not headless and bool(Save.get_value("settings", {}).get("killcam", true)))) and not opts.get("autopilot", false) and not attract:
+	# The kill cam of the old arena, only for a caller that asks for it (nothing in Ordan does): the
+	# game plays no recording by itself (Guy, 30 Dec).
+	if opts.get("killcam", false) and not opts.get("autopilot", false) and not attract:
 		killcam = KillCam.new(self)
 		add_child(killcam)
 	hazards = Hazards.new()
@@ -545,9 +545,9 @@ func _on_prop_hit(prop: Breakable, at: Vector3, J: float, dir: Vector3) -> void:
 	if role == "host":
 		Net.send_all("mapb", prop_row(prop, at, J, dir))
 
-## The host's word of a blow on a prop, as it is sent: [its number, where (x, y, z), how hard, the way it went (x, y, z), whether the prop went of it].
+## The host's word of a blow on a prop, as it is sent: [its number, where (x, y, z), how hard, the way it went (x, y, z), whether the prop went of it, how many broke in that second].
 static func prop_row(prop: Breakable, at: Vector3, J: float, dir: Vector3) -> Array:
-	return [prop.pid, snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01), snappedf(minf(J, PROP_J_MAX), 0.1), snappedf(dir.x, 0.01), snappedf(dir.y, 0.01), snappedf(dir.z, 0.01), prop.hp <= 0.0]
+	return [prop.pid, snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01), snappedf(minf(J, PROP_J_MAX), 0.1), snappedf(dir.x, 0.01), snappedf(dir.y, 0.01), snappedf(dir.z, 0.01), prop.hp <= 0.0, mini(prop.crowd, 255)]
 
 func _on_prop_broke(prop: Breakable) -> void:
 	if not props_gone.has(prop.pid):
@@ -566,7 +566,7 @@ func _guest_prop(data) -> void:
 	var h := ArenaMap.half_of(_map_id) + Vector2(8.0, 8.0)
 	var at := Vector3(clampf(float(data[1]), -h.x, h.x), clampf(float(data[2]), -2.0, 30.0), clampf(float(data[3]), -h.y, h.y))
 	var dir := Vector3(float(data[5]), float(data[6]), float(data[7])).limit_length(1.0)
-	b.told(at, clampf(float(data[4]), 0.0, PROP_J_MAX), dir, data[8] is bool and data[8])
+	b.told(at, clampf(float(data[4]), 0.0, PROP_J_MAX), dir, data[8] is bool and data[8], clampi(int(data[9]), 0, 255) if (data as Array).size() > 9 and data[9] is int else 0)
 
 func _guest_props_gone(data) -> void:
 	if not (data is Array):

@@ -24,6 +24,15 @@ var arm_k := 1.0                # how much of its reach back from his head the w
 var overlay: RuneCrosshair      # the crosshair (and the pen while drawing), on the screen
 var _ui: CanvasLayer
 var _pivot_y := NAN
+var sight: Fighter              # the man who is out, once the round is decided (_step_aside)
+var _aside := Vector2.ZERO      # how far to the right and up from its own place it stands to see him
+var _aside_to := Vector2.ZERO
+var _aside_n := 0
+var _at := Vector3.INF          # where it stands since then (_glide), where it wants to, and what it last turned about
+var _place := Vector3.INF
+var _about := Vector3.ZERO
+var _low_k := 0.0               # how far it has come down to look at him (0 to 1)
+var _turned := 0.0              # how far the mouse has turned it since the last frame, radians
 
 
 ## The visual layer of the marks only `slot`'s caster sees.
@@ -69,6 +78,10 @@ func reset_life(fresh: Wizard) -> void:
 	frozen = false
 	arm_k = 1.0
 	_pivot_y = NAN
+	sight = null
+	_at = Vector3.INF
+	_aside = Vector2.ZERO
+	_aside_to = Vector2.ZERO
 	yaw = fresh.face_yaw
 	pitch = deg_to_rad(Tuning.f("camera.pitch_default_deg"))
 	place(0.0)
@@ -79,6 +92,7 @@ func turn(rel: Vector2) -> void:
 	if frozen:
 		return
 	var k := deg_to_rad(Tuning.f("camera.sensitivity_deg_per_px"))
+	_turned += rel.length() * k
 	yaw = wrapf(yaw - rel.x * k, -PI, PI)
 	pitch = clampf(pitch - rel.y * k, deg_to_rad(Tuning.f("camera.pitch_min_deg")), deg_to_rad(Tuning.f("camera.pitch_max_deg")))
 
@@ -170,6 +184,18 @@ func clear_k(from: Vector3, to: Vector3) -> float:
 	return clampf(float(r[0]), 0.0, 1.0)
 
 
+## Whether the lens itself may be there: a smaller ball than the one swept, so that it can pass close by a corner.
+func _open_at(at: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var sp := SphereShape3D.new()
+	sp.radius = Tuning.f("camera.lens_radius_m")
+	q.shape = sp
+	q.transform = Transform3D(Basis(), at)
+	q.collision_mask = VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE
+	q.exclude = own_rids()
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
 ## A short arm used to scale the height down too. Backed against a wall, the
 ## wizard's head filled the reticle. Recover the lost height where the swept
 ## sphere fits. The aim ray must start at this same point when turning.
@@ -199,16 +225,128 @@ func _eye(p: Vector3, want: Vector3) -> Vector3:
 	return at
 
 
+## Once a round is decided it looks at the man who is out: himself, or his foe (`sight`, set by landing_beat.gd). Where he
+## landed something may stand between: a rim, a low wall, the player's own back. Then the eye steps aside or up, slowly, to
+## the nearest of camera.aside_m from where it has a way back and sees him; it never cuts, and stays there while it does.
+func _step_aside(p: Vector3, f: Fighter) -> void:
+	_aside_n -= 1
+	if _aside_n > 0:
+		return
+	_aside_n = Tuning.i("camera.aside_every")
+	var most := _sees(p, _aside_to, f)
+	if most == 2:
+		return
+	var spots := Tuning.arr("camera.aside_m").map(func(a: Array) -> Vector2: return Vector2(a[0], a[1]))
+	var least := INF
+	var best := _aside_to
+	for a: Vector2 in spots:
+		var far := a.distance_to(_aside_to)
+		var seen := _sees(p, a, f)
+		if seen > most or (seen == most and far < least and best != _aside_to):
+			most = seen
+			least = far
+			best = a
+	if most == 0 and f == wizard.f:     # (under rubble: at least never from inside his own robe)
+		for a: Vector2 in spots:
+			if clear_k(p + Vector3.UP * a.y, wanted(p + Vector3.UP * a.y) + flat_right() * a.x) >= float(Tuning.arr("camera.aside_reach")[0]):
+				best = a
+				break
+	_aside_to = best
+
+
+## Whether it stands where it wants to.
+func settled() -> bool:
+	return _aside.is_equal_approx(_aside_to) and _at.is_finite() and _at.distance_to(_place) < 0.02
+
+
+## Once a round is decided this picture is all there is to see, so it never jumps: the turn after the fallen man may swing the
+## arm into a bookcase, he may drop behind a rim, a wall may come down beside it. It goes where it should at a walking pace,
+## faster only as the player himself moves, or turns it with the mouse, or when something solid comes to where it is.
+func _glide(to: Vector3, p: Vector3, dt: float) -> Vector3:
+	var speed := Tuning.arr("camera.settle_mps")
+	var by := p - _about if _at.is_finite() else Vector3.ZERO
+	_about = p
+	if not _at.is_finite():
+		_at = global_position
+	if dt <= 0.0:
+		_at = to
+		return to
+	var free := dt * float(speed[0]) + _turned * Tuning.f("camera.distance_m")
+	var far := free + by.length()
+	var fast := dt * float(speed[1])
+	for next: Vector3 in [(_at + by).move_toward(to, free), _at.move_toward(to, far), _at.move_toward(p, far), _at.move_toward(p, far + fast)]:
+		if _open_at(next):     # (straight there, or first back towards his head, round what the arm would swing into)
+			_at = next
+			return next
+	_at = _at.move_toward(to, far + fast)
+	return _at
+
+
+## From there: nothing of him (0), his trunk (1), his trunk and his head (2).
+func _sees(p: Vector3, a: Vector2, f: Fighter) -> int:
+	var q := p + Vector3.UP * a.y
+	var space := get_world_3d().direct_space_state
+	if a.y > 0.0 and not space.intersect_ray(PhysicsRayQueryParameters3D.create(p, q, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)).is_empty():
+		return 0     # (under open air only)
+	var want := wanted(q) + flat_right() * a.x
+	var k := clear_k(q, want)
+	var reach := Tuning.arr("camera.aside_reach")
+	if k < float(reach[0 if f == wizard.f else 1]):
+		return 0
+	var at := q.lerp(want, k)
+	var to := f.torso.global_position
+	var walls := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(at, to, walls)).is_empty():
+		return 0
+	var whole := 2 if not is_instance_valid(f.head) or f.head.severed or space.intersect_ray(PhysicsRayQueryParameters3D.create(at, f.head.global_position, walls)).is_empty() else 1
+	if f == wizard.f:
+		return whole
+	var me := wizard.f.torso.global_position
+	var near := Geometry3D.get_closest_points_between_segments(at, to, me + Vector3.DOWN * 1.2, me + Vector3.UP * 1.0)
+	return whole if near[0].distance_to(near[1]) > Tuning.f("camera.aside_back_m") else 0
+
+
+## How far above the level `to` is, seen from `from`: radians.
+static func _rise(to: Vector3, from: Vector3) -> float:
+	var d := to - from
+	return atan2(d.y, Vector2(d.x, d.z).length())
+
+
 ## Put it in its place for this frame (dt 0: at once).
 func place(dt: float) -> void:
 	if wizard == null or not is_instance_valid(wizard):
 		return
 	var p := pivot()
-	var want := wanted(p)
+	if is_instance_valid(wizard.f) and not wizard.f.alive and is_instance_valid(wizard.f.torso) and is_inside_tree():
+		sight = wizard.f
+	elif sight == wizard.f and is_instance_valid(sight):     # (he is on his feet again: his own camera, as ever)
+		sight = null
+		_at = Vector3.INF
+		_aside = Vector2.ZERO
+		_aside_to = Vector2.ZERO
+	var decided := is_instance_valid(sight) and is_instance_valid(sight.torso) and sight.torso.is_inside_tree() and is_inside_tree() and is_instance_valid(wizard.f) and is_instance_valid(wizard.f.torso)
+	if decided:
+		_step_aside(p, sight)
+		_aside = _aside.move_toward(_aside_to, dt * minf(Tuning.f("camera.aside_mps"), 0.2 + 3.0 * _aside.distance_to(_aside_to)))
+		p.y += _aside.y
+	var want := wanted(p) + flat_right() * _aside.x
 	var k := clear_k(p, want)
 	arm_k = k if (k < arm_k or dt <= 0.0) else minf(k, move_toward(arm_k, k, dt * Tuning.f("camera.ease_out_per_s")))
 	var at := _eye(p, want)
-	global_transform = Transform3D(Basis.looking_at(_held_direction(at), Vector3.UP), at)
+	if decided:
+		_place = at
+		at = _glide(at, p, dt)
+	_turned = 0.0
+	var look := _held_direction(at)
+	_low_k = move_toward(_low_k, 1.0, dt / Tuning.f("camera.low_s")) if decided else 0.0
+	if _low_k > 0.0:     # (and down: at himself well into the picture, or at his foe with his own hat still in it)
+		var own := sight == wizard.f
+		var edge := Tuning.arr("camera.low_edge")
+		var low := _rise(wizard.f.torso.global_position if own else p - Vector3.UP * _aside.y, at) + deg_to_rad(fov * float(edge[0 if own else 1]))
+		if not own:
+			low = maxf(low, _rise(sight.torso.global_position, at) - deg_to_rad(fov * 0.3))
+		look = look.rotated(look.cross(Vector3.UP).normalized(), minf(0.0, maxf(low, deg_to_rad(Tuning.f("camera.pitch_min_deg"))) - asin(look.y)) * smoothstep(0.0, 1.0, _low_k))
+	global_transform = Transform3D(Basis.looking_at(look, Vector3.UP), at)
 
 
 func _physics_process(dt: float) -> void:

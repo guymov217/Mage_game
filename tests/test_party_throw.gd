@@ -47,7 +47,9 @@ func _shot(m: DuelMatch, solid: bool) -> void:
 	t.check(host.apply(m, client.sample(m.round_i), 0), "authority accepts the normal aim packet mid-grip")
 	var top := 0.0
 	var recoil := 0.0
-	for tick in 145:
+	# In a social room he hangs longer before he goes, and lies a while before he climbs out (party.held_part, lie_there).
+	var fly := 145 + ceili(float((Tuning.value("party.held_part") as Dictionary).hold_s) * 120.0)
+	for tick in fly:
 		await Kit.steps(self, 1)
 		top = maxf(top, f.torso.global_position.x - at.x)
 		if not hits.is_empty():
@@ -60,8 +62,8 @@ func _shot(m: DuelMatch, solid: bool) -> void:
 	else:
 		t.check(hits.is_empty() and top > 2.6, "free flight and ordinary landing, no false wall")
 	t.check(knock.grips.is_empty() and Knockback.guarded(f), "no repeat grip while recovering")
-	var ticks := 145
-	while ticks < 350 and f.state != "stand":
+	var ticks := fly
+	while ticks < fly + 205 + ceili(float(Tuning.arr("party.lie_there")[0]) * 120.0) and f.state != "stand":
 		await Kit.steps(self, 1)
 		ticks += 1
 	print("   recovery ", ticks / 120.0, " s ", f.state, " alive=", f.alive, " can stand=", f.can_stand(), " rest=", f.down_timer, " rise=", f.rise_t)
@@ -81,6 +83,34 @@ func test_no_wall_on_a_floor_landing() -> void:
 	t.check(await Kit.fight(self, m), "party fight")
 	await Kit.steps(self, 54)
 	await _shot(m, false)
+	await Kit.close(self, m)
+
+
+## A limb pressed into the floor meets the hidden edge between two tiles of one height: no wall. A wall standing on the
+## same floor is one, met anywhere on its face, down to a contact a little under the floor's top.
+func test_a_seam_between_floor_tiles_is_no_wall() -> void:
+	var m := Kit.start(self, OPTS)
+	await Kit.fight(self, m)
+	var f := m.wizard(1).f
+	var space := f.torso.get_world_3d().direct_space_state
+	var seams := 0
+	var last := {}
+	for i in 1200:
+		var x := -6.0 + i * 0.01
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 0.5, -4.6), Vector3(x, -0.5, -4.6), VoxelPart.LAYER_WORLD))
+		if not hit.is_empty() and not last.is_empty() and hit.collider != last.collider and absf(hit.position.y - last.position.y) < 0.02:
+			for deep: float in [0.02, 0.04, 0.06, 0.09]:
+				var at := Vector3(x, hit.position.y - deep, -4.6)
+				t.check(not Toss._upright(f.torso, hit.collider, at, Vector3.LEFT), "seam at %.2f, %.2f m down" % [x, deep])
+				t.check(not Toss._upright(f.torso, last.collider, at, Vector3.RIGHT), "the same from the other side")
+			seams += 1
+		last = hit
+	print("   ", seams, " seams between floor tiles")
+	t.check(seams > 3, "a tiled floor to try it on")
+	var wall := _low_wall(m, Vector3(1.4, 0.14, -4.6))
+	await Kit.steps(self, 2)
+	for y: float in [-0.02, 0.0, 0.05, 0.14, 0.22]:
+		t.check(Toss._upright(f.torso, wall, Vector3(1.34, y, -4.6), Vector3.LEFT), "a low wall at %.2f" % y)
 	await Kit.close(self, m)
 
 

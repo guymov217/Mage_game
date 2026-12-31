@@ -243,7 +243,7 @@ func _hit(b: Breakable, at: Vector3, J: float, dir: Vector3, index: int, gen: in
 	if _host and gen == _generation:
 		if b.hp <= 0.0:
 			_lethal[index] = true
-		_pending.append(["hit", index, at, J, dir, maxf(b.hp, 0.0)])
+		_pending.append(["hit", index, at, J, dir, maxf(b.hp, 0.0), mini(b.crowd, 255)])
 
 
 func _gone(index: int, gen: int) -> void:
@@ -395,7 +395,8 @@ func _valid(a: Variant) -> bool:
 				return a.size() == 5 and _vec(a[2]) and a[3] is int and a[3] >= -1 and a[3] < _fuel[a[1]].parts and _scalar(a[4], _fuel[a[1]].hp)
 			return a.size() == 3 and _vec(a[2])
 		"hit":
-			return a.size() == 6 and a[1] < _props.size() and _vec(a[2]) and _scalar(a[3], 1.0e6) and _vec(a[4]) and _scalar(a[5], 1.0e7)
+			return a.size() == 7 and a[1] < _props.size() and _vec(a[2]) and _scalar(a[3], 1.0e6) and _vec(a[4]) and _scalar(a[5], 1.0e7) \
+				and a[6] is int and a[6] >= 0 and a[6] <= 255
 		"gone":
 			return a.size() == 3 and a[1] < _props.size() and a[2] is bool
 		"shared":
@@ -523,7 +524,7 @@ func _prop(a: Array) -> void:
 		if a[2] and b.masonry:
 			b.fall_whole(Structure.CAUSE_FELL)
 		else:
-			b.away()
+			Breakable.Smash.crumble(b)
 		return
 	var hp := float(a[5])
 	# told() cannot emit hit, which would run gameplay callbacks again.
@@ -536,7 +537,7 @@ func _prop(a: Array) -> void:
 		b.broken = true
 		b.burst_now(a[2], a[4], a[3])
 	else:
-		b.told(a[2], a[3], a[4], hp == 0.0)
+		b.told(a[2], a[3], a[4], hp == 0.0, a[6])
 	b.hp = hp
 
 

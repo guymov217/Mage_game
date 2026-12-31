@@ -323,6 +323,9 @@
  "Bow (click)": [
   "scripts/ordan/ordan_hud.gd"
  ],
+ "H: straighten your hat": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
  "Time. You were wounded less.": [
   "scripts/ordan/ordan_hud.gd"
  ],
@@ -351,7 +354,7 @@
   "scripts/duel/duel_match.gd"
  ],
  "Replay": [
-  "scripts/duel/duel_replay.gd"
+  "scripts/duel/replay_view.gd"
  ],
  "First lesson": [
   "scripts/ordan/book/book_view.gd:74",
@@ -3679,5 +3682,11 @@
  ],
  "Watch for the lamp to dip.": [
   "scripts/creatures/boss_advice.gd"
+ ],
+ "New glyph": [
+  "scripts/ordan/book/book_view.gd"
+ ],
+ "This school's glyph is drawn anew. The old one is no longer read.": [
+  "scripts/ordan/book/book_view.gd"
  ]
 }

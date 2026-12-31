@@ -56,6 +56,7 @@ static func make(id_: String, colors := {}, seed_ := 0) -> AcademyPerson:
 	p.add_child(p.shade)
 	var own := fposmod(seed_ * 0.618034, 1.0)
 	p._set_pose(&"who", own)
+	p.add_to_group(&"academy_people")
 	p.motion = Motion.new(p, own)
 	return p
 
@@ -120,6 +121,21 @@ func here(yes: bool) -> void:
 		_present = yes
 		if _shape != null:
 			_shape.set_deferred("disabled", not yes)
+
+
+## What of him `cam` sees above the hip (Rect2() when he is not there or behind the camera).
+func screen_box(cam: Camera3D) -> Rect2:
+	if not _present or not is_visible_in_tree():
+		return Rect2()
+	var out := Rect2()
+	var wide := cam.global_basis.x * 0.3 * tall
+	for p: Vector3 in [global_position + Vector3.UP * (tip.y + 0.05), global_position + Vector3.UP * 0.9 * tall]:
+		for side: Vector3 in [-wide, wide]:
+			if cam.is_position_behind(p + side):
+				return Rect2()
+			var q := cam.unproject_position(p + side)
+			out = out.expand(q) if out != Rect2() else Rect2(q, Vector2.ZERO)
+	return out
 
 
 func _process(dt: float) -> void:

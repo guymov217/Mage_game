@@ -42,6 +42,45 @@ func test_field_notes_page_number_is_not_a_spell_number() -> void:
 	Save.set_value(Book.SAVE_KEY,snapshot)
 
 
+## A returning player's page keeps the stroke he once cast. A glyph drawn anew since then shows as it is drawn now, and says so,
+## until he has cast it.
+func test_an_old_page_shows_the_glyph_as_it_is_drawn_now() -> void:
+	var snapshot: Variant = Save.get_value(Book.SAVE_KEY,[])
+	var old := PackedVector2Array([Vector2(0,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)])
+	Save.set_value(Book.SAVE_KEY,[])
+	for subject: String in ["space","fire"]:
+		Book.record({"subject":subject,"form":"burst","outcome":"known","surface":"body","trace":old})
+	var rows: Array = Save.get_value(Book.SAVE_KEY,[])
+	for row: Dictionary in rows:
+		row.erase("signs")          # (as saves before that day have it)
+	Save.set_value(Book.SAVE_KEY,rows)
+	var view := preload("res://scripts/ordan/book/book_view.gd").new()
+	add_child(view)
+	await get_tree().process_frame
+	t.eq(view.rows.map(func(r: Dictionary) -> String: return "%s %s" % [r.subject,r.anew]),["fire ","space space"],"only the glyph drawn anew")
+	t.check(view.rows[1].trace==GlyphBank.canonical_path("two_bars"),"the page shows it as it is drawn now")
+	t.check(view.rows[0].trace.size()==4,"every other page keeps his own stroke")
+	(view.sheet.get_node("Row1") as Button).pressed.emit()
+	await get_tree().process_frame
+	var said := view.sheet.find_children("*","Label",true,false).map(func(l: Label) -> String: return l.text)
+	t.check(Loc.t("New glyph") in said and Loc.t("This school's glyph is drawn anew. The old one is no longer read.") in said,"and says so")
+	var lang := Loc.code()
+	for language: Array in Loc.LANGS:
+		Loc.apply(language[0])
+		view._select(1)
+		await get_tree().process_frame
+		var line := Loc.t("This school's glyph is drawn anew. The old one is no longer read.")
+		for l: Label in view.sheet.find_children("*","Label",true,false):
+			if l.text==line and l.is_visible_in_tree():
+				t.check(l.get_line_count()<=l.get_visible_line_count(),"the whole sentence fits "+language[0])
+	Loc.apply(lang)
+	view.queue_free()
+	Book.record({"subject":"space","form":"burst","outcome":"known","surface":"body","trace":GlyphBank.canonical_path("two_bars")})
+	t.eq(Book.redrawn(Book.entries()[0]),"","until he has cast it")
+	await get_tree().process_frame
+	Save.set_value(Book.SAVE_KEY,snapshot)
+
+
 func _until(s: AcademySession, state: String) -> bool:
 	for i in 600:
 		if s.state == state and not s._busy:

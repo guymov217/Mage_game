@@ -1,4 +1,5 @@
 extends OrdanTest
+const Hand := preload("res://tests/casting/human_hand.gd")
 ## Four deliberately imperfect mouse strokes passed through the same cast
 ## input as play. A short and a held release share each captured wire path.
 ## Preserve the awarded school AND quality: a weak M used to deliver
@@ -17,37 +18,21 @@ func test_fire_keeps_its_school_and_flick() -> void:
 			eq(read.quality, RecognitionResult.Quality.CLEAN, label + " quality")
 
 
-## Both vertical bars are present. Their short connector used to leave
-## X at zero on the real cut and a failed Space on part of the flick.
-func test_shallow_space_keeps_the_cast_and_the_exit() -> void:
+## The stairs as a typical hand draws them. A reader that may not answer Space must not.
+func test_space_keeps_the_cast_and_the_exit() -> void:
 	var book := GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
 	var reader := Recognizer.new(book)
 	var restricted := book.duplicate()
 	restricted.erase("two_bars")
 	for form: String in ["bolt", "beam"]:
-		var packet := {"q": SHORT_SPACE, "w": 1.0, "hand": 1, "dom": 1, "c": [0.5, 0.5],
-			"b": [0.429642028808594, 0.830620193481445], "rel": 745 if form == "bolt" else 1296}
-		var st := Stroke.from_net(packet)
-		var read := reader.recognize(st, {"symbols": book})
-		eq(read.glyphs.map(func(g): return g.symbol), ["two_bars"], form + " Space only")
-		eq(read.ending, form, form + " exit")
-		eq(read.quality, RecognitionResult.Quality.CLEAN, form + " quality")
-		var limited := reader.recognize(st, {"symbols": restricted})
-		eq(limited.glyphs.any(func(g): return g.symbol == "two_bars"), false, form + " obey allowed schools")
-
-
-const SHORT_SPACE := [
-	2048, 2048, 0, 2048, 2068, 104, 2048, 2092, 112, 2048, 2117, 120, 2048, 2143, 128, 2048, 2166, 136,
-	2048, 2204, 148, 2048, 2227, 156, 2048, 2253, 164, 2048, 2278, 172, 2048, 2301, 180, 2048, 2327, 188,
-	2048, 2350, 196, 2048, 2376, 204, 2048, 2401, 212, 2048, 2424, 220, 2048, 2463, 232, 2048, 2483, 240,
-	2048, 2493, 248, 2051, 2499, 256, 2071, 2493, 264, 2094, 2483, 272, 2117, 2476, 280, 2140, 2468, 288,
-	2163, 2458, 296, 2186, 2450, 304, 2209, 2442, 312, 2243, 2429, 324, 2266, 2422, 332, 2289, 2412, 340,
-	2312, 2404, 348, 2337, 2396, 356, 2360, 2386, 364, 2383, 2378, 372, 2406, 2371, 380, 2429, 2363, 388,
-	2447, 2355, 396, 2463, 2350, 408, 2463, 2363, 416, 2463, 2388, 424, 2463, 2414, 432, 2463, 2437, 440,
-	2463, 2463, 448, 2463, 2486, 456, 2463, 2511, 464, 2463, 2537, 472, 2463, 2560, 480, 2463, 2586, 488,
-	2463, 2621, 500, 2463, 2647, 508, 2463, 2670, 516, 2463, 2696, 524, 2463, 2721, 532, 2463, 2744, 540,
-	2463, 2770, 548, 2463, 2796, 556, 2465, 2801, 564, 2483, 2780, 572, 2563, 2701, 584, 2637, 2627, 592,
-	2711, 2552, 600, 2767, 2496, 608, 2798, 2468, 616, 2803, 2460, 624]
+		var good := 0
+		for i in 20:
+			var st: Stroke = Hand.new(500 + i).draw({"symbol": "two_bars", "ending": form, "level": 0.5, "beam_cue": true})
+			var read := reader.recognize(st, {"symbols": book})
+			good += int(read.glyphs.map(func(g): return g.symbol) == ["two_bars"] and read.ending == form and read.quality == RecognitionResult.Quality.CLEAN)
+			var limited := reader.recognize(st, {"symbols": restricted})
+			eq(limited.glyphs.any(func(g): return g.symbol == "two_bars"), false, form + " obey allowed schools")
+		check(good >= 18, "%s: Space, clean, with its exit %d of 20" % [form, good])
 
 
 func test_other_signs_keep_their_school() -> void:

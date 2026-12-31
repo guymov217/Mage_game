@@ -140,6 +140,7 @@ test_duel_injuries
 # duel C (round controller and HUD): its suites below
 test_duel_round
 test_duel_match
+test_no_self_playback
 test_duel_hud
 # (end of duel C)
 # duel D (the bot): its suites below
@@ -244,6 +245,12 @@ test_cup_draw
 test_cup_room
 # Phase 6. Aimed party throws, wall contacts and guest effects.
 test_party_throw
+test_party_furniture
+test_party_rooms
+test_party_wreck
+test_grip_part
+test_hat_fall
+test_hat_gesture
 test_party_slam_wire
 # Social ground effects and local school trials.
 test_party_slide
@@ -1513,3 +1520,7 @@ test_pairs_u_returns
 test_combat_glance
 test_boss_motion
 test_late_motion
+test_default_hands
+test_prompt_beside
+test_landing_beat
+test_smash

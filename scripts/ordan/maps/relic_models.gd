@@ -44,9 +44,10 @@ static func dress(parent: Node3D, kind: String) -> Node3D:
 static func accent(parent: Node3D, id: String) -> void:
 	# The unbroken art disappears on the first chip. Don't leave a plaque
 	# hovering over rubble when the wall splits into independent chunks.
+	var wall := parent
 	if parent is Breakable and is_instance_valid(parent.visual):
 		parent = parent.visual
-	dress(parent, "wall_" + id)
+	wall.set_meta(&"trim", dress(parent, "wall_" + id))   # (its blocks fly off at that chip: Smash)
 
 
 func _batches() -> Array[MultiMesh]:

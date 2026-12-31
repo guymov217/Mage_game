@@ -7,6 +7,10 @@ const SAVE_KEY := "grimoire"
 const MAX_TRACE := 96
 const MAX_ALIAS := 32
 const STATES := ["seen", "tried", "known"]
+## The signs drawn anew on 25 December (docs/tech/glyph_reading.md A16), and the set of signs a trace was drawn from. The page of a
+## returning player still holds his old stroke, which the wand now reads as another school: it shows the new sign instead until he casts it.
+const REDRAWN := ["space", "gravity", "beasts", "size"]
+const SIGNS := 2
 const FIELD_IDS := {"size+ice": "icicle_pin", "life+blood": "leech_flow", "lightning+water": "pulse_step"}
 const FIELD_FORMS := ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]
 
@@ -130,7 +134,17 @@ static func _row(source: Dictionary, key: String) -> Dictionary:
 		"observations": observations(source), "alias": _text(source.get("alias"), MAX_ALIAS) if known else "",
 		"surface": _text(source.get("surface"), 48) if known else "",
 		"effect": _text(source.get("effect"), 240) if known else "",
-		"inverse": source.get("inverse") is bool and source.inverse}
+		"inverse": source.get("inverse") is bool and source.inverse, "signs": _count(source.get("signs"))}
+
+
+## The school of `row` whose sign has been drawn anew since its stroke was kept ("" when the stroke still says what it said).
+static func redrawn(row: Dictionary) -> String:
+	if row.get("state") not in STATES or _count(row.get("signs")) >= SIGNS or not row.get("trace") is Array or row.trace.is_empty():
+		return ""
+	for school: String in [row.subject, row.payload]:
+		if school in REDRAWN:
+			return school
+	return ""
 
 
 static func entries() -> Array:
@@ -172,7 +186,7 @@ static func record(attempt: Dictionary) -> Dictionary:
 		rows.remove_at(i)
 	else:
 		row = {"key": key, "subject": attempt.subject, "payload": attempt.get("payload", ""), "form": attempt.form,
-			"state": "seen", "attempts": 0, "hits": 0, "trace": [], "observations": [], "alias": "", "surface": "", "effect": "", "inverse": false}
+			"state": "seen", "attempts": 0, "hits": 0, "trace": [], "observations": [], "alias": "", "surface": "", "effect": "", "inverse": false, "signs": SIGNS}
 	if outcome != "seen":
 		row.attempts += 1
 	if outcome == "known":
@@ -185,6 +199,7 @@ static func record(attempt: Dictionary) -> Dictionary:
 		var trace := _pairs(attempt.get("trace"))
 		if not trace.is_empty():
 			row.trace = trace
+			row.signs = SIGNS
 	rows.push_front(row)
 	Save.set_value(SAVE_KEY, rows, true)
 	return row.duplicate(true)

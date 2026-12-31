@@ -99,6 +99,7 @@
  "Round %d": "%d. Raunt",
  "Round drawn": "Raunt berabere",
  "Bow (click)": "Selam ver (tıkla)",
+ "H: straighten your hat": "H: şapkanı düzelt",
  "Time. You were wounded less.": "Süre doldu. Daha az yaralandın.",
  "Time. Your foe was wounded less.": "Süre doldu. Rakibin daha az yaralandı.",
  "Time. Equal wounds: a draw.": "Süre doldu. Yaralar eşit: berabere.",
@@ -1176,5 +1177,7 @@
  "Stay in the shadow as the light moves.": "Işık hareket ederken gölgede kal.",
  "Douse a burning candle.": "Yanan bir mumu söndür.",
  "Hit the cooling glass with an Earth Bolt.": "Soğuyan cama Toprak Mızrağı ile vur.",
- "Watch for the lamp to dip.": "Lambanın alçalmasını bekle."
+ "Watch for the lamp to dip.": "Lambanın alçalmasını bekle.",
+ "New glyph": "Yeni glif",
+ "This school's glyph is drawn anew. The old one is no longer read.": "Bu ekolün glifi yeniden çizildi. Eskisi artık tanınmıyor."
 }

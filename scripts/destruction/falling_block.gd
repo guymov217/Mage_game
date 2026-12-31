@@ -138,7 +138,7 @@ func _physics_process(dt: float) -> void:
 		still += dt
 	else:
 		still = 0.0
-	if still > 1.0 or age > 7.0:
+	if (still > 1.0 or age > 7.0) and Debris.settled(self):
 		freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 		freeze = true
 		contact_monitor = false

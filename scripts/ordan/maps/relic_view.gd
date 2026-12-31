@@ -2,6 +2,7 @@ extends Node3D
 ## Two sets of 48 fragments in one batch. Spills also share a single
 ## procedural surface. Every viewer uses the same referee clock.
 const Models = preload("res://scripts/ordan/maps/relic_models.gd")
+const Smash := preload("res://scripts/destruction/smash.gd")
 const COUNT := 48
 const COLORS := {"acid":"bcf043", "oil":"ff9d27", "flask":"ff5038",
 	"glass":"8bf4ff", "bell":"ffce55", "tomb":"67ffd2", "seed":"96ed70"}
@@ -129,7 +130,13 @@ func setup(id: String, reach: float) -> void:
 func change(state: int, old: int) -> void:
 	active = state == 1 or (state == 2 and old == 1 and kind in ["flask", "tomb", "glass", "bell"])
 	_effect.visible = active
+	var stood := _base.visible
 	_base.visible = state == 0 or (state == 1 and kind in ["seed", "flask", "bell"])
+	if stood and not _base.visible:
+		# (A tomb's lid and a glass roof drop, by their own weight; a flask goes off.)
+		Smash.spent(_base, 0.0 if kind == "glass" else 1.5 if kind == "flask" else 0.8, 0.0, kind)
+	if _other != null and _other.visible and state == 2:
+		Smash.spent(_other, 0.8, 0.0, kind)
 	if _other != null:
 		_other.visible = state in [1, 3]
 		if state == 3:

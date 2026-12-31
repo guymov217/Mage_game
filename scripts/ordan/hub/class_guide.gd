@@ -38,6 +38,7 @@ var target := -1                    # a class the player picked in the journal (
 var elapsed := 0.0
 var shown := ""                     # the step on the line
 var done_title := ""                # a step just finished: its title with a check
+var said_box := Rect2()             # what somebody is saying, on the screen (nothing: no area)
 var _since := 0.0
 var _led := true
 var _k := 1.0
@@ -278,6 +279,7 @@ func _words(world: Node3D) -> void:
 ## Who speaks says it over their own head, never in the middle of the view.
 func _bubble(world: Node3D) -> void:
 	var cam: Camera3D = world.hub.magister
+	said_box = Rect2()
 	if world.said == "" or not is_instance_valid(cam) or cam.is_position_behind(world.said_at):
 		return
 	var area := size / _k
@@ -290,6 +292,7 @@ func _bubble(world: Node3D) -> void:
 	var box := Vector2(w + PAD * 2.0, tall + 42.0)
 	var mouth := cam.unproject_position(world.said_at) / _k
 	var bubble_corner := Vector2(clampf(mouth.x - box.x * BESIDE, 24.0, area.x - box.x - 24.0), clampf(mouth.y - box.y - 16.0, TOP + HIGH + 14.0, area.y - box.y - 120.0))
+	said_box = Rect2(bubble_corner * _k, box * _k)
 	draw_rect(Rect2(bubble_corner + Vector2(0, 4), box), Color("04051266"))
 	draw_rect(Rect2(bubble_corner, box), Color(Lesson.INK, 0.93))
 	draw_rect(Rect2(bubble_corner, box), Color("a08053"), false, 1.3, true)

@@ -99,6 +99,7 @@
  "Round %d": "第 %d 回合",
  "Round drawn": "本回合平手",
  "Bow (click)": "鞠躬（點擊）",
+ "H: straighten your hat": "H：扶正帽子",
  "Time. You were wounded less.": "時間到。你受的傷較少。",
  "Time. Your foe was wounded less.": "時間到。對手受的傷較少。",
  "Time. Equal wounds: a draw.": "時間到。傷勢相當：平手。",
@@ -1176,5 +1177,7 @@
  "Stay in the shadow as the light moves.": "光線移動時，跟著陰影走。",
  "Douse a burning candle.": "熄滅一支點燃的蠟燭。",
  "Hit the cooling glass with an Earth Bolt.": "趁玻璃冷卻時用大地魔箭擊中它。",
- "Watch for the lamp to dip.": "留意燈盞下降的時機。"
+ "Watch for the lamp to dip.": "留意燈盞下降的時機。",
+ "New glyph": "新符文",
+ "This school's glyph is drawn anew. The old one is no longer read.": "這一學派的符文已重新繪製，舊符文不再有效。"
 }

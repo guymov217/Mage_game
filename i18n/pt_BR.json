@@ -99,6 +99,7 @@
  "Round %d": "Rodada %d",
  "Round drawn": "Rodada empatada",
  "Bow (click)": "Reverência (clique)",
+ "H: straighten your hat": "H: ajeitar o chapéu",
  "Time. You were wounded less.": "Tempo. Você se feriu menos.",
  "Time. Your foe was wounded less.": "Tempo. Seu oponente se feriu menos.",
  "Time. Equal wounds: a draw.": "Tempo. Ferimentos iguais: empate.",
@@ -1176,5 +1177,7 @@
  "Stay in the shadow as the light moves.": "Fique na sombra enquanto a luz se move.",
  "Douse a burning candle.": "Apague uma vela acesa.",
  "Hit the cooling glass with an Earth Bolt.": "Acerte o vidro com uma Lança de Terra enquanto ele esfria.",
- "Watch for the lamp to dip.": "Observe quando a lâmpada baixar."
+ "Watch for the lamp to dip.": "Observe quando a lâmpada baixar.",
+ "New glyph": "Glifo novo",
+ "This school's glyph is drawn anew. The old one is no longer read.": "O glifo desta escola foi redesenhado. O antigo não é mais reconhecido."
 }

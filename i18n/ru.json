@@ -99,6 +99,7 @@
  "Round %d": "Раунд %d",
  "Round drawn": "Ничья в раунде",
  "Bow (click)": "Поклон (щелчок)",
+ "H: straighten your hat": "H: поправить шляпу",
  "Time. You were wounded less.": "Время. Ты ранен меньше.",
  "Time. Your foe was wounded less.": "Время. Противник ранен меньше.",
  "Time. Equal wounds: a draw.": "Время. Раны равны: ничья.",
@@ -1176,5 +1177,7 @@
  "Stay in the shadow as the light moves.": "Оставайся в тени, пока свет движется.",
  "Douse a burning candle.": "Потуши горящую свечу.",
  "Hit the cooling glass with an Earth Bolt.": "Ударь Копьём Земли по остывающему стеклу.",
- "Watch for the lamp to dip.": "Следи за тем, когда лампа опустится."
+ "Watch for the lamp to dip.": "Следи за тем, когда лампа опустится.",
+ "New glyph": "Новый глиф",
+ "This school's glyph is drawn anew. The old one is no longer read.": "Глиф этой школы начертан заново. Старый больше не распознаётся."
 }

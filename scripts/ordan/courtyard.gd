@@ -224,7 +224,7 @@ func _duel_bells() -> void:
 			bell.has_chunk_model = false
 			bell.litres_total = 0.74
 			# A hollow bell comes off its own flagstone when the floor is taken.
-			tile.broke.connect(bell.away.unbind(1), CONNECT_ONE_SHOT)
+			tile.broke.connect(Breakable.Smash.crumble.bind(bell).unbind(1), CONNECT_ONE_SHOT)
 			if not headless:
 				bell.visual = preload("res://scripts/ordan/maps/relic_models.gd").dress(bell, "bell")
 				bell.visual.scale = Vector3.ONE * 0.22
@@ -244,7 +244,7 @@ func _court_lanterns() -> void:
 		lamp.has_chunk_model = false
 		lamp.litres_total = 0.85
 		lamp.set_meta(&"ord_lantern", true)
-		tile.broke.connect(lamp.away.unbind(1), CONNECT_ONE_SHOT)
+		tile.broke.connect(Breakable.Smash.crumble.bind(lamp).unbind(1), CONNECT_ONE_SHOT)
 		if not headless:
 			lamp.visual = preload("res://scripts/ordan/maps/relic_models.gd").dress(lamp, "court_lantern")
 

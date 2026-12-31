@@ -1,6 +1,6 @@
 extends RefCounted
-## One optional, local, post-match archive. The killcam owns its own
-## moving window. Nothing here retains a body, caster, court or effect.
+## One optional, local, post-match archive. It plays only when a player
+## opens it. Nothing here retains a body, caster, court or effect.
 ## Poses use seven floats per rigid transform. Even at both trace limits
 ## and eight simultaneous missiles, packed payload stays below 30 MiB.
 ## The frame, event and channel caps also bound container overhead.
