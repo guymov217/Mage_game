@@ -1,6 +1,6 @@
 extends "res://tests/hint_hand.gd"
 ## The Heart of the Pot keeps the promises its hints make to a hand that is not perfect (docs/tech/heart_input_he.md): what is sent
-## off inside the gold ring strikes, "No clear shot" is said only when there is none, and a tree that has turned its heart away
+## off inside the gold ring strikes, he is sent on his way only when there is no clear shot, and a tree that has turned its heart away
 ## waits until he has come round. The whole fights are played by heart_person.gd, one process each.
 
 
@@ -58,7 +58,7 @@ func test_inside_the_ring_strikes() -> void:
 const UP_ := Vector3.UP
 
 
-## The words "no clear shot" are said only while something stands in the way of a spell as wide as a fist, wherever he stands.
+## He is sent on (the arrows) only while something stands in the way of a spell as wide as a fist, wherever he stands.
 func test_no_clear_shot_is_true() -> void:
 	var d := await _tree()
 	var a := d.active[0]

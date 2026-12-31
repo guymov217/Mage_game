@@ -239,8 +239,23 @@ func _fell(dt: float) -> void:
 		for id: String in ["roots"]:
 			held[id] = (a.visual._parts[a.visual._names.find(id)] as Node3D).global_transform
 		_sound("world.column_crack")
-		_heart_bursts()
 		_spin = float(row.push_rad)
+	if not _burst:
+		# One beat before it: the heart swells with all it has drunk.
+		var b: Dictionary = row.heart
+		var i: int = a.visual._names.find("heart")
+		if age < float(b.swell_s) and i >= 0:
+			var node: Node3D = a.visual._parts[i]
+			if _heart == Transform3D():
+				_heart = node.global_transform
+				_core = a.part_target("heart")
+				a.director.flash(_core,Color("ff4f86"),1.2)
+			var big := 1.0+float(b.swell)*sin(PI*0.5*age/float(b.swell_s))
+			held["heart"] = Transform3D(Basis.from_scale(Vector3.ONE*big),_core*(1.0-big))*_heart
+		else:
+			_burst = true
+			held.erase("heart")
+			_heart_bursts()
 	if down:
 		return
 	if age < float(row.hold_s):
@@ -290,6 +305,9 @@ func _fell(dt: float) -> void:
 ## The killing blow. The heart flies to pieces, its sap goes everywhere, the crown is shaken bare of its blossoms, and what it
 ## held in its roots runs out through all of them: they burst open one length after the other, from the trunk to the tips.
 var _run := []        # [when, where, how much]
+var _burst := false
+var _heart := Transform3D()
+var _core := Vector3.ZERO
 func _heart_bursts() -> void:
 	var b: Dictionary = row.heart
 	var at := a.part_target("heart")
@@ -325,16 +343,18 @@ func _heart_bursts() -> void:
 	lamp.light_energy = float(b.light)
 	lamp.create_tween().tween_property(lamp,"light_energy",0.0,float(b.light_s)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	# Its blossoms let go, and are still coming down when it lies.
-	var petals := _grains(a,a.pos()+Vector3.UP*a.extent.y*0.3,[Color("fbe9f0"),Color("e8b8c8"),Color("ffffff"),Color("8fbf4a")],int(b.petals),4.2)
+	var petals := _grains(a,a.pos()+Vector3.UP*a.extent.y*0.22,[Color("fbe9f0"),Color("e8b8c8"),Color("ffffff"),Color("8fbf4a")],int(b.petals),4.2)
 	petals.explosiveness = 0.55
 	petals.emission_sphere_radius = 1.7
-	petals.initial_velocity_min = 0.6
-	petals.initial_velocity_max = 2.6
+	petals.direction = Vector3.DOWN
+	petals.spread = 110.0
+	petals.initial_velocity_min = 0.8
+	petals.initial_velocity_max = 3.2
 	petals.gravity = Vector3(0.25,-1.5,0.1)
 	petals.damping_min = 0.6
 	petals.damping_max = 1.2
-	petals.scale_amount_min = 0.05
-	petals.scale_amount_max = 0.11
+	petals.scale_amount_min = 0.06
+	petals.scale_amount_max = 0.14
 	petals.emitting = true
 
 
@@ -348,7 +368,7 @@ func _root_run() -> void:
 		if first < 0:
 			return
 		var spot: Array = _run.pop_at(first)
-		puff(spot[1],[Color("723b2b"),Color("8a5236"),Color("fcbc32"),Color("b0f000")],0.3,14)
+		puff(spot[1],[Color("723b2b"),Color("8a5236"),Color("fcbc32"),Color("b0f000")],0.35,22)
 		if float(spot[2]) >= 1.0:
 			_sound("world.wood_hit",spot[1])
 			a.director.flash(spot[1],Color("fcbc32"),0.9)
@@ -365,8 +385,8 @@ static func spray(c: Creature, at: Vector3, mps: float, n: int) -> void:
 	p.initial_velocity_min = mps*0.25
 	p.initial_velocity_max = mps
 	p.gravity = Vector3.DOWN*9.81
-	p.scale_amount_min = 0.05
-	p.scale_amount_max = 0.17
+	p.scale_amount_min = 0.07
+	p.scale_amount_max = 0.26
 	p.emitting = true
 
 
