@@ -36,9 +36,10 @@ static func aimed(m: DuelMatch, slot: int, strength: float) -> Vector3:
 ## a brush along a wall, or the loss of velocity when a prop splinters.
 ## `furniture`: only the social courts' marked breakables, met on any face
 ## (a table's lip or its top too). They stand on the floor by themselves, so
-## the masonry's seam test has nothing to tell apart there.
-static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D = null, min_speed := 2.4, furniture := false) -> Dictionary:
-	if not is_instance_valid(f) or not f.alive or f.untouchable or not incoming.is_finite() or not is_finite(min_speed):
+## the masonry's seam test has nothing to tell apart there. `dead`: a man
+## already out, for the live landing.
+static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D = null, min_speed := 2.4, furniture := false, dead := false) -> Dictionary:
+	if not is_instance_valid(f) or f.alive == dead or f.untouchable or not incoming.is_finite() or not is_finite(min_speed):
 		return {}
 	min_speed = maxf(min_speed, 0.0001)
 	if incoming.length_squared() < min_speed * min_speed:
@@ -92,14 +93,23 @@ static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D 
 
 
 ## Ground height changes during a throw. Verify that this collider actually
-## rises above the contact instead of relying on foot height.
+## rises above the contact instead of relying on foot height, and above what
+## lies in front of it: a limb pressed a few centimetres into the floor meets
+## the hidden edge of the next tile, which rises no higher than its neighbour.
 static func _upright(part: VoxelPart, wall: CollisionObject3D, surface: Vector3, normal: Vector3) -> bool:
 	if absf(normal.y) > 0.5:
 		return false
+	var space := part.get_world_3d().direct_space_state
+	var out := normal.slide(Vector3.UP).normalized()
+	var front := surface + out * 0.05
+	var down := PhysicsRayQueryParameters3D.create(front + Vector3.UP * 0.15, front, wall.collision_layer | VoxelPart.LAYER_WORLD)
+	var ground := space.intersect_ray(down)
 	var test := surface + Vector3.UP * 0.032
-	var across := normal.slide(Vector3.UP).normalized() * 0.09
-	var ray := PhysicsRayQueryParameters3D.create(test + across,test - across,wall.collision_layer)
-	return part.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") == wall
+	if not ground.is_empty() and ground.collider != wall:
+		test.y = (ground.position as Vector3).y + 0.032
+	var across := out * 0.09
+	var ray := PhysicsRayQueryParameters3D.create(test + across, test - across, wall.collision_layer)
+	return space.intersect_ray(ray).get("collider") == wall
 
 
 ## How much of him is behind a contact: all of it in the line he flies on, and
@@ -178,14 +188,20 @@ static func carry_on(f: Fighter, incoming: Vector3, normal: Vector3) -> Vector3:
 
 ## Apply the existing get-up assistance once, after landing. The motor
 ## still owns the rise. A wall touch in midair is not a landing.
-static func recover(f: Fighter) -> bool:
+## Down on the floor after a throw. Where party.fun lie_there is on he lies in what he broke for a moment, counted from here
+## and not from the throw; `gone`: how long he has been helpless already, for the one cap on all of it (party.lie_there).
+static func recover(f: Fighter, gone := 0.0) -> bool:
 	if not f.alive or f.limp or f.state != "down" or not f.can_stand() or is_instance_valid(f.grabbed_by):
 		return false
 	if f.torso.global_position.y - f.ground_level > Tuning.f("court.practice_landed_m") * f.S \
 			or absf(f.torso.linear_velocity.y) > Tuning.f("court.practice_landed_mps"):
 		return false
 	f.help_up()
-	f.down_timer = minf(f.down_timer, Tuning.f("court.practice_rest_s"))
+	if Rules.gag("lie_there"):
+		var lie := Tuning.arr("party.lie_there")
+		f.down_timer = clampf(float(lie[1]) - gone, Tuning.f("court.practice_rest_s"), float(lie[0]))
+	else:
+		f.down_timer = minf(f.down_timer, Tuning.f("court.practice_rest_s"))
 	return true
 
 

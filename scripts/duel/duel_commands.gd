@@ -4,7 +4,7 @@ extends RefCounted
 ## cancellation, bow, Ward, dodge, a charge's second click and beam button-up.
 ## The wire contains no clock, spell, cost, world target or damage.
 
-enum { LOOK, DOWN, UP, CANCEL, DODGE, JUMP, SWAP, AIM, PEN }
+enum { LOOK, DOWN, UP, CANCEL, DODGE, JUMP, SWAP, AIM, PEN, HAT }
 const LIMIT := 48  # one batch, below NetMsg.MAX_STROKE_POINTS
 const RESERVE := 8     # leave room for a mouse-up even on a high-rate mouse
 const RATE := 60.0
@@ -93,6 +93,10 @@ func jump() -> void:
 
 func swap() -> void:
 	_push(SWAP)
+
+
+func hat() -> void:
+	_push(HAT)
 
 
 func cancel() -> void:
@@ -199,6 +203,8 @@ func input(ev: InputEvent, ci: CasterInput) -> bool:
 					jump()
 				KEY_J:
 					swap()
+				KEY_H:
+					hat()
 				KEY_ESCAPE:
 					clear_input(ci)
 					return false  # session handles cursor capture
@@ -249,7 +255,7 @@ static func _valid(packet: Dictionary) -> bool:
 		return false
 	var actions := 0
 	for e: Vector3 in packet.ops:
-		if not e.is_finite() or e.x < LOOK or e.x > PEN or e.x != floorf(e.x):
+		if not e.is_finite() or e.x < LOOK or e.x > HAT or e.x != floorf(e.x):
 			return false
 		if int(e.x) not in [LOOK, AIM, PEN]:
 			actions += 1
@@ -357,6 +363,8 @@ func apply(m: DuelMatch, packet: Dictionary, slot: int = 1) -> bool:
 				ci.jump()
 			SWAP:
 				ci.swap_hand()
+			HAT:
+				ci.hat()
 	_dispatch = ci.stroke_time()
 	return true
 
