@@ -10404,7 +10404,10 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				var d := lps[i] - lp
 				var a := d.dot(ld)
 				var along := d.dot(la)
-				if a > back and a < deep and absf(d.dot(n)) < width and along > -reach_lo and along < reach_hi:
+				var off := d.dot(n)
+				# (Each span takes its near end and leaves its far one. A cut exactly as wide as three rows laid its edges on two rows
+				# at once, and rounding chose none, some or both: the same blow took 12, 16 or 24 voxels and opened an artery or did not.)
+				if a > back - ROW_TIE and a < deep - ROW_TIE and off > -width - ROW_TIE and off < width - ROW_TIE and along > -reach_lo - ROW_TIE and along < reach_hi - ROW_TIE:
 					remove.append(i)
 			# A non-severing surface edge stops at the first bone voxel.
 			# The ordinary notch test also cracks on pressure alone, so
@@ -10891,7 +10894,8 @@ static func _to_flesh(part: VoxelPart, lp: Vector3, ld: Vector3, r: float, reach
 			var b := d.dot(v)
 			if along <= -vfs or along > reach or a * a + b * b >= r * r:
 				continue
-			var key := Vector2i(roundi(a / vfs), roundi(b / vfs))
+			# (A square blow has its lines exactly half a voxel off: rounding joined two of them or not, and the same cut went in one layer or two.)
+			var key := Vector2i(roundi((a + ROW_TIE) / vfs), roundi((b + ROW_TIE) / vfs))
 			if along < float(first.get(key, INF)):
 				first[key] = along
 		if first.is_empty():
@@ -10900,8 +10904,8 @@ static func _to_flesh(part: VoxelPart, lp: Vector3, ld: Vector3, r: float, reach
 		starts.sort()
 		var best: float = starts[starts.size() / 2]
 		# A face exactly one voxel in can round just past it on the trip through world space.
-		# Keep the same contact there instead of advancing the blow by half a voxel.
-		return lp + w * (best - vfs * 0.5) if best > vfs and not is_equal_approx(best, vfs) else lp
+		# Keep the same contact there instead of advancing the blow by half a voxel (and a whole layer of flesh: ROW_TIE).
+		return lp + w * (best - vfs * 0.5) if best > vfs + ROW_TIE else lp
 	return lp
 
 ## The armour plates within `r` of a part-local point, nearest first: [[piece, cell index]].
@@ -10994,6 +10998,7 @@ func _shield_takes(hit: Dictionary) -> bool:
 static var saw_limit_on := true
 const SAW_HAND := 4.5        # a held edge drawn by a hand slower than this, m/s (the weapon's own weight against the man, Combat's `hand`), is a touch whatever the weapon weighs: the greatsword's tap (the owner: "I knock gently and his hand is cut off in three") is held to a slot as a gladius' is
 const SAW_FULL := 3.0        # the strength of a blow, as a multiple of the least that cuts (J * eff over 3 * big_c), at which its slot is no longer held short of the far side (and the strength under which a blow only notches a bone: SAW_NOTCH)
+const ROW_TIE := 0.0002     # m: a voxel whose middle lies on the very edge of a cut counts by which edge it is, never by rounding (a pose drifts by less)
 const SAW_THICK := 0.40     # of the limb's thickness along the blow a slot of a blow that only just cuts may reach: down to a forearm's bone (a light cut reaches it and notches it: test_organs); and
 const SAW_THICK_TO := 0.08  # this much more as its strength nears SAW_FULL times that: what is left across is over a third, and the limb does not hang by it
 const SAW_TOUCH := 0.36     # and of a touch by a hand slower than SAW_HAND: two layers of a forearm's five with a margin (a slot's depth is a count of whole layers: a share at the edge of a layer is a flap of the limb on one touch and not on the next)
@@ -11462,7 +11467,7 @@ func _blade_to_flesh(part: VoxelPart, lp: Vector3, ld: Vector3) -> Vector3:
 			continue
 		if (d - ld * along).length_squared() <= 0.36 * vfs * vfs:
 			best = along
-	return lp + ld * (best - vfs * 0.5) if best != INF and best > vfs else lp
+	return lp + ld * (best - vfs * 0.5) if best != INF and best > vfs + ROW_TIE else lp
 
 ## Whether head-local `lp` is in his neck: the head's rows within neck_band_m of its joint.
 func _in_neck_band(lp: Vector3) -> bool:
