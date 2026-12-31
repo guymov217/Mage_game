@@ -208,12 +208,26 @@ func launch(ev: CastEvent) -> bool:
 	FieldNotes.watch(c)
 	if is_instance_valid(court.sound):
 		c.body_affected.connect(court.sound.pair_contact.bind(s.payload, ev.slot))
+	c.tree_exiting.connect(_left.bind(c))
 	c.start()
 	if c.lasting:
 		var mine := casts.filter(func(x): return x.lasting and not x.retired and x.source == c.source)
 		while mine.size() > Tuning.i("combo.max_zones_per_player"):
 			mine.pop_front().retire()
 	return true
+
+
+## A cast is gone. One that found its place taken and did nothing at all gives its mana back: a paid spell never just vanishes.
+func _left(c: Node) -> void:
+	if not is_inside_tree() or not live() or not c.in_vain():
+		return
+	var hand := room.hand(c.ev.slot)
+	var paid := maxf(0.0, c.ev.mana_before - c.ev.mana_after)
+	if hand == null or paid <= 0.0 or hand.wizard != c.ev.caster:
+		return
+	hand.pool.mana = minf(Tuning.f("mana.max"), hand.pool.mana + paid)
+	c.note("mana_back", paid)
+	c.cue("orb_seat", hand.wizard.tip())
 
 
 ## The same ceiling for every form: what the room lets one Bolt of this drawing carry.

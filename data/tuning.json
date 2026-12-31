@@ -30226,7 +30226,27 @@
   "combo.springboard.launch": {
     "value": 7.61,
     "impl": true,
-    "doc": "Target upward speed on a spring jump, clamped by the room and the speed already gained."
+    "doc": "Target speed off the spring wall, clamped by the room and the speed already gained."
+  },
+  "combo.springboard.rise_m": {
+    "value": 3.0,
+    "doc": "Springboard (data/interactions.json): whoever steps onto the pad, either side, is thrown this high straight up at normal size and power.",
+    "impl": true
+  },
+  "combo.wall_aside_m": {
+    "value": [0.45, -0.45, 0.9, -0.9, 1.35, -1.35],
+    "doc": "A paid wall whose line is taken stands aside along its own length, nearest first, never by more than half of it.",
+    "impl": true
+  },
+  "raise.aside_m": {
+    "value": [0.35, 0.7, 1.05],
+    "doc": "A paid Raise aimed at floor that something stands on comes up on the nearest free paving, this far away at most.",
+    "impl": true
+  },
+  "combo.vain_s": {
+    "value": 0.6,
+    "doc": "A floor spell that is gone this soon and never did anything found no place: its mana goes back.",
+    "impl": true
   },
   "combo.springboard.life_s": {
     "value": 2.47,

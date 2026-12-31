@@ -34,7 +34,44 @@ static func play(court: Node3D, ev: CastEvent, director: VfxDirector, base: Dict
 		dest = hit.position
 		if (hit.normal as Vector3).y < 0.5:
 			dest += (hit.normal as Vector3) * ev.spec.radius_m
-	return spawn(court, ev.spec, from, dest, director, base)
+	if not is_instance_valid(director):
+		return null
+	dest = aside(court, from, dest, director.floor_y)
+	var fx := spawn(court, ev.spec, from, dest, director, base)
+	if fx == null and (not dest.is_finite() or paving(court, dest, director.floor_y).is_empty()):
+		give_back(court, ev)
+	return fx
+
+
+## The paving under `at`, or {} where something else stands on it (a bell, a column, rubble).
+static func paving(court: Node3D, at: Vector3, floor_y: float) -> Dictionary:
+	var over := Vector3(at.x, floor_y, at.z)
+	var ray := PhysicsRayQueryParameters3D.create(over + Vector3.UP * RaiseData.f("raise.row_m"), over + Vector3.DOWN * Tuning.f("floor.crater_depth_m"), VoxelPart.LAYER_WORLD)
+	ray.hit_from_inside = true     # (a thing taller than the ray's start stands there too)
+	var hit := court.get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit if not hit.is_empty() and (hit.collider is FloorLayer or (hit.collider is Breakable and hit.collider.family == "tile")) else {}
+
+
+## Where a paid Raise really comes up: the place aimed at, or the nearest free paving beside it (toward the caster first).
+static func aside(court: Node3D, from: Vector3, at: Vector3, floor_y: float) -> Vector3:
+	if not at.is_finite() or not paving(court, at, floor_y).is_empty():
+		return at
+	var back := (from - at).slide(Vector3.UP).normalized()
+	for far: float in Tuning.arr("raise.aside_m"):
+		for turn: float in [0.0, 60.0, -60.0, 120.0, -120.0, 180.0]:
+			var spot := at + back.rotated(Vector3.UP, deg_to_rad(turn)) * far
+			if not paving(court, spot, floor_y).is_empty():
+				return spot
+	return at
+
+
+## Paid, and no place for it: the mana comes back to his hand.
+static func give_back(court: Node3D, ev: CastEvent) -> void:
+	var m := court.get_parent() as DuelMatch
+	if m == null or ev.slot < 0 or ev.slot >= m.casters.size() or not is_instance_valid(m.casters[ev.slot]):
+		return
+	var pool: ManaPool = (m.casters[ev.slot] as Caster).pool
+	pool.mana = minf(Tuning.f("mana.max"), pool.mana + maxf(0.0, ev.mana_before - ev.mana_after))
 
 
 static func spawn(parent: Node3D, s: SpellSpec, tip: Vector3, at: Vector3, d: VfxDirector, base: Dictionary) -> SpellFx:
@@ -48,11 +85,8 @@ static func spawn(parent: Node3D, s: SpellSpec, tip: Vector3, at: Vector3, d: Vf
 		return null
 	# Start above the floor, below a roof. A raised pillar never rests on
 	# another pillar, a lintel, a passage outside the arena, or rubble.
-	var position_xz := Vector3(at.x, d.floor_y, at.z)
-	var query := PhysicsRayQueryParameters3D.create(position_xz + Vector3.UP * RaiseData.f("raise.row_m"),
-		position_xz + Vector3.DOWN * Tuning.f("floor.crater_depth_m"), VoxelPart.LAYER_WORLD)
-	var ground := parent.get_world_3d().direct_space_state.intersect_ray(query)
-	if ground.is_empty() or not (ground.collider is FloorLayer or (ground.collider is Breakable and ground.collider.family == "tile")):
+	var ground := paving(parent, at, d.floor_y)
+	if ground.is_empty():
 		return null
 	if s.subject == "necromancy":
 		for bed: Node in parent.get_tree().get_nodes_in_group(&"ord_burial"):
