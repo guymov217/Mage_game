@@ -444,7 +444,7 @@ func test_a_face_is_left_in_the_bronze_by_a_head_only() -> void:
 			for row: Array in Print._wrapped(here, face)._blocks:
 				box = AABB(row[0].origin, Vector3.ZERO) if box.size == Vector3.ZERO and box.position == Vector3.ZERO else box.expand(row[0].origin)
 			var mid := box.get_center()
-			t.check(mid.slide(Vector3.UP).normalized().dot(here) > 0.95 and absf(mid.y - face) < 0.2 and box.size.y > 0.4, "on the side he came from: %s" % mid)
+			t.check(mid.slide(Vector3.UP).normalized().dot(here) > 0.95 and mid.y > 1.0 and mid.y < 1.45 and box.size.y > 0.4, "on the side he came from: %s" % mid)
 			t.check(mid.dot(here) > 0.25 and mid.dot(here) < 0.75, "on the bronze, not in the air before it: %.2f m out" % mid.dot(here))
 		view.change(2, 1)
 		t.eq(view._wreck.pieces.has("face"), face > 0.0, "and the plate with it falls out")

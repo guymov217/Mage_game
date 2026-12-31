@@ -7,6 +7,8 @@ const OPTS := {"mode": "net", "party": true, "dedicated": true, "probe": true, "
 ## Clear of the fountain and of the furniture, a wall 8 m behind him.
 const ME := Vector3(-2.6, 0, -4.75)
 const HIM := Vector3(1.4, 0, -4.75)
+## From the first move to rise to his feet: a whole assisted rise is 0.8 s; never caught half risen (PartyRise).
+const UP_S := 1.8
 const PARTS := ["head", "torso", "forearmL", "forearmR", "shinL", "shinR"]
 
 
@@ -186,12 +188,13 @@ static func hat_fall(holder: Node, sd: int, o := {}) -> Dictionary:
 			break
 		await Kit.steps(holder, 1)
 		look.call(w.f, int(r.stand) + 1 + i)
+	out.getting_up = (int(r.stand) - int(r.rise)) / 120.0 if int(r.stand) > 0 and r.has("rise") else -1.0
 	out.stand = int(r.stand) - int(r.hold)
 	if int(out.body) < 0:
 		out.body = out.stand   # (up again before he ever lay still)
 	var end := hat.body_.global_transform if hat.flown else Transform3D.IDENTITY
-	out.row = "flown %d body %.2f hat %.2f last=%s top %.2f turns %d drift %.2f up %.2f stand %.2f slam %s alive %s %s" % [out.flown, int(out.body) / 120.0, int(out.hat) / 120.0,
-		int(out.hat) > int(out.body), out.top, out.turns, (out.at - out.from).length() if out.has("at") else -1.0, end.basis.y.y, out.stand / 120.0, r.slam, r.alive, w.f.state]
+	out.row = "flown %d body %.2f hat %.2f last=%s top %.2f turns %d drift %.2f up %.2f stand %.2f slam %s alive %s %s getting up %.2f" % [out.flown, int(out.body) / 120.0, int(out.hat) / 120.0,
+		int(out.hat) > int(out.body), out.top, out.turns, (out.at - out.from).length() if out.has("at") else -1.0, end.basis.y.y, out.stand / 120.0, r.slam, r.alive, w.f.state, out.getting_up]
 	out.end = end
 	await Kit.close(holder, m)
 	return out

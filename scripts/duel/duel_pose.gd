@@ -167,6 +167,12 @@ func _fighter(m: DuelMatch, s: int, recipient: int, batch: BodyBatch) -> Diction
 		data.hat = w.hat.body_.global_transform
 	elif is_instance_valid(w.hat) and w.hat.tilt != Vector2.ZERO:
 		data.sit = w.hat.tilt
+	if m.court.knock != null and m.court.knock.gripped(f):
+		var held := m.court.knock.held_by(f)
+		if not held.is_empty():
+			data.held = held
+	if f.has_meta(DuelMatch.HatHand.META):
+		data.cuff = f.get_meta(DuelMatch.HatHand.META).cuff()
 	if cs.charge != null:
 		var ch := cs.charge
 		var spec := ch.ev.spec
@@ -321,6 +327,13 @@ func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
 	if is_instance_valid(w.hat):
 		var sit: Variant = data.get("sit")
 		w.hat.tilt = (sit as Vector2).limit_length(0.6) if sit is Vector2 and sit.is_finite() else Vector2.ZERO
+	# Drawing only: by what he is held and whose wand holds him, and the sleeve of a raised hand.
+	var held: Variant = data.get("held")
+	if held is Array and held.size() == 2 and held[0] is int and held[1] is int and held[0] >= 0 and held[0] < f.parts.size() \
+			and held[1] >= 0 and held[1] < m.court.wizards.size():
+		Knockback.GripFx.hold(f.parts[held[0]], m.wizard(held[1]))
+	var cuff: Variant = data.get("cuff")
+	WizardLook.sleeves_back(w, clampf(cuff, -1.0, 1.0) if cuff is float and is_finite(cuff) else 0.0)
 	cs.clock = data.time
 	cs.pool.time = data.time
 	cs.pool.last_cast_time = data.spent

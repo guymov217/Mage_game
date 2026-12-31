@@ -19,8 +19,8 @@ const FACE := [
 	"...rrrrr..."]
 const TINT := {"r": ["ffd08a", 0.3], "d": ["8a4a28", 0.0], "k": ["26100e", 0.0]}
 const CELL := 0.042
-const LOW := 1.08          # the middle of the face stays between these, over the bell's foot
-const HIGH := 1.2
+const LOW := 1.08          # he may come lower or higher: the plate has room between the lip and the crown only here
+const HIGH := 1.12
 
 
 ## On the shell, in the shell's own frame (its foot at the floor). `from`: the side he came from, flat. `up`: how high.

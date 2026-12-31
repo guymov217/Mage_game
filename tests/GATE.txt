@@ -1519,3 +1519,4 @@ test_boss_motion
 test_late_motion
 test_body_bell
 test_fun_gate
+test_party_rise
