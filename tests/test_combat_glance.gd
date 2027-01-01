@@ -78,6 +78,8 @@ func test_hold_let_go_leaf_and_put_away() -> void:
 	var at := m.wizard(0).f.hand_world("L")
 	t.check(at.y > hand.y + 0.12, "the empty arm holds it up (%.2f m higher)" % (at.y - hand.y))
 	t.check(b.volume.global_position.distance_to(at) < 1.2, "and it is at that hand")
+	await Kit.steps(self, 40)
+	t.check(b.volume._fold == 0.0, "wide open once the arm is up (%.2f)" % b.volume._fold)
 	await wheel(-1)
 	await wheel(-1)
 	t.eq(g.page, 3, "round the other way")

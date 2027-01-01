@@ -124,6 +124,35 @@ func test_packed_budget_and_overflow_fail_closed() -> void:
 	await Kit.close(self, m)
 
 
+## Who read in his spellbook is seen to read in the recording, as the others saw it: covers and scribbles, never the recipe.
+func test_an_open_book_is_kept_and_drawn() -> void:
+	var m := Kit.start(self, {"full_replay": true, "max_rounds": 1, "round_s": 0.8, "final_test_at_s": 0.7})
+	await Kit.fight(self, m)
+	m.inputs[0].book(true)
+	await Kit.steps(self, 12)
+	var book := DuelMatch.Book.of(m.wizard(0))
+	t.check(book.open, "he reads")
+	t.check(await Kit.wait_phase(self, m, "match_over", 300), "over")
+	t.check(not book.open and not book.volume.open, "the end of the round shut it")
+	var frames: Array = m.archive.reels[0].frames
+	var open_at := frames.filter(func(f: Dictionary) -> bool: return f.flags & Archive.BOOK)
+	t.check(open_at.size() >= 10 and not frames[0].flags & Archive.BOOK, "kept with %d of %d samples" % [open_at.size(), frames.size()])
+	t.check(frames.all(func(f: Dictionary) -> bool: return not f.flags & (Archive.BOOK << 1)), "the other man's stayed shut")
+	var view: View = View.open(m, func() -> void: pass)
+	view.stage.seek(float(open_at[-2].t))
+	var wrist: Vector3 = m.wizard(0).f.hand_world("L")
+	t.check(book.volume.visible and not book.open and not book.volume._inks[0].visible and book.volume._scrawls[0].visible, "drawn open, with nothing to read in it")
+	t.check(book.volume.global_position.distance_to(wrist) < 2.0, "in his hand (%.2f m)" % book.volume.global_position.distance_to(wrist))
+	t.check(DuelMatch.Book.of(m.wizard(1)).volume == null, "and no other")
+	view.stage.seek(0.0)
+	t.check(not book.volume.visible, "before he opened it: none")
+	view.stage.seek(float(open_at[-2].t))
+	view._act("back")
+	t.check(not book.volume.visible, "and none is left behind")
+	view.queue_free()
+	await Kit.close(self, m)
+
+
 func test_review_moves_rendering_only_and_back_returns_to_score() -> void:
 	var m := Kit.start(self, {"full_replay": true, "max_rounds": 1, "round_s": 0.5, "final_test_at_s": 0.4})
 	await Kit.fight(self, m)
