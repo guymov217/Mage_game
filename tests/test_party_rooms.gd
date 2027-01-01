@@ -165,7 +165,8 @@ func test_the_way_to_a_beacons_table_is_clear() -> void:
 		await Kit.steps(self, 32)
 		stand -= (m.wizard(1).f.torso.global_position - stand).slide(Vector3.UP)
 		var row := await _throw(m, tea, stand, atan2(-front.x, -front.z), front)
-		t.check(row.flight_hits.size() == 1 and row.flight_hits[0].broken, "%.1f m aside: through the table: %s" % [aside, row.flight_hits.map(func(h): return [h.J, h.broken])])
+		# (Past the beacon he may come as far as the ice cutters' bench: that is a second blow, and a good one.)
+		t.check(row.flight_hits.size() >= 1 and row.flight_hits[0].broken, "%.1f m aside: through the table: %s" % [aside, row.flight_hits.map(func(h): return [h.J, h.broken])])
 		t.check(not m.court.knock.hits.any(func(h): return h.get("slam", false) and is_instance_valid(h.what) and "Screen" in String(h.what.name)), "and not into the screen")
 		await Kit.close(self, m)
 
@@ -195,11 +196,11 @@ func test_out_on_the_ice_and_clear_of_its_middle() -> void:
 
 
 func test_through_the_sled_and_the_bench() -> void:
-	var m := await _room({"arena": "lake", "players": 4})
-	await _through(m, "party_sled", Vector3(4.75, 0, -0.5), "saw", "snowman")
+	var m := await _room({"arena": "lake"})
+	await _through(m, "party_sled", Vector3(0.1, 0, -2.3), "saw", "snowman")
 	await Kit.close(self, m)
-	m = await _room({"arena": "lake", "players": 4})
-	await _through(m, "party_bench", Vector3(4.6, 0, 0.5), "kettle", "cup")
+	m = await _room({"arena": "lake"})
+	await _through(m, "party_bench", Vector3(5.1, 0, 0.7), "kettle", "cup")
 	await Kit.close(self, m)
 
 

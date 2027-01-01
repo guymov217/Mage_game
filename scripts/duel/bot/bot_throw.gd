@@ -29,7 +29,9 @@ var _since := 0.0
 var _ready_at := 0.0
 var _down_at := {}            # slot -> when it was last seen off its feet
 var _error := 0.0
+var _far := 0.0
 var _violet: Color
+var _nudged := false
 
 
 ## Null wherever bots fight as they always did: no social room, a room of teams, a cup, a lesson, a trial, a bot without the glyph.
@@ -85,6 +87,8 @@ static func _throws_of(d: DuelMatch, slot: int) -> RefCounted:
 
 
 func _pushed(f: Fighter, info: Dictionary) -> void:
+	if state == FLY and f.slot == victim and info.get("tk", false) and not info.get("grip", false):
+		_nudged = true      # (it met him and was too weak to lift him, or something in him would not be lifted)
 	if not info.get("grip", false) or not info.has("thrower") or not is_instance_valid(m):
 		return
 	m.set_meta(LAST, [f.slot, m.round_i])
@@ -211,6 +215,7 @@ func plan(me: Dictionary, foe: Dictionary) -> bool:
 		_ready_at = bot.clock + 0.5
 		return false
 	victim = slot
+	_far = far
 	_go(LOOK)
 	bot._note("eye_thing", {"kind": goal.kind, "at": goal.at, "victim": slot})
 	return true
@@ -267,7 +272,7 @@ func step(me: Dictionary, foe: Dictionary, dt: float) -> bool:
 			return false
 		FLY:
 			if t > float(cfg.fly_s):
-				log_.append({"t": m.clock, "victim": victim, "kind": goal.get("kind", ""), "result": "missed"})
+				log_.append({"t": m.clock, "victim": victim, "kind": goal.get("kind", ""), "result": "nudged" if _nudged else "missed"})
 				_stop(float(cfg.miss_s))
 			return false
 		TURN:
@@ -292,9 +297,11 @@ func _draw(me: Dictionary) -> bool:
 	var rank := bot.brain.rank
 	var rich := float(me.mana) >= float(rules.surplus)
 	bot._intent = {"symbols": [C], "ending": "bolt", "size": rules.sizes[2 if rich else 1], "noise": rank.noise, "charge_s": float(cfg.charge_s) if rich else 0.0,
-		"speed": float(rules.speed) * float(rank.speed_k), "delay": 0.0, "feint": false, "echo": false, "high": false, "arm": false,
-		"low": rng.randf() < float(cfg.low_p)}
-	bot._aim_error = bot.brain.aim_error()
+		"speed": float(rules.speed) * float(rank.speed_k), "delay": 0.0, "feint": false, "echo": false, "high": false, "arm": false, "lead": float(cfg.lead_k),
+		"low": rng.randf() < float(cfg.low_p) and _far < float(cfg.low_from_m)}
+	# (It means this one: it takes more care over it than over the next spell in a row.)
+	bot._aim_error = bot.brain.aim_error() * float(cfg.care_k)
+	_nudged = false
 	bot._next_attack = bot.clock + float(rank.think_s)
 	if not bot.hand.start(bot.input, bot._intent, bot.get_viewport().get_visible_rect().size, float(rules.feint_k)):
 		return false

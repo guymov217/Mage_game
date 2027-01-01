@@ -1,6 +1,7 @@
 extends Node
 ## What bots of the social rooms do to each other (a probe, not a gate suite): one JSON line a round, `BOTS {...}`.
 ##   -- --probe bots_census        MAPS=lake,library (all seven)  ROUNDS=3 (the ranks 2, 3, 4 in turn)  SEED=1  SEATS=4
+##   PARTY=0: an ordinary duel for two instead, and only what its bots did, as one number: the same with BOTS=1 and BOTS=0
 ##   BOTS=0: as it was before (bots throw only by chance, and the lake has nothing near its middle)
 const SOCIAL := preload("res://scripts/duel/duel_arenas.gd").SOCIAL
 var row := {}
@@ -37,7 +38,29 @@ static func lost(f: Fighter, knock: Knockback) -> String:
 	return ""
 
 
+func _plain(map: String, tier: int, sd: int) -> void:
+	seed(sd)
+	m = DuelMatch.start(self, {"headless": true, "probe": true, "mode": "bot", "foe": "bot", "bot_tier": tier, "seed": sd, "arena": map, "rounds_to_win": 2, "max_rounds": 1, "between_s": 0.1, "first_matches": false})
+	while m._building or not is_instance_valid(m.court):
+		await get_tree().physics_frame
+	var other := DuelBot.drive(m.court, m.casters[0], tier, DuelMatch.round_seed(sd, 1))
+	var n := 0
+	while not m.phase in ["over", "match_over"]:
+		await get_tree().physics_frame
+		n += 1
+	var did := [m.bot, other].map(func(b: DuelBot) -> Array: return b.history.map(func(e: Dictionary) -> Array: return [e.t, e.what]))
+	print("PLAIN ", map, " rank ", tier, " seed ", sd, " steps ", n, " acts ", did[0].size() + did[1].size(), " throws in the book ", m.bot._throws != null, " hash ",
+		hash([did, m.wizard(0).f.torso.global_transform, m.wizard(1).f.torso.global_transform, m.court.rules.losses(), m.last]))
+	m.queue_free()
+	Engine.time_scale = 1.0
+	for i in 4:
+		await get_tree().physics_frame
+
+
 func _round(map: String, tier: int, sd: int) -> void:
+	if _env("PARTY", "1") == "0":
+		await _plain(map, tier, sd)
+		return
 	seed(sd)
 	var n := 2 if map == "courtyard" else int(_env("SEATS", "4"))
 	var wall := Time.get_ticks_msec()
@@ -63,7 +86,7 @@ func _round(map: String, tier: int, sd: int) -> void:
 			row.twice += int(not row.order.is_empty() and row.order[-1][1] == f.slot)
 			row.order.append([int(info.thrower), f.slot, snappedf(m.clock, 0.1)]))
 	m.court.knock.impact.connect(func(_f: Fighter, what: Object, _J: float) -> void:
-		if what is Breakable and what.broken and what.structure == null:
+		if what is Breakable and what.broken and what.structure == null and what.model != "":
 			row.broken[what.model] = int(row.broken.get(what.model, 0)) + 1)
 	m.court.knock.wall_slam.connect(func(_a: Vector3, _n: Vector3, _s: float) -> void: row.walls += 1)
 	var steps := 0
