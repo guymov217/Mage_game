@@ -38,6 +38,8 @@ var _match: DuelMatch
 var _replica := false
 var _jumps := {}              # slot -> true: Space since the last step
 var _apart: Array = []        # men let go inside the solid that held them: [f, shell], till they are clear of it
+var _over_age := {}           # thing -> its age at the last step after the round's end
+var _righting := {}           # fighter id -> {f, s}: on his feet at the last moment, his back still coming up
 var _marks := {}              # thing -> danger_mark.gd
 var _dashed := {}             # wizard id -> the dash that already struck
 
@@ -292,6 +294,7 @@ func _stage(t: Thing, state: int, due: float) -> void:
 func advance(dt: float) -> void:
 	if _replica or not is_instance_valid(_match) or court.rules.over:
 		return
+	_over_age.clear()
 	_dashes()
 	for t: Thing in things:
 		match t.state:
@@ -314,8 +317,24 @@ func advance(dt: float) -> void:
 					else:
 						t.retry_t = _match.clock + 1.0
 	_carry(dt)
-	_watch()
+	_watch(dt)
+	_rightings(dt)
 	_jumps.clear()
+
+
+## The round is over and something of a thing is still to come: it comes, and whoever is in its way is only moved aside (no blow,
+## no fall, nothing that could change a round that is decided).
+func _physics_process(dt: float) -> void:
+	if _replica or not is_instance_valid(_match) or _match.phase != "over":
+		return
+	for t: Thing in things:
+		if t.state != ACTIVE:
+			continue
+		var age := age_of(t)
+		t.pose(age)
+		t.aftermath(age, float(_over_age.get(t, age - dt)), dt)
+		_over_age[t] = age
+	_watch(dt)
 
 
 func _process(_dt: float) -> void:
@@ -405,16 +424,19 @@ func may_take(f: Fighter) -> bool:
 		and not _match.is_out(f.slot) and not Rules.shielded(_match, f.slot)
 
 
-func _watch() -> void:
+func _watch(dt: float) -> void:
 	for id: int in lost.keys():
 		var row: Dictionary = lost[id]
 		var f: Fighter = row.f if is_instance_valid(row.f) else null
 		if f == null or not f.alive or not f.is_inside_tree():
 			lost.erase(id)
 			continue
+		_in_time(f, _match.clock - float(row.t0), dt)
 		if f.state == "stand" and not holds.has(id) and _match.clock - float(row.t0) > 0.05:
 			spans.append({"slot": f.slot, "by": row.by, "s": _match.clock - float(row.t0)})
 			lost.erase(id)
+	if Engine.get_physics_frames() % 4 != 0:
+		return                                             # (whether he is clear of it: often enough)
 	for i in range(_apart.size() - 1, -1, -1):
 		var f: Variant = _apart[i][0]
 		var b: Variant = _apart[i][1]
@@ -423,6 +445,51 @@ func _watch() -> void:
 		elif not holds.has((f as Fighter).get_instance_id()) and not _inside(f, b):
 			_through(f, b, false)
 			_apart.remove_at(i)
+
+
+## The limit is kept, not hoped for: a rise that begins late, is knocked down again or comes to nothing (somebody lay on him, a
+## wall at his back) is taken up where the time that is left puts it; in the last moment his back is straightened as hard as it
+## needs, and at the limit he is on his feet.
+func _in_time(f: Fighter, gone: float, dt: float) -> void:
+	var c := cfg()
+	var id := f.get_instance_id()
+	var left := float(c.limit_s) - gone
+	if left < float(c.rise_s) and f.concussion >= 0.8 and f.alive:
+		f.concussion = 0.8                                 # (rung by the thing itself: his head clears in time; a leg or his blood lost is a wound)
+	if holds.has(id) or f.limp or not f.can_stand() or court.knock.gripped(f) or is_instance_valid(f.grabbed_by) or left > float(c.rise_s):
+		return
+	if f.state == "down" and (f.torso.global_position.y - f.ground_level < 0.7 * f.S or left < float(c.rise_least_s)):
+		if left < float(c.rise_s) - 0.1:               # (else he is about to, by himself: PartyThrow.recover)
+			f.down_timer = 0.0
+		if not court.knock.risers.has(id):
+			court.knock.risers[id] = Rise.new(f)
+	elif f.state == "rising":
+		f.help_t = maxf(f.help_t, 2.0 * dt)
+		f.rise_t = maxf(f.rise_t, 1.0 - maxf(0.0, left - 0.1) / float(c.rise_least_s))
+		if left < float(c.rise_right_s):
+			_right(f, 1.0, dt)
+			if left < 2.0 * dt or (f.rise_t >= 1.0 and f.torso.global_basis.y.angle_to(Vector3.UP) < 0.6):
+				f.rise_stall = 0.0
+				f.set_standing(true)
+				_righting[id] = {"f": f, "s": float(c.rise_right_s)}
+
+
+func _right(f: Fighter, hard: float, dt: float) -> void:
+	var up := f.torso.global_basis.y.normalized()
+	var turn := up.cross(Vector3.UP)
+	turn = turn.normalized() * up.angle_to(Vector3.UP) if turn.length() > 0.01 else (f.torso.global_basis.x if up.y < 0.0 else Vector3.ZERO)
+	f.torso.apply_torque_impulse((turn * 64.0 - f.torso.angular_velocity.slide(Vector3.UP) * 16.0) * 4.0 * f.S * f.S * hard * dt)
+
+
+## Set on his feet while he still leant: his back is brought up all the way, so that he does not tip over again.
+func _rightings(dt: float) -> void:
+	for id: int in _righting.keys():
+		var r: Dictionary = _righting[id]
+		r.s -= dt
+		if not is_instance_valid(r.f) or not (r.f as Fighter).alive or (r.f as Fighter).state != "stand" or float(r.s) <= 0.0:
+			_righting.erase(id)
+		else:
+			_right(r.f, clampf(float(r.s) / float(cfg().rise_right_s), 0.0, 1.0), dt)
 
 
 static func _inside(f: Fighter, b: Breakable) -> bool:
@@ -585,6 +652,11 @@ func push(f: Fighter, v: Vector3, from: Vector3, fell := false) -> String:
 		court.knock.flights[id].held = _spent(f)
 	Rules._push(f, v)
 	return "fell" if fell else "push"
+
+
+## Moved along the floor, whatever he is doing, after the round is over.
+func shove(f: Fighter, v: Vector3) -> void:
+	Rules._push(f, v)
 
 
 ## A push of `speed` for him whom the no-juggling guard protects: under a stagger; while he lies or rises, hardly anything (as

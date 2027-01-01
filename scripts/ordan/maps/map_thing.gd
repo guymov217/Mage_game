@@ -61,6 +61,12 @@ func step(_age: float, _dt: float) -> void:
 	pass
 
 
+## The host only, every step after the round is over while it still plays (`last`: its age at the step before): what comes down
+## now must not come down on somebody and stand in him. Move him aside; no blow, no fall.
+func aftermath(_age: float, _last: float, _dt: float) -> void:
+	pass
+
+
 ## The host only, once, as it is over.
 func ended() -> void:
 	pass

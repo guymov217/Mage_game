@@ -113,10 +113,10 @@ func test_he_leaves_his_outline_and_it_goes_and_comes_back() -> void:
 	t.check(float(out.torso) < 0.2 and float(out.head) < 0.35 and float(out.forearmL) < 0.45 and float(out.forearmR) < 0.45, "spread flat over it")
 	await _until(m, 1.0)
 	t.check(not th.held(f), "and off it by himself")
-	await _until(m, 2.8)
+	await _until(m, float(Boiler.num("launch_s")) - 0.1)
 	t.check(b.shells[0].standing(), "it still stands")
-	await _until(m, 3.4)
-	t.check(not b.shells[0].standing() and b.pot(3.4).origin.y > 1.0, "gone: %.1f m up" % b.pot(3.4).origin.y)
+	await _until(m, float(Boiler.num("launch_s")) + 0.5)
+	t.check(not b.shells[0].standing() and b.pot(Boiler.num("launch_s") + 0.5).origin.y > 1.0, "gone: %.1f m up" % b.pot(Boiler.num("launch_s") + 0.5).origin.y)
 	while not th.lost.is_empty():
 		await Kit.steps(self, 1)
 	print("   spans %s" % [th.spans])
@@ -124,7 +124,7 @@ func test_he_leaves_his_outline_and_it_goes_and_comes_back() -> void:
 	# Out of its ring he keeps his feet, and looks up like everybody.
 	f.teleport(b.position + b.landing() - b.way() * 3.2, true)
 	m.wizard(2).f.teleport(b.position + b.landing() + Vector3(0.7, 0, 0.3), true)
-	await _until(m, 5.5)
+	await _until(m, float(Boiler.num("land_s")) - 0.8)
 	t.check(f.gaze != null and (f.gaze as Vector3).y > 10.0, "his eyes are on the hole")
 	await _until(m, float(Boiler.num("land_s")) + 0.1)
 	t.check(b.shells[0].standing() and not b.shells[1].standing(), "it is back, without its chimney")
@@ -249,7 +249,7 @@ func test_the_ward_and_two_men_at_once() -> void:
 	await Kit.steps(self, 100)
 	t.check(b.extra == extra and b.due == due and not th.held(m.wizard(2).f), "the second man changes nothing in its play")
 	t.eq(Bells.rows(m, "map_thing").size(), 1, "it went off once")
-	await _until(m, 5.2)
+	await _until(m, float(Boiler.num("land_s")) - 1.1)
 	# One stands in the ring with his Ward up and turned to it, one without.
 	var at: Vector3 = b.to_global(b.landing())
 	for s: int in [1, 2]:                               # (nobody else in it who could be thrown into her)
@@ -281,7 +281,7 @@ func test_a_bot_leaves_the_ring() -> void:
 	for s in [0, 2, 3]:
 		m.wizard(s).f.teleport(b.position + Vector3(-7, 0, -2.0 + 2.0 * s), true)
 	_off(b, Vector3(0, 0, 0.93))
-	await _until(m, 3.0)
+	await _until(m, float(Boiler.num("launch_s")) + 0.1)
 	m.wizard(1).f.teleport(b.to_global(b.landing()) + Vector3(0.4, 0, 0.3), true)
 	t.check(not m.court.things.safe(b.to_global(b.landing())), "nobody comes back into it")
 	var way := []
@@ -300,7 +300,7 @@ func test_a_guest_sees_the_same_and_a_new_round_has_a_new_one() -> void:
 	var was := []
 	var m := _room()
 	t.check(await _throw(m), "off")
-	for age: float in [0.3, 3.5, 7.4, 8.6]:
+	for age: float in [0.3, 3.9, 7.8, 9.0]:
 		var b := _b(m)
 		while m.court.things.age_of(b) < age:
 			await Kit.steps(self, 1)
@@ -321,7 +321,7 @@ func test_a_guest_sees_the_same_and_a_new_round_has_a_new_one() -> void:
 		t.check(here[0] == was[i][0] and here[1] == was[i][1] and here[3] == was[i][3] and here[4] == was[i][4] and here[5] == was[i][5], "the same state %s" % [here.slice(0, 2)])
 		t.check(at.distance_to(was[i][2].origin) < 0.02 and (not here[3] or (here[6] as Transform3D).origin.distance_to(was[i][6].origin) < 0.05), "in the same place: %s" % [at])
 	await Kit.close(self, m)
-	m = _room({"round_s": 9.5, "final_test_at_s": 9.0, "between_s": 0.1, "players": 2})
+	m = _room({"round_s": 10.0, "final_test_at_s": 9.5, "between_s": 0.1, "players": 2})
 	var b := _b(m)
 	var id := b.get_instance_id()
 	_off(b, Vector3(0, 0, 0.93))
@@ -346,12 +346,27 @@ func test_its_look_goes_through_the_whole_play() -> void:
 	t.check(view.outer.cells.size() > 5000, "%d voxels outside, %d under them" % [view.outer.cells.size(), view.inner.cells.size()])
 	t.check(await _throw(m), "off")
 	var lid := false
+	var took := {}
 	for tick in 1300:
 		await Kit.steps(self, 1)
+		var from := Time.get_ticks_usec()
 		view.draw(m.court.things.age_of(b))
-		lid = lid or (b.wearer() >= 0 and view._steam.visible_instance_count >= 0 and view._loose_lid.is_empty() and m.court.things.age_of(b) > 8.3
+		var sec := int(m.court.things.age_of(b))
+		if not took.has(sec):
+			took[sec] = []
+		took[sec].append((Time.get_ticks_usec() - from) / 1000.0)
+		lid = lid or (b.wearer() >= 0 and view._steam.visible_instance_count >= 0 and view._loose_lid.is_empty() and m.court.things.age_of(b) > float(Boiler.num("lid_s")) + 0.2
 			and view.lid.global_position.distance_to(m.wizard(b.wearer()).f.by_name.head.global_position) < 0.4)
 	t.check(lid, "the lid sits on her head")
+	for sec: int in took:
+		took[sec].sort()
+		print("   second %d: drawn in %.2f ms (median), %.2f at most" % [sec, took[sec][took[sec].size() / 2], took[sec][-1]])
+	m.cams[b.wearer()].current = true
+	await frames(3)
+	t.check(view._mine() and float(view._lid_mat.get_shader_parameter("thin")) > 0.8, "she who wears it sees through it")
+	m.cams[(b.wearer() + 1) % 4].current = true
+	await frames(3)
+	t.check(not view._mine() and float(view._lid_mat.get_shader_parameter("thin")) == 0.0, "nobody else does")
 	t.check(view._ground.visible and view._sky.visible and not view._plug.visible, "cracked stone and a hole in the roof stay")
 	m.wizard(b.wearer()).f.fall(1.0, true)
 	await frames(200)

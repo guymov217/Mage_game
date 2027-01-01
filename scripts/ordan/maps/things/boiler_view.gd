@@ -5,22 +5,30 @@ extends Node3D
 ## the chimney's idle puffs, the lid on a head) runs on this machine's own clock. Drawn only: nobody meets any of it.
 const Cells := preload("res://scripts/ordan/maps/thing_cells.gd")
 const METAL := preload("res://scripts/ordan/maps/things/boiler_metal.gdshader")
+const THIN := preload("res://scripts/ordan/maps/things/boiler_lid.gdshader")
 const CLOUD := preload("res://scripts/ordan/maps/things/boiler_cloud.gdshader")
 const RAY := preload("res://scripts/ordan/maps/things/boiler_ray.gdshader")
 const COPPER := Color("c8764a")
 const BRIGHT := Color("ffc894")
 const DEEP := Color("7a3f28")
+const PRESSED := Color("874629")
 const DARK := Color("33170f")
 const BRASS := Color("d9a441")
 const IRON := Color("34363f")
 const OAK := Color("5b3d31")
 const STONE := Color("5d5664")
 const V := 0.05
-const RIVET_S := [0.95, 1.25, 1.5, 1.7, 1.88, 2.03, 2.16, 2.28, 2.4, 2.52, 2.64]
+const RIVET_S := [1.0, 1.35, 1.65, 1.9, 2.1, 2.28, 2.44, 2.58, 2.72, 2.86, 3.0]
+const MOON := 16.0
+const SHADE_S := 2.1               # so long before it lands its shadow is there
 const LID_AT := Vector3(0, 2.10, 0)
 const HOLE_R := 1.32
-const PUFFS := 900
+const PUFFS := 620
+const COLUMN := 330
+const COLUMN_S := 1.35             # the longest any of them lives
+const SECTORS := 12
 static var _plain := []            # [outer cells, inner cells], made once
+static var _sectors := []          # of each of them: which cells look which way round it
 static var _mats := {}
 
 var thing: Node3D
@@ -28,6 +36,7 @@ var pot: Node3D
 var outer: MultiMeshInstance3D
 var inner: MultiMeshInstance3D
 var lid: Node3D
+var _lid_mat: ShaderMaterial
 var _needles: Array = []
 var _dials: Array = []
 var _steam: MultiMesh
@@ -54,6 +63,10 @@ var _age := 0.0
 var _idle := 0.0
 var _n := 0
 var _pressed := false
+var _puffs: Array = []
+var _to_press: Array = []          # [cells, which of them, how many are done]
+var _iron: MultiMeshInstance3D
+var _iron_rows: Array = []
 var _doused := false
 var _loose_lid := {}               # the lid has fallen off a head: {t, at, v}
 var _broken_t := -1.0
@@ -217,6 +230,15 @@ static func _body() -> Array:
 				if deep >= 0.2 and deep < 0.45:
 					flesh.append([p, Vector3.ONE * 0.1, DARK.darkened(0.25).srgb_to_linear(), 9])
 	_plain = [skin, flesh]
+	_sectors.clear()
+	for list: Array in _plain:
+		var by := []
+		for k in SECTORS:
+			by.append(PackedInt32Array())
+		for i in list.size():
+			var p: Vector3 = list[i][0]
+			by[int(fposmod(atan2(p.x, p.z) / TAU, 1.0) * SECTORS) % SECTORS].append(i)
+		_sectors.append(by)
 	return _plain
 
 
@@ -238,21 +260,86 @@ func _fresh() -> void:
 	inner.visible = false
 	outer.visible = true
 	_pressed = false
+	_to_press.clear()
+	if _iron != null:
+		for i: int in _iron.get_meta(&"rivets"):
+			_iron.multimesh.set_instance_transform(i, _iron_rows[i][0])
 
 
-## A wizard's outline from the front: u across, w up, his belly at 0.
-static func _him(u: float, w: float) -> bool:
-	var a := absf(u)
-	return (a < 0.21 and w > -0.32 and w < 0.38) or (a < 0.15 and w > 0.36 and w < 0.74) or (a < 0.30 and absf(w - 0.75) < 0.05) \
-		or (w > 0.75 and w < 1.08 and a < 0.18 * (1.08 - w) / 0.33) or (a > 0.15 and a < 0.84 and absf(w - 0.34 - (a - 0.36) * 0.69) < 0.088) \
-		or (w < -0.22 and w > -1.0 and absf(a - 0.17 - (-w - 0.38) * 0.36) < 0.105)
+## A wizard's outline from the front as a child would cut it out of dough: a round head under a wide hat, a broad trunk, short thick
+## arms thrown up, legs apart, all of it on the belly. u across, w up, his belly at 0; how far outside of it, m (under 0: inside).
+static func _him(u: float, w: float) -> float:
+	w /= 0.93
+	var p := Vector2(absf(u) / 0.93, w)
+	var d := p.distance_to(Vector2(0, 0.47)) - 0.185                                          # head
+	d = minf(d, _rod(p, Vector2(0, 0.645), Vector2(0.31, 0.625), 0.05))                       # brim
+	var k := clampf((w - 0.66) / 0.36, 0.0, 1.0)                                              # crown
+	d = minf(d, maxf(maxf(p.x - lerpf(0.20, 0.035, k), 0.62 - w), w - 1.02))
+	d = minf(d, _rod(p, Vector2(0.06, 0.16), Vector2(0.10, -0.24), 0.20))                     # trunk
+	d = minf(d, _rod(p, Vector2(0.20, 0.20), Vector2(0.55, 0.36), 0.095))                     # arm
+	d = minf(d, p.distance_to(Vector2(0.58, 0.38)) - 0.12)                                    # hand
+	d = minf(d, _rod(p, Vector2(0.15, -0.28), Vector2(0.31, -0.62), 0.115))                   # leg
+	return minf(d, _rod(p, Vector2(0.32, -0.66), Vector2(0.43, -0.67), 0.10)) * 0.93          # boot
 
 
-## Pressed into the copper: the outline goes in by a hand's breadth, its lip shines, what is under it is dark.
+static func _rod(p: Vector2, a: Vector2, b: Vector2, r: float) -> float:
+	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) - r
+
+
+## Pressed into the copper: the outline goes in by a hand's breadth and stays copper (in the shade under its upper edge, bright on
+## its lower one), its lip shines. A slice of the cells in each frame: he covers it, and the blow has enough to do.
 func _press() -> void:
 	if _pressed:
 		return
 	_pressed = true
+	inner.visible = true
+	_to_press.clear()
+	for k in 2:
+		var view: MultiMeshInstance3D = [outer, inner][k]
+		view.cells = (view.cells as Array).duplicate()
+		var out: Vector3 = thing.side()
+		if not is_nan(thing.roll()):
+			for i: int in view.gone.keys():        # (the crater of the blow itself, told a moment before: the dent is that)
+				if (view.cells[i][0] as Vector3).dot(out) > 0.2:
+					view.gone.erase(i)
+					view.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(view.cells[i][1]), view.cells[i][0]))
+		var mine: Array = _sectors[k]
+		for q in SECTORS:
+			var a := TAU * (q + 0.5) / SECTORS
+			if Vector3(sin(a), 0, cos(a)).dot(out) > -0.15:
+				_to_press.append([view, mine[q], 0])
+	for i: int in _iron.get_meta(&"rivets"):
+		var row: Array = _iron_rows[i]
+		if (row[0] as Transform3D).origin.dot(thing.side()) > 0.2 and _dent((row[0] as Transform3D).origin) < 0.05:
+			_iron.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
+
+## How far outside the dent a point of the copper is.
+func _dent(p: Vector3) -> float:
+	var across: Vector3 = Vector3.UP.cross(thing.side())
+	var x := p.dot(across)
+	var y: float = p.y - thing.BELLY
+	var deg: float = thing.roll()
+	if is_nan(deg):
+		return Vector2(x, y).length() - 0.46 - 0.05 * sin(5.0 * atan2(y, x))
+	var turn := deg_to_rad(deg)
+	return _him(x * cos(turn) - y * sin(turn), x * sin(turn) + y * cos(turn))
+
+
+func _press_on(most: int) -> void:
+	var left := most
+	while left > 0 and not _to_press.is_empty():
+		var job: Array = _to_press[-1]
+		var list: PackedInt32Array = job[1]
+		var to := mini(list.size(), int(job[2]) + left)
+		left -= to - int(job[2])
+		_press_cells(job[0], list, job[2], to)
+		job[2] = to
+		if to >= list.size():
+			_to_press.pop_back()
+
+
+func _press_cells(view: MultiMeshInstance3D, list: PackedInt32Array, from: int, to: int) -> void:
 	var out: Vector3 = thing.side()
 	var across := Vector3.UP.cross(out)
 	var deg: float = thing.roll()
@@ -260,36 +347,41 @@ func _press() -> void:
 	var turn := deg_to_rad(deg) if man else 0.0
 	var c := cos(turn)
 	var s := sin(turn)
-	for view: MultiMeshInstance3D in [outer, inner]:
-		var mine := (view.cells as Array).duplicate()
-		view.cells = mine
-		for i in mine.size():
-			var row: Array = mine[i]
-			var p: Vector3 = row[0]
-			if p.dot(out) < 0.2:
-				continue
-			var x := p.dot(across)
-			var y: float = p.y - thing.BELLY
-			var u := x * c - y * s
-			var w := x * s + y * c
-			var inside := _him(u, w) if man else Vector2(x, y).length() < 0.46 + 0.05 * sin(5.0 * atan2(y, x))
-			if inside:
-				if row[3] == 0 and p.y < 2.05:
-					var deep := 0.21 if man else 0.21 * sqrt(maxf(0.1, 1.0 - pow(Vector2(x, y).length() / 0.51, 2.0)))
-					var way := Vector3(p.x, 0, p.z).normalized()
-					mine[i] = [p - way * deep, row[1], (DEEP.darkened(0.04 + 0.16 * float(hash(p) % 100) / 100.0)).srgb_to_linear(), 0]
-					view.multimesh.set_instance_color(i, mine[i][2])
-					view.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(row[1]), mine[i][0]))
-				elif row[3] != 9:
-					view._off(i)
-			elif row[3] == 0 and (_him(u * 0.88, w * 0.94) if man else Vector2(x, y).length() < 0.55):
-				mine[i] = [p + Vector3(p.x, 0, p.z).normalized() * 0.012, row[1], BRIGHT.srgb_to_linear(), 0]
-				view.multimesh.set_instance_color(i, mine[i][2])
-				view.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(row[1] * 1.06), mine[i][0]))
-	inner.visible = true
+	var mm := view.multimesh
+	for n in range(from, to):
+		var i := list[n]
+		var row: Array = view.cells[i]
+		var p: Vector3 = row[0]
+		if p.dot(out) < 0.2 or view.gone.has(i):
+			continue
+		var x := p.dot(across)
+		var y: float = p.y - thing.BELLY
+		var d := _him(x * c - y * s, x * s + y * c) if man else Vector2(x, y).length() - 0.46 - 0.05 * sin(5.0 * atan2(y, x))
+		if d > 0.042:
+			continue
+		var way := Vector3(p.x, 0, p.z).normalized()
+		if d < 0.0:
+			if row[3] < 2 and p.y < 2.09:           # (both of its layers: no slit where it goes down steeply)
+				# (What is a hand's breadth higher tells where the light does not come: under an upper edge.)
+				var above := _him(x * c - (y + 0.09) * s, x * s + (y + 0.09) * c) if man else Vector2(x, y + 0.09).length() - 0.46
+				var below := _him(x * c - (y - 0.07) * s, x * s + (y - 0.07) * c) if man else Vector2(x, y - 0.07).length() - 0.46
+				var deep := (0.15 if man else 0.19) * smoothstep(-0.02, 0.07, -d)
+				var tint := PRESSED.darkened(0.10 * float(hash(p) % 100) / 100.0)
+				tint = tint.darkened(0.45 * smoothstep(-0.07, 0.05, above))
+				tint = tint.lerp(COPPER.lightened(0.25), 0.55 * smoothstep(-0.05, 0.04, below))
+				view.cells[i] = [p - way * deep, row[1] * 1.04, tint.srgb_to_linear(), row[3]]
+				mm.set_instance_color(i, view.cells[i][2])
+				mm.set_instance_transform(i, Transform3D(Basis.from_scale(view.cells[i][1]), view.cells[i][0]))
+			elif row[3] != 9:
+				view._off(i)
+		elif row[3] == 0:
+			view.cells[i] = [p + way * 0.016, row[1] * 1.08, BRIGHT.srgb_to_linear(), 0]
+			mm.set_instance_color(i, view.cells[i][2])
+			mm.set_instance_transform(i, Transform3D(Basis.from_scale(view.cells[i][1]), view.cells[i][0]))
 
 
 func carve(at: Vector3, r: float) -> void:
+	_press_on(1 << 20)
 	inner.visible = outer.visible
 	outer.carve(at, r)
 	inner.carve(at, r * 0.8)
@@ -312,7 +404,10 @@ func _make_iron() -> void:
 		for k in 18:
 			var a := TAU * (k + 0.5) / 18.0
 			rows.append([_at(Vector3(sin(a) * r, y, cos(a) * r), Vector3.ONE * 0.062, Basis(Vector3.UP, a)), COPPER.lightened(0.35), 0.0, 0.5])
-	pot.add_child(_blocks(rows))
+	_iron = _blocks(rows)
+	_iron_rows = rows
+	_iron.set_meta(&"rivets", range(6, rows.size()))
+	pot.add_child(_iron)
 
 
 ## Three round dials on the shoulders, one of them to the middle of the hall: from every seat one is seen.
@@ -370,7 +465,11 @@ func _make_lid() -> void:
 					tint = BRASS if iy in [3, 13] else (Color("2a1712") if iy == 14 else COPPER.lightened(0.10 + 0.08 * sin(a * 2.0)).darkened(0.05 * (iy % 2)))
 				if here:
 					rows.append([_at(Vector3((ix + 0.5) * s, y, (iz + 0.5) * s), Vector3.ONE * s), tint, 0.0, 0.42])
-	lid.add_child(_blocks(rows))
+	var hat := _blocks(rows)
+	_lid_mat = _mat("plain").duplicate()
+	_lid_mat.shader = THIN
+	hat.material_override = _lid_mat
+	lid.add_child(hat)
 
 
 func _make_coals() -> void:
@@ -391,8 +490,8 @@ func _make_coals() -> void:
 	_fire.omni_range = 3.4
 	_fire.position = Vector3(0, 0.3, 0)
 	add_child(_fire)
-	_scorch = _flat(1, 2.9, Vector3(0, 0.012, 0))
-	(_scorch.material_override as ShaderMaterial).set_shader_parameter("power", 0.75)
+	_scorch = _flat(1, 1.7, Vector3(0, 0.012, 0))
+	(_scorch.material_override as ShaderMaterial).set_shader_parameter("power", 0.6)
 
 
 # ------------------------------------------------------------------------------------------- the roof, and what falls
@@ -454,17 +553,15 @@ func _make_roof() -> void:
 	cone.radial_segments = 40
 	_ray.mesh = cone
 	_ray.material_override = _ray_mat(0)
-	_ray.position = Vector3(mid.x, up * 0.5, mid.z)
 	_ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ray)
 	_spot = SpotLight3D.new()
 	_spot.light_color = Color("cfdcff")
-	_spot.light_energy = 9.0
+	_spot.light_energy = MOON
 	_spot.spot_range = up + 3.0
 	_spot.spot_angle = rad_to_deg(atan(HOLE_R * 1.5 / up))
 	_spot.spot_attenuation = 0.4
 	_spot.position = mid
-	_spot.rotation.x = -PI * 0.5
 	add_child(_spot)
 	_glint = MeshInstance3D.new()
 	var quad := QuadMesh.new()
@@ -475,7 +572,7 @@ func _make_roof() -> void:
 	_glint.position = mid + Vector3.DOWN * 0.25
 	_glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_glint)
-	_shade = _flat(1, 2.0, Vector3(0, 0.02, 0))
+	_shade = _flat(4, 2.0, Vector3(0, 0.02, 0))
 
 
 func _make_ground() -> void:
@@ -522,6 +619,7 @@ func _make_ground() -> void:
 ## Everything that flies, laid out from the row at the moment it goes off (the same on every screen).
 func _lay_bits() -> void:
 	_bits.clear()
+	_puffs.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4000 + int(thing.extra) % 512
 	var out: Vector3 = thing.side()
@@ -570,6 +668,10 @@ func through_s() -> float:
 	return thing.num("launch_s") + thing.num("roof_s") * pow((roof - 2.3) / roof, 1.0 / 2.1)
 
 
+func _lies(b: Dictionary, t: float) -> bool:
+	return _bit(b, t).origin.is_equal_approx(_bit(b, t + 0.1).origin) or t > 5.0
+
+
 ## Thrown up, down, one bounce, and it lies.
 func _bit(b: Dictionary, t: float) -> Transform3D:
 	if t < 0.0:
@@ -609,6 +711,7 @@ func look(state: int, old: int) -> void:
 		_cues.clear()
 		_bits.clear()
 		_loose_lid = {}
+		_lid_mat.set_shader_parameter("thin", 0.0)
 		_broken_t = -1.0
 		if _bit_view != null:
 			_bit_view.queue_free()
@@ -634,7 +737,7 @@ func _lay_cues() -> void:
 	_cues = [[0.0, "world.boiler_dent", at, 0.0, 0.35]]
 	for i in RIVET_S.size():
 		_cues.append([RIVET_S[i], "world.boiler_rivet", at, -5.0 + i * 0.4, 0.0])
-	_cues.append([0.9, "world.boiler_pressure", at, 0.0, 0.0])
+	_cues.append([1.25, "world.boiler_pressure", at, 0.0, 0.0])
 	var launch: float = num.call("launch_s")
 	if thing.cold():
 		_cues.append([launch, "world.boiler_burp", at, 0.0, 0.15])
@@ -689,6 +792,8 @@ func _pressure(age: float) -> float:
 func draw(age: float) -> void:
 	var was := _age
 	_age = age
+	if not _to_press.is_empty():
+		_press_on(1100 if age < 0.4 else 1 << 20)
 	var state: int = thing.state
 	var on: bool = state in [thing.ACTIVE, thing.SPENT]
 	if on and is_finite(was) and was < 1.0e5:
@@ -728,7 +833,14 @@ func draw(age: float) -> void:
 	if open:
 		var k := smoothstep(0.0, 0.5, age - through_s())
 		(_ray.material_override as ShaderMaterial).set_shader_parameter("power", k)
-		_spot.light_energy = 9.0 * k
+		_spot.light_energy = MOON * k
+		# (The moon stands so that it falls where the boiler will: what comes down comes down in its own light.)
+		var from: Vector3 = thing.hole()
+		var foot: Vector3 = thing.landing()
+		var y := (from - foot).normalized()
+		var x := y.cross(Vector3.BACK).normalized()
+		_ray.transform = Transform3D(Basis(x, y, x.cross(y)), (from + foot) * 0.5)
+		_spot.basis = Basis(x, y, x.cross(y)) * Basis(Vector3.RIGHT, -PI * 0.5)
 	_glint.visible = open and absf(age - glint_s()) < 0.3
 	if _glint.visible:
 		var cam := get_viewport().get_camera_3d()
@@ -738,20 +850,24 @@ func draw(age: float) -> void:
 		_glint.scale = Vector3.ONE * (0.2 + 0.8 * k)
 		_glint.rotate_object_local(Vector3.BACK, (age - glint_s()) * 2.0)
 		(_glint.material_override as ShaderMaterial).set_shader_parameter("power", minf(1.0, k * 2.0))
-	var coming: bool = on and not cold and age < land and age > land - 1.75
+	var coming: bool = on and not cold and age < land and age > land - SHADE_S
 	_shade.visible = coming
 	if coming:
-		var k := 1.0 - (land - age) / 1.75
+		# A black spot with a clear edge, small as a plate; it runs outward, faster and faster.
+		var k := 1.0 - (land - age) / SHADE_S
 		_shade.position = thing.landing() + Vector3.UP * 0.02
-		_shade.scale = Vector3.ONE * lerpf(0.4, 1.35, k)
-		(_shade.material_override as ShaderMaterial).set_shader_parameter("power", lerpf(0.4, 1.0, k))
+		_shade.scale = Vector3.ONE * lerpf(0.10, 1.3, pow(k, 1.7))
+		(_shade.material_override as ShaderMaterial).set_shader_parameter("power", 0.93 * minf(1.0, k * 8.0))
 	_draw_ground(age - land if on and not cold else -1.0)
 	_draw_lid(age, on, cold)
 	if _bit_mesh != null:
 		for i in _bits.size():
 			var b: Dictionary = _bits[i]
 			var t: float = age - float(b.t)
+			if b.get("still", false) or (t < 0.0 and not b.get("pot", false)):
+				continue                       # (it lies already, or is still to come: nothing to do)
 			_bit_mesh.set_instance_transform(i, _bit(b, t))
+			b.still = t > 9.0 or (t > 3.2 and float(b.t) > 0.0 and not b.get("cool", false) and _lies(b, t))
 			if b.get("cool", false) and t > 0.6:
 				_bit_mesh.set_instance_custom_data(i, Color(maxf(0.0, float(b.glow) * (1.0 - (t - 0.6) / 2.5)), 0, 0, 0))
 	_draw_steam(age, on, cold)
@@ -856,9 +972,21 @@ func _process(dt: float) -> void:
 	_idle_steam()
 
 
+## Whether this screen looks over the shoulder of whoever wears the lid: it stands between her and the one she aims at.
+func _mine() -> bool:
+	var w := _wearer()
+	if w == null or not _loose_lid.is_empty():
+		return false
+	var cams: Array = thing.board._match.cams
+	return w.slot < cams.size() and is_instance_valid(cams[w.slot]) and get_viewport().get_camera_3d() == cams[w.slot]
+
+
 func _worn(dt: float) -> void:
 	lid.visible = true
 	var w := _wearer()
+	# (She sees it land on her; then it is a shimmer to her alone, and whom she aims at is seen through it.)
+	var clear := smoothstep(0.35, 0.8, thing.board.age_of(thing) - thing.num("lid_s")) if _mine() else 0.0
+	_lid_mat.set_shader_parameter("thin", 0.86 * clear)
 	if not _loose_lid.is_empty():
 		var l := _loose_lid
 		l.t += dt
@@ -981,28 +1109,40 @@ func _jets(age: float, launch: float) -> void:
 ## What it stands on as it goes: out of its foot straight down, off the floor and away along it, slow to go.
 func _column(s: float) -> void:
 	var burn: float = thing.num("roof_s") + 0.12
-	var n := 620
-	for i in n:
-		var born := burn * pow(float(i) / n, 0.8)
-		var t := s - born
-		if t < 0.0 or t > 3.3:
+	if s > burn + COLUMN_S:
+		return
+	if _puffs.is_empty():
+		_lay_column(burn)
+	# (Only those that are born and not gone yet: they come one after the other.)
+	var first := floori(COLUMN * pow(clampf((s - COLUMN_S) / burn, 0.0, 1.0), 1.25))
+	for i in range(first, COLUMN):
+		var q: PackedFloat32Array = _puffs[i]
+		var t := s - q[0]
+		if t < 0.0:
+			break
+		var fade := 1.0 - smoothstep(0.2 + 0.4 * q[9], 0.75 + 0.6 * q[9], t)       # (gone before it comes back: an empty hall)
+		if fade <= 0.0:
 			continue
+		var slow := 1.0 - exp(-2.6 * t)
+		var wide := q[6] * slow + q[7]
+		var size := q[8] * (0.55 + slow)
+		var low := size * 0.30
+		var y := q[2] - q[5] * slow
+		if y < low:
+			var on := low - y
+			wide += minf(on, 5.0) * (0.42 + 0.30 * q[10])
+			y = low + 0.35 * q[11] * slow * minf(on, 2.0)
+		_puff(Vector3(q[1] + q[3] * wide, y + 0.30 * t * t * q[12], q[13] + q[4] * wide), size, 0.84 * fade, q[14], 0.0, clampf(1.0 - t / 0.10, 0.0, 1.0) * 0.9)
+
+
+## What each of them will do, once: when it is born, where, which way it goes off, how far, how large.
+func _lay_column(burn: float) -> void:
+	for i in COLUMN:
+		var born := burn * pow(float(i) / COLUMN, 0.8)
 		var from: Vector3 = (thing.pot(thing.num("launch_s") + born) as Transform3D).origin + Vector3.UP * 0.25
 		var a := TAU * _r(i, 1)
-		var out := Vector3(cos(a), 0, sin(a))
-		var speed := 9.0 + 5.0 * _r(i, 2)
-		var drop := speed * (1.0 - exp(-2.6 * t)) / 2.6
-		var wide := (0.18 + 0.5 * _r(i, 3)) * (1.0 - exp(-3.0 * t)) + 0.16 * _r(i, 7)
-		var size := (0.34 + 0.62 * _r(i, 4)) * (0.55 + 1.0 * (1.0 - exp(-2.4 * t)))
-		var low := size * 0.30
-		var y := from.y - drop
-		if y < low:
-			wide += minf(low - y, 5.0) * (0.42 + 0.30 * _r(i, 5))
-			y = low + 0.35 * _r(i, 6) * (1.0 - exp(-2.0 * t)) * minf(low - y, 2.0)
-		y += 0.30 * t * t * _r(i, 8)
-		var hot := clampf(1.0 - t / 0.10, 0.0, 1.0) * 0.9
-		var fade := 1.0 - smoothstep(0.2 + 0.4 * _r(i, 9), 0.75 + 0.6 * _r(i, 9), t)       # (gone before it comes back: an empty hall)
-		_puff(Vector3(from.x, 0, from.z) + out * wide + Vector3.UP * y, size, 0.80 * fade, _r(i, 10), 0.0, hot)
+		_puffs.append(PackedFloat32Array([born, from.x, from.y, cos(a), sin(a), (9.0 + 5.0 * _r(i, 2)) / 2.6, 0.18 + 0.5 * _r(i, 3), 0.16 * _r(i, 7),
+			0.44 + 0.70 * _r(i, 4), _r(i, 9), _r(i, 5), _r(i, 6), _r(i, 8), from.z, _r(i, 10)]))
 
 
 ## Cooled: one fat belch from under it.
@@ -1017,7 +1157,7 @@ func _belch(s: float) -> void:
 
 ## Dust in a ring, more straight up, and its last breath out of the open top.
 func _landing(s: float) -> void:
-	for i in 190:
+	for i in 130:
 		var life := 1.1 + 1.2 * _r(i, 1)
 		if s > life:
 			continue
@@ -1026,7 +1166,7 @@ func _landing(s: float) -> void:
 		var go := 1.0 - exp(-4.5 * s)
 		var r := 0.8 + (0.6 + 2.3 * _r(i, 3)) * go if ring else 0.9 + 0.5 * _r(i, 3) * go
 		var up := (0.10 + 0.35 * _r(i, 4)) * go if ring else (0.5 + 2.0 * _r(i, 4)) * go
-		_puff(thing.landing() + Vector3(cos(a) * r, up + 0.12 * s, sin(a) * r), (0.3 + 0.55 * _r(i, 5)) * (0.6 + 0.9 * go), 0.52 * pow(1.0 - s / life, 1.4), _r(i, 6), 0.85)
+		_puff(thing.landing() + Vector3(cos(a) * r, up + 0.12 * s, sin(a) * r), (0.34 + 0.6 * _r(i, 5)) * (0.6 + 0.9 * go), 0.50 * pow(1.0 - s / life, 1.4), _r(i, 6), 0.85)
 
 
 func _idle_steam() -> void:
@@ -1047,7 +1187,7 @@ func _idle_steam() -> void:
 	var used := 0
 	if from.is_finite():
 		used = _wisp(0, n, from, k)
-	if not thing.cold() and thing.wearer() >= 0 and _loose_lid.is_empty() and state in [thing.ACTIVE, thing.SPENT]:
+	if not thing.cold() and thing.wearer() >= 0 and _loose_lid.is_empty() and state in [thing.ACTIVE, thing.SPENT] and not _mine():
 		var s: float = thing.board.age_of(thing) - thing.num("lid_s")
 		if s > 0.0 and s < 6.0:
 			used = _wisp(used, 9, lid.transform * Vector3(0, 0.76, 0), 0.13 * (1.0 - s / 6.0) + 0.05)

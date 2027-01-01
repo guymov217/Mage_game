@@ -22,6 +22,7 @@ var _eye := Vector3.INF
 var _spot := Vector3.ZERO
 var _shot := -1
 var _told := ""
+var _busy := false
 
 
 func _ready() -> void:
@@ -82,7 +83,7 @@ func _run() -> void:
 		if _touch == INF and b.state == 2:
 			_touch = m.clock
 			_say("TOUCH row %s, roll %s, side %s, he is at %s" % [m.court.things.capture(), b.roll(), b.side(), Knockback.com(m.wizard(1).f)])
-		if _touch == INF and m.clock > START_S + 7.0 or _age() > 11.6:
+		if _touch == INF and m.clock > START_S + 7.0 or _age() > 10.6:
 			break
 		for q in 2:
 			_play(q)
@@ -107,12 +108,12 @@ func _turn(q: int, at: Vector3, deg_s := 420.0) -> bool:
 	return BotAim.turn(m.inputs[q], at, Vector2.ZERO, deg_s, 1.0 / Engine.physics_ticks_per_second)
 
 
-## He walks to `to` (round the boiler), and stands when he is there.
-func _walk(q: int, to: Vector3, face: Vector3) -> void:
+## He walks to `to` (round the boiler) at `pace`, his eyes on `face`, and stands when he is there.
+func _walk(q: int, to: Vector3, face: Vector3, near := 0.22) -> void:
 	var ci: CasterInput = m.inputs[q]
 	var way: Vector3 = (b.position + to - m.wizard(q).f.torso.global_position).slide(Vector3.UP)
 	ci.move_axis = Vector2.ZERO
-	if way.length() > 0.25:
+	if way.length() > near:
 		way = way.normalized()
 		ci.move_axis = Vector2(way.dot(ci.cam.flat_right()), way.dot(ci.cam.flat_forward()))
 	_turn(q, face, 300.0)
@@ -124,7 +125,9 @@ func _play(q: int) -> void:
 	var age := _age()
 	if not me.alive:
 		return
-	var top: Vector3 = b.position + Vector3.UP * (1.9 if age < 2.9 else 9.0)
+	var go: float = b.num("launch_s")
+	var land: float = b.num("land_s")
+	var top: Vector3 = b.position + Vector3.UP * (1.7 if age < go else 9.0)
 	if q == 0:
 		if not _plan.has(q) and m.clock >= START_S + 0.1:
 			m.casters[q].pool.mana = Tuning.f("mana.max")
@@ -143,35 +146,66 @@ func _play(q: int) -> void:
 		elif age < 0.0:
 			var way: Vector3 = (b.position - m.wizard(1).f.torso.global_position).slide(Vector3.UP).normalized()
 			_turn(q, ci.cam.global_position + way * 9.0 + Vector3.DOWN * 0.4)
-		elif age > 0.5 and age < 6.4:
-			_turn(q, top, 200.0)
-		elif age > 6.55:
+		elif age > 2.35 and age < go + 0.3:
+			_walk(q, HER + Vector3(0.45, 0, 1.0), top)                              # (that needle: back, slowly)
+		elif age > 0.5 and age < land + 0.1:
+			_walk(q, HER + Vector3(0.45, 0, 1.0), top, 0.6)
+		elif age > land + 0.35:
+			ci.move_axis = Vector2.ZERO
 			_turn(q, me.torso.global_position + Vector3(0.75, 0.1, 6.0), 190.0)      # (that is that)
-	elif me.state == "stand" and age > 3.3 and age < 6.2:
-		_walk(q, b.landing() + Vector3(-0.6, 0, 0.0), top)                          # (where did it go?)
+		return
+	ci.move_axis = Vector2.ZERO
+	if age > 0.72 and age < 0.78:
+		ci.jump()                                                                   # (off the copper)
+	elif me.state != "stand":
+		return
+	elif age < go + 0.25:
+		_walk(q, _round(0.12, 3.1), top)                                            # (he has seen it too)
+	elif age < land - 1.1:
+		_walk(q, _under(), b.to_global(_under()) + Vector3(0.3, 1.2, 5.0) if age > land - 2.1 else top)      # (where did it go?)
+	elif age < land - 0.55:
+		_turn(q, b.to_global(b.landing()) + Vector3(0.3, 0.0, 1.3), 420.0)          # (what is that on the floor?)
 	else:
-		ci.move_axis = Vector2.ZERO
-		if age > 2.0 and age < 3.3:
-			_turn(q, top, 260.0)
+		_turn(q, b.to_global(_under()) + Vector3(0.3, 3.5, 4.0), 300.0)
+
+
+## Where he stands when it comes back.
+func _under() -> Vector3:
+	return b.landing() + Vector3(-0.8, 0, 0.35)
 
 
 func _process(dt: float) -> void:
 	if cam == null or b == null or m.clock < START_S - 0.4:
 		return
-	_look(dt)
+	if not _busy:
+		_look(dt)
 	for c: MagisterCam in m.cams:
 		c._ui.visible = false
 	if stills == "":
 		if _grip_at < INF and get_viewport().disable_3d:
 			get_viewport().disable_3d = false
 			_say("from frame %d" % Engine.get_frames_drawn())
-	elif not _due.is_empty() and (_age() >= float(_due[0]) and _touch < INF or (float(_due[0]) < 0.0 and _grip_at < INF)):
+	elif not _busy and not _due.is_empty() and (_age() >= float(_due[0]) and _touch < INF or (float(_due[0]) < 0.0 and _grip_at < INF)):
 		var at := float(_due.pop_front())
+		_busy = true
+		if OS.get_environment("NEAR") != "":
+			for n: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+				var g := n as GeometryInstance3D
+				var box: AABB = g.global_transform * g.get_aabb()
+				if g.is_visible_in_tree() and box.size.length() < 3.0 and box.grow(0.05).intersects(AABB(b.position + Vector3(-0.1, 0.8, 0.9), Vector3(0.5, 0.5, 0.5))) and not m.wizard(1).is_ancestor_of(g):
+					_say("near %s %s %s" % [str(g.get_path()).right(110), box, g.get_class()])
 		get_viewport().disable_3d = false
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg("%s/b_%05d.jpg" % [stills, roundi(at * 100.0) + 1000], 0.9)
 		var k := 0
 		for view: String in OS.get_environment("VIEWS").split(";", false):
+			if view == "own":                        # (what she who wears the lid sees herself)
+				m.cams[maxi(0, b.wearer())].current = true
+				for i in 3:
+					await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_jpg("%s/own_%05d.jpg" % [stills, roundi(at * 100.0) + 1000], 0.9)
+				cam.current = true
+				continue
 			var v := view.split_floats(",")
 			cam.fov = v[6]
 			cam.global_position = b.position + Vector3(v[0], v[1], v[2])
@@ -179,6 +213,7 @@ func _process(dt: float) -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_jpg("%s/v%d_%05d.jpg" % [stills, k, roundi(at * 100.0) + 1000], 0.9)
 			k += 1
+		_busy = false
 		get_viewport().disable_3d = true
 
 
@@ -201,22 +236,42 @@ func _cut(n: int, eye: Vector3, spot: Vector3, fov: float, dt: float, pull := 3.
 func _look(dt: float) -> void:
 	var o: Vector3 = b.position
 	var age := _age()
+	var go: float = b.num("launch_s")
+	var land: float = b.num("land_s")
 	if age < 0.0:
 		_cut(0, o + Vector3(-2.3, 1.5, 5.3), o + Vector3(0.5, 1.2, 1.4), 49.0, dt)
-	elif age < 1.0:
-		_cut(0, o + Vector3(-1.0, 1.45, 4.3), o + Vector3(0.1, 1.2, 0.3), 46.0, dt, 5.0)
-	elif age < 2.62:
-		# What he left there, the needle, and the two of them.
-		_cut(0, o + Vector3(-1.3, 1.65, 5.9), o + Vector3(0.6, 1.2, 1.0), 49.0, dt, 2.4)
-	elif age < 4.85:
+	elif age < 1.95:
+		# He is in it; he comes off it; what he leaves there.
+		_cut(0, o + b.side() * 4.0 + Vector3(-0.35, 1.45, 0), o + Vector3(0, 1.1, 0), 40.0, dt, 6.0)
+	elif age < 2.5:
+		# The needle.
+		var dial: Transform3D = b.view._dials[_dial()][0].global_transform
+		_cut(1, dial * Vector3(-0.25, 0.10, 1.5), dial * Vector3(0.0, -0.04, 0), 34.0, dt, 1.2)
+	elif age < go + 0.12:
+		# The two of them, as it sees them: past its side, clear of its steam.
+		_cut(2, o + Vector3(-0.95, 1.75, 0.95), o + Vector3(1.1, 1.22, 3.95), 41.0, dt, 1.0)
+	elif age < b.view.through_s() + 0.45:
 		# The camera goes up with it, as far as it can.
 		var up: float = clampf(b.pot(age).origin.y, 0.0, 14.0)
-		_cut(1, o + Vector3(-3.3, 1.0, 5.6), o + Vector3(0.2, 1.5 + up * 0.37, 0), lerpf(58.0, 76.0, clampf(up / 8.0, 0.0, 1.0)), dt, 9.0)
-	elif age < 5.75:
-		# From above, as the hole sees them.
-		_cut(2, o + Vector3(-2.9, 3.3, 0.3), o + Vector3(-0.1, 1.0, 1.55), 50.0, dt, 1.0)
-	elif age < 7.3:
-		_cut(3, o + Vector3(-0.9, 1.35, 6.6), o + Vector3(-0.05, 1.35, 1.2), 52.0, dt)
+		_cut(3, o + Vector3(-3.4, 1.0, 6.1), o + Vector3(0.45, 1.5 + up * 0.37, 0), lerpf(58.0, 76.0, clampf(up / 8.0, 0.0, 1.0)), dt, 9.0)
+	elif age < land + 1.15:
+		# He under it, the spot on the floor; and where he goes.
+		var at: Vector3 = b.to_global(b.landing())
+		var he := m.wizard(1).f.torso.global_position
+		if age < land:
+			_cut(4, at + Vector3(-0.9, 2.5, 4.3), at + Vector3(-0.25, 0.75, 0.0), 44.0, dt, 1.0)
+		else:
+			var v := m.wizard(1).f.torso.linear_velocity.slide(Vector3.UP)
+			_cut(4, at + Vector3(-1.5, 1.8, 4.5), he + v * 0.12 + Vector3(0.35, 0.1, 0), 42.0, dt, 14.0)
 	else:
 		var head: Vector3 = m.wizard(maxi(0, b.wearer())).f.torso.global_position
-		_cut(4, head + Vector3(0.55, 0.65, 3.0), head + Vector3(-0.2, 0.62, 0), 46.0, dt, 2.0)
+		_cut(5, head + Vector3(0.55, 0.65, 3.0), head + Vector3(-0.2, 0.62, 0), 46.0, dt, 2.0)
+
+
+## The dial that looks towards the camera's side of the hall.
+func _dial() -> int:
+	var best := 0
+	for k in 3:
+		if (b.view._dials[k][0].global_basis.z as Vector3).dot(Vector3(-0.5, 0, 1.0)) > (b.view._dials[best][0].global_basis.z as Vector3).dot(Vector3(-0.5, 0, 1.0)):
+			best = k
+	return best

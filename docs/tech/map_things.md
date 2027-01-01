@@ -30,9 +30,11 @@ One ordinary physical thing stands in each social map (Guy, 31 Dec 2026). The sh
 - **Social rooms only.** Not ranked, teams, cup, trials, the School Lab, nor a room whose switch is off. An older version is refused (`DuelArenas.VERSION` 14).
 - **What sets it off.** A thrown body always, any part of him. A spell of 60 N s in one cast; a weaker one (12 and up) only loosens it, and a second then sets it
   off. A dash into its face; not past it.
-- **The limit.** From the first touch to standing 3.4 s at most. A hold ends by itself in time; jump or a fresh direction key ends it sooner (a key he was
+- **The limit.** From the first touch to standing 3.4 s at most. It is enforced, not only planned (`_in_time`): a rise that begins late or is knocked down again is
+  hurried (`rise_least_s`), in the last 0.4 s his back is straightened, and at the limit he is on his feet. Only a lost leg or lost blood keeps him down. A hold ends by itself in time; jump or a fresh direction key ends it sooner (a key he was
   already holding does not count). `board.lost` is who is without control now: one loss at a time.
 - **The wire.** Seven numbers for each thing in every pose: kind, state, due, bearing, strength, seat, extra (0 to `extra_most`).
+- **The round's end.** What is still in the air when the round ends comes down; `aftermath(age, last, dt)` moves people out of its way: no blow, no fall.
 - **Open arena.** It stands again after `rearm_s` (60 s), when nobody and nothing is in its `room`. Every new round has a whole one.
 - **The arena's own pulses** are silent while it plays. A hanging sign that hung over its place is taken down before the match.
 
@@ -60,12 +62,15 @@ Numbers: `party.things` in `data/tuning.json`. Checks: `test_map_things`; `-- --
 |---|---|
 | 0 | He is spread flat in the copper; the dent has his outline, turned the way he came. A spell makes a round one |
 | 0.9 | He peels off by himself (a jump or a direction key: at once) |
-| 0.95 to 2.9 | The needle climbs into the red, rivets leave, each hole whistles, it trembles. It pushes off whoever is close as it goes |
-| 3.95 | Through the boarded vent of the roof. The hole stays, moonlight falls through it. Then nothing |
-| 4.6 to 6.3 | A shadow grows on the floor 1.1 m back along the throw |
-| 6.3 | Down: cracked stone, a crooked ruin. Inside 2.3 m everybody is thrown (marked 2.6), to 3.8 m shaken. A Ward takes it |
-| 8.1 | The lid and its chimney fall on a head: the thrower's if she stands within 8 m, or else the nearest one's. They stay on until he falls |
+| 1.0 to 3.3 | The needle climbs into the red, rivets leave, each hole whistles, it trembles. It pushes off whoever is close as it goes |
+| 4.35 | Through the boarded vent of the roof. The hole stays, moonlight falls through it. Then nothing |
+| 4.6 to 6.7 | A shadow grows on the floor 1.1 m back along the throw |
+| 6.7 | Down: cracked stone, a crooked ruin. Inside 2.3 m everybody is thrown (marked 2.6), to 3.8 m shaken. A Ward takes it |
+| 8.5 | The lid and its chimney fall on a head: the thrower's if she stands within 8 m, or else the nearest one's. They stay on until he falls; on the wearer's own screen they become a shimmer after half a second, so that whoever he aims at is seen |
 
 Water or ice before it goes: it only hops. After it is down, 120 N s of blows take the ruin apart.
 `extra` carries the side of the dent, how he was turned, who wears the lid, cooled, beaten apart (see the constants in `boiler.gd`).
-Checks: `test_thing_boiler`. Film: `-- --probe film_boiler` (`STILLS=folder AT=ages` for single pictures).
+The dent is a wizard cut out as from dough (`boiler_view.gd` `_him`, a distance: hat, head, trunk, short arms and legs), turned 12 degrees at most, and stays
+copper: dark under its upper edges, bright on its lower ones. The crater of his own blow is left out, the dent is that. It is pressed in slices of 1100 voxels a
+frame, while he covers it. The moonbeam falls where the boiler will land, so its shadow is a black spot with a clear edge inside a lit one; it runs from 0.1 to 1.3 m.
+Checks: `test_thing_boiler`, `test_thing_boiler_land` (many landings, `LANDINGS=n`; a rise that starts again; the round's end). Film: `-- --probe film_boiler` (`STILLS=folder AT=ages` for single pictures).

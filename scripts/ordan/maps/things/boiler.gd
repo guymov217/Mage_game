@@ -7,16 +7,16 @@ extends "res://scripts/ordan/maps/map_thing.gd"
 ##             out of it, or a raised Ward.
 const View := preload("res://scripts/ordan/maps/things/boiler_view.gd")
 const WAYS := 64                                   # `extra` carries: the side he hit (0..63)
-const ROLLS := [-30, 0, 30, 150, 180, 210]         #   + 64 x how he was turned (degrees from upright), or ROUND
+const ROLLS := [-12, 0, 12, 168, 180, 192]         #   + 64 x how he was turned (degrees from upright), or ROUND
 const ROUND := 7                                   #     (nobody's outline: a spell's round dent)
 const LID := 512                                   #   + 512 x (who wears the lid + 1), 0: nobody
 const COLD := 8192                                 #   + this: it was cooled, it only hops
 const APART := 16384                               #   + this: beaten to pieces after all
-const BELLY := 1.05                                # the middle of his outline, up the copper
+const BELLY := 1.10                                # the middle of his outline, up the copper
 ## Where the parts of a man go who is flat against the copper: across, up from his belly (left hand's side positive).
-const SPLAYED := {"head": [0.0, 0.59], "torso": [0.0, 0.12], "upperArmL": [0.36, 0.34], "forearmL": [0.65, 0.54], "upperArmR": [-0.36, 0.34],
-	"forearmR": [-0.65, 0.54], "thighL": [0.17, -0.38], "shinL": [0.31, -0.77], "thighR": [-0.17, -0.38], "shinR": [-0.31, -0.77]}
-const LIMBS := {"upperArmL": [-0.82, -0.57], "forearmL": [-0.82, -0.57], "upperArmR": [0.82, -0.57], "forearmR": [0.82, -0.57],      # (which way each one's near end lies)
+const SPLAYED := {"head": [0.0, 0.57], "torso": [0.0, 0.12], "upperArmL": [0.36, 0.28], "forearmL": [0.62, 0.40], "upperArmR": [-0.36, 0.28],
+	"forearmR": [-0.62, 0.40], "thighL": [0.17, -0.38], "shinL": [0.31, -0.77], "thighR": [-0.17, -0.38], "shinR": [-0.31, -0.77]}
+const LIMBS := {"upperArmL": [-0.91, -0.42], "forearmL": [-0.91, -0.42], "upperArmR": [0.91, -0.42], "forearmR": [0.91, -0.42],      # (which way each one's near end lies)
 	"thighL": [-0.34, 0.94], "shinL": [-0.34, 0.94], "thighR": [0.34, 0.94], "shinR": [0.34, 0.94]}
 
 var view: Node3D
@@ -273,6 +273,31 @@ func step(age: float, dt: float) -> void:
 	_last = age
 
 
+## The round ended while it was up there: it comes down all the same, and shoves whoever is in the ring out of it.
+func aftermath(age: float, last: float, dt: float) -> void:
+	if not cold() and last < num("land_s") and age >= num("land_s"):
+		var at := to_global(landing())
+		for w: Wizard in board.court.wizards:
+			var f := w.f
+			if f.torso == null or f.untouchable:
+				continue
+			var away := (f.torso.global_position - at).slide(Vector3.UP)
+			if away.length() > num("fell_m"):
+				continue
+			var out := away.normalized() if away.length() > 0.05 else -way()
+			board.shove(f, out * num("shake_mps"))
+			if away.length() < 1.9:
+				_let_through(f, out)
+	_clear_under(dt)
+
+
+func _let_through(f: Fighter, out: Vector3) -> void:
+	_under.append([f, out])
+	for b: Breakable in shells:
+		board._through(f, b, true)
+		board._apart.append([f, b])
+
+
 func ended() -> void:
 	_under.clear()
 	_eyes(INF)
@@ -335,10 +360,7 @@ func _land() -> void:
 				if is_instance_valid(q) and not q.severed:
 					q.apply_central_impulse(turn.cross(q.global_position - mid) * q.mass)
 		if d < 1.9:                                    # (it leans: its shoulder reaches so far)
-			_under.append([f, out])
-			for b: Breakable in shells:
-				board._through(f, b, true)
-				board._apart.append([f, b])
+			_let_through(f, out)
 			if d < 1.25 and how == "fell" and HitQueue.current != null and is_instance_valid(HitQueue.current):
 				_strike(f, at + Vector3.UP * 1.2)
 
@@ -358,13 +380,15 @@ func _strike(f: Fighter, from: Vector3) -> void:
 	ev.velocity = (best.global_position - from).normalized() * num("land_mps")
 	ev.mass_kg = J / ev.velocity.length()
 	ev.normal = -ev.velocity.normalized()
+	ev.set_meta(&"wreck", true)                            # (from behind it may cut into his spine: a wound, never his legs for good)
 	HitQueue.current.push(ev, f, best, J, ev.point)
 
 
 func _clear_under(dt: float) -> void:
+	var ask := Engine.get_physics_frames() % 4 == 0
 	for i in range(_under.size() - 1, -1, -1):
 		var f: Variant = _under[i][0]
-		if not is_instance_valid(f) or (f as Fighter).torso == null or not board._inside(f, shells[0]):
+		if not is_instance_valid(f) or (f as Fighter).torso == null or (ask and not board._inside(f, shells[0])):
 			_under.remove_at(i)
 			continue
 		for q: VoxelPart in (f as Fighter).parts:
@@ -402,7 +426,9 @@ func spelled(school: String, _slot: int, _at: Vector3, _heat: float) -> bool:
 
 
 func bite(at: Vector3, J: float, _dir: Vector3) -> void:
-	if view != null:
+	# (His own blow is the dent, not a crater beside it: it is told before the row or after it.)
+	var his: bool = state == ACTIVE and not is_nan(roll()) and board.age_of(self) < 0.4
+	if view != null and not his:
 		view.carve(at, bite_m(J))
 	if state == SPENT and not board._replica and not apart():
 		_beaten += J
