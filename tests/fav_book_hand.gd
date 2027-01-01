@@ -245,14 +245,14 @@ func _hold(fore: VoxelPart, frame: Basis, hand: Vector3, left: float, size: floa
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 4:
-		var x := -left * (i - 1.5) * 0.0175 * s
+		var x := -left * (i - 1.5) * 0.0200 * s
 		var knuckle := Vector3(x * 1.15, foot - 0.014 * s, back - 0.010 * s)
 		var bend := Vector3(x * 1.5, foot + 0.042 * s, back - 0.013 * s)
 		var end := Vector3(x * 1.75, foot + (0.076 + [0.0, 0.010, 0.008, -0.006][i]) * s, back - 0.009 * s)
 		Look._capsule(st, wrist + Vector3(x * 0.5, 0, 0), mid + Vector3(x, 0, 0), 0.0145 * s, 0.0155 * s, 10)
-		Look._capsule(st, mid + Vector3(x, 0, 0), knuckle, 0.0155 * s, 0.0115 * s, 10)
-		Look._capsule(st, knuckle, bend, 0.0098 * s, 0.0085 * s, 10)
-		Look._capsule(st, bend, end, 0.0085 * s, 0.0070 * s, 10)
+		Look._capsule(st, mid + Vector3(x, 0, 0), knuckle, 0.0155 * s, 0.0128 * s, 10)
+		Look._capsule(st, knuckle, bend, 0.0125 * s, 0.0110 * s, 10)
+		Look._capsule(st, bend, end, 0.0110 * s, 0.0092 * s, 10)
 	var ball := Vector3(left * 0.020 * s, foot - 0.030 * s, page + 0.002 * s)
 	var joint := Vector3(left * 0.024 * s, foot + 0.006 * s, page + 0.014 * s)
 	var nail := Vector3(left * 0.015 * s, foot + 0.066 * s, page + 0.0120 * s)

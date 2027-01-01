@@ -14,15 +14,16 @@ const Ink := Print.Ink
 const Art := Print.Art
 const FONT := preload("res://art/fonts/AlegreyaSans-Bold.ttf")
 const CELL := 0.006
-const FINE := 0.003                                # the emblems on ribbons
+const FINE := 0.003                                # the signs: finer, as the wizards are, so that a slope is as clean as a side
 const LEAF := Vector2i(82, 108)                    # cells of a leaf ..
 const GUTTER := 9                                  # .. of which these go down into the spine
 const FOLD := 0.105
 const TURN_S := 0.38
-const PEN := 6.0                                   # a sign's stroke, in cells
-const ROOM := Vector2(66, 70)
-const TITLE_Y := 40.0
-const TITLE := 0.112
+const TALL := 3                                    # a sign stands this many fine cells proud of the page
+const PEN := 13.0                                  # its stroke, in fine cells
+const ROOM := Rect2(12, -30, 69, 76)               # what it may take of a right leaf, in cells, y down
+const TITLE_Y := 42.0
+const TITLE := 0.104
 const LETTERS := Color("33243a")
 var left: Node3D
 var right: Node3D
@@ -127,21 +128,58 @@ func show_spell(card: Dictionary) -> void:
 	var k := INF          # (the signs are about as large as each other, as they are drawn)
 	var rooms := []
 	for i in 2:
-		rooms.append(Rect2(Vector2((GUTTER + LEAF.x) * 0.5 * (i * 2 - 1) - ROOM.x * 0.5, 9.0 - ROOM.y * 0.5), ROOM - Vector2(0, 8.0 if beam and i == 1 else 0.0)))
+		var room := ROOM if i == 1 else Rect2(-ROOM.end.x, ROOM.position.y, ROOM.size.x, ROOM.size.y)
+		if beam and i == 1:
+			room.size.y -= 9.0
+		rooms.append(Rect2(room.position * 2.0, room.size * 2.0))
 		if not _parts[i].is_empty():
-			var at := Ink.laid(_parts[i], rooms[i], PEN)
+			var at := Print.laid(_parts[i], rooms[i], PEN)
 			k = minf(k, Line.bounds(at[0].points).size.length() / Line.bounds(_parts[i][0].points).size.length())
 	for i in 2:
 		_signs[i].visible = not _parts[i].is_empty()
 		if not _signs[i].visible:
 			continue
-		_parts[i] = Ink.laid(_parts[i], rooms[i], PEN, k * 1.3)
+		_parts[i] = Print.laid(_parts[i], rooms[i], PEN, k * 1.35)
 		_signs[i].mesh = drawing(_parts[i], PEN, Print.tones(card.get("school_a", ""), card.get("school_b", "")), {"start": i == 0 or one, "end": i == 1}).mesh()
 	_times = Ink.timeline(_parts[0] + _parts[1]) if not all.is_empty() else []
 
 
-static func drawing(parts: Array, pen: float, tones: Array, opts := {}, size := CELL) -> Print:
-	var p := Print.new(size)
+## One leaf alone with a whole spell on it, its parts named below, each in its own paint. names: [[word, colour], ..]
+func show_one(i: int, card: Dictionary, names: Array) -> void:
+	var leaf := left if i == 0 else right
+	var side := i * 2 - 1
+	var parts := Ink.apart(Line.parts(card.school_a, card.school_b, card.form))
+	var room := Rect2(13, -46, 66, 78)
+	if i == 0:
+		room.position.x = -room.end.x
+	_signs[i].visible = true
+	_signs[i].mesh = drawing(Print.laid(parts, Rect2(room.position * 2.0, room.size * 2.0), PEN), PEN, Print.tones(card.school_a, card.school_b)).mesh()
+	_names[i].text = ""
+	spoken(leaf, names, Vector2(side * middle(), -44.0 * CELL), 0.060, (LEAF.x - 18) * CELL)
+
+
+## Words in a row, each in its own paint. Returns the labels.
+static func spoken(leaf: Node3D, names: Array, at: Vector2, height: float, room: float) -> Array[Label3D]:
+	var gap := 0.26
+	var wide := -gap
+	var sizes := []
+	for n: Array in names:
+		sizes.append(FONT.get_string_size(n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 128).x / 128.0)
+		wide += sizes[-1] + gap
+	var k := minf(height, room / wide)
+	var x := at.x - wide * k * 0.5
+	var out: Array[Label3D] = []
+	for i in names.size():
+		var l := word(leaf, Vector3(x, at.y, 0), k, names[i][1])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.text = names[i][0]
+		out.append(l)
+		x += (sizes[i] + gap) * k
+	return out
+
+
+static func drawing(parts: Array, pen: float, tones: Array, opts := {}) -> Print:
+	var p := Print.new(FINE, TALL)
 	p.spell(parts, pen, tones, opts)
 	return p
 
@@ -174,23 +212,19 @@ func set_ribbons(cards: Array, page: int) -> void:
 
 ## A band of cloth from x = 0 to the left, with a cream hem and its signs as one bold light emblem, as the bell on its sign.
 static func ribbon(to: Node3D, a: String, b: String, size := SILK) -> void:
-	var p := Print.new(CELL)
-	p.crease = false
-	var dye := Print.paint(a).lerp(Color("7a4a40"), 0.10)
+	var p := Print.new(CELL, 2)
+	p.crease = 0
+	var dye := Print.paint(a)
 	var long := size.x + 14
 	var h := size.y / 2
 	for x in long:
-		var fold := 1 if x > long - 7 else 0          # (its end hangs back a step)
 		for y in range(-h, h):
 			var ay := y if y >= 0 else -1 - y
 			if x >= long - 7 and absi(ay) < (x - (long - 8)) * 1.3:
 				continue
-			var hem := ay == h - 2
-			var tone := Print.PALE.darkened(0.06) if hem else dye.darkened(0.07 * float(hash(Vector2i(x / 5, y)) % 3) * 0.5)
-			for z in 2:
-				p.put(-1 - x, y, z - fold, tone)
+			p.put(-1 - x, y, Print.PALE.darkened(0.08) if ay == h - 2 else dye.darkened(0.04 * (hash(Vector2i(x / 5, y)) % 3)), 2, -1 if x > long - 7 else 0)
 	to.add_child(p.node("cloth"))
-	var e := emblem([a, b], size.y * CELL * 0.62 / FINE, 6.0 if b == "" else 5.0)
+	var e := emblem([a, b], size.y * CELL * 0.66 / FINE, 6.0)
 	var mid := Print.Line.bounds(e[1])
 	var sign: MeshInstance3D = (e[0] as Print).node("cloth")
 	sign.position = Vector3(-(14 + size.x * 0.44) * CELL - mid.get_center().x * FINE, -mid.get_center().y * FINE, 2 * CELL)
@@ -199,7 +233,8 @@ static func ribbon(to: Node3D, a: String, b: String, size := SILK) -> void:
 
 ## One or two signs side by side in cream cells, `high` cells high. Returns [Print, all its points].
 static func emblem(schools: Array, high: float, pen: float, tone := Print.PALE) -> Array:
-	var p := Print.new(FINE)
+	var p := Print.new(FINE, 2)
+	p.crease = 2
 	var at := 0.0
 	var all := PackedVector2Array()
 	for id: String in schools:
@@ -211,7 +246,7 @@ static func emblem(schools: Array, high: float, pen: float, tone := Print.PALE) 
 		var points := PackedVector2Array()
 		for q in sign:
 			points.append(Vector2((q.x - box.position.x) * k + at, -(q.y - box.get_center().y) * k))
-		p.line(points, pen, tone, 0, 0.10)
+		p.line(points, pen, tone, 0.07)
 		all.append_array(points)
 		at += box.size.x * k + pen + high * 0.26
 	return [p, all]

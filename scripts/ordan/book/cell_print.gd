@@ -1,7 +1,7 @@
 extends RefCounted
 ## Painted cells laid on a page, a ribbon or a plate while the game runs: the same solid cells as tools/gen_book_art.py makes, with the
 ## same dark creases, for the one shader of the world's voxels (scripts/game/voxel_art.gd). One layer or a few, standing on z = 0.
-##   var p := Print.new(0.006)                       a cell's size
+##   var p := Print.new(0.006, 1)                    a cell's size, and how many of them high
 ##   p.line(points, 6.0, colour)                     a bold even stroke along points (in cells, y up)
 ##   p.spell(parts, width, tones, opts)              a spell's whole line: nail, signs, ending, arrow
 ##   p.node("plaster")                               the mesh in the world's own material
@@ -9,34 +9,33 @@ const Line := preload("res://scripts/ordan/book/spell_line.gd")
 const Ink := preload("res://scripts/ordan/book/ink_line.gd")
 const Art := preload("res://scripts/game/voxel_art.gd")
 const AO := [0.42, 0.62, 0.82, 1.0]                  # (voxlib.py)
-const INK := Color("2b2738")                         # every ending, as the big dark figures of the giant book
-const BRASS := Color("f0b33c")
-const PALE := Color("fbe9bd")
+const INK := Color("322b3a")                         # every ending, as the big dark figures of the giant book
+const BRASS := Color("dba044")
+const PALE := Color("f1daa8")
 const BARK := Color("4a2a20")
+const STONE := Color("8a8194")
+const RIM := 0.13
+const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+const EDGES: Array[Vector2] = [Vector2(1, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0)]
 var vs := 0.006
-var crease := true                                   # a soft dark edge on what it lies on
-var cells := {}                                      # Vector3i -> Color
+var tall := 1                                        # how many cells high a stroke stands
+var crease := 3                                      # how many cells far it darkens what it lies on
+var cells := {}                                      # Vector2i -> [height, colour, from]
 
 
-func _init(size := 0.006) -> void:
+func _init(size := 0.006, high := 1) -> void:
 	vs = size
+	tall = high
 
 
 # ------------------------------------------------------------------------------------------------ painting
 
-func put(x: int, y: int, z: int, tone: Color) -> void:
-	cells[Vector3i(x, y, z)] = tone
-
-
-func box(a: Vector3i, b: Vector3i, tone: Color) -> void:
-	for x in range(a.x, b.x):
-		for y in range(a.y, b.y):
-			for z in range(a.z, b.z):
-				cells[Vector3i(x, y, z)] = tone
+func put(x: int, y: int, tone: Color, high := 0, from := 0) -> void:
+	cells[Vector2i(x, y)] = [high if high > 0 else tall, tone, from]
 
 
 ## A bold even stroke, cut square at its ends and sharp at its corners as with a sign painter's flat brush; its rim one shade darker.
-func line(points: PackedVector2Array, width: float, tone: Color, z := 0, rim := 0.26) -> void:
+func line(points: PackedVector2Array, width: float, tone: Color, rim := RIM) -> void:
 	var half := width * 0.5
 	var p := _corners(points)
 	var near := {}
@@ -66,7 +65,7 @@ func line(points: PackedVector2Array, width: float, tone: Color, z := 0, rim := 
 					near[key] = minf(near.get(key, INF), d)
 	var dark := tone.darkened(rim)
 	for key: Vector2i in near:
-		cells[Vector3i(key.x, key.y, z)] = dark if near[key] > half - 1.0 else tone
+		put(key.x, key.y, dark if near[key] > half - 1.0 else tone)
 
 
 ## Only where the line bends.
@@ -85,61 +84,118 @@ static func _past(a: Vector2, b: Vector2, c: Vector2, half: float) -> float:
 	return minf(half * tan(minf(turn * 0.5, 1.2)), half * 1.15)
 
 
-func disc(at: Vector2, radius: float, tone: Color, z := 0, tall := 1, hole := 0.0) -> void:
+func disc(at: Vector2, radius: float, tone: Color, high := 0, hole := 0.0) -> void:
 	for x in range(floori(at.x - radius), ceili(at.x + radius)):
 		for y in range(floori(at.y - radius), ceili(at.y + radius)):
 			var d := Vector2(x + 0.5, y + 0.5).distance_to(at)
 			if d <= radius and d >= hole:
-				for k in tall:
-					cells[Vector3i(x, y, z + k)] = tone
+				put(x, y, tone, high)
 
 
-## A brass nail with a round head, its middle a little lighter: here one begins.
+## A brass nail with a round head, its middle a little higher and lighter: here one begins.
 func nail(at: Vector2, radius: float) -> void:
 	at = (at * 2.0).round() * 0.5
-	disc(at, radius + 1.2, BARK, 0, 1)
-	disc(at, radius, BRASS.darkened(0.16), 0, 2)
-	disc(at, radius - 1.0, BRASS, 0, 3)
-	disc(at + Vector2(-0.5, 0.5), maxf(1.0, radius * 0.36), PALE, 2, 1)
+	disc(at, radius + 1.0, BARK)
+	disc(at, radius, BRASS.darkened(0.18), tall + 1)
+	disc(at, radius * 0.74, BRASS, tall + 2)
+	disc(at + Vector2(-0.5, 0.5), maxf(1.0, radius * 0.34), PALE, tall + 3)
 
 
 ## A painted arrowhead, as on a signpost. tip: its point; way: where it looks.
-func arrow(tip: Vector2, way: Vector2, long: float, half: float, tone: Color, z := 0) -> void:
+func arrow(tip: Vector2, way: Vector2, long: float, half: float, tone: Color) -> void:
 	var side := way.orthogonal()
+	_fill(tip - way * long * 0.5, maxf(long, half) * 1.1, func(p: Vector2) -> bool:
+		var back := -(p - tip).dot(way)
+		return back >= 0.0 and back <= long and absf((p - tip).dot(side)) <= maxf(0.7, half * back / long), tone)
+
+
+## All cells round `at` for which `inside` holds, their rim a shade darker.
+func _fill(at: Vector2, far: float, inside: Callable, tone: Color, high := 0) -> void:
 	var found := {}
-	for x in range(floori(tip.x - long - half), ceili(tip.x + long + half)):
-		for y in range(floori(tip.y - long - half), ceili(tip.y + long + half)):
-			var q := Vector2(x + 0.5, y + 0.5) - tip
-			var back := -q.dot(way)
-			if back >= 0.0 and back <= long and absf(q.dot(side)) <= maxf(0.7, half * back / long):
+	for x in range(floori(at.x - far), ceili(at.x + far)):
+		for y in range(floori(at.y - far), ceili(at.y + far)):
+			if inside.call(Vector2(x + 0.5, y + 0.5)):
 				found[Vector2i(x, y)] = true
 	for key: Vector2i in found:
 		var rim := false
 		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			rim = rim or not found.has(key + d)
-		cells[Vector3i(key.x, key.y, z)] = tone.darkened(0.26) if rim else tone
+		put(key.x, key.y, tone.darkened(RIM * 1.6) if rim else tone, high)
 
 
-## parts: laid out in cells, y down (Ink.laid). tones: first sign, second, ending. opts: start (on), end (on), nail (its size)
+## parts: laid out in cells, y down (laid). tones: first sign, second, ending. opts: start (on), end (on), nail (its size)
+## What an ending does stands at its tip as a small thing of its own stuff, so that nobody takes it for a part of the line: a Wall runs
+## into a wall of stone, a Rune points at a ring on the floor, a Burst flies apart.
 func spell(parts: Array, width: float, tones: Array, opts := {}) -> void:
 	for i in range(parts.size() - 1, -1, -1):          # (the first sign lies on top: it is where one begins)
 		var part: Dictionary = parts[i]
 		var tone: Color = tones[["first", "second", "ending"].find(part.role)]
-		var points := up(part.points)
-		if part.role == "ending":
-			line(points, width * 0.86, tone)
-		else:
-			line(points, width, tone)
+		line(up(part.points), width * (0.86 if part.role == "ending" else 1.0), tone)
 	var last: Dictionary = parts[-1]
 	if opts.get("end", true):
 		var tip := up(last.points)[-1]
 		var way := Ink._heading(last.points) * Vector2(1, -1)
 		if last.role == "ending":
-			arrow(tip + way * width * 1.75, way, width * 2.1, width * 1.28, tones[2])
+			var point := tip + way * width * 1.6
+			arrow(point, way, width * 1.95, width * 1.18, tones[2])
+			match last.form:
+				"wall": _wall(point + way * width * 0.30, signf(way.x), width)
+				"rune": _floor_ring(point - Vector2(0, width * 0.85), width)
 		else:          # (a Burst: let go here)
-			disc(tip, width * 1.75, tones[2], 0, 1, width * 1.16)
+			disc(tip, width * 1.62, tones[2], 0, width * 1.05)
+			for i in 8:
+				var out := Vector2.from_angle(TAU * i / 8.0 + PI / 8.0)
+				line(PackedVector2Array([tip + out * width * 2.15, tip + out * width * 2.65]), width * 0.55, tones[2])
 	if opts.get("start", true):
-		nail(up(parts[0].points)[0], width * float(opts.get("nail", 0.74)))
+		nail(up(parts[0].points)[0], width * float(opts.get("nail", 0.60)))
+
+
+func _wall(at: Vector2, side: float, width: float) -> void:
+	var wide := roundi(width * 0.95)
+	var half := roundi(width * 1.9)
+	var x0 := roundi(at.x) - (wide if side < 0.0 else 0)
+	var y0 := roundi(at.y)
+	var course := maxi(3, roundi(width * 0.5))
+	for x in wide:
+		for y in range(-half, half):
+			var row := floori(float(y + half) / course)
+			var joint := (y + half) % course == 0 or x == (wide / 3 if row % 2 == 0 else wide * 2 / 3)
+			put(x0 + x, y0 + y, STONE.darkened(0.30) if joint else STONE.darkened(0.05 * (hash(Vector2i(row, x * 3 / wide)) % 3)), tall if joint else tall + 2)
+
+
+func _floor_ring(at: Vector2, width: float) -> void:
+	_fill(at, width * 2.4, func(p: Vector2) -> bool:
+		var q := (p - at) / Vector2(width * 2.1, width * 0.85)
+		var inner := (p - at) / Vector2(width * 1.5, width * 0.42)
+		return q.length() <= 1.0 and inner.length() >= 1.0 and not cells.has(Vector2i(p.floor())), BRASS.darkened(0.10))
+
+
+## The parts moved and scaled (y down) so that they lie with all that belongs to them in the middle of `room`. most: no larger than this.
+static func laid(parts: Array, room: Rect2, width: float, most := INF) -> Array:
+	var k := minf(room.size.x, room.size.y) * 0.5
+	for i in 5:          # (nail, arrow and stroke do not grow with the sign)
+		var box := reach(parts, k, width)
+		k *= minf(room.size.x / box.size.x, room.size.y / box.size.y)
+	k = minf(k, most)
+	return Ink.moved(parts, k, room.get_center() - reach(parts, k, width).get_center())
+
+
+static func reach(parts: Array, k: float, width: float) -> Rect2:
+	var all := Line.bounds(Line.whole(parts))
+	var out := Rect2(all.position * k, all.size * k).grow(width * 0.55)
+	out = out.merge(Rect2(parts[0].points[0] * k, Vector2.ZERO).grow(width * 0.7))
+	var last: Dictionary = parts[-1]
+	var tip: Vector2 = last.points[-1] * k
+	if last.role == "ending":
+		var way := Ink._heading(last.points)
+		out = out.merge(Rect2(tip + way * width * 1.4, Vector2.ZERO).grow(width * 0.3))
+		if last.form == "wall":
+			out = out.merge(Rect2(tip + way * width * 2.4 - Vector2(width * 0.5, width * 1.9), Vector2(width, width * 3.8)))
+		elif last.form == "rune":
+			out = out.merge(Rect2(tip + Vector2(-2.1, 1.6) * width, Vector2(4.2, 1.7) * width))
+	elif last.form == "":
+		out = out.merge(Rect2(tip, Vector2.ZERO).grow(width * 2.9))
+	return out
 
 
 static func up(points: PackedVector2Array) -> PackedVector2Array:
@@ -157,95 +213,122 @@ func node(surface := "plaster") -> MeshInstance3D:
 	return out
 
 
+## Runs of one shade become one face; walls are one face from what is beside them up to the cell's top.
 func mesh(surface := "plaster") -> ArrayMesh:
-	var v := PackedVector3Array()
-	var n := PackedVector3Array()
-	var c := PackedColorArray()
-	var idx := PackedInt32Array()
-	var ways: Array[Vector3i] = [Vector3i(0, 0, 1), Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, -1)]
-	for key: Vector3i in cells:
-		var tone: Color = (cells[key] as Color).srgb_to_linear()
-		for way in ways:
-			var out := key + way
-			if cells.has(out) or (out.z < 0 and crease):
-				continue
-			var u := Vector3i(way.y, way.z, way.x).abs()
-			var w := Vector3i(way.z, way.x, way.y).abs()
-			var middle := Vector3(key) + Vector3.ONE * 0.5 + Vector3(way) * 0.5
-			var shade := []
-			var base := v.size()
-			for k: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
-				var a := _full(out + u * k.x)
-				var b := _full(out + w * k.y)
-				var ab := _full(out + u * k.x + w * k.y)
-				var s: float = AO[0 if a and b else 3 - int(a) - int(b) - int(ab)]
-				shade.append(s)
-				v.append((middle + (Vector3(u) * k.x + Vector3(w) * k.y) * 0.5) * vs)
-				n.append(Vector3(way))
-				c.append(Color(tone.r * s, tone.g * s, tone.b * s))
-			var turn := [0, 1, 2, 0, 2, 3] if shade[0] + shade[2] >= shade[1] + shade[3] else [1, 2, 3, 1, 3, 0]
-			var out_of: Vector3 = Vector3(u).cross(Vector3(w))
-			if out_of.dot(Vector3(way)) > 0.0:          # (Godot's front faces run clockwise)
-				turn.reverse()
-			for t: int in turn:
-				idx.append(base + t)
-	var out_mesh := ArrayMesh.new()
-	if v.is_empty():
-		return out_mesh
-	out_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(v, n, c, idx))
-	out_mesh.surface_set_material(0, Art.material("%s@%s" % [surface, String.num(vs * 100.0, 2)]))
-	if crease:
-		_shade(out_mesh)
-	return out_mesh
+	_v = PackedVector3Array()
+	_n = PackedVector3Array()
+	_c = PackedColorArray()
+	_i = PackedInt32Array()
+	var rows := {}
+	for key: Vector2i in cells:
+		if not rows.has(key.y):
+			rows[key.y] = []
+		rows[key.y].append(key.x)
+	for y: int in rows:
+		var xs: Array = rows[y]
+		xs.sort()
+		var i := 0
+		while i < xs.size():
+			var x: int = xs[i]
+			var cell: Array = cells[Vector2i(x, y)]
+			var dark := _dim(x, y, cell[0])
+			var j := i + 1
+			while j < xs.size() and xs[j] == xs[j - 1] + 1:
+				var other: Array = cells[Vector2i(xs[j], y)]
+				if other[0] != cell[0] or other[1] != cell[1] or dark != 1.0 or _dim(xs[j], y, other[0]) != 1.0:
+					break
+				j += 1
+			var z: float = cell[0] + cell[2]
+			_face([Vector3(x, y, z), Vector3(xs[j - 1] + 1, y, z), Vector3(xs[j - 1] + 1, y + 1, z), Vector3(x, y + 1, z)], Vector3.BACK, cell[1], dark, dark)
+			i = j
+		for x: int in xs:
+			var cell: Array = cells[Vector2i(x, y)]
+			for k in 4:
+				var way: Vector2i = SIDES[k]
+				var beside: Array = cells.get(Vector2i(x, y) + way, [])
+				var hi: float = cell[0] + cell[2]
+				var lo: float = cell[2]
+				if not beside.is_empty():
+					lo = maxf(lo, minf(float(beside[0] + beside[2]), hi))
+				if lo >= hi:
+					continue
+				var a: Vector2 = Vector2(x, y) + EDGES[k]
+				var b: Vector2 = a + Vector2(-way.y, way.x)
+				_face([Vector3(a.x, a.y, lo), Vector3(b.x, b.y, lo), Vector3(b.x, b.y, hi), Vector3(a.x, a.y, hi)], Vector3(way.x, way.y, 0), cell[1],
+					0.62 if crease > 0 or not beside.is_empty() else 1.0, 1.0)
+	var out := ArrayMesh.new()
+	if _v.is_empty():
+		return out
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays())
+	out.surface_set_material(0, Art.material("%s@%s" % [surface, String.num(vs * 100.0, 2)]))
+	if crease > 0:
+		_shade(out)
+	return out
 
 
-func _full(at: Vector3i) -> bool:
-	return cells.has(at) or (crease and at.z < 0)
+## A top beside something higher lies in its corner's dark.
+func _dim(x: int, y: int, high: int) -> float:
+	var n := 0
+	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var beside: Array = cells.get(Vector2i(x, y) + d, [])
+		if not beside.is_empty() and beside[0] > high:
+			n += 1
+	return AO[maxi(0, 3 - n)]
 
 
-static func _arrays(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, idx: PackedInt32Array) -> Array:
+var _v: PackedVector3Array
+var _n: PackedVector3Array
+var _c: PackedColorArray
+var _i: PackedInt32Array
+
+
+func _face(corners: Array, way: Vector3, tone: Color, low: float, high: float) -> void:
+	var base := _v.size()
+	var c := tone.srgb_to_linear()
+	for k in 4:
+		var s := low if k < 2 else high
+		_v.append((corners[k] as Vector3) * vs)
+		_n.append(way)
+		_c.append(Color(c.r * s, c.g * s, c.b * s, c.a))
+	var out_of: Vector3 = (corners[1] - corners[0]).cross(corners[2] - corners[0])
+	for t: int in ([0, 2, 1, 0, 3, 2] if out_of.dot(way) > 0.0 else [0, 1, 2, 0, 2, 3]):          # (Godot's front faces run clockwise)
+		_i.append(base + t)
+
+
+func _arrays() -> Array:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = v
-	a[Mesh.ARRAY_NORMAL] = n
-	a[Mesh.ARRAY_COLOR] = c
-	a[Mesh.ARRAY_INDEX] = idx
+	a[Mesh.ARRAY_VERTEX] = _v
+	a[Mesh.ARRAY_NORMAL] = _n
+	a[Mesh.ARRAY_COLOR] = _c
+	a[Mesh.ARRAY_INDEX] = _i
 	return a
 
 
-## The crease on the page round what lies on it: what the voxel models have baked in, here as a thin dark film.
+## The crease on the page round what lies on it: what the voxel models have baked in, here as a few thin dark cells.
 func _shade(out: ArrayMesh) -> void:
-	var v := PackedVector3Array()
-	var n := PackedVector3Array()
-	var c := PackedColorArray()
-	var idx := PackedInt32Array()
+	_v = PackedVector3Array()
+	_n = PackedVector3Array()
+	_c = PackedColorArray()
+	_i = PackedInt32Array()
+	var ring := cells.keys()
 	var done := {}
-	for key: Vector3i in cells:
-		if key.z != 0:
-			continue
-		for dx in range(-1, 2):
-			for dy in range(-1, 2):
-				var at := Vector3i(key.x + dx, key.y + dy, 0)
+	for step in crease:
+		var next := []
+		for key: Vector2i in ring:
+			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var at := key + d
 				if cells.has(at) or done.has(at):
 					continue
 				done[at] = true
-				var base := v.size()
-				var shade := []
-				for k: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
-					var a := cells.has(at + Vector3i(k.x, 0, 0))
-					var b := cells.has(at + Vector3i(0, k.y, 0))
-					var ab := cells.has(at + Vector3i(k.x, k.y, 0))
-					var s: float = 1.0 - AO[0 if a and b else 3 - int(a) - int(b) - int(ab)]
-					shade.append(s)
-					v.append(Vector3(at.x + 0.5 + k.x * 0.5, at.y + 0.5 + k.y * 0.5, 0.06) * vs)
-					n.append(Vector3.BACK)
-					c.append(Color(0.10, 0.04, 0.03, s))
-				var turn := [0, 2, 1, 0, 3, 2] if shade[0] + shade[2] >= shade[1] + shade[3] else [1, 3, 2, 1, 0, 3]
-				for t: int in turn:
-					idx.append(base + t)
-	if v.is_empty():
+				next.append(at)
+				var z := 0.10
+				_face([Vector3(at.x, at.y, z), Vector3(at.x + 1, at.y, z), Vector3(at.x + 1, at.y + 1, z), Vector3(at.x, at.y + 1, z)], Vector3.BACK,
+					Color(0.16, 0.07, 0.05, 0.46 * (1.0 - float(step) / crease)), 1.0, 1.0)
+		ring = next
+	if _v.is_empty():
 		return
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(v, n, c, idx))
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays())
 	out.surface_set_material(out.get_surface_count() - 1, _film())
 
 
@@ -266,11 +349,11 @@ static func _film() -> StandardMaterial3D:
 
 ## One paint for each school, mixed from what the market and the furniture are painted with (terracotta, slate blue, teal, plum, brass).
 const PAINT := {
-	"fire": "c4481a", "water": "2c5aa6", "earth": "70482a", "air": "5f8a86", "ice": "1f86a0", "lightning": "a9800f",
-	"telekinesis": "87429f", "levitation": "7d6da8", "metal": "586879", "psychic": "b43a7e", "shadow": "574684", "necromancy": "217d5e",
-	"life": "4b8a2e", "blood": "8d1a34", "arcane": "414a72", "time": "94683a", "blades": "6f6b3c", "gravity": "4a3686",
-	"space": "107060", "alchemy": "a86412", "size": "a8502c", "illusion": "765fb4", "sound": "2b8a84", "nature": "5a7c2a",
-	"light": "8a7430", "animation": "96583a", "beasts": "7c3c1c", "chaos": "b0286e"}
+	"fire": "b94e28", "water": "3a5c92", "earth": "6e4a30", "air": "64857f", "ice": "2f7c8c", "lightning": "a67f26",
+	"telekinesis": "7b4887", "levitation": "7c72a2", "metal": "5b6877", "psychic": "a63f70", "shadow": "55497c", "necromancy": "2f7560",
+	"life": "55823a", "blood": "8a2638", "arcane": "444c6e", "time": "8f6840", "blades": "6f6b42", "gravity": "4c3f7e",
+	"space": "206c60", "alchemy": "a3682a", "size": "a2553a", "illusion": "7565a6", "sound": "37827e", "nature": "5b7834",
+	"light": "8a763a", "animation": "93603f", "beasts": "7a4228", "chaos": "a23a68"}
 
 
 static func paint(school: String) -> Color:

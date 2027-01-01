@@ -7,6 +7,7 @@ extends Node3D
 ##   s.point(at)      the mouse: what lies under it rises     s.press(at)
 const Model := preload("res://scripts/ordan/book/book_model.gd")
 const Book := preload("res://scripts/ordan/book/grimoire.gd")
+const EndingHelp := preload("res://scripts/ordan/book/ending_help.gd")
 const Print := Model.Print
 const Ink := Model.Ink
 const Line := Model.Line
@@ -74,7 +75,7 @@ func _list() -> void:
 			for x in range(-76, -11):
 				for dy in range(-7, 7):
 					if not ((x == -76 or x == -12) and (dy == -7 or dy == 6)):
-						strip.put(x, dy, 0, Color("e9b860") if dy > -7 else Color("c98f3e"))
+						strip.put(x, dy, Color("d6a355") if dy > -7 else Color("b07c3c"))
 			_lay(book.left, strip.node(), 0, y)
 		var patch := Node3D.new()
 		_sewn(patch, row.subject, row.payload, Vector2i(23, 12))
@@ -91,16 +92,16 @@ func _list() -> void:
 func _page(row: Dictionary) -> void:
 	var tones := Print.tones(row.subject, row.payload)
 	_say(book.right, 45, 44, Book.title(row), 0.052, 64, CAPITALS)
-	_words(row, tones, Vector2(45, 35), 0.031, 64)
+	_mine.append_array(Model.spoken(book.right, spoken(row.subject, row.payload, row.form), Vector2(45, 35) * C, 0.031, 64 * C))
 	var parts := Line.parts(row.subject, row.payload, row.form, row.get("inverse", false))
-	var there := Ink.laid(Ink.apart(parts), Rect2(13, -29, 64, 42), 5.0)
-	_lay(book.right, Model.drawing(there, 5.0, tones).node())
+	var there := Print.laid(Ink.apart(parts), Rect2(26, -60, 132, 88), 11.0)
+	_lay(book.right, Model.drawing(there, 11.0, tones).node())
 	if row.form == "beam":
 		_say(book.right, 68, -12, says.hold, 0.030, 20, Model.FONT, Print.INK)
-	var lines := _wrap(String(row.get("effect_line", "")), 0.0235, 64 * C)
+	var lines := _wrap("%s  ·  %s" % [Loc.t(String(row.surface).capitalize()), Book.effect(row)], 0.0235, 64 * C)
 	for i in lines.size():
 		_say(book.right, 45, -19.5 - i * 4.6, lines[i], 0.0235, 66)
-	_say(book.right, 45, -35.5, String(row.get("counts", "")), 0.0205, 64, Model.FONT, Color("6b3a2a"))
+	_say(book.right, 45, -35.5, "%s   /   %s  %d   /   %s  %d" % [Loc.t("Discovered"), Loc.t("Attempts"), row.attempts, Loc.t("Successes"), row.hits], 0.0205, 64, Model.FONT, Color("6b3a2a"))
 	_plate("wood", book.right, 27, -45.5, 31, 9, says.close, "close")
 	_plate("brass", book.right, 61, -45.5, 31, 9, says.lab, "lab")
 
@@ -141,32 +142,23 @@ func _rule(leaf: Node3D, x: float, y: float, long: int) -> void:
 	var p := Print.new(C)
 	for i in long:
 		if absi(i - long / 2) > 2:
-			p.put(i - long / 2, 0, 0, Color("c9a067"))
+			p.put(i - long / 2, 0, Color("c9a067"))
 	for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		p.put(d.x, d.y, 0, Color("b5432f"))
+		p.put(d.x, d.y, Color("b5432f"))
 	_lay(leaf, p.node(), x, y)
 
 
 ## "Lightning + Water / Rune", each word in the paint of its part of the sign.
-func _words(row: Dictionary, tones: Array, at: Vector2, height: float, room: float) -> void:
-	var bits := [[Book.school_name(row.subject), tones[0]]]
-	if row.payload != "":
-		bits += [["+", Color("8a6a4c")], [Book.school_name(row.payload), tones[1]]]
-	bits += [["/", Color("8a6a4c")], [Book.form_name(row.form), tones[2]]]
-	var gap := 0.28
-	var wide := -gap
-	for b: Array in bits:
-		b.append(Model.FONT.get_string_size(b[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 128).x / 128.0)
-		wide += b[2] + gap
-	var k := minf(height, room * C / wide)
-	var x := at.x * C - wide * k * 0.5
-	for b: Array in bits:
-		_say(book.right, x / C, at.y, b[0], k, 99, Model.FONT, b[1], 0.0, true)
-		x += (b[2] + gap) * k
+static func spoken(a: String, b: String, form: String) -> Array:
+	var tones := Print.tones(a, b)
+	var out := [[Loc.t(a.capitalize()), tones[0]]]
+	if b != "":
+		out += [["+", Color("8a6a4c")], [Loc.t(b.capitalize()), tones[1]]]
+	return out + [["/", Color("8a6a4c")], [EndingHelp.form_name(form), tones[2]]]
 
 
 func _plain(row: Dictionary) -> String:
-	return Book.school_name(row.subject) + ("" if row.payload == "" else " + " + Book.school_name(row.payload)) + "  /  " + Book.form_name(row.form)
+	return Loc.t(String(row.subject).capitalize()) + ("" if row.payload == "" else " + " + Loc.t(String(row.payload).capitalize())) + "  /  " + EndingHelp.form_name(row.form)
 
 
 static func _wrap(words: String, height: float, room: float) -> PackedStringArray:
@@ -183,14 +175,14 @@ static func _wrap(words: String, height: float, room: float) -> PackedStringArra
 ## A patch of the school's cloth, sewn on with cream stitches, its signs as one light emblem.
 static func _sewn(to: Node3D, a: String, b: String, size: Vector2i) -> void:
 	var p := Print.new(C)
-	var dye := Print.paint(a).lerp(Color("7a4a40"), 0.10)
+	var dye := Print.paint(a)
 	for x in size.x:
 		for y in size.y:
 			var rim := x == 0 or y == 0 or x == size.x - 1 or y == size.y - 1
 			var tone := dye.darkened(0.03 * float(hash(Vector2i(x / 4, y)) % 3))
 			if rim:
 				tone = Print.PALE.darkened(0.10) if (x + y) % 3 != 0 else dye.darkened(0.25)
-			p.put(x - size.x / 2, y - size.y / 2, 0, tone)
+			p.put(x - size.x / 2, y - size.y / 2, tone)
 	to.add_child(p.node("cloth"))
 	var e := Model.emblem([a, b], 17.0 if b != "" else 18.0, 4.0)
 	var mid := Line.bounds(e[1]).get_center()
@@ -218,10 +210,8 @@ func _plate(kind: String, leaf: Node3D, x: float, y: float, w: int, h: int, word
 				"tab", "cloth":
 					if ey == 1 and j > 2 or kind == "cloth" and ey == 1:
 						t = Print.PALE.darkened(0.08)
-			for k in tall:
-				p.put(i - w / 2, j - h / 2, k, t)
-			if kind in ["wood", "brass"] and ex == 2 and ey == h / 2:
-				p.put(i - w / 2, j - h / 2, tall, Print.BRASS if kind == "wood" else Color("8a5a1c"))
+			var stud := kind in ["wood", "brass"] and ex == 2 and ey == h / 2
+			p.put(i - w / 2, j - h / 2, t if not stud else (Print.BRASS if kind == "wood" else Color("8a5a2c")), tall + int(stud))
 	var node := p.node("wood" if kind == "wood" else "cloth")
 	_lay(leaf, node, x, y, z * C)
 	var l := Model.word(node, Vector3((0.5 if w % 2 else 0.0) * C, 0.15 * C, tall * C), 0.027, ink)

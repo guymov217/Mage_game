@@ -21,16 +21,16 @@ from gen_furniture_art import BARK, LEATHER, OAK, WALNUT, wood  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "art", "voxel")
 VS = 0.006
-PAPER = (0.95, 0.87, 0.69)
-TRIM = (0.80, 0.63, 0.41)
-CLOTH = (0.70, 0.23, 0.19)
-YELLOW = (0.95, 0.70, 0.22)
-CREAM = (0.97, 0.90, 0.72)
-PINK = (0.90, 0.40, 0.50)
+PAPER = (0.88, 0.765, 0.55)
+TRIM = (0.74, 0.55, 0.33)
+CLOTH = (0.60, 0.275, 0.205)
+YELLOW = (0.88, 0.63, 0.29)
+CREAM = (0.93, 0.80, 0.55)
+PINK = (0.76, 0.35, 0.43)
 BLUE = (0.25, 0.47, 0.70)
 W, H = 82, 54            # a leaf: its width, and half its height
-CW, CH = 87, 59          # the cover
-DEEP = 13                # how thick the leaves of one side are
+CW, CH = 89, 61          # the cover
+DEEP = 17                # how thick the leaves of one side are
 
 
 def wave(seed, base, var, along=0, long=9):
@@ -62,7 +62,7 @@ def corner(dx, dy):
 
 
 def half(side):
-    lo = (-1, -CH - 2, -19) if side > 0 else (-CW - 2, -CH - 2, -19)
+    lo = (-1, -CH - 2, -23) if side > 0 else (-CW - 2, -CH - 2, -23)
     hi = (CW + 2, CH + 2, 2) if side > 0 else (1, CH + 2, 2)
     s, x, y, z = grid(lo, hi)
     ax = x if side > 0 else -1 - x                     # cells out from the spine
@@ -72,6 +72,7 @@ def half(side):
     s.put(board, wave(7, CLOTH, 0.05))
     back = board & (z == -DEEP - 3)
     dx, dy = CW - 1 - ax, CH - 1 - ay
+    s.recolor(board & (z == -DEEP - 1) & (np.minimum(dx, dy) == 2) & (ax > 6), pack("cloth", CREAM))
     s.recolor(back & (np.minimum(np.minimum(dx, dy), ax - 2) == 5), pack("cloth", CREAM))
     cx, cy = ax - CW // 2, y
     d = np.minimum(np.abs(cx) + np.abs(cy), 1000)
@@ -80,18 +81,19 @@ def half(side):
     s.recolor(back & (np.abs(cx) + np.abs(cy) < 7), pack("cloth", CLOTH))
     # the leaves: steps down into the gutter and off the outer edge, sheets that do not all end at one line
     top = np.select([ax < 3, ax < 6, ax < 9, ax >= W - 1, ax >= W - 3], [-6, -3, -1, -2, -1], 0)
-    sheet = np.clip((-z - 1) // 2, 0, 8)
+    sheet = np.clip((-z - 1) // 2, 0, 10)
     short = (hash3(sheet, 3, 1 if side > 0 else 2, 21) * 2.4).astype(int)
     block = (ax >= 1) & (ax < W - np.where(z < -2, short, 0)) & (ay < H - np.where(z < -2, short // 2, 0)) & (z < top) & (z >= -DEEP)
     s.put(block, paper(11))
     edge = block & (z < -2)
-    s.recolor(edge & (sheet % 2 == 1), paper(12, (0.82, 0.68, 0.48)))
-    s.recolor(block & (z == top - 1) & (ax < 9), paper(13, (0.86, 0.75, 0.56)))
-    # a painted line round the page, open at its corners, and a little miniature in the outer corner as in the giant book
+    s.recolor(edge & (sheet % 2 == 1), paper(12, (0.72, 0.55, 0.36)))
+    for deep, k in ((15, 0.96), (12, 0.91), (9, 0.84), (6, 0.74), (3, 0.62)):          # (the soft dark of a book's middle)
+        s.recolor(block & (z == top - 1) & (ax < deep), paper(13, tuple(c * k for c in PAPER)))
+    # a painted line round the page, open at its corners, stepped as the market's corners are
     face = block & (z == top - 1)
     ex, ey = W - 1 - ax, H - 1 - ay
-    line = ((ex == 5) & (ey > 9)) | ((ey == 5) & (ex > 9) & (ax > 13))
-    line |= ((ex == 9) & (ey >= 5) & (ey <= 9)) | ((ey == 9) & (ex >= 5) & (ex <= 9))
+    line = ((ex == 3) & (ey > 7)) | ((ey == 3) & (ex > 7) & (ax > 15))
+    line |= ((ex == 7) & (ey >= 3) & (ey <= 7)) | ((ey == 7) & (ex >= 3) & (ex <= 7))
     s.recolor(face & line, pack("plaster", TRIM))
     # brass corners, one cell proud of the cloth all round
     for down in (False, True):
@@ -102,10 +104,10 @@ def half(side):
 
 
 def spine():
-    s, x, y, z = grid((-7, -CH - 16, -21), (7, CH + 3, 2))
+    s, x, y, z = grid((-7, -CH - 16, -25), (7, CH + 3, 2))
     ax = np.where(x >= 0, x, -1 - x)
     ay = np.where(y >= 0, y, -1 - y)
-    s.put((ax < 6) & (ay < CH) & (z >= -DEEP - 5 + ax // 2) & (z < -DEEP), wave(8, (0.60, 0.18, 0.17), 0.05, 1))
+    s.put((ax < 6) & (ay < CH) & (z >= -DEEP - 5 + ax // 2) & (z < -DEEP), wave(8, (0.50, 0.21, 0.17), 0.05, 1))
     for b in (20, 44):
         s.put((ax < 6) & (np.abs(ay - b) < 2) & (z >= -DEEP - 6 + ax // 2) & (z < -DEEP), pack("cloth", YELLOW))
     s.put((ax < 4) & (ay < H) & (z >= -DEEP) & (z < -8), paper(14, (0.78, 0.64, 0.45)))
@@ -113,11 +115,11 @@ def spine():
     # the bookmark: a pink band of cells that lies in the gutter in slow folds and hangs out below
     fold = np.round(1.6 * np.sin(y * 0.16)).astype(int)
     lean = np.round(1.2 * np.sin(y * 0.16 + 0.8)).astype(int)
-    band = (np.abs(x - lean + 0.5) < 2.6) & (y < H - 2) & (y >= -CH - 13)
+    band = (np.abs(x - lean + 0.5) < 2.1) & (y < H - 2) & (y >= -CH - 13)
     tail = (y < -CH - 9) & (np.abs(x - lean + 0.5) < (-CH - 9 - y))
     lit = np.cos(y * 0.16)[...] > 0
-    m = band & ~tail & (z == -5 + fold)
-    s.put(m, lambda ix, iy, iz, X, Y, Z: pack("cloth", np.where((np.cos(np.floor(Y / VS + 0.001) * 0.16) > 0)[:, None], PINK, (0.80, 0.26, 0.36))))
+    m = band & ~tail & (z == -7 + fold)
+    s.put(m, lambda ix, iy, iz, X, Y, Z: pack("cloth", np.where((np.cos(np.floor(Y / VS + 0.001) * 0.16) > 0)[:, None], PINK, (0.62, 0.22, 0.31))))
     return s
 
 
@@ -146,6 +148,20 @@ def stand():
     return s, vs
 
 
+def rack():
+    """A leaning board of planks, for a row of books."""
+    vs = 0.025
+    s = V.Sculpt(vs, (-1.80, -0.90, -0.10), (1.80, 0.90, 0.10))
+    x, y, z = np.broadcast_arrays(*s.grids())
+    plank = np.floor((y + 0.9) / 0.15).astype(int)
+    for i in range(12):
+        s.put((plank == i) & (z < 0.0) & (np.abs(x) < 1.78), wood(WALNUT if i % 2 else BARK, 0, 50 + i))
+    s.put((np.abs(x) > 1.72) & (z < 0.03), wood(OAK, 1, 70))
+    for yy in (-0.84, 0.02):
+        s.put((np.abs(y - yy) < 0.026) & (z >= 0.0) & (np.abs(x) < 1.72), wood(OAK, 0, 71))
+    return s
+
+
 def main():
     meshes = {}
     for name, s in (("left", half(-1)), ("right", half(1)), ("spine", spine()), ("leaf", leaf())):
@@ -153,6 +169,7 @@ def main():
             meshes.setdefault(name, {})[m] = arr
         print(name, {k: len(v[3]) // 3 for k, v in meshes[name].items()})
     V.write_glb(os.path.join(OUT, "spellbook.glb"), meshes, VS)
+    V.export(rack(), os.path.join(OUT, "spellbook_rack.glb"), "rack")
     s, vs = stand()
     print("stand", V.export(s, os.path.join(OUT, "spellbook_stand.glb"), "stand"))
 
