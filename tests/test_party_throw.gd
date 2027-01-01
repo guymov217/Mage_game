@@ -5,6 +5,17 @@ const Toss := preload("res://scripts/duel/party_throw.gd")
 const OPTS := {"mode": "net", "party": true, "dedicated": true, "probe": true, "clear_lane": true}
 
 
+## The courtyard without the pieces that stand in it for PartyHeave: this lane moves the second seat, and with it a cabinet,
+## right beside the man who is to be thrown here.
+func _start() -> DuelMatch:
+	var fun: Dictionary = Tuning.entry("party.fun").value
+	fun.heave = false
+	var m := Kit.start(self, OPTS)
+	t.check(await Kit.fight(self, m), "party fight")
+	fun.heave = true
+	return m
+
+
 func _solver_pair(f: Fighter, hit: Dictionary) -> bool:
 	for body: VoxelPart in f.parts:
 		if not is_instance_valid(body) or not body.is_inside_tree():
@@ -37,6 +48,8 @@ func _shot(m: DuelMatch, solid: bool) -> void:
 		await Kit.steps(self, 1)
 		if not knock.grips.is_empty():
 			break
+	if knock.grips.is_empty():
+		print("   no grip: ", knock.record.slice(-2), " lifted ", m.court.get_node("PartyHeave").log if m.court.has_node("PartyHeave") else [], " he ", f.torso.global_position, " bolt ", piece.pos if piece != null else null)
 	if not t.check(not knock.grips.is_empty() and knock.grips[0].get("thrower") == 0, "direct bolt lifts rival"):
 		print("   throw not captured ", knock.record.slice(0,2))
 		return
@@ -72,16 +85,14 @@ func _shot(m: DuelMatch, solid: bool) -> void:
 
 
 func test_physical_bolt_turns_to_latest_network_aim_and_bounces_once() -> void:
-	var m := Kit.start(self, OPTS)
-	t.check(await Kit.fight(self, m), "party fight")
+	var m := await _start()
 	await Kit.steps(self, 54)
 	await _shot(m, true)
 	await Kit.close(self, m)
 
 
 func test_no_wall_on_a_floor_landing() -> void:
-	var m := Kit.start(self, OPTS)
-	t.check(await Kit.fight(self, m), "party fight")
+	var m := await _start()
 	await Kit.steps(self, 54)
 	await _shot(m, false)
 	await Kit.close(self, m)

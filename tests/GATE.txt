@@ -246,6 +246,8 @@ test_cup_room
 # Phase 6. Aimed party throws, wall contacts and guest effects.
 test_party_throw
 test_party_furniture
+# Lifting and throwing the social rooms' furniture (PartyHeave).
+test_party_heave
 test_party_rooms
 test_party_wreck
 test_crash_wounds

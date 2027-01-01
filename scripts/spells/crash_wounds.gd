@@ -166,7 +166,7 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 	var over := maxf(0.0, float(e.speed) - maxf(float(m.skin_mps), float(had.get(part, 0.0))))
 	had[part] = float(e.speed)
 	var k := weight(f, part)
-	if PartySmash.spent(f, part) if fl.has("smash") else part.function() < float(cfg.legs_least) and (String(part.part_name).begins_with("shin") or String(part.part_name).begins_with("thigh")):
+	if PartySmash.spent(f, part) if fl.has("smash") or fl.has("heave") else part.function() < float(cfg.legs_least) and (String(part.part_name).begins_with("shin") or String(part.part_name).begins_with("thigh")):
 		over = 0.0   # (a leg already this bad is only torn cloth: no number of throws leaves him lying for good)
 	var J := float(m.J_per_mps) * over * k
 	var purse := float(fl.budget) * float(cfg.crash_share)

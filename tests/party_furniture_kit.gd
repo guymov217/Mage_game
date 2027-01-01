@@ -25,6 +25,15 @@ func _room(o := {}) -> DuelMatch:
 	return m
 
 
+## The courtyard as the two behind the seats alone furnish it: for a throw whose numbers hang on the solver's order.
+func _bare(o := {}) -> DuelMatch:
+	var fun: Dictionary = Tuning.entry("party.fun").value
+	fun.heave = false
+	var m := await _room(o)
+	fun.heave = true
+	return m
+
+
 static func _find(m: DuelMatch, model: String, east := true) -> Breakable:
 	for b: Breakable in Breakable.all:
 		if m.court.is_ancestor_of(b) and b.model == model and (b.global_position.x > 0.0) == east:

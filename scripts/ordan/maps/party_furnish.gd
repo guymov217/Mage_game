@@ -25,6 +25,18 @@ const PAIRED := {
 	"greenhouse": [["tea", 2.6, -1.7]],
 	"graveyard": [["casket", 2.4, 1.5]],
 }
+## And in the court itself, where the foe stands, hides and runs (PartyHeave: a Telekinesis Bolt lifts it): arena -> how many
+## seats -> [kind, metres in from the start, metres to its side]. Clear of the straight lines between the seats, no nearer than
+## 2.5 m to a start, and left out where a court has no such place (tests/probe_furniture_map).
+const WITHIN := {
+	"courtyard": {2: [["tea", 6.0, 3.9], ["study", 1.1, 3.9]]},
+	"library": {2: [["tea", 2.5, 2.0]]},
+	"lake": {2: [["tea", 2.0, 2.5]], 3: [["tea", 0.5, 3.5]], 4: [["tea", 0.5, 3.5]]},
+	"greenhouse": {2: [["tea", 2.5, -4.0]], 3: [["tea", 1.5, -4.0]], 4: [["tea", 1.5, -4.0]]},
+	"graveyard": {2: [["casket", 5.5, -7.5]], 3: [["casket", 0.5, -8.0]], 4: [["casket", 0.5, -8.0]]},
+	"alchemy_lab": {2: [["still", 4.0, -6.5]]},
+	"bell_market": {2: [["stall", 0.5, 7.5]]},
+}
 ## A beacon's table is turned this share of a quarter away from the wooden screen beside it: who is thrown straight at the
 ## table from its front, within its own width, has a man's breadth and more to spare on both sides of the way.
 const BEACON_TURN := 0.42
@@ -43,7 +55,7 @@ static func places(court: Courtyard, arena: String) -> Array:
 	var out := []
 	var seats := court.spawns.size()
 	if arena == "library":
-		return _library(court)
+		return _library(court) + _within(court, arena)
 	var specs: Array = BEHIND.get(arena, []).duplicate()
 	if seats == 2:
 		specs.append_array(PAIRED.get(arena, []))
@@ -58,6 +70,18 @@ static func places(court: Courtyard, arena: String) -> Array:
 			var away := (post.position - n * post.position.dot(n)).normalized()   # (from the screen that stands beside the way there)
 			var front := n.rotated(Vector3.UP, n.signed_angle_to(away, Vector3.UP) * BEACON_TURN)
 			out.append(["tea", post.position + n * 0.33 + front * 0.7, atan2(front.x, front.z)])
+	return out + _within(court, arena)
+
+
+static func _within(court: Courtyard, arena: String) -> Array:
+	var out := []
+	if not preload("res://scripts/duel/party_rules.gd").gag("heave"):
+		return out
+	for spec: Array in (WITHIN.get(arena, {}) as Dictionary).get(court.spawns.size(), []):
+		for marker: Marker3D in court.spawns:
+			var n := marker.position.normalized()
+			var side := Vector3(-n.z, 0, n.x)
+			out.append([spec[0], n * (marker.position.length() - float(spec[1])) + side * float(spec[2]), atan2(-n.x, -n.z)])
 	return out
 
 
@@ -116,18 +140,22 @@ static func _stands_on(court: Courtyard, foot: Vector3, b: Breakable) -> void:
 	var ice := court.get_node_or_null(^"LakeIce")
 	if ice != null:
 		var cell: Vector2i = ice.cell_at(foot)
+		b.set_meta(&"stands_on", cell)
 		ice.changed.connect(func(at: Vector2i, frozen: bool) -> void:
 			if at == cell and not frozen:
-				_undermined(null, id))
+				_undermined(cell, id))
 		return
 	var tile := court.block_at(foot, ["floor"])
 	if tile != null:
-		tile.broke.connect(_undermined.bind(id), CONNECT_ONE_SHOT)
+		b.set_meta(&"stands_on", tile.get_instance_id())
+		tile.broke.connect(func(at: Breakable) -> void: _undermined(at.get_instance_id(), id), CONNECT_ONE_SHOT)
 
 
-## It loses its stand and falls apart where it is.
-static func _undermined(_tile: Breakable, id: int) -> void:
+## It loses its stand and falls apart where it is (not when it was lifted off it: PartyHeave).
+static func _undermined(from: Variant, id: int) -> void:
 	var b := instance_from_id(id) as Breakable
+	if b != null and not is_same(b.get_meta(&"stands_on", from), from):
+		return
 	if b != null and not b.broken and b.is_inside_tree():
 		var m := DuelMatch.current
 		if is_instance_valid(m) and m.opts.get("replica", false):

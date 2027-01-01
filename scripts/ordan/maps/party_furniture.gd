@@ -119,6 +119,32 @@ func joint_index(named: String) -> int:
 	return (_joints[style] as Array).find(named)
 
 
+## Its weight: what its pieces weigh together (party.furniture_kg).
+func kg() -> float:
+	var of: Dictionary = Tuning.value("party.furniture_kg")
+	var sum := 0.0
+	for named: String in _joints[style]:
+		sum += float(of.get(named, of.get(named.rstrip("0123456789ab"), 3.0)))
+	return sum
+
+
+## Its solids while it stands, [[size, middle], ...] in its own frame, and how high they reach (PartyHeave).
+func boxes() -> Array:
+	return SOLIDS[style]
+
+
+func tall() -> float:
+	var top := 0.0
+	for spec: Array in SOLIDS[style]:
+		top = maxf(top, (spec[1] as Vector3).y + (spec[0] as Vector3).y * 0.5)
+	return top
+
+
+## The scene its breaking began (null while it stands whole).
+func fresh_mess() -> Mess:
+	return _mess if is_instance_valid(_mess) else null
+
+
 func _assemble() -> void:
 	if _assembled:
 		return
