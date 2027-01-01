@@ -336,7 +336,9 @@ commit `c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e`: `Hand Bells, Nepalese/HB_1`, 
 bells: slowed down and damped by `tools/build_market_bell.py`); and the copper boiler of the alchemy hall (`world_boiler_*`, layered by
 `tools/build_boiler_sounds.py`): `Gong 1/gong_f`, `gong_fff`; `Brake Drum/BrakeDrum1_Hammer_v1..3`, `BrakeDrum2_Hammer1_v2`, `Hammer3_v2`,
 `Hammer3_v3`; `Anvil/Anvil_Hit1..3_v3`; `Cowbells/Cowbell1_Muted_v2`, `v3`; `Hand Bells, Nepalese/HB_3`; `Train Whistle, Toy/Main_TrainLow_Double-001`;
-`bassdrum_hit_f`; with this game's own `world_column_crash_1`, `world_rubble_1`, `world_wood_hit_1` and `chunk_burst_wood_*`.
+`bassdrum_hit_f`; with this game's own `world_column_crash_1`, `world_rubble_1`, `world_wood_hit_1` and `chunk_burst_wood_*`;
+and the lake's hanging block of ice (`world_iceblock_*`, `tools/build_ice_block_sounds.py`): `Anvil/Anvil_Hit1..3_v3`, `Brake Drum/BrakeDrum1_Hammer_v2`,
+`BrakeDrum2_Hammer3_v3`, `bassdrum_hit_f`, `Hand Bells, Nepalese/HB_3`, with this game's own ice, timber and crash; the lake's falling tones are computed.
 
 The ladder-only L1 events (`audio/sfx_ladder/cast_fire_impact_1_L1`, `world_ice_shatter_1_L1`) also use
 rubberduck's `spell_fire_02`, `bfh1_glass_breaking_05`, `bfh1_glass_hit_02` and Kenney's `footstep_snow_000`

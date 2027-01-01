@@ -81,3 +81,31 @@ The dent is a wizard cut out as from dough (`boiler_view.gd` `_him`, a distance:
 copper: dark under its upper edges, bright on its lower ones. The crater of his own blow is left out, the dent is that. It is pressed in slices of 1100 voxels a
 frame, while he covers it. The moonbeam falls where the boiler will land, so its shadow is a black spot with a clear edge inside a lit one; it runs from 0.1 to 1.3 m.
 Checks: `test_thing_boiler`, `test_thing_boiler_land` (many landings, `LANDINGS=n`; a rise that starts again; the round's and the match's end). Film: `-- --probe film_boiler` (`STILLS=folder AT=ages` for single pictures, `HALL=4` in a hall of four).
+
+## The hanging block of ice (the lake)
+
+`scripts/ordan/maps/things/ice_block.gd` (rules), `ice_block_view.gd` (look), `ice_clear` / `ice_slab` / `ice_water.gdshader`, numbers `party.ice_block`,
+sounds `world.iceblock_*` (`tools/build_ice_block_sounds.py`). The lake's side of it: `FrozenLake.tear(id, frame, half)`, `in_hole(at)`, `mend_holes()`, `sheet()`.
+
+| s after the touch | What happens |
+|---|---|
+| 0 | He is stopped flat against it. A white star runs out from where he struck; two tonnes hardly move |
+| 0.4 | One tooth of the tongs is out. The block hangs by a single point and creaks; he slides off it, into the nearest lane |
+| 1.05 to 1.4 | It falls, out goes the lantern under it: one boom. It moves nobody |
+| 1.4 to 2.2 | White cracks run out between everybody's boots, the one back along the throw first. Then nothing; music and night are turned down too |
+| 2.35 to 3.5 | The lake rears up slab after slab, ring after ring, each with its own clap, black water running off. Who stands on one is tipped off over its foot (3.5 m/s) and soaked |
+| 2.95 to 3.7 | The tripod folds in among them |
+| 3.95 to 6 | One clear piece with the star in it slides down the lane to who threw him, turns once and stops a step short |
+
+- **Lanes.** All slabs lie to the same side of their cracks, so that between two cracks a lane stays free; every seat looks down one
+  (`_lay_out`, from the seats alone). What would rise into a beacon or a wall is left out. 2, 3 and 6 seats: six cracks, three rings; 5: five; 4, 7 and 8: as many as
+  seats or eight, two rings. None is higher than 1.2 m.
+- **The warning** is the white outline of each slab, half a second before the first rises and more than one before the last; `danger()` names them for bots, and for who comes back into the game.
+- **Answers.** Ice before it falls: it stays up there, sheathed. Fire on the tongs: it falls at once. Off the lines. A strong blow on block or leg, a dash, or the lake thawed under
+  it or under a foot sets it off as well as a body. The slabs stay for the round as cover: 240 points of blows, or fire, break one.
+- **`extra`**: where the star is (24 places), +32 ice holds it, +64 x a bit for each broken slab; once the block is down the first five bits say where the last piece goes (lane x 4 + how far).
+- **Holes.** They are cut in the floor's plates as solids (strips of a quarter of a plate) on every machine at the same age, and drawn by `lake_sheet.gdshader` from one picture of
+  1/32 m, laid once. `LakeIce` soaks boots in them as in its own. A late guest needs nothing but the row.
+- **The lantern** stands on the ice UNDER the block, not behind it as in the design: so its light goes up through the ice for every seat, and the fall puts it out.
+
+Checks: `test_thing_ice_block`, `test_thing_ice_block_many` (`THROWS=n LANDINGS=n SEATS=n`). Film: `-- --probe film_ice_block` (`STILLS=folder AT=ages`, `VIEWS`, `HALL`).

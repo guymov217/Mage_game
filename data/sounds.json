@@ -1118,6 +1118,66 @@
    "bus": "SFX", "space": "3d", "db": -1.0, "ref_m": 7.0, "max_m": 34.0,
    "max_instances": 4, "cooldown_s": 0.12, "pitch_jitter": 0.0, "db_jitter": 0.0, "status": "ready", "loop": false
   },
+  "world.iceblock_hit": {
+   "doc": "The lake, the hanging block of ice (tools/build_ice_block_sounds.py): a man into it: ice, a bass drum and the star that runs.",
+   "files": ["sfx/world_iceblock_hit_1.wav"],
+   "bus": "SFX", "space": "3d", "db": 0.0, "ref_m": 6.0, "max_m": 30.0,
+   "max_instances": 2, "cooldown_s": 0.02, "pitch_jitter": 0.02, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.iceblock_slip": {
+   "doc": "The lake, the hanging block of ice (tools/build_ice_block_sounds.py): one tooth of the tongs is out: iron.",
+   "files": ["sfx/world_iceblock_slip_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -2.0, "ref_m": 5.0, "max_m": 28.0,
+   "max_instances": 1, "cooldown_s": 0.02, "pitch_jitter": 0.00, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.iceblock_creak": {
+   "doc": "The lake, the hanging block of ice (tools/build_ice_block_sounds.py): it hangs by a single point.",
+   "files": ["sfx/world_iceblock_creak_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -4.0, "ref_m": 5.0, "max_m": 24.0,
+   "max_instances": 2, "cooldown_s": 0.02, "pitch_jitter": 0.03, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.iceblock_boom": {
+   "doc": "The lake, the hanging block of ice (tools/build_ice_block_sounds.py): two tonnes on the lake: one blow with nothing bright in it, and then nothing.",
+   "files": ["sfx/world_iceblock_boom_1.wav"],
+   "bus": "SFX", "space": "3d", "db": 2.0, "ref_m": 12.0, "max_m": 60.0,
+   "max_instances": 1, "cooldown_s": 0.02, "pitch_jitter": 0.00, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.iceblock_run": {
+   "doc": "The lake, the hanging block of ice (tools/build_ice_block_sounds.py): the cracks: ticks, and the falling tones a plate of ice sings when it tears. It is the warning.",
+   "files": ["sfx/world_iceblock_run_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -5.0, "ref_m": 9.0, "max_m": 40.0,
+   "max_instances": 1, "cooldown_s": 0.02, "pitch_jitter": 0.00, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.iceblock_slab": {
+   "doc": "The lake, the hanging block of ice (tools/build_ice_block_sounds.py): a slab rears up: a clap, a groan, water.",
+   "files": ["sfx/world_iceblock_slab_1.wav", "sfx/world_iceblock_slab_2.wav", "sfx/world_iceblock_slab_3.wav"],
+   "bus": "SFX", "space": "3d", "db": -3.0, "ref_m": 7.0, "max_m": 36.0,
+   "max_instances": 18, "cooldown_s": 0.02, "pitch_jitter": 0.07, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.iceblock_water": {
+   "doc": "The lake, the hanging block of ice (tools/build_ice_block_sounds.py): water off all of them.",
+   "files": ["sfx/world_iceblock_water_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -6.0, "ref_m": 6.0, "max_m": 28.0,
+   "max_instances": 1, "cooldown_s": 0.02, "pitch_jitter": 0.00, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.iceblock_timber": {
+   "doc": "The lake, the hanging block of ice (tools/build_ice_block_sounds.py): the tripod folds in.",
+   "files": ["sfx/world_iceblock_timber_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -2.0, "ref_m": 7.0, "max_m": 32.0,
+   "max_instances": 1, "cooldown_s": 0.02, "pitch_jitter": 0.00, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.iceblock_glide": {
+   "doc": "The lake, the hanging block of ice (tools/build_ice_block_sounds.py): the last piece across the ice.",
+   "files": ["sfx/world_iceblock_glide_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -5.0, "ref_m": 5.0, "max_m": 24.0,
+   "max_instances": 1, "cooldown_s": 0.02, "pitch_jitter": 0.00, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.iceblock_rest": {
+   "doc": "The lake, the hanging block of ice (tools/build_ice_block_sounds.py): it stops.",
+   "files": ["sfx/world_iceblock_rest_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -6.0, "ref_m": 4.0, "max_m": 20.0,
+   "max_instances": 1, "cooldown_s": 0.02, "pitch_jitter": 0.00, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
   "world.boiler_dent": {
    "doc": "Alchemy hall, the copper boiler (tools/build_boiler_sounds.py): a man into the copper: a gong, two brake drums and a bass drum.",
    "files": ["sfx/world_boiler_dent_1.wav"],

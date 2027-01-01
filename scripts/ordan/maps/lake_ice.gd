@@ -6,6 +6,7 @@ extends Node
 signal changed(cell: Vector2i, frozen: bool)
 
 var _court: Courtyard
+var _lake: Variant                  # the same, where it is a lake that can be torn open (FrozenLake.tear)
 var _bounds: Rect2
 var _pitch: float
 var _size: Vector2i
@@ -21,6 +22,7 @@ var _wet_boots := {}
 
 func bind(c: Courtyard, bounds: Rect2, pitch: float, surface_y := 0.0, locked: Array = []) -> void:
 	_court = c
+	_lake = c if c.has_method("in_hole") else null
 	_bounds = bounds
 	_pitch = pitch
 	_size = Vector2i((bounds.size / pitch).round())
@@ -227,7 +229,8 @@ func _physics_process(dt: float) -> void:
 	_clock += dt
 	if not _wet_boots.is_empty():
 		_dry_replica_boots(dt)
-	if _water.is_empty():
+	var torn: bool = _lake != null and not _lake._holes.is_empty()     # (holes that no plate of ours tells of: map things)
+	if _water.is_empty() and not torn:
 		return
 	var level := _y + Tuning.f("lake.water_y_m")
 	for wizard: Wizard in _court.wizards:
@@ -235,7 +238,7 @@ func _physics_process(dt: float) -> void:
 			continue
 		for shin: VoxelPart in RuneTrap.shins_of(wizard.f):
 			var foot := shin.to_global(Vector3.DOWN * shin.half_ext.y)
-			if foot.y > level or frozen(cell_at(foot)):
+			if foot.y > level or (frozen(cell_at(foot)) and not (torn and _lake.in_hole(foot))):
 				continue
 			var id := shin.get_instance_id()
 			if _clock < float(_next_soak.get(id, 0.0)):

@@ -1,0 +1,66 @@
+extends RefCounted
+## Shared by the suites of the lake's hanging block of ice: its room, the real aimed throw, and waiting. Not a suite.
+const Kit := preload("res://tests/duel_c_kit.gd")
+const Bells := preload("res://tests/bell_throw_kit.gd")
+const Things := preload("res://scripts/ordan/maps/map_things.gd")
+const Ice := preload("res://scripts/ordan/maps/things/ice_block.gd")
+
+
+static func room(holder: Node, more := {}) -> DuelMatch:
+	var guest: bool = more.get("replica", false)
+	var o := {"mode": "net", "arena": "lake", "party": true, "players": 4, "round_s": 60.0, "final_test_at_s": 59.0,
+		"dedicated": not guest, "local_slot": 1}
+	o.merge(more, true)
+	o.open_arena = o.get("open_arena", int(o.players) > 4)
+	var m := Kit.start(holder, o)
+	m._fight()
+	var pulses := m.court.get_node_or_null("PartyRules")
+	if pulses != null:
+		pulses.set_physics_process(false)
+	return m
+
+
+static func of(m: DuelMatch) -> Ice:
+	return m.court.things.things[0] if m.court.things != null and not m.court.things.things.is_empty() else null
+
+
+static func until(holder: Node, m: DuelMatch, age: float) -> void:
+	var b := of(m)
+	while b.state == Things.ACTIVE and m.court.things.age_of(b) < age:
+		await Kit.steps(holder, 1)
+
+
+## A blow on it from the side `from`.
+static func off(b: Ice, from: Vector3, J := 90.0) -> void:
+	b.shells[0].struck(b.position + Basis(Vector3.UP, b.yaw) * (from.normalized() * 0.6) + Vector3.UP * 1.6, J, -(Basis(Vector3.UP, b.yaw) * from.normalized()))
+
+
+static func clear_of(m: DuelMatch, who: Array, r := 5.4) -> void:
+	# (Everybody else down a lane, where nothing rises; the lake ends 5.8 m south of it with two seats.)
+	var b := of(m)
+	var k := 0
+	for w: Wizard in m.court.wizards:
+		if not w.slot in who:
+			var a: float = float(b.cracks[(k * 2 + 1) % b.cracks.size()]) + b.lane
+			w.f.teleport(b.position + Ice.dir(a) * r, true)
+			k += 1
+
+
+## `who` is thrown at it by `by`, from `far` metres, from the side `turn`. True: his body set it off.
+static func throw(holder: Node, m: DuelMatch, by := 0, who := 1, far := 2.8, turn := 0.07, cast := 820000, off_deg := 0.0) -> bool:
+	var b := of(m)
+	var n := Ice.dir(turn)
+	clear_of(m, [by, who])
+	m.wizard(who).f.teleport(b.position + n * far, true)
+	m.wizard(by).f.teleport(b.position + n * (far + 0.6) + n.cross(Vector3.UP) * 1.9, true)
+	await Kit.steps(holder, 36)
+	Bells.aim(m, by, b.position, who)
+	if not await Bells.lift(holder, m, by, who, cast):
+		return false
+	for tick in 240:
+		Bells.aim(m, by, b.position, who)
+		m.cams[by].yaw += deg_to_rad(off_deg)
+		await Kit.steps(holder, 1)
+		if b.state == Things.ACTIVE:
+			return true
+	return false

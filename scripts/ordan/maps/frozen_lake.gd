@@ -12,6 +12,9 @@ var _slots := {}
 var _thickness: float
 var _pool: MultiMesh
 var _banks: Node3D
+var _torn := {}            # cell -> [the holes' own numbers, the body of what is left of it]
+var _holes := {}           # a hole's number -> the frame of its middle (x, z along it) and its half size
+const TORN := 4            # a plate is opened in quarters of its side
 
 
 func build(headless_: bool) -> void:
@@ -92,7 +95,7 @@ func safe_return(point: Vector3) -> bool:
 	var hi: Vector2i = ice.cell_at(point + pad)
 	for z in range(lo.y, hi.y + 1):
 		for x in range(lo.x, hi.x + 1):
-			if not ice.frozen(Vector2i(x, z)):
+			if not ice.frozen(Vector2i(x, z)) or _torn.has(Vector2i(x, z)):
 				return false
 	return true
 
@@ -276,8 +279,92 @@ func _shore_footing(cell: Vector2i, count: Vector2i) -> bool:
 
 func _changed(cell: Vector2i, frozen: bool) -> void:
 	var plate: StaticBody3D = plates[cell]
-	plate.collision_layer = VoxelPart.LAYER_WORLD if frozen else 0
+	plate.collision_layer = VoxelPart.LAYER_WORLD if frozen and not _torn.has(cell) else 0
+	if _torn.has(cell):
+		(_torn[cell][1] as StaticBody3D).collision_layer = VoxelPart.LAYER_WORLD if frozen else 0
 	_visual(cell, frozen)
+
+
+# ------------------------------------------------------------------ holes of any shape (the hanging block: maps/things/ice_block.gd)
+# A slab that stands up out of the lake leaves its own hole, not whole plates: the plates under it keep what lies outside of it,
+# as solid as before, and thaw and freeze as ever. Each machine opens the same ones by the thing's own row, so nothing of it goes
+# over the wire. What is drawn is cut out by lake_sheet.gdshader (`tear`), the black water in it is the thing's.
+
+## Opens the hole `id`: `frame` is its middle on the ice, `half` its half size along the frame's x and z.
+func tear(id: int, frame: Transform3D, half: Vector2) -> void:
+	if _holes.has(id):
+		return
+	_holes[id] = [frame.affine_inverse(), half]
+	var far := Vector3(half.length(), 0, half.length())
+	var lo := Vector2i(((Vector2(frame.origin.x - far.x, frame.origin.z - far.z) - bounds.position) / pitch).floor()).max(Vector2i.ZERO)
+	var hi := Vector2i(((Vector2(frame.origin.x + far.x, frame.origin.z + far.z) - bounds.position) / pitch).floor())
+	for z in range(lo.y, hi.y + 1):
+		for x in range(lo.x, hi.x + 1):
+			if plates.has(Vector2i(x, z)):
+				_cut(Vector2i(x, z), id)
+
+
+## Every hole is whole ice again.
+func mend_holes() -> void:
+	for cell: Vector2i in _torn:
+		(_torn[cell][1] as StaticBody3D).queue_free()
+		plates[cell].collision_layer = VoxelPart.LAYER_WORLD if ice.frozen(cell) else 0
+	_torn.clear()
+	_holes.clear()
+
+
+func in_hole(at: Vector3) -> bool:
+	for id: int in _holes:
+		var p: Vector3 = (_holes[id][0] as Transform3D) * at
+		if absf(p.x) < _holes[id][1].x and absf(p.z) < _holes[id][1].y:
+			return true
+	return false
+
+
+func _cut(cell: Vector2i, id: int) -> void:
+	var ids: Array = (_torn[cell][0] as Array).duplicate() if _torn.has(cell) else []
+	ids.append(id)
+	var frame := _cell_frame(cell)
+	var step := pitch / TORN
+	var open := 0
+	var rows := []                                    # [from, to, row] of whole ice
+	for z in TORN:
+		var from := -1
+		for x in TORN + 1:
+			var wet := x == TORN
+			if not wet:
+				var at := frame.origin + Vector3((x + 0.5) * step - pitch * 0.5, 0, (z + 0.5) * step - pitch * 0.5)
+				for k: int in ids:
+					var p: Vector3 = (_holes[k][0] as Transform3D) * at
+					wet = wet or (absf(p.x) < _holes[k][1].x and absf(p.z) < _holes[k][1].y)
+				open += int(wet)
+			if not wet and from < 0:
+				from = x
+			elif wet and from >= 0:
+				rows.append([from, x, z])
+				from = -1
+	if open == 0:
+		return
+	if _torn.has(cell):
+		(_torn[cell][1] as StaticBody3D).queue_free()
+	var body := StaticBody3D.new()
+	body.collision_layer = VoxelPart.LAYER_WORLD if ice.frozen(cell) else 0
+	body.collision_mask = 0
+	body.set_meta("lake_ice_cell", cell)
+	for r: Array in rows:
+		var cs := CollisionShape3D.new()
+		cs.shape = _box(Vector3((r[1] - r[0]) * step, _thickness, step))
+		cs.position = Vector3((r[0] + r[1]) * 0.5 * step - pitch * 0.5, 0, (r[2] + 0.5) * step - pitch * 0.5)
+		body.add_child(cs)
+	body.transform = frame
+	add_child(body)
+	plates[cell].collision_layer = 0
+	_torn[cell] = [ids, body]
+
+
+## The one material of the whole sheet.
+func sheet() -> ShaderMaterial:
+	return (surface.mesh as BoxMesh).material if surface != null else null
 
 
 func _visual(cell: Vector2i, frozen: bool) -> void:
