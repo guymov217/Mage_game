@@ -584,7 +584,7 @@ func _let_through(f: Fighter, out: Vector3, b: Breakable, least := 0.5) -> void:
 			u.until = maxf(u.until, board.age_of(self) + least)
 			return
 	board.log_.append({"what": "in_ice", "slot": f.slot, "t": board._match.clock, "shell": shells.find(b), "how": f.state})
-	_under.append({"f": f, "out": out, "until": board.age_of(self) + least, "spot": null, "late": 0.0, "set": false, "tried": [], "thru": [b]})
+	_under.append({"f": f, "out": out, "until": board.age_of(self) + least, "spot": null, "late": 0.0, "set": false, "clear": 0, "tried": [], "thru": [b]})
 	board._through(f, b, true)
 
 
@@ -601,7 +601,10 @@ func _clear_under(dt: float) -> void:
 			# (Free is he whom nothing of it touches any more, or who has come to rest on the free spot and only brushes it: let go
 			# half in the ice, or with an arm still on its way, he would be pushed back into it.)
 			var there: bool = float(u.late) > num("free_s") * 0.5 and (u.set or u.spot != null and ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).length() < 0.3)
-			if ask and (not u.set or float(u.late) > 0.2) and _caught(f, 0.6 if there else 0.95) < 0:
+			# (And for a while on end: a foot he still has in the air comes down in it again.)
+			if ask:
+				u.clear = int(u.clear) + 1 if _caught(f, 0.6 if there else 0.95) < 0 else 0
+			if int(u.clear) >= 5 and (not u.set or float(u.late) > 0.2):
 				board.log_.append({"what": "out_of_ice", "slot": f.slot, "t": board._match.clock, "late": u.late, "how": f.state})
 				_solid_again(u)
 				_under.remove_at(k)
@@ -625,6 +628,7 @@ func _clear_under(dt: float) -> void:
 					u.spot = null
 				u.set = not u.set
 				u.late = 0.0
+				u.clear = 0
 				continue
 		# (Out of a hole first: its edge holds his boots.)
 		var low := u.spot != null and ["shinL", "shinR"].any(func(n: String) -> bool:

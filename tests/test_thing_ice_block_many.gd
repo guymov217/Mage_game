@@ -62,7 +62,19 @@ func _told(m: DuelMatch, cords: Dictionary, what: Array) -> void:
 ## What was done with him who is found in it: so that a failure says why.
 func _story(m: DuelMatch, slot: int) -> void:
 	var th: Variant = m.court.things
-	print("   in the ice: slot %d at age %.2f, %s" % [slot, th.age_of(Ices.of(m)), th.log_.filter(func(e: Dictionary) -> bool: return e.slot == slot)])
+	var b := Ices.of(m)
+	var f := m.wizard(slot).f
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.collision_mask = VoxelPart.LAYER_WORLD
+	var parts := []
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q) and not q.severed:
+			ask.shape = Ice.box(q.half_ext)
+			ask.transform = q.global_transform.orthonormalized()
+			for h: Dictionary in b.get_world_3d().direct_space_state.intersect_shape(ask, 8):
+				if h.collider in b.shells:
+					parts.append([q.part_name, b.shells.find(h.collider), q.linear_velocity.snappedf(0.1)])
+	print("   in the ice: slot %d at age %.2f, %s, by %s, its slabs %d, %s" % [slot, th.age_of(b), f.torso.global_position.snappedf(0.01), parts, b.slabs.size(), th.log_.filter(func(e: Dictionary) -> bool: return e.slot == slot)])
 
 
 func _whole(f: Fighter) -> String:
