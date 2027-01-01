@@ -9,13 +9,14 @@ const Book := preload("res://scripts/ordan/book/grimoire.gd")
 const Taught := preload("res://scripts/ordan/hub/story_glyphs.gd")
 const Guide := preload("res://scripts/creatures/trial_guide.gd")
 const LIMIT := 4
+static var _titles := {}
 
 
 static func pages(caster: Caster) -> Array:
 	if not is_instance_valid(caster):
 		return []
 	var page_of := func(row: Dictionary) -> Dictionary:
-		return _card(caster, String(row.subject), String(row.payload), String(row.form), Book.title(row), row.inverse)
+		return _card(caster, String(row.subject), String(row.payload), String(row.form), _title(row), row.inverse)
 	var out := Book.handy(page_of, LIMIT)
 	if out.size() == LIMIT:
 		return out
@@ -31,6 +32,16 @@ static func pages(caster: Caster) -> Array:
 			break
 		_single(caster, chapter, out)
 	return out
+
+
+## A name is composed once (it walks the whole table of pairs): opening the book must not cost a frame.
+static func _title(row: Dictionary) -> String:
+	if row.alias != "":
+		return row.alias
+	var key := "%s %s %s" % [row.key, row.inverse, Loc.code()]
+	if not _titles.has(key):
+		_titles[key] = Book.title(row)
+	return _titles[key]
 
 
 static func _single(caster: Caster, schools: Array, out: Array) -> void:

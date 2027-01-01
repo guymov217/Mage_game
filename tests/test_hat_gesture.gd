@@ -164,7 +164,7 @@ func test_the_wire() -> void:
 	var bad := packet.duplicate(true)
 	bad.ops = PackedVector3Array([Vector3(Commands.HAT, 1.0, 0.0)])
 	t.check(not Commands._valid(bad), "a key with something on it is refused")
-	bad.ops = PackedVector3Array([Vector3(Commands.HAT + 1, 0.0, 0.0)])
+	bad.ops = PackedVector3Array([Vector3(Commands.BOOK + 1, 0.0, 0.0)])
 	t.check(not Commands._valid(bad), "and an unknown one")
 	_hand(m).stop("test")
 	m.wizard(1).hat.tilt = Vector2(0.1, -0.2)
