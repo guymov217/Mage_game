@@ -1,5 +1,5 @@
 extends "res://tests/book_look.gd"
-## The open spellbook on the academy's lectern (book_stage.gd): pictures.   -- --probe book_look_open [open] [symbols] [words] [fifth] [hall]
+## The open spellbook on the academy's lectern (book_stage.gd): pictures.   -- --probe book_look_open [open] [symbols] [words] [fifth] [hall] [session] [laying] [press]
 const Stage := preload("res://scripts/ordan/book/book_stage.gd")
 const Pages := preload("res://scripts/ordan/book/page_view.gd")
 var hub: AcademyHub
@@ -64,6 +64,18 @@ func _run() -> void:
 				stage._run.clock = stage._run.times[i][1] - 0.15
 				await get_tree().process_frame
 			await shot("laying_%d" % i, 1)
+	if a.has("press"):          # (a real mouse on the solid book: the board "Next", the second row, the closing board)
+		await show_book([keys[0], keys[1]], View.SAYS)
+		print("PRESS boards ", view.sheet.find_children("*", "Button", true, false).map(func(b: Node) -> String: return "%s %s" % [(b as Button).text, (b as Button).get_rect()]))
+		view.closed.connect(func() -> void: print("PRESS closed"))
+		for what: String in ["Next", "row", "Close the book"]:
+			await get_tree().process_frame
+			var was := str(view.active)
+			for b: Node in view.sheet.find_children("*", "Button", true, false):
+				if b is Button and not b.disabled and ((b as Button).text.begins_with(what) or (what == "row" and (b as Button).get_rect().has_point(Vector2(300, 320)))):
+					await _click((b as Button).get_rect().get_center())
+					break
+			print("PRESS %s: %s -> %s" % [what, was, str(view.active) if is_instance_valid(view) else "gone"])
 	if a.has("open"):
 		await show_book([keys[0], keys[1]], View.SAYS)
 		page_of(keys[3])
@@ -112,3 +124,20 @@ func _twelve() -> void:
 		view._field = Rect2(x, y, 300, 180)
 		view._solid("sign", view._field, {"parts": view._parts(row), "subject": e[0], "payload": e[1], "small": false, "end": true, "pen": 5.6, "edge": 6.0, "moves": false})
 		view._told_apart(row, Rect2(x + 4, y + 190, 292, 34), 24)
+
+
+func _click(at: Vector2) -> void:
+	for y in range(10, int(get_viewport().get_visible_rect().size.y), 6):
+		for x in range(10, int(get_viewport().get_visible_rect().size.x), 6):
+			if stage.find(Vector2(x, y)).distance_to(at) < 8.0:
+				for down: bool in [true, false]:
+					var e := InputEventMouseButton.new()
+					e.button_index = MOUSE_BUTTON_LEFT
+					e.pressed = down
+					e.position = Vector2(x, y)
+					e.global_position = e.position
+					get_viewport().push_input(e, true)
+					await get_tree().process_frame
+				print("PRESS at ", Vector2(x, y), " for ", at)
+				return
+	print("PRESS nothing at ", at)

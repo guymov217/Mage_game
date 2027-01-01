@@ -422,6 +422,6 @@ func find(at: Vector2) -> Vector2:
 		if q == null:
 			continue
 		var l := hinge.to_local(q)
-		if (side == 0 and l.x <= 0.0 and l.x > -0.40) or (side == 1 and l.x >= 0.0 and l.x < 0.40):
+		if (side == 0 and l.x <= 0.0 and l.x > -0.52) or (side == 1 and l.x >= 0.0 and l.x < 0.52):
 			return Vector2((l.x + (LEAF if side == 0 else -LEAF)) / U, -l.y / U) + MID[side]
 	return Vector2.INF
