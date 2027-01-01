@@ -3,6 +3,7 @@ extends Node3D
 ## side. Drawing only: no weight, no joint, nothing a ray or a spell can meet; the wrist owns its place.
 ## Its reader sees the recipe and it turns its pages to his own camera. Anybody else sees the covers, or over his shoulder
 ## two pages of scribble: the recipe is never drawn on their screens, nor sent to them.
+const Endings := preload("res://scripts/ordan/book/ending_help.gd")
 const HALF := 0.395
 const RISE := 0.255
 const FOLD := 0.105
@@ -20,9 +21,12 @@ const GUIDE := {"bolt":"Flick, let go", "beam":"Flick & hold", "wall":"Sweep acr
 const COLOURS := {"fire":"f38541", "water":"64d1f2", "ice":"b0efff", "earth":"d79e60",
 	"air":"85e4c3", "blades":"e2e1d4", "light":"fff396","telekinesis":"daa7f6",
 	"lightning":"d4b2ff", "necromancy":"77e4ad","blood":"ff7684"}
+const GLYPH := Vector2(0.285, 0.215)   # the room for a symbol with its arrow on a page, and how big a symbol gets in it
+const GLYPH_MOST := 0.205
 const PAGE_W := 0.315        # what a line may take of a page's width
 
 static var _sets := {}       # every piece of the book and every symbol already drawn: one MultiMesh each, shared by all books
+static var _grips := {}      # the holding hand's three pieces, by its size and side
 
 var reader: MagisterCam          ## whose own book this is, on his own screen
 var reading := false             ## held up close (the key is down)
@@ -32,13 +36,16 @@ var _boards: Array[MultiMeshInstance3D] = []
 var _inks: Array[MultiMeshInstance3D] = []
 var _scrawls: Array[MultiMeshInstance3D] = []
 var _nibs: Array[MultiMeshInstance3D] = []
-var _tabs: Array[MultiMeshInstance3D] = []
 var _heads: Array[Label3D] = []
 var _tails: Array[Label3D] = []
 var _routes := [PackedVector2Array(), PackedVector2Array()]
+var _starts := [false, false]    ## on which page the pen goes down
 var _turn: MultiMeshInstance3D
 var _loose: MultiMeshInstance3D  ## the page a blow tore out of it
 var _box := BoxMesh.new()
+var _grip: Array[MeshInstance3D] = []   ## the hand that has it: the fingers behind the cover, the thumb on the page, the wrist
+var _lit: StandardMaterial3D
+var _bare: MeshInstance3D        ## his own open hand, out of sight while that one is there
 var _lift := 0.0
 var _ink_time := 0.0
 var _turn_t := -1.0
@@ -50,6 +57,8 @@ var _off := Vector3.INF          ## the wrist from his trunk, eased: the page mu
 var _loose_t := -1.0
 var _loose_v := Vector3.ZERO
 var _mine := false
+var _frame := Basis.IDENTITY     ## how the open book is turned, and how far its cover and its page are from the palm
+var _planes := Vector2.ZERO
 
 
 func _init() -> void:
@@ -64,7 +73,6 @@ func _init() -> void:
 		_boards.append(board)
 		_inks.append(_piece(board, "Ink"))
 		_scrawls.append(_piece(board, "Scrawl%d" % int(side), _scrawl_cells.bind(side)))
-		_tabs.append(_piece(board, "LeatherLoop%d" % int(side), _tab_cells.bind(side)))
 		var cx := side * HALF * 0.5
 		_heads.append(_line(board, Vector3(cx, 0.165, 0.011)))
 		_tails.append(_line(board, Vector3(cx, -0.152, 0.011)))
@@ -80,10 +88,22 @@ func _init() -> void:
 	_turn = _piece(self, "TurningLeaf", _leaf_cells)
 	_turn.position.z = 0.028
 	_turn.visible = false
+	for part: String in ["Fingers", "Thumb", "Wrist"]:
+		var m := MeshInstance3D.new()
+		m.name = part
+		m.top_level = true
+		m.visible = false
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_grip.append(m)
 
 
 func bind(w: Wizard) -> void:
 	_wizard = w
+
+
+func _exit_tree() -> void:
+	_let_go()
 
 
 # ------------------------------------------------------------------------------------------------ in and out of the hand
@@ -112,6 +132,7 @@ func put_away(struck := false) -> void:
 	_shut_t = 0.0
 	_turn_t = -1.0
 	_turn.visible = false
+	_let_go()
 	if struck:
 		_tear()
 
@@ -122,6 +143,7 @@ func vanish() -> void:
 	_shut_t = -1.0
 	_turn_t = -1.0
 	_turn.visible = false
+	_let_go()
 	visible = false
 	set_process(_loose_t >= 0.0)
 
@@ -139,8 +161,14 @@ func warm() -> void:
 		return
 	_tear()
 	_loose_t = -1.0
-	for n: Node3D in _scrawls + _tabs + _nibs + [_turn]:
+	for n: Node3D in _scrawls + _nibs + [_turn]:
 		n.visible = true
+	var side := CastBody.other(_wizard.wand_side())
+	if _wizard.hands.has(side):
+		var meshes := _pieces((_wizard.f.arm[side].fore as VoxelPart).part_scale, -1.0 if side == "L" else 1.0)
+		for i in 3:
+			_grip[i].mesh = meshes[i]
+			_grip[i].material_override = _skins(_wizard.hands[side])[int(i == 1)]
 	for k in 3:
 		if open or not is_inside_tree() or not is_instance_valid(reader):
 			break
@@ -148,10 +176,14 @@ func warm() -> void:
 		global_transform = Transform3D(reader.global_basis.scaled(Vector3.ONE * 0.002), reader.global_position - reader.global_basis.z * 0.6)
 		_loose.visible = true
 		_loose.global_transform = global_transform
+		for g in _grip:
+			g.visible = true
+			g.global_transform = global_transform
 		await get_tree().process_frame
 	_loose.visible = false
 	_turn.visible = false
 	if not open:
+		_let_go()
 		visible = false
 
 
@@ -164,29 +196,41 @@ static func _s(what: String) -> float:
 ## One spell on the open spread: its first symbol left, its second right ({}: nothing learned yet).
 func set_recipe(card: Dictionary) -> void:
 	_ink_time = -_s("turn") if open else 0.0
-	var a := PackedVector2Array()
-	var b := PackedVector2Array()
-	if not card.is_empty():
-		a = GlyphBank.canonical_path(card.a)
-		if card.get("inverse", false) and GlyphBank.mirror_mode(card.a) == "polarity":
-			for i in a.size():
-				a[i].x = 1.0 - a[i].x
-		if card.b != "":
-			b = GlyphBank.canonical_path(card.b)
-	_routes[0] = _inscribe(0, a, Color(COLOURS.get(card.get("school_a", ""), "efa365")))
-	_routes[1] = _inscribe(1, b, Color(COLOURS.get(card.get("school_b", ""), "b3d5fa")))
 	if card.is_empty():
+		for i in 2:
+			_inks[i].multimesh = null
+			_routes[i] = PackedVector2Array()
 		_write(_heads[0], Loc.t("No spells yet"), 0.066, 2)
 		for label: Label3D in [_heads[1], _tails[0], _tails[1]]:
 			label.text = ""
 		return
-	var finish := preload("res://scripts/ordan/book/ending_help.gd").form_name(card.form)
-	_write(_heads[0], short_name(card.name, finish), 0.066, 2)
-	_write(_heads[1], finish, 0.072, 1)
-	_write(_tails[0], Loc.t("Pause") if not b.is_empty() else "", 0.056, 1)
-	# One symbol alone: how to finish it has the whole second page.
-	_tails[1].position.y = -0.152 if not b.is_empty() else 0.0
-	_write(_tails[1], Loc.t(GUIDE[card.form]) if GUIDE.has(card.form) else "", 0.056 if not b.is_empty() else 0.066, 2)
+	var a := GlyphBank.canonical_path(card.a)
+	if card.get("inverse", false) and GlyphBank.mirror_mode(card.a) == "polarity":
+		for i in a.size():
+			a[i].x = 1.0 - a[i].x
+	var ink_a := Color(COLOURS.get(card.get("school_a", ""), "efa365"))
+	var finish := Endings.form_name(card.form)
+	var how := Loc.t(GUIDE[card.form]) if GUIDE.has(card.form) else ""
+	var title := short_name(card.name, finish)
+	var one: bool = card.b == ""
+	if one:
+		# One symbol: its name has the first page, the whole drawing the second.
+		_ink_page(0, PackedVector2Array(), ink_a, "", false)
+		_ink_page(1, a, ink_a, card.form, true)
+		_write(_heads[0], title, 0.078, 2)
+		_write(_heads[1], "", 0.0, 1)
+		_write(_tails[0], finish, 0.072, 1)
+	else:
+		var b := GlyphBank.canonical_path(card.b)
+		_ink_page(0, a, ink_a, "", true, _laid(1, b, card.form))
+		_ink_page(1, b, Color(COLOURS.get(card.get("school_b", ""), "b3d5fa")), card.form, false)
+		_write(_heads[0], title, 0.066, 2)
+		_write(_heads[1], finish, 0.072, 1)
+		_write(_tails[0], Loc.t("Pause"), 0.056, 1)
+	_heads[0].position.y = 0.05 if one else 0.165
+	_tails[0].position.y = -0.055 if one else -0.158
+	_tails[1].position.y = -0.158
+	_write(_tails[1], how, 0.056, 2)
 
 
 ## The spell's name without its form, which has the other page to itself.
@@ -285,12 +329,13 @@ func _clap(at: float) -> float:
 	return 1.0 - 0.34 * maxf(0.0, sin((k - 0.2) / 0.32 * PI)) * float(k < 0.52)
 
 
+## The quill goes over the drawing as he will: the first symbol, a stop, the second, and out along the arrow.
 func _guide(dt: float) -> void:
 	_ink_time += dt
-	var gap := 1.0 if (_routes[1] as PackedVector2Array).is_empty() else 2.0
+	var one: bool = _routes[0].is_empty()
 	for side in 2:
 		var route: PackedVector2Array = _routes[side]
-		var progress := (fmod(_ink_time, gap + 0.33) - 0.98 * side) / 0.78
+		var progress := (fmod(_ink_time, 1.5 if one else 2.5) - (0.0 if one else 1.1 * side)) / (0.78 if side == 0 else 1.0)
 		var nib := _nibs[side]
 		nib.visible = _mine and open and _ink_time >= 0.0 and route.size() >= 2 and progress >= 0.0 and progress < 1.0
 		if nib.visible:
@@ -308,6 +353,7 @@ func _follow(dt: float) -> void:
 	var side := CastBody.other(_wizard.wand_side())
 	if not CastBody.hand_there(_wizard, side) or not f.torso.is_inside_tree():
 		visible = false
+		_let_go()
 		return
 	var fore: VoxelPart = f.arm[side].fore
 	var trunk := f.torso.get_global_transform_interpolated().origin
@@ -315,6 +361,8 @@ func _follow(dt: float) -> void:
 	_off = wrist - trunk if _off == Vector3.INF else _off.lerp(wrist - trunk, 1.0 - exp(-dt * Tuning.f("book.steady_hz")))
 	_mine = is_instance_valid(reader) and get_viewport().get_camera_3d() == reader
 	_place(trunk + _off, Vector3(sin(_wizard.face_yaw), 0, cos(_wizard.face_yaw)), side)
+	if open:
+		_hold(fore, side, trunk + _off)
 
 
 ## In the recording of a finished match (ReplayStage): open in that hand, and like everybody else's.
@@ -333,7 +381,7 @@ func _place(wrist: Vector3, forward: Vector3, side: String) -> void:
 	var size: Array = Tuning.arr("book.size")
 	var rise := smoothstep(0.0, 1.0, _lift)
 	# His own pages look at his own eye. Everybody else sees them look at his face.
-	var n := (-forward * 0.86 + Vector3.UP * 0.5 - out * 0.12).normalized()
+	var n := (-forward + Vector3.UP * 0.38 - out * 0.2).normalized()
 	var zoom := float(size[0])
 	if _mine:
 		n = (cam.global_basis.z + Vector3.UP * lerpf(0.24, 0.10, rise) - out * 0.09).normalized()
@@ -347,12 +395,14 @@ func _place(wrist: Vector3, forward: Vector3, side: String) -> void:
 		_heads[i].visible = _mine and _fold < 0.9
 		_tails[i].visible = _mine and _fold < 0.9
 		_scrawls[i].visible = not _mine
-		_tabs[i].visible = (i == 1) == (side == "L")
 	var x := Vector3.UP.cross(n).normalized()
 	var frame := Basis(x, n.cross(x), n)
-	# Shut, the hand has it by the spine; open, by the inner bottom corner.
-	var grip := lerpf(0.448, 0.06, _fold) * edge
-	var middle := frame.x * grip + frame.y * 0.202 + n * 0.019
+	# The palm is under the spine, the boards between the fingers behind and the thumb before.
+	var held: Dictionary = Tuning.value("book.grip")
+	var along := lerpf(float(held.out), float(held.out_up), rise if _mine else 0.0) * edge * (1.0 - _fold)
+	var middle := frame.x * along + frame.y * (RISE * zoom + float(held.foot)) + n * float(held.fore)
+	_frame = frame
+	_planes = Vector2(float(held.fore) - 0.082 * zoom, float(held.fore) + 0.008 * zoom)
 	if _shut_t >= 0.0:
 		# On its way to his belt; struck, it drops first and turns over.
 		var gone := clampf((_shut_t - _s("flap") + _s("away")) / _s("away"), 0.0, 1.0) if _flap else clampf((_shut_t - _s("shut")) / _s("away"), 0.0, 1.0)
@@ -361,8 +411,117 @@ func _place(wrist: Vector3, forward: Vector3, side: String) -> void:
 		if _flap:
 			frame = frame.rotated(n, edge * 1.1 * smoothstep(0.1, 0.9, _shut_t / _s("flap")))
 		zoom *= maxf(0.01, 1.0 - gone)
-	global_transform = Transform3D(frame.scaled(Vector3.ONE * zoom), wrist + middle * zoom)
+	global_transform = Transform3D(frame.scaled(Vector3.ONE * zoom), wrist + middle)
 	visible = true
+
+
+# ------------------------------------------------------------------------------------------------ the hand that has it
+
+## The hand he is drawn with is an open one. While he reads it gives way to one that holds: the palm under the spine, four
+## fingers behind the cover, the thumb over the page's lower edge. Drawing only, built once for a size of hand.
+func _hold(fore: VoxelPart, side: String, hand: Vector3) -> void:
+	var own: MeshInstance3D = _wizard.hands.get(side)
+	if not is_instance_valid(own):
+		return
+	if own != _bare:
+		_let_go()
+		_bare = own
+	own.layers = 0
+	var s := fore.part_scale
+	var pieces := _pieces(s, -1.0 if side == "L" else 1.0)
+	var palm := hand + _frame * Vector3(0.0, -0.056 * s, lerpf(_planes.x, _planes.y, 0.42))
+	var root := fore.get_global_transform_interpolated() * (Vector3(0.0, Tuning.f("wizard.wrist_y_m"), 0.0) * s)
+	var up := palm - root
+	var y := up.normalized()
+	var x := (_frame.x - y * _frame.x.dot(y)).normalized()
+	_grip[0].global_transform = Transform3D(_frame, hand + _frame.z * _planes.x)
+	_grip[1].global_transform = Transform3D(_frame, hand + _frame.z * _planes.y)
+	_grip[2].global_transform = Transform3D(Basis(x, y * maxf(0.2, up.length() / WRIST), x.cross(y)), root)
+	for i in 3:
+		_grip[i].mesh = pieces[i]
+		_grip[i].material_override = _skins(own)[int(i == 1)]
+		_grip[i].visible = true
+
+
+## His skin, and the same with the bright page's light on it: the thumb lies on the paper, away from every lamp.
+func _skins(own: MeshInstance3D) -> Array:
+	var skin: StandardMaterial3D = own.material_override
+	if _lit == null or _lit.albedo_color != skin.albedo_color:
+		_lit = skin.duplicate()
+		_lit.emission_enabled = true
+		_lit.emission = skin.albedo_color * PAPER
+		_lit.emission_energy_multiplier = 0.4
+	return [skin, _lit]
+
+
+static func _pieces(s: float, left: float) -> Array:
+	var key := "%d %.3f" % [int(left), s]
+	if not _grips.has(key):
+		_grips[key] = [_fingers(s, left), _thumb(s, left), _wrist(s)]
+	return _grips[key]
+
+
+const WRIST := 0.08      # how long the wrist's piece is made, before it is stretched to where the palm is
+
+
+func _let_go() -> void:
+	if is_instance_valid(_bare):
+		_bare.layers = 1
+	_bare = null
+	for g in _grip:
+		g.visible = false
+
+
+static func _skin(capsules: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for c: Array in capsules:
+		WizardLook._capsule(st, c[0], c[1], c[2], c[3], 10)
+	st.generate_normals()
+	return st.commit()
+
+
+## From the cover's back (z 0) away from the reader, and the palm under it.
+static func _fingers(s: float, left: float) -> ArrayMesh:
+	var all := []
+	var mid := Vector3(0.0, -0.056, 0.053) * s
+	for i in 4:
+		var x := -left * (i - 1.5) * 0.0175 * s
+		var knuckle := Vector3(x * 1.15, -0.034 * s, -0.010 * s)
+		var bend := Vector3(x * 1.5, 0.022 * s, -0.013 * s)
+		var end := Vector3(x * 1.75, (0.056 + [0.0, 0.010, 0.008, -0.006][i]) * s, -0.009 * s)
+		all.append([mid + Vector3(x, 0, 0), knuckle, 0.0155 * s, 0.0115 * s])
+		all.append([knuckle, bend, 0.0098 * s, 0.0085 * s])
+		all.append([bend, end, 0.0085 * s, 0.0070 * s])
+	return _skin(all)
+
+
+## From the page (z 0) toward the reader.
+static func _thumb(s: float, left: float) -> ArrayMesh:
+	var ball := Vector3(left * 0.020, -0.050, 0.002) * s
+	var joint := Vector3(left * 0.024, -0.014, 0.014) * s
+	var nail := Vector3(left * 0.015, 0.052, 0.012) * s
+	return _skin([[Vector3(0.0, -0.056, -0.073) * s, ball, 0.0155 * s, 0.0175 * s], [ball, joint, 0.0175 * s, 0.0130 * s], [joint, nail, 0.0130 * s, 0.0104 * s]])
+
+
+static func _wrist(s: float) -> ArrayMesh:
+	var all := []
+	for i in 4:
+		var x := (i - 1.5) * 0.0175 * s
+		all.append([Vector3(x * 0.5, 0, 0), Vector3(x, WRIST, 0), 0.0145 * s, 0.0155 * s])
+	return _skin(all)
+
+
+## Where the open pages are on `cam`'s screen (the spell's name keeps off them: OrdanHud).
+func screen_box(cam: Camera3D) -> Rect2:
+	var box := Rect2()
+	for i in 4:
+		var at := global_transform * Vector3(HALF * (1.0 if i % 2 else -1.0), RISE * (1.0 if i > 1 else -1.0), 0.0)
+		if cam.is_position_behind(at):
+			return Rect2()
+		var p := cam.unproject_position(at)
+		box = Rect2(p, Vector2.ZERO) if i == 0 else box.expand(p)
+	return box
 
 
 # ------------------------------------------------------------------------------------------------ the page he lost
@@ -420,19 +579,7 @@ func _board_cells(side: float) -> Array:
 		_block(cells, side * 0.341, end * 0.246, -0.03, 0.078, 0.022, 0.079, GOLD, 0.75)
 		_block(cells, side * 0.366, end * 0.226, 0.009, 0.032, 0.032, 0.012, Color("fff2b0"), 1.15)
 		_block(cells, cx, end * 0.205, 0.005, 0.286, 0.005, 0.004, Color("a66442"), 0.59)
-		_block(cells, cx, end * 0.205, 0.009, 0.023, 0.023, 0.004, RED, 0.66)
 	return cells
-
-
-func _tab_cells(side: float) -> Array:
-	# The fingers clasp a bound corner tab outside the writing.
-	var links := []
-	for h: float in [-0.148, -0.218]:
-		_block(links, side * 0.422, h, -0.029, 0.109, 0.022, 0.04, LEATHER)
-		_block(links, side * 0.394, h, -0.006, 0.023, 0.028, 0.008, GOLD, 0.55)
-	_block(links, side * 0.461, -0.183, -0.029, 0.032, 0.094, 0.052, EDGE)
-	_block(links, side * 0.461, -0.183, 0.0, 0.035, 0.057, 0.011, LEATHER)
-	return links
 
 
 func _spine_cells() -> Array:
@@ -440,11 +587,6 @@ func _spine_cells() -> Array:
 	_block(cells, 0, 0, -0.041, 0.065, 0.518, 0.067, EDGE)
 	for y: float in [-0.23, -0.15, 0.15, 0.23]:
 		_block(cells, 0, y, -0.041, 0.07, 0.022, 0.074, GOLD, 0.55)
-	# A woven bookmark and split tail just below the gutter.
-	_block(cells, -0.019, -0.203, 0.012, 0.032, 0.213, 0.006, RED, 0.58)
-	for x: float in [-0.030, -0.008]:
-		_block(cells, x, -0.316, 0.012, 0.010, 0.017, 0.006, RED, 0.58)
-	_block(cells, -0.019, -0.281, 0.017, 0.033, 0.009, 0.005, GOLD, 0.85)
 	return cells
 
 
@@ -467,42 +609,101 @@ func _scrawl_cells(side: float) -> Array:
 	return cells
 
 
-## A symbol's ink on page `i`, and the way the quill goes over it. Drawn once for all.
-func _inscribe(i: int, path: PackedVector2Array, ink: Color) -> PackedVector2Array:
-	var side := 2.0 * i - 1.0
-	var route := PackedVector2Array()
-	var key := "ink %d %s %s" % [i, ink.to_html(), hash(path)]
-	var cells := []
-	var pixels := {}
-	var prev := Vector2.ZERO
-	var cx := side * HALF * 0.5
-	var bounds := Rect2()
-	if not path.is_empty():
-		bounds.position = path[0]
+## Where a symbol stands on page `i` and, with a `form`, where the pen goes on from its end: {line, tip}, in the page's metres.
+static func _laid(i: int, path: PackedVector2Array, form: String) -> Dictionary:
+	if path.is_empty():
+		return {"line": PackedVector2Array(), "tip": Vector2.INF}
+	var bounds := Rect2(path[0], Vector2.ZERO)
 	for point in path:
 		bounds = bounds.expand(point)
-	var scale_by := minf(0.257 / maxf(0.001, bounds.size.x), 0.18 / maxf(0.001, bounds.size.y))
-	var fresh := not _sets.has(key)
-	for j in path.size():
-		var p := (path[j] - bounds.get_center()) * scale_by * 100.0
-		route.append(Vector2(cx + p.x * 0.01, -p.y * 0.01))
-		if not fresh:
-			continue
-		if j == 0:
-			prev = p
-		var steps := maxi(1, ceili(prev.distance_to(p) * 2.0))
-		for k in steps:
-			pixels[Vector2i(prev.lerp(p, (k + 1.0) / steps).round())] = true
-		prev = p
-	if fresh:
-		for pixel: Vector2i in pixels:
-			var x := cx + pixel.x * 0.01
-			var y := -pixel.y * 0.01
-			_block(cells, x, y, 0.008, 0.032, 0.032, 0.007, PEN, 0.24)
-			_block(cells, x, y, 0.014, 0.018, 0.018, 0.006, ink.darkened(0.20), 0.86)
-		_sets[key] = _set_of(cells)
+	var unit := maxf(0.001, maxf(bounds.size.x, bounds.size.y))
+	var tail: Vector2 = Endings.TAIL.get(form, Vector2.ZERO) * unit
+	var all := bounds.expand(path[-1] + tail)
+	var k := minf(minf(GLYPH.x / maxf(0.001, all.size.x), GLYPH.y / maxf(0.001, all.size.y)), GLYPH_MOST / unit)
+	var at := Vector2((i * 2.0 - 1.0) * (HALF * 0.5 + 0.006), 0.006)
+	var line := PackedVector2Array()
+	for point in path:
+		line.append(at + (point - all.get_center()) * k * Vector2(1.0, -1.0))
+	return {"line": line, "tip": line[-1] + tail * k * Vector2(1.0, -1.0) if tail != Vector2.ZERO else Vector2.INF}
+
+
+## Page `i`'s ink, drawn once for all books: the symbol, the red dot where the whole drawing starts (`first`), the red arrow on
+## from its end (`form`), or the faint way over the gutter to the `next` symbol, for it is all one line.
+func _ink_page(i: int, path: PackedVector2Array, ink: Color, form: String, first: bool, next := {}) -> void:
+	var key := "ink %d %s %s %s %s %s" % [i, ink.to_html(), hash(path), form, first, hash(next.get("line"))]
+	_starts[i] = first and not path.is_empty()
+	var laid := _laid(i, path, form)
+	var line: PackedVector2Array = laid.line
+	var tip: Vector2 = laid.tip
+	if not _sets.has(key):
+		_sets[key] = _set_of(_ink_cells(laid, ink, first, next))
 	_inks[i].multimesh = _sets[key]
-	return route
+	_routes[i] = line + PackedVector2Array([tip]) if tip != Vector2.INF else line
+
+
+func _ink_cells(laid: Dictionary, ink: Color, first: bool, next := {}) -> Array:
+	var cells := []
+	var line: PackedVector2Array = laid.line
+	if line.is_empty():
+		return cells
+	_draw_sign(cells, line, ink)
+	if not next.is_empty():
+		_draw_link(cells, line, next.line)
+	if laid.tip != Vector2.INF:
+		_draw_arrow(cells, line[-1], laid.tip)
+	if first:
+		_draw_start(cells, line[0])
+	return cells
+
+
+func _draw_sign(cells: Array, line: PackedVector2Array, ink: Color) -> void:
+	for p: Vector2 in _dabs(line, 0.009):
+		_block(cells, p.x, p.y, 0.008, 0.033, 0.033, 0.007, PEN, 0.24)
+		_block(cells, p.x, p.y, 0.014, 0.018, 0.018, 0.006, ink.darkened(0.20), 0.86)
+
+
+## The one place where the pen goes down.
+func _draw_start(cells: Array, at: Vector2) -> void:
+	for turn in 3:
+		cells.append([Transform3D(Basis(Vector3.BACK, PI * turn / 6.0) * Basis.from_scale(Vector3(0.038, 0.038, 0.005)), Vector3(at.x, at.y, 0.019)), RED, 0.95])
+
+
+func _draw_arrow(cells: Array, from: Vector2, tip: Vector2) -> void:
+	var way := (tip - from).normalized()
+	for bar: Array in [[from + way * 0.018, tip], [tip, tip - way.rotated(0.62) * 0.05], [tip, tip - way.rotated(-0.62) * 0.05]]:
+		for p: Vector2 in _dabs(PackedVector2Array(bar), 0.005):
+			_block(cells, p.x, p.y, 0.019, 0.017, 0.017, 0.005, RED, 0.95)
+
+
+## From where the line leaves the first symbol's side to where the second begins: small dabs over both pages' inner edges and
+## the gutter, and a point at the end.
+func _draw_link(cells: Array, line: PackedVector2Array, next: PackedVector2Array) -> void:
+	var right := -INF
+	for p in line:
+		right = maxf(right, p.x)
+	var from := Vector2(right + 0.03, line[-1].y)
+	var to := next[0] - Vector2(0.03, 0.0)
+	if to.x - from.x < 0.03:
+		return
+	var faint := RED.lerp(PAPER, 0.35)
+	var n := maxi(2, roundi(from.distance_to(to) / 0.021))
+	for k in n + 1:
+		var p := from.lerp(to, float(k) / n)
+		_block(cells, p.x, p.y, 0.012, 0.011, 0.011, 0.005, faint, 0.9)
+	var way := (to - from).normalized()
+	for turn: float in [-0.7, 0.7]:
+		for p: Vector2 in _dabs(PackedVector2Array([to, to - way.rotated(turn) * 0.027]), 0.006):
+			_block(cells, p.x, p.y, 0.012, 0.011, 0.011, 0.005, faint, 0.9)
+
+
+## The voxels a line passes, on a grid of `step`.
+static func _dabs(line: PackedVector2Array, step: float) -> Array:
+	var seen := {}
+	for j in range(1, line.size()):
+		var steps := maxi(1, ceili(line[j - 1].distance_to(line[j]) / step * 2.0))
+		for k in steps + 1:
+			seen[Vector2i((line[j - 1].lerp(line[j], float(k) / steps) / step).round())] = true
+	return seen.keys().map(func(c: Vector2i) -> Vector2: return Vector2(c) * step)
 
 
 ## A part of the book under `parent`, sharing its voxels with every other book that has it.

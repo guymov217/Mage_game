@@ -244,10 +244,25 @@ func test_a_jump_and_a_dash_keep_it() -> void:
 	m.wizard(0).f.hit_taken.connect(func(_f: Fighter, res: Dictionary): print("   struck: ", res))
 	await Kit.steps(self, 40)
 	t.check(b.open, "his own dash shuts nothing (%s)" % b.last)
-	await key_ev(KEY_SPACE, true)
-	await key_ev(KEY_SPACE, false)
-	await Kit.steps(self, 100)
-	t.check(b.open and m.phase == "fight", "his own leap shuts nothing (%s)" % b.last)
+	# Standing, running, and out of a dash: wherever he comes down, he comes down reading.
+	var stung := [0]
+	m.wizard(0).f.hit_taken.connect(func(_f: Fighter, res: Dictionary): stung[0] += int(res.get("fall", false)))
+	for way: Array in [[], [KEY_S], [KEY_S, KEY_SHIFT], [KEY_W, KEY_SHIFT]]:
+		for k: int in way:
+			await key_ev(k, true)
+		await Kit.steps(self, 16)
+		await key_ev(KEY_SPACE, true)
+		await key_ev(KEY_SPACE, false)
+		await Kit.steps(self, 100)
+		for k: int in way:
+			await key_ev(k, false)
+		t.check(b.open and m.phase == "fight", "his own leap shuts nothing (%s, %s)" % [way, b.last])
+	# A real drop that stings but does not throw him over.
+	m.wizard(0).f._land_hard(7.0)
+	t.check(stung[0] > 0 and b.open, "a hard landing on his feet stings and shuts nothing (%d stings, %s)" % [stung[0], b.last])
+	m.wizard(0).f._land_hard(12.0)
+	await Kit.steps(self, 2)
+	t.check(not b.open and b.last == "fell", "one that throws him over does (%s)" % b.last)
 	await _end(m)
 
 
@@ -261,12 +276,14 @@ func test_which_pages() -> void:
 	Save.set_value("academy_story_glyphs_v1", {})
 	var bare: Array = Pages.pages(cs)
 	var known: Dictionary = Pages.Taught.known()
-	t.check(bare.all(func(c: Dictionary) -> bool: return known.has(c.school_a)), "never a symbol he was not taught")
+	if known.is_empty():
+		t.eq(bare.map(func(c: Dictionary) -> String: return c.school_a + c.school_b + "/" + c.form), ["fire/bolt", "water/bolt", "earth/bolt", "air/bolt"], "nothing taught yet: the first lessons' four")
+	else:
+		t.check(bare.all(func(c: Dictionary) -> bool: return known.has(c.school_a)), "never a symbol he was not taught")
 	if known.is_empty():
 		await key_ev(KEY_F, true)
-		t.check(Book.of(m.wizard(0)).open and _inks(Book.of(m.wizard(0)).volume).has(Loc.t("No spells yet")), "an empty book says so")
 		await key_ev(KEY_F, false)
-		t.check(not Book.of(m.wizard(0)).open, "and does not stay")
+		t.check(Book.of(m.wizard(0)).open and not _inks(Book.of(m.wizard(0)).volume).has(Loc.t("No spells yet")), "an empty book is not empty, and stays")
 	# What the first chapter showed him, and what he drew in the margins.
 	Save.set_value("trial_read_v1", {"read water>/bolt": 1})
 	Save.set_value("academy_story_glyphs_v1", {"fire": true})
@@ -296,6 +313,14 @@ func test_opening_it_costs_less_than_a_frame() -> void:
 			if one != two:
 				Grimoire.record({"subject": one, "payload": two, "form": "bolt", "outcome": "known"})
 				book.append(one + two)
+	var t1 := Time.get_ticks_usec()
+	var cards: Array = Pages.pages(m.court.casting)
+	var t2 := Time.get_ticks_usec()
+	var v: Node3D = Book.of(m.wizard(0))._body()
+	v.set_recipe(cards[0])
+	var t3 := Time.get_ticks_usec()
+	v.set_recipe(cards[0])
+	print("   the four pages chosen in %.1f ms, a page drawn in %.1f ms, again in %.1f ms" % [(t2 - t1) / 1000.0, (t3 - t2) / 1000.0, (Time.get_ticks_usec() - t3) / 1000.0])
 	var ms := []
 	for i in 6:
 		var ev := InputEventKey.new()
@@ -311,8 +336,30 @@ func test_opening_it_costs_less_than_a_frame() -> void:
 	var b := Book.of(m.wizard(0))
 	print("   opened with %d spells known: %s ms (1st, 3rd, 5th; putting away the others)" % [Grimoire.entries().size(), ms])
 	t.check(b.last == "key" and not b.is_physics_processing() and not b.volume.open, "shut, it does nothing")
-	t.check(ms[2] < 16.0 and ms[4] < 16.0, "no frame is lost")
+	t.check(ms[0] < 16.0 and ms[2] < 16.0 and ms[4] < 16.0, "no frame is lost")
 	await _end(m)
+
+
+## One line, one place to put the pen down: the red dot on the first symbol only, the way over to the second, and the arrow out
+## of the last one's end, the same way in every book (EndingHelp.TAIL).
+func test_the_drawing_is_one_line() -> void:
+	var v: Node3D = Volume.new()
+	add_child(v)
+	var dots := func(line: PackedVector2Array, first: bool) -> int:   # (the page's own cells: a headless MultiMesh gives none back)
+		var cells: Array = v._ink_cells({"line": line, "tip": Vector2.INF}, Color.WHITE, first)
+		return cells.filter(func(c: Array) -> bool: return c[1] == Volume.RED).size()
+	for form: String in ["bolt", "beam", "wall", "rune", "raise", "burst", "nova", "imbue"]:
+		for two: String in ["", "wave"]:
+			v.set_recipe({"name": "x", "form": form, "a": "triangle" if GlyphBank.canonical_path("triangle").size() > 0 else "M", "b": two, "school_a": "ice", "school_b": "water"})
+			var last: PackedVector2Array = v._routes[1]
+			t.eq(v._starts, [false, true] if two == "" else [true, false], form + two + ": one start, on the first symbol")
+			t.eq([dots.call(last, true) > 0, dots.call(last, false)], [true, 0], "and that is the red dot")
+			var way: Vector2 = Volume.Endings.TAIL.get(form, Vector2.ZERO)
+			if way != Vector2.ZERO:
+				t.check((last[-1] - last[-2]).normalized().dot((way * Vector2(1, -1)).normalized()) > 0.999, form + two + ": out of its end")
+			for p in last:
+				t.check(absf(p.x - Volume.HALF * 0.5) < 0.17 and absf(p.y) < 0.13, form + two + ": on the paper")
+	v.queue_free()
 
 
 func test_every_line_fits_the_page_in_every_language() -> void:

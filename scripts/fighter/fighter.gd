@@ -10867,6 +10867,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if is_instance_valid(seal_owner):
 			var seal_injury := minf(float(res.dmg),maxf(0.0,hp_before_seal-part.hp))
 			seal_owner.fresh_cut(self,part,seal_injury,Vector2(bleed_before,artery_before_seal))
+	if hit.get("fall", false):
+		res.fall = true   # (Ordan: the ground coming up, his own landing among them: nobody struck him)
 	hit_taken.emit(self, res)
 	return res
 

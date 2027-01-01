@@ -161,6 +161,31 @@ static func entries() -> Array:
 	return result
 
 
+## For the book in his hand, opened in the middle of a fight: the discoveries alone, named ones first and then the latest,
+## the order of entries(), until `most` of them have been taken. Nothing is rebuilt for a page that is not shown.
+static func handy(take: Callable, most: int) -> Array:
+	var out := []
+	var rows := _saved()
+	for named: bool in [true, false]:
+		var seen := {}
+		for source: Variant in rows:
+			if out.size() >= most:
+				return out
+			if not source is Dictionary or source.get("state") not in STATES or not source.get("key") is String or seen.has(source.key):
+				continue
+			seen[source.key] = true
+			if source.state != "known":
+				continue
+			var alias: Variant = source.get("alias")
+			if named != (alias is String and alias != "" and _text(alias, MAX_ALIAS) != "") or _key(source) != source.key:
+				continue
+			var got: Variant = take.call({"key": source.key, "subject": source.subject, "payload": source.get("payload", ""), "form": source.form,
+				"state": "known", "alias": _text(alias, MAX_ALIAS) if named else "", "inverse": is_same(source.get("inverse"), true)})
+			if got is Dictionary and not got.is_empty():
+				out.append(got)
+	return out
+
+
 static func _find(rows: Array, key: String) -> int:
 	for i in rows.size():
 		var source: Variant = rows[i]

@@ -3,7 +3,8 @@ extends RefCounted
 ## when the book is got ready, never per frame.
 ##   1. Spells he has really cast, those he gave a name of his own first, then the latest.
 ##   2. Blank pages left over: the symbols he has been taught, each as a plain Bolt, the last taught first.
-## Never a symbol he was not taught, and never one this room has banned or this caster cannot read.
+##   3. A book with nothing in it at all: the four symbols of the first lessons.
+## Otherwise never a symbol he was not taught, and never one this room has banned or this caster cannot read.
 const Book := preload("res://scripts/ordan/book/grimoire.gd")
 const Taught := preload("res://scripts/ordan/hub/story_glyphs.gd")
 const Guide := preload("res://scripts/creatures/trial_guide.gd")
@@ -13,22 +14,9 @@ const LIMIT := 4
 static func pages(caster: Caster) -> Array:
 	if not is_instance_valid(caster):
 		return []
-	var named := []
-	var recent := []
-	# Grimoire.entries() validates and deduplicates in most-recent-first
-	# order. Keep that order within each group, including reversed pairs.
-	for row: Dictionary in Book.entries():
-		if row.state != "known":
-			continue
-		var target := named if row.alias != "" else recent
-		if target.size() == LIMIT:
-			continue
-		var card := _card(caster, String(row.subject), String(row.payload), String(row.form), Book.title(row), is_same(row.get("inverse"), true))
-		if not card.is_empty():
-			target.append(card)
-		if named.size() == LIMIT:
-			break
-	var out := (named + recent).slice(0, LIMIT)
+	var page_of := func(row: Dictionary) -> Dictionary:
+		return _card(caster, String(row.subject), String(row.payload), String(row.form), Book.title(row), row.inverse)
+	var out := Book.handy(page_of, LIMIT)
 	if out.size() == LIMIT:
 		return out
 	var known := _shown(Taught.known())
@@ -36,15 +24,24 @@ static func pages(caster: Caster) -> Array:
 	for chapter: Array in Taught.CHAPTERS:
 		order.append_array(chapter)
 	order.reverse()
-	for school: String in order:
-		if out.size() == LIMIT:
+	_single(caster, order.filter(func(s: String) -> bool: return known.has(s)), out)
+	# Nothing cast and nothing taught yet: the first lessons' own symbols, which are the first he will be taught.
+	for chapter: Array in Taught.CHAPTERS:
+		if not out.is_empty():
 			break
-		if not known.has(school) or out.any(func(c: Dictionary) -> bool: return c.school_a == school and c.school_b == "" and c.form == "bolt"):
+		_single(caster, chapter, out)
+	return out
+
+
+static func _single(caster: Caster, schools: Array, out: Array) -> void:
+	for school: String in schools:
+		if out.size() == LIMIT:
+			return
+		if out.any(func(c: Dictionary) -> bool: return c.school_a == school and c.school_b == "" and c.form == "bolt"):
 			continue
 		var card := _card(caster, school, "", "bolt", SpellNames.render(Grammar.name_parts(school, "", "bolt", false)))
 		if not card.is_empty():
 			out.append(card)
-	return out
 
 
 ## The first chapter explains a symbol beside the creature that needs it before he has ever cast it (TrialGuide): that is

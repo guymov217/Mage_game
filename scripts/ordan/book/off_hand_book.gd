@@ -136,6 +136,9 @@ func _off_hand(down: bool) -> void:
 
 
 func _blow(_f: Fighter, res: Dictionary) -> void:
+	# His own leap or step down stings his shins and shuts nothing. One that throws him over does (refusal: "fell").
+	if res.get("fall", false):
+		return
 	if float(res.get("dmg", 0.0)) > 0.0 or not (res.get("removed", []) as Array).is_empty():
 		put_away("blow")
 

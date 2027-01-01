@@ -854,6 +854,9 @@ func _not_over(cam: Camera3D, vs: Vector2) -> Array[Rect2]:
 		var w: Wizard = duel.wizard(i)
 		if i != slot and w != null and is_instance_valid(w) and w.f != null and is_instance_valid(w.f.head) and is_instance_valid(w.f.torso):
 			out.append(Spot.body_box(cam, w))
+	var hand := DuelMatch.Book.of(duel.wizard(slot))
+	if hand != null and hand.open:
+		out.append(hand.volume.screen_box(cam))   # (the open pages in his other hand)
 	var tag := duel.court.get_node_or_null("FoeNameTag") if is_instance_valid(duel.court) else null
 	if tag != null and tag.text() != "":
 		out.append(tag.label.get_global_rect())
