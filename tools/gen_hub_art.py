@@ -769,9 +769,7 @@ def _banner(name):
 
 
 def hub_lectern(s):
-    """The spellbook's lectern: a heavy oak lectern 1.15 m with brass fittings (it can be used), the great book open on
-    it: thick parchment pages with illegible lines and a drawn glyph-like sketch of nothing in particular, brass corners
-    and clasps, a ribbon."""
+    """The spellbook's lectern: a heavy oak lectern 1.15 m with brass fittings (it can be used)."""
     x, y, z = s.grids()
     s.put(F(s, (np.abs(x) < 0.32) & (np.abs(z) < 0.28) & (y < 0.1)), G.grain("wood", OAK_DARK, along=0, seed=1041))
     s.put(F(s, (np.abs(x) < 0.09) & (np.abs(z) < 0.09) & (y < 1.0)), G.grain("wood", OAK, along=1, seed=1042))
@@ -781,20 +779,7 @@ def hub_lectern(s):
     desk = (np.abs(x) < 0.42) & (np.abs(z) < 0.27) & (y >= ytop - 0.1) & (y < ytop) & (y < 1.25)
     s.put(F(s, desk), G.planks("wood", OAK, along=0, width=0.12, seed=1043, vs=0.025))
     s.put(F(s, desk & ((np.abs(x) > 0.38) | (np.abs(z) > 0.23))), pack("bronze", BRASS_DARK))
-    # the book: a leather cover a little bigger than its pages, the pages thick and curved up from the spine
-    cov = (np.abs(x) < 0.4) & (np.abs(z) < 0.24) & (y >= ytop) & (y < ytop + 0.025)
-    s.put(F(s, cov), pack("cloth", (0.28, 0.16, 0.12)))
-    bulge = 0.05 * np.clip(1.0 - np.abs(np.abs(x) - 0.2) / 0.2, 0, 1)
-    page = (np.abs(x) < 0.37) & (np.abs(x) > 0.015) & (np.abs(z) < 0.21) & (y >= ytop + 0.025) & (y < ytop + 0.05 + bulge)
-    s.put(F(s, page), pack("plaster", PARCH))
-    row = np.floor((z + 0.21) / 0.03)
-    lines = page & (y >= ytop + 0.03 + bulge) & (np.mod(row, 2) == 1) & (np.abs(x) > 0.05) & (np.abs(x) < 0.34) & \
-        (hash3(row.astype(np.int64), np.floor(x / 0.04).astype(np.int64), 0, 1044) < 0.72)
-    s.put(F(s, lines), pack("plaster", INK))
-    for cx in (-0.4, 0.4):
-        for cz in (-0.24, 0.24):
-            s.put(F(s, (np.abs(x - cx) < 0.04) & (np.abs(z - cz) < 0.04) & (y >= ytop) & (y < ytop + 0.04)), pack("bronze", BRASS))
-    s.put(F(s, (np.abs(x) < 0.012) & (z > 0.0) & (z < 0.32) & (y >= ytop + 0.03) & (y < ytop + 0.06)), pack("cloth", (0.35, 0.12, 0.10)))
+    # (the spellbook that lies on it is a thing of its own: tools/gen_book_art.py)
 
 
 def hub_shelf(s):

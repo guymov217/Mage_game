@@ -13,6 +13,7 @@ const StoryGlyphs := preload("res://scripts/ordan/hub/story_glyphs.gd")
 const Mix := preload("res://scripts/ordan/sound_mix.gd")
 const MouseSensitivity := preload("res://scripts/ordan/mouse_sensitivity.gd")
 
+const BookStage := preload("res://scripts/ordan/book/book_stage.gd")
 var headless := true
 var scene: Node                  # AcademyHub, spell lab, embedded league client or local DuelMatch
 var in_hub := true
@@ -386,7 +387,10 @@ func _on_book(open: bool) -> void:
 		if not get_tree().paused:
 			_paused_world = true
 			get_tree().paused = true
-		ui.show_book(true, state == "course")
+		if headless:
+			ui.show_book(true, state == "course")
+		else:
+			ui.book = BookStage.read(scene, state == "course")
 		ui.book.connect("closed", close_book)
 		ui.book.connect("practice", _book_to_lab)
 		if state == "hub" and in_hub and boot != "demo":

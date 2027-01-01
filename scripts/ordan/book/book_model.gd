@@ -54,7 +54,7 @@ func _init() -> void:
 	art.free()
 	var ball := Relief.new(13, 13)
 	for k in 4:
-		ball.disc(Vector2(6.5, 6.5), [6.5, 5.6, 4.2, 2.2][k], k + 1, [Paint.NAIL.darkened(0.3), Paint.NAIL, Paint.NAIL, Paint.NAIL.lightened(0.4)][k], 0.02)
+		ball.disc(Vector2(6.5, 6.5), [6.5, 5.6, 4.2, 2.2][k], k + 1, [Color("5c2420"), Color("a5402f"), Color("b94c36"), Color("f0b08c")][k], 0.02)
 	_bead = ball.thing(Vector3(-6.5, 6.5, 0) * C, "wood")
 	_bead.visible = false
 	right.add_child(_bead)
@@ -128,19 +128,14 @@ func show_spell(card: Dictionary) -> void:
 	_names[1].position = Vector3(-middle(), -0.045, 0.002) if one else Vector3(middle(), TITLE_Y, 0.002)
 	_hold.text = ""
 	_parts = [all.slice(0, 0 if one else 1), all.slice(0 if one else 1)]
-	var k := INF          # (the signs are about as large as each other, as they are drawn)
-	var room := Rect2(Vector2(12, 13), Vector2(FIELD) - Vector2(24, 26))
-	for i in 2:
-		if not _parts[i].is_empty():
-			var at := Paint.laid(_parts[i], room, PEN)
-			k = minf(k, Line.bounds(at[0].points).size.length() / Line.bounds(_parts[i][0].points).size.length())
+	var room := Rect2(Vector2(10, 12), Vector2(FIELD) - Vector2(20, 24))
 	for i in 2:
 		if _fields[i] != null:
 			_fields[i].queue_free()
 			_fields[i] = null
 		if _parts[i].is_empty():
 			continue
-		_parts[i] = Paint.laid(_parts[i], room, PEN, k * 1.25)
+		_parts[i] = Paint.laid(_parts[i], room, PEN, 112.0)
 		var key := "%s %s %s %d %d" % [card.get("school_a", ""), card.get("school_b", "") if not one else "", card.get("form", ""), i, int(one)]
 		if not _made.has(key):
 			var r := Paint.panel(FIELD.x, FIELD.y, Paint.cloth(card.school_b if i == 1 and not one else card.school_a))
@@ -169,8 +164,8 @@ const LINK := 5                                    # it bends after so many
 
 ## A ribbon that hangs to the left from x = 0: cloth of cells with a stitched border, a swallow tail and one or two cream signs. It
 ## bends in steps, link by link. out: this many cells lie on the board, before it bends.
-static func ribbon(schools: Array, lift := 14) -> ArrayMesh:
-	var r := Relief.new(RIBBON.x, RIBBON.y)
+static func ribbon(schools: Array, lift := 14, cell := C) -> ArrayMesh:
+	var r := Relief.new(RIBBON.x, RIBBON.y, cell)
 	var dye := Paint.cloth(schools[0]).lightened(0.05)
 	r.rect(0, 0, r.w, r.h, 2, dye, 0.07, Vector2i(3, 5))
 	for y in [2, r.h - 4]:
@@ -182,7 +177,7 @@ static func ribbon(schools: Array, lift := 14) -> ArrayMesh:
 		for x in maxi(deep, 0):
 			r.high[x + r.w * y] = 0
 	var signs := schools.filter(func(id: String) -> bool: return id != "").map(func(id: String) -> PackedVector2Array: return Line.sign_of(id))
-	var room := 50.0 / 2.0
+	var room := 42.0 / 2.0
 	for i in signs.size():
 		var box := Line.bounds(signs[i])
 		var k := minf(15.0 / box.size.y, 18.0 / box.size.x)
@@ -194,7 +189,7 @@ static func ribbon(schools: Array, lift := 14) -> ArrayMesh:
 	var x := 0
 	while x < r.w:
 		var s := maxf(0.0, r.w - x - LINK * 0.5 - lift) / (r.w - lift)
-		r.add(Vector3(x - r.w, r.h * 0.5 - roundi(9.0 * s * s), -roundi(9.0 * s * s)) * C, x, mini(x + LINK, r.w), true)
+		r.add(Vector3(x - r.w, r.h * 0.5 - roundi(9.0 * s * s), -roundi(9.0 * s * s)) * cell, x, mini(x + LINK, r.w), true)
 		x += LINK
 	return r.mesh()
 
@@ -234,7 +229,7 @@ func turn_page() -> void:
 		_turn.visible = true
 
 
-## A brass bead runs along the emblem as the wand does: along the first sign, a stop, along the second, and out with the ending.
+## A red wooden bead runs along the emblem as the wand does: along the first sign, a stop, along the second, and out with the ending.
 func tick(dt: float) -> void:
 	_clock += dt
 	for i in _ribbons.size():

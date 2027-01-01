@@ -18,6 +18,7 @@ var says := SAYS
 var _silks := {}                                   # key -> Silk
 var _tag: Silk
 var _just := false                                 # (this page was opened by its own ribbon's button)
+var _flat_ribbons := true                         # (page_view.gd cuts them from cells instead)
 var _quiet := true                                 # (the first page: the ribbons are simply there)
 
 
@@ -60,6 +61,10 @@ static func colour(row: Dictionary) -> Color:
 	return Look.dye(Caster.school_color(row.subject))
 
 
+func _plain_head() -> void:
+	super._head()
+
+
 func _head() -> void:
 	super()
 	if primer:
@@ -82,6 +87,8 @@ func _select(index: int) -> void:
 	if asking != "" and rows[clampi(index, 0, rows.size() - 1)].get("key") != asking:
 		asking = ""
 	super(index)
+	if not _flat_ribbons:
+		return
 	_dress_edge()
 	var row: Dictionary = rows[active]
 	if primer or row.state != "known":

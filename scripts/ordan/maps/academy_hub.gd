@@ -102,7 +102,7 @@ var found := false
 var entered := false              # the found duel was entered (once)
 var accept_t := 0.0
 var book_open := false
-var book_cam: Camera3D
+var lying_book: Node3D
 var focus: HubSpot               # the spot the prompt is shown for
 var card_spot: HubSpot           # the spot whose card is up
 var ui: Node                     # HubUI (AcademySession's), or null
@@ -751,6 +751,8 @@ func _library() -> void:
 	var lec := kit.piece("hub_lectern", "wood", HubKit.at(LECTERN.x, LECTERN.y), HubKit.yaw_to(1, 0), HubKit.box(Vector3(0.84, 1.2, 0.6)), Vector3(0, 0.6, 0))
 	lec.name = "Lectern"
 	if visuals:
+		_lay_book()
+	if visuals:
 		_lamp(self, HubKit.at(LECTERN.x + 0.6, LECTERN.y, 2.6), Color(1.0, 0.72, 0.45), 1.8, 6.0, true)
 	var book := HubSpot.make(self, HubKit.at(LECTERN.x, LECTERN.y, 1.15), "use", "Open the book", "", "", 0.5, _toggle_book)
 	book.sort = "book"
@@ -1087,22 +1089,22 @@ func practice_bolt(target: Vector3, school := "fire") -> PracticeBolt:
 	return PracticeBolt.fire(self, wizard.tip(), target, Wizard.school_color(school), magister.own_rids(), visuals)
 
 
+## Where the book stands on its rest when it is read at the lectern (BookStage).
+func lectern_rest() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, HubKit.yaw_to(1, 0)), HubKit.at(LECTERN.x + 0.17, LECTERN.y, 1.10))
+
+
+## The spellbook lies open on the lectern, turned to whoever comes in.
+func _lay_book() -> void:
+	lying_book = preload("res://scripts/ordan/book/book_model.gd").new()
+	add_child(lying_book)
+	var turn := Basis(Vector3.UP, HubKit.yaw_to(1, 0))
+	lying_book.global_transform = Transform3D(turn * Basis(Vector3.RIGHT, atan(0.35) - PI * 0.5), HubKit.at(LECTERN.x, LECTERN.y, 1.1375) + turn * Vector3(0, 0.066, 0.023))
+	lying_book.show_spell({"a": "M", "b": "", "school_a": "fire", "school_b": "", "form": "bolt", "name": ""})
+
+
 func _toggle_book() -> void:
 	book_open = not book_open
-	if visuals:
-		if book_open:
-			if book_cam == null:
-				book_cam = Camera3D.new()
-				book_cam.name = "BookCam"
-				book_cam.fov = 40.0
-				add_child(book_cam)
-			var over := HubKit.at(LECTERN.x + 0.55, LECTERN.y, 1.95)
-			book_cam.global_transform = magister.global_transform
-			book_cam.current = true
-			var tw := create_tween()
-			tw.tween_property(book_cam, "global_transform", Transform3D(Basis.looking_at(HubKit.at(LECTERN.x, LECTERN.y, 1.12) - over, Vector3.UP), over), 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		else:
-			magister.current = true
 	book_toggled.emit(book_open)
 
 

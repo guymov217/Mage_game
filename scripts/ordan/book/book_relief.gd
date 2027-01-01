@@ -222,7 +222,8 @@ func _top(o: Vector3, x: int, y: int, n: int, m: int, z: int, c: Color, k: Array
 func _side(o: Vector3, x: int, y: int, low: int, z: int, s: int, c: Color, crease: bool) -> void:
 	var a := o + Vector3(x, -y, 0) * cell
 	var p: Array = [[Vector2(1, 0), Vector2(1, -1)], [Vector2(0, -1), Vector2(0, 0)], [Vector2(1, -1), Vector2(0, -1)], [Vector2(0, 0), Vector2(1, 0)]][s]
-	var out: Vector3 = [Vector3.RIGHT, Vector3.LEFT, Vector3.DOWN, Vector3.UP][s]
+	# (a hair towards the reader: a face seen exactly from its edge would be shaded black)
+	var out: Vector3 = ([Vector3.RIGHT, Vector3.LEFT, Vector3.DOWN, Vector3.UP][s] + Vector3(0, 0, 0.12)).normalized()
 	var one := Vector3(p[0].x, p[0].y, 0) * cell
 	var two := Vector3(p[1].x, p[1].y, 0) * cell
 	var bottom := Vector3(0, 0, low * cell)

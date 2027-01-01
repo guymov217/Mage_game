@@ -4,7 +4,7 @@ beams with a cream line, corner blocks, square nails; between the boards a thick
     python3 tools/gen_book_art.py
 
 Writes art/voxel/spellbook.glb: `left` and `right` (each half in its hinge's own space: the spine is the Y axis, +Z the reading
-side, the page lies at z = 0), `spine`, `leaf` (a page that is being turned). One book for the hand and for the lectern. What is
+side, the page lies at z = 0), `spine`, `leaf` (a page that is being turned), `rest` (what it stands on). One book for the hand and for the lectern. What is
 painted on a page (cloth, signs, tabs, ribbons) is cut while the game runs: scripts/ordan/book/book_relief.gd, same cells, same paint.
 """
 import os
@@ -134,9 +134,27 @@ def leaf():
     return s
 
 
+def rest():
+    """What it stands on when it is read: two walnut struts behind the boards, and a ledge with two pegs under them. The book leans
+    back 28 degrees, its foot on y = 0."""
+    s = V.Sculpt(VS, (-0.30, -0.06, -0.30), (0.30, 0.34, 0.10))
+    X, Y, Z = np.broadcast_arrays(*s.grids())
+    lean = np.tan(np.radians(28.0))
+    front = -Y * lean - 0.075
+    for cx in (-0.17, 0.17):
+        s.put((np.abs(X - cx) < 0.016) & (Y > -0.02) & (Y < 0.33) & (Z < front) & (Z > front - 0.03), lanes(PLANK[1], 1, 401))
+        s.put((np.abs(X - cx) < 0.012) & (Y > -0.02) & (Y < 0.24) & (Z < front - 0.02 - (0.24 - Y) * 0.30) & (Z > front - 0.045 - (0.24 - Y) * 0.30), lanes(BEAM, 1, 403))
+    s.put((np.abs(X) < 0.29) & (Y > -0.035) & (Y < -0.005) & (Z > -0.12) & (Z < 0.03), lanes(PLANK[0], 0, 405))
+    s.put((np.abs(X) < 0.29) & (Y > -0.035) & (Y < 0.005) & (Z >= 0.03) & (Z < 0.045), lanes(BEAM, 0, 407))
+    s.recolor((Z > 0.04) & (np.abs(Y + 0.0125) < 0.003), pack("wood", GOLD))
+    for cx in (-0.2775, 0.2775):
+        s.put((np.abs(X - cx) < 0.0125) & (Y > -0.045) & (Y < 0.015) & (Z >= 0.02) & (Z < 0.055), pack("wood", BRASS))
+    return s
+
+
 def main():
     meshes = {n: {m: a for (_, m), a in V.primitives(V.mesh(s)).items()} for n, s in
-              {"left": half(-1), "right": half(1), "spine": spine(), "leaf": leaf()}.items()}
+              {"left": half(-1), "right": half(1), "spine": spine(), "leaf": leaf(), "rest": rest()}.items()}
     print("triangles", V.write_glb(os.path.join(OUT, "spellbook.glb"), meshes, VS))
 
 
