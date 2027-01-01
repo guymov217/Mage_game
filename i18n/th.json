@@ -1185,15 +1185,13 @@
  "This school's glyph is drawn anew. The old one is no longer read.": "อักษรเวทของสำนักนี้เขียนแบบใหม่ แบบเก่าใช้ไม่ได้แล้ว",
  "No spells yet": "ยังไม่มีคาถา",
  "Pause": "หยุดพัก",
- "Flick, let go": "ตวัดแล้วปล่อย",
- "Flick & hold": "ตวัดแล้วค้าง",
- "Sweep across": "ลากขวาง",
- "Let go": "ปล่อย",
- "Circle it": "วนรอบ",
- "Flick down": "ตวัดลง",
- "Flick up": "ตวัดขึ้น",
- "Hook back": "เกี่ยวกลับ",
  "Book in hand": "ตำราในมือ",
  "Forgot the symbol? Hold F to open your book.": "ลืมสัญลักษณ์หรือ? กด F ค้างเพื่อเปิดตำรา",
- "Forgot the symbol? Hold LB to open your book.": "ลืมสัญลักษณ์หรือ? กด LB ค้างเพื่อเปิดตำรา"
+ "Forgot the symbol? Hold LB to open your book.": "ลืมสัญลักษณ์หรือ? กด LB ค้างเพื่อเปิดตำรา",
+ "In battle: hold F, then 1 to 4": "ในการต่อสู้: กด F ค้าง แล้วกด 1 ถึง 4",
+ "Drag a spell to change the order": "ลากคาถาเพื่อเปลี่ยนลำดับ",
+ "Put a ribbon in": "คั่นริบบิ้น",
+ "Take ribbon out": "เอาริบบิ้นออก",
+ "Not now": "ไว้ก่อน",
+ "All four ribbons are in use. Which one comes out?": "ริบบิ้นทั้งสี่ถูกใช้อยู่ จะเอาเส้นไหนออก?"
 }

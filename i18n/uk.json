@@ -1185,15 +1185,13 @@
  "This school's glyph is drawn anew. The old one is no longer read.": "Гліф цієї школи накреслено заново. Старий більше не розпізнається.",
  "No spells yet": "Ще немає заклять",
  "Pause": "Пауза",
- "Flick, let go": "Змах, відпустити",
- "Flick & hold": "Змах і тримати",
- "Sweep across": "Риска вбік",
- "Let go": "Відпустити",
- "Circle it": "Обвести колом",
- "Flick down": "Змах униз",
- "Flick up": "Змах угору",
- "Hook back": "Гачок назад",
  "Book in hand": "Книга в руці",
  "Forgot the symbol? Hold F to open your book.": "Забули символ? Утримуйте F, щоб відкрити книгу.",
- "Forgot the symbol? Hold LB to open your book.": "Забули символ? Утримуйте LB, щоб відкрити книгу."
+ "Forgot the symbol? Hold LB to open your book.": "Забули символ? Утримуйте LB, щоб відкрити книгу.",
+ "In battle: hold F, then 1 to 4": "У бою: тримай F, потім 1–4",
+ "Drag a spell to change the order": "Перетягни закляття, щоб змінити порядок",
+ "Put a ribbon in": "Вкласти стрічку",
+ "Take ribbon out": "Вийняти стрічку",
+ "Not now": "Не зараз",
+ "All four ribbons are in use. Which one comes out?": "Усі чотири стрічки зайняті. Яку вийняти?"
 }

@@ -4,11 +4,15 @@ extends Node3D
 ##   begin(whole_s)      the signs stand up, whole after `whole_s` (0.45 at the lectern, 0.25 in battle); lie()   they simply lie there
 ##   tick(dt) -> Array   moves them; returns which pieces came to lie in this frame (for a sound, a jump of the leaf)
 const Paint := preload("res://scripts/ordan/book/book_paint.gd")
+static var _made := {}
 
 
 func dress(all: Array, size: String, which := -1, dims := Vector2i.ZERO, _opts := {}) -> void:
 	var node := MeshInstance3D.new()
-	node.mesh = Paint.cut(all, size, which, dims).mesh()
+	var key := "%s %s %d %s" % [all.map(func(c: Dictionary) -> String: return c.key), size, which, dims]
+	if not _made.has(key):
+		_made[key] = Paint.cut(all, size, which, dims).mesh()
+	node.mesh = _made[key]
 	node.material_override = VoxelArt.material("cloth@0.25")
 	add_child(node)
 

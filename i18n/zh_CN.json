@@ -1185,15 +1185,13 @@
  "This school's glyph is drawn anew. The old one is no longer read.": "这一学派的符文已重新绘制，旧符文不再有效。",
  "No spells yet": "还没有咒语",
  "Pause": "停顿",
- "Flick, let go": "一甩，松手",
- "Flick & hold": "一甩，按住",
- "Sweep across": "横划一笔",
- "Let go": "松手",
- "Circle it": "画圈围住",
- "Flick down": "向下一甩",
- "Flick up": "向上一甩",
- "Hook back": "向后回钩",
  "Book in hand": "手中的书",
  "Forgot the symbol? Hold F to open your book.": "忘了符号？按住 F 打开咒语书。",
- "Forgot the symbol? Hold LB to open your book.": "忘了符号？按住 LB 打开咒语书。"
+ "Forgot the symbol? Hold LB to open your book.": "忘了符号？按住 LB 打开咒语书。",
+ "In battle: hold F, then 1 to 4": "战斗中：按住 F，再按 1 到 4",
+ "Drag a spell to change the order": "拖动法术可调整顺序",
+ "Put a ribbon in": "夹入丝带",
+ "Take ribbon out": "取出丝带",
+ "Not now": "暂不",
+ "All four ribbons are in use. Which one comes out?": "四条丝带都在用。取出哪一条？"
 }

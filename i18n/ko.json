@@ -1185,15 +1185,13 @@
  "This school's glyph is drawn anew. The old one is no longer read.": "이 학파의 문양이 새로 바뀌었습니다. 옛 문양은 더 이상 인식되지 않습니다.",
  "No spells yet": "아직 주문 없음",
  "Pause": "멈춤",
- "Flick, let go": "튕기고 떼기",
- "Flick & hold": "튕기고 유지",
- "Sweep across": "옆으로 긋기",
- "Let go": "떼기",
- "Circle it": "원으로 감싸기",
- "Flick down": "아래로 튕기기",
- "Flick up": "위로 튕기기",
- "Hook back": "뒤로 꺾기",
  "Book in hand": "손에 든 책",
  "Forgot the symbol? Hold F to open your book.": "기호를 잊었나요? F를 길게 눌러 책을 펴세요.",
- "Forgot the symbol? Hold LB to open your book.": "기호를 잊었나요? LB를 길게 눌러 책을 펴세요."
+ "Forgot the symbol? Hold LB to open your book.": "기호를 잊었나요? LB를 길게 눌러 책을 펴세요.",
+ "In battle: hold F, then 1 to 4": "전투 중: F를 누른 채 1~4",
+ "Drag a spell to change the order": "주문을 끌어 순서를 바꾸세요",
+ "Put a ribbon in": "리본 끼우기",
+ "Take ribbon out": "리본 빼기",
+ "Not now": "나중에",
+ "All four ribbons are in use. Which one comes out?": "리본 네 개를 모두 쓰고 있어요. 어느 것을 뺄까요?"
 }

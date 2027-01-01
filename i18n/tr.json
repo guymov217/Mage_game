@@ -1185,15 +1185,13 @@
  "This school's glyph is drawn anew. The old one is no longer read.": "Bu ekolün glifi yeniden çizildi. Eskisi artık tanınmıyor.",
  "No spells yet": "Henüz büyü yok",
  "Pause": "Bekle",
- "Flick, let go": "Çek, bırak",
- "Flick & hold": "Çek, tut",
- "Sweep across": "Yana çiz",
- "Let go": "Bırak",
- "Circle it": "Çember çiz",
- "Flick down": "Aşağı çek",
- "Flick up": "Yukarı çek",
- "Hook back": "Geri kıvır",
  "Book in hand": "Eldeki kitap",
  "Forgot the symbol? Hold F to open your book.": "Sembolü unuttun mu? Kitabını açmak için F'yi basılı tut.",
- "Forgot the symbol? Hold LB to open your book.": "Sembolü unuttun mu? Kitabını açmak için LB'yi basılı tut."
+ "Forgot the symbol? Hold LB to open your book.": "Sembolü unuttun mu? Kitabını açmak için LB'yi basılı tut.",
+ "In battle: hold F, then 1 to 4": "Savaşta: F'yi basılı tut, sonra 1-4",
+ "Drag a spell to change the order": "Sırayı değiştirmek için bir büyüyü sürükle",
+ "Put a ribbon in": "Kurdele koy",
+ "Take ribbon out": "Kurdeleyi çıkar",
+ "Not now": "Şimdi değil",
+ "All four ribbons are in use. Which one comes out?": "Dört kurdele de kullanımda. Hangisi çıksın?"
 }

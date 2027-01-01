@@ -2,10 +2,13 @@ extends "res://scripts/ordan/book/book_view.gd"
 ## The academy's book with four silk ribbons for battle (Guy's yes, 1 January 2027: "as in the pictures, but improve the look").
 ## The spells they mark stand first in the list, each beside its ribbon, which comes out of a stitched slit in the leaf's edge. On a
 ## known spell's own page a small ribbon is put in or taken out; for a fifth the book asks which of the four comes out.
-## NOT INSTALLED YET: hub_ui.gd opens book_view.gd. What is missing is the saving of `favourites` and the sixteen languages of SAYS.
+## They are kept in the profile (Grimoire.ribbons) and the book in his hand opens on them (glance_pages.gd).
+## Which place a ribbon has: 1 to 4 on the spell's own page, or its line dragged to another one of the first four; on a pad X puts
+## it in and takes it out, the shoulders move it up and down. Who has the ribbon there changes places with it, so the others keep
+## their keys in battle.
 const Silk := preload("res://scripts/ordan/book/silk_ribbon.gd")
-const LIMIT := 4
-const SAYS := {"what": "Hold F in battle to open the ribbons", "in": "Put a ribbon in", "out": "Take ribbon out", "no": "Not now",
+const LIMIT := Book.RIBBONS
+const SAYS := {"what": "In battle: hold F, then 1 to 4", "order": "Drag a spell to change the order", "in": "Put a ribbon in", "out": "Take ribbon out", "no": "Not now",
 	"full": "All four ribbons are in use. Which one comes out?"}
 const SLIT_X := 33.0                               # the slits sit on the left leaf's edge ..
 const HELD := 57.0                                 # .. and the cover ends this far from them
@@ -20,6 +23,22 @@ var _tag: Silk
 var _just := false                                 # (this page was opened by its own ribbon's button)
 var _flat_ribbons := true                         # (page_view.gd cuts them from cells instead)
 var _quiet := true                                 # (the first page: the ribbons are simply there)
+var _touched := false                              # (something the book in his hand shows was changed here)
+
+
+func _ready() -> void:
+	if favourites.is_empty():          # (a probe may have put its own in)
+		favourites = Book.ribbons()
+	super()
+
+
+func _exit_tree() -> void:
+	if _touched:
+		get_tree().call_group(&"ordan_quick_book", &"renew")
+
+
+func _say(id: String) -> String:
+	return Loc.t(says[id])
 
 
 func _fit() -> void:
@@ -71,7 +90,7 @@ func _head() -> void:
 		return
 	for l in sheet.get_children():
 		if l is Label and l.visible and l.text == Loc.t("Field notes"):
-			_fit_text(l, says.what)
+			_fit_text(l, _say("what" if favourites.size() < 2 else "order"))
 
 
 func _fit_text(l: Label, line: String) -> void:
@@ -87,6 +106,8 @@ func _select(index: int) -> void:
 	if asking != "" and rows[clampi(index, 0, rows.size() - 1)].get("key") != asking:
 		asking = ""
 	super(index)
+	if not primer:
+		_draggable()
 	if not _flat_ribbons:
 		return
 	_dress_edge()
@@ -94,14 +115,14 @@ func _select(index: int) -> void:
 	if primer or row.state != "known":
 		return
 	if asking != "":
-		_button(says.no, 1216, 165, 170, 44, _toggle).name = "RibbonButton"
+		_button(_say("no"), 1216, 165, 170, 44, _toggle).name = "RibbonButton"
 		return
 	var inside: bool = row.key in favourites
 	_tag = Silk.new(TAG, colour(row), [], 1 if inside else 2, 0.4).lie()
 	_tag.position = Vector2(1402, 187) if inside else Vector2(1394, 183)
 	_tag.rotation = 0.0 if inside else 0.055
 	_hold(_tag)
-	var b := _button(says.out if inside else says["in"], 1216, 184, 172, 44, _toggle)
+	var b := _button(_say("out" if inside else "in"), 1216, 184, 172, 44, _toggle)
 	b.name = "RibbonButton"
 	b.rotation = _tag.rotation
 	b.position = _tag.position + Vector2(-180.0, -22.0).rotated(b.rotation)
@@ -172,37 +193,141 @@ func _clear() -> void:
 		silk.visible = false                       # (_select shows them again; the other parts of the book have none)
 
 
+## Is a page open that may have a ribbon: a discovery of his own, not another part of the book?
+func _may() -> bool:
+	return _headed and not primer and _medal < 0 and not _show_seal and active < rows.size() and rows[active].state == "known"
+
+
 func _toggle() -> void:
+	if not _may():
+		return
 	var key: String = rows[active].key
 	if asking != "":
 		asking = ""
 	elif key in favourites:
 		favourites.erase(key)
-		ribbons_changed.emit(favourites)
+		_keep()
 	elif favourites.size() < LIMIT:
 		favourites.append(key)
-		ribbons_changed.emit(favourites)
+		_keep()
 	else:
 		asking = key
 	_just = true
-	_order()
-	_select(rows.find_custom(func(r: Dictionary) -> bool: return r.key == key))
+	_turn_to(key)
 	(sheet.get_node("RibbonButton") as Button).grab_focus.call_deferred()
 
 
+## The open page's spell at this ribbon's place, 0 to 3. While the book asks: the one that hangs there comes out.
+func tie(slot: int) -> void:
+	if not _may() or slot < 0 or slot >= LIMIT:
+		return
+	var key: String = rows[active].key
+	var was := favourites.find(key)
+	if asking != "":
+		if slot < favourites.size():
+			_swap(slot)
+		return
+	if was < 0 and favourites.size() == LIMIT:
+		_toggle()
+		return
+	if was < 0:
+		favourites.insert(mini(slot, favourites.size()), key)
+	else:
+		slot = mini(slot, favourites.size() - 1)
+		if slot == was:
+			return
+		favourites[was] = favourites[slot]
+		favourites[slot] = key
+	_keep()
+	_turn_to(key)
+
+
 func _swap(slot: int) -> void:
-	favourites[slot] = asking
+	var key := asking
+	favourites[slot] = key
 	asking = ""
+	_keep()
+	_turn_to(key)
+
+
+func _keep() -> void:
+	Book.set_ribbons(favourites)
+	_touched = true
 	ribbons_changed.emit(favourites)
+
+
+func _turn_to(key: String) -> void:
 	_order()
-	_select(rows.find_custom(func(r: Dictionary) -> bool: return r.key == favourites[slot]))
+	_select(maxi(0, rows.find_custom(func(r: Dictionary) -> bool: return r.key == key)))
+
+
+func _rename(typed := "") -> void:
+	_touched = true
+	super(typed)
+
+
+# ------------------------------------------------------------------------------------------------ the order, by key, pad and mouse
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_echo() or not e.is_pressed() or not _may():
+		return
+	var at := favourites.find(rows[active].key)
+	if e is InputEventKey:          # (the line he writes a name on has had it first)
+		var code: int = e.physical_keycode if e.physical_keycode != KEY_NONE else e.keycode
+		var slot := maxi([KEY_1, KEY_2, KEY_3, KEY_4].find(code), [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4].find(code))
+		if slot < 0 or e.ctrl_pressed or e.alt_pressed or e.meta_pressed:
+			return
+		tie(slot)
+	elif e is InputEventJoypadButton and e.button_index == JOY_BUTTON_X:
+		_toggle()
+	elif e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] and at >= 0 and asking == "":
+		tie(at + (1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1))
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+## A pad has no pointer: its cross goes on from the open page's line.
+func take_pad() -> void:
+	if get_viewport().gui_get_focus_owner() == null:
+		var line := sheet.get_node_or_null("Row%d" % active) as Button
+		if line != null:
+			line.grab_focus()
+
+
+## Every line of a discovery can be taken and let go at one of the four places. The frame shows where it would go.
+func _draggable() -> void:
+	if school != "":          # (one school's list: the lines do not stand beside their ribbons)
+		return
+	for i in rows.size():
+		var line := sheet.get_node_or_null("Row%d" % i) as Button
+		if line != null and rows[i].state == "known":
+			line.gui_input.connect(_dragged.bind(line, i))
+
+
+func _dragged(e: InputEvent, line: Button, i: int) -> void:
+	if not e is InputEventMouse or (e is InputEventMouseMotion and not e.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		return
+	var slot := floori((line.position.y + e.position.y - ROW_Y) / ROW_H)
+	var mine := i % PAGE
+	var there := slot != mine and slot >= 0 and slot < LIMIT and slot + i - mine < rows.size() and absf(e.position.x - line.size.x * 0.5) < line.size.x
+	if e is InputEventMouseMotion:
+		var to := sheet.get_node_or_null("Row%d" % (slot + i - mine)) as Button if there else line
+		if to != null and (there or line.has_focus() or get_viewport().gui_get_focus_owner() != null):
+			to.grab_focus()
+	elif there and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
+		line.accept_event()
+		(func() -> void:          # (the line itself goes with the page)
+			if is_instance_valid(line) and not line.is_queued_for_deletion():
+				_select(i)
+				tie(slot)).call_deferred()
 
 
 func _details(row: Dictionary) -> void:
 	if asking == "" or row.key != asking:
 		super(row)
 		return
-	_label(says.full, 792, 480, 576, 38, 25, RUST)
+	_label(_say("full"), 792, 480, 576, 38, 25, RUST)
 	for i in LIMIT:
 		var r := _of(favourites[i])
 		var x := 795 + 144 * i

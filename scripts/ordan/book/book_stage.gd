@@ -74,7 +74,6 @@ func open(pages: View) -> void:
 ## eyes wherever he is, with the light of his wand on it. Returns the view; when that goes, the book goes with it.
 static func read(place: Node, in_course: bool) -> View:
 	var pages := View.new()
-	pages.with_ribbons = false          # (until the game keeps them: ribbon_view.gd)
 	pages.in_course = in_course
 	var s := new()
 	var was := place.get_viewport().get_camera_3d()
@@ -407,6 +406,10 @@ func _input(e: InputEvent) -> void:
 		port.push_input(copy, true)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventKey:
+		port.push_input(e, true)
+	elif e is InputEventJoypadButton:
+		if e.pressed and view.has_method("take_pad"):
+			view.take_pad()
 		port.push_input(e, true)
 
 

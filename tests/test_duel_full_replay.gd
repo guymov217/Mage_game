@@ -141,7 +141,7 @@ func test_an_open_book_is_kept_and_drawn() -> void:
 	var view: View = View.open(m, func() -> void: pass)
 	view.stage.seek(float(open_at[-2].t))
 	var wrist: Vector3 = m.wizard(0).f.hand_world("L")
-	t.check(book.volume.visible and not book.open and not book.volume._inks[0].visible and book.volume._scrawls[0].visible, "drawn open, with nothing to read in it")
+	t.check(book.volume.visible and not book.open and not book.volume._mine_side[0].visible and book.volume._scrawls[0].visible and book.volume._scrawls[0].mesh != null, "drawn open, with nothing to read in it")
 	t.check(book.volume.global_position.distance_to(wrist) < 2.0, "in his hand (%.2f m)" % book.volume.global_position.distance_to(wrist))
 	t.check(DuelMatch.Book.of(m.wizard(1)).volume == null, "and no other")
 	view.stage.seek(0.0)

@@ -134,6 +134,7 @@ func _clear() -> void:
 	for child in sheet.get_children():
 		if not child.has_meta("stays"):
 			child.hide()
+			child.name = "Gone%d" % child.get_instance_id()          # (the new page's lines have these names now)
 			child.queue_free()
 	edit = null
 	_rules.clear()

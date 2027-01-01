@@ -302,7 +302,6 @@ func _has_pages() -> bool:
 	var glance := DuelMatch.Glance.of(d.yard)
 	if glance == null or DuelMatch.Book.of(d.wizard) == null or DuelMatch.Book.of(d.wizard).refusal() != "":
 		return false
-	glance._choose()
 	return not glance.cards.is_empty()
 
 

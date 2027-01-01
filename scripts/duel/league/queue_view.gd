@@ -10,6 +10,7 @@ signal leave_requested
 const DraftView := preload("res://scripts/duel/draft_view.gd")
 const CoopView := preload("res://scripts/duel/coop_view.gd")
 const Teams := preload("res://scripts/duel/team_insignia.gd")
+const Stage := preload("res://scripts/ordan/book/book_stage.gd")
 const SIDE_X := [394, 1206]
 const SIZE := Vector2(1600, 900)
 const NIGHT := Color("0c1423")
@@ -45,6 +46,7 @@ var _display: Font
 var _queue_position: Label
 var _friends_count: Label
 var _friends_total := 0
+var _desk: SubViewportContainer          # (the academy's book, open while he waits for his friends)
 var _team_seat := -1
 var _open_seat := -1
 var _coop_level := 0
@@ -137,10 +139,74 @@ func _visibility() -> void:
 	if visible:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_focus_first()
+	else:
+		close_book()
+
+
+## The academy's book on a dark desk of its own, for who waits: the ribbons for the coming battle. It shuts when the room goes on.
+func open_book() -> void:
+	if state != "friends" or is_instance_valid(_desk):
+		return
+	_desk = SubViewportContainer.new()
+	_desk.name = "BookDesk"
+	_desk.stretch = true
+	_frame.add_child(_desk)
+	_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var port := SubViewport.new()
+	port.own_world_3d = true
+	port.msaa_3d = Viewport.MSAA_4X
+	_desk.add_child(port)
+	var room := Node3D.new()
+	port.add_child(room)
+	var air := WorldEnvironment.new()
+	air.environment = Environment.new()
+	air.environment.background_mode = Environment.BG_COLOR
+	air.environment.background_color = NIGHT
+	air.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	air.environment.ambient_light_color = Color("8f86b8")
+	air.environment.ambient_light_energy = 0.75
+	air.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	room.add_child(air)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color("ffc98c")
+	lamp.light_energy = 1.6
+	lamp.omni_range = 3.0
+	lamp.position = Vector3(-0.35, 1.15, 0.85)
+	room.add_child(lamp)
+	var view: Control = Stage.read(room, true)          # (there is no lab to go to from here: "Resume")
+	view.closed.connect(close_book)
+
+
+func close_book() -> void:
+	if is_instance_valid(_desk):
+		_desk.queue_free()
+	_desk = null
+	_focus_first()
+
+
+## True: the open book had this key.
+func _book_key(ev: InputEventKey) -> bool:
+	var code: Key = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
+	if not is_instance_valid(_desk):
+		if state != "friends" or code not in [KEY_B, KEY_F]:
+			return false
+		open_book()
+	else:
+		var view := _desk.find_child("Spellbook", true, false) as Control
+		var writing: bool = view != null and view.get_viewport().gui_get_focus_owner() is LineEdit
+		if code == KEY_ESCAPE and writing:
+			view.get_viewport().gui_release_focus()
+		elif not writing and code in [KEY_ESCAPE, KEY_B, KEY_F]:
+			close_book()
+		else:
+			return true          # (its own keys: the page has had them)
+	get_viewport().set_input_as_handled()
+	return true
 
 
 func _begin(next: String) -> void:
 	state = next
+	close_book()
 	if _status_art:
 		_status_art.visible = visible and state == "status"
 	_blocked = false
@@ -467,8 +533,13 @@ func show_friends(joined: int, total: int, arena := "lake", teams := false, seat
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# (a system's CJK and Thai fallback faces can make the count taller than its box: the tip starts below what it took)
 	tip.position.y = maxf(tip.position.y, _friends_count.get_rect().end.y + 4.0)
-	_button("Leave", Loc.t("Leave") + "    [Esc]", 800, 737, 364, _leave)
+	_waiting_buttons()
 	_focus_first()
+
+
+func _waiting_buttons() -> void:
+	_button("Leave", Loc.t("Leave") + "    [Esc]", 606, 737, 364, _leave)
+	_button("Book", Loc.t("The Spellbook") + "    [B]", 994, 737, 364, open_book)
 
 
 func show_coop(joined: int, total: int, arena: String, seat: int, difficulty: int) -> void:
@@ -526,7 +597,7 @@ func _open_room(joined: int, total: int, seat: int, count: String, map_name: Str
 		_text("Respawn", delay + "     ·     " + protection, 800, 582, 1330, 48, 27, PAPER, true)
 		_text("Protection", Loc.t("Drawing ends protection."), 800, 631, 1340, 44, 24, SEA)
 	_text("ArenaHint", hint, 800, 676, 1340, 48, 23, GOLD)
-	_button("Leave", Loc.t("Leave") + "    [Esc]", 800, 737, 364, _leave)
+	_waiting_buttons()
 	_focus_first()
 
 
@@ -587,7 +658,7 @@ func _team_room(joined: int, total: int, seat: int, count: String, map_name: Str
 	var warning := Loc.t("Friendly fire deals %d%% damage.") % roundi(Tuning.f("teams.friendly_damage") * 100)
 	_text("Friendly", warning, 800, 614, 1340, 48, 24, ROSE)
 	_text("ArenaHint", map_hint, 800, 668, 1340, 48, 23, GOLD)
-	_button("Leave", Loc.t("Leave") + "    [Esc]", 800, 737, 364, _leave)
+	_waiting_buttons()
 	_focus_first()
 
 
@@ -798,6 +869,8 @@ func _leave() -> void:
 
 func _input(ev: InputEvent) -> void:
 	if not visible or _blocked or not ev is InputEventKey or not ev.pressed or ev.echo:
+		return
+	if _book_key(ev):
 		return
 	var code: Key = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
 	if code == KEY_ESCAPE:

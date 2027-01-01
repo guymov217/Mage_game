@@ -45,6 +45,7 @@ signal hat_pressed                       ## H: he straightens his hat (social ro
 signal off_hand(down: bool)             ## the EMPTY hand's button, with the Ward or without one: what it holds makes room (OffHandBook)
 signal book_key(down: bool)             ## F or the left shoulder, as pressed: the reader's own screen decides (CombatGlance)
 signal book_leaf(way: int)              ## the wheel or the pad's left and right, while his book is open
+signal book_page(slot: int)             ## F held and 1 to 4 (0 to 3 here): the book opens at that ribbon
 signal book_asked(open: bool)           ## book(): he wants it open or put away (OffHandBook)
 signal dodge_pressed(dir: Vector3)      ## Shift: a dash along his move (world, flat; zero: backwards) (package B: DuelDodge)
 signal jump_pressed()                   ## Space (package B: Wizard.jump)
@@ -791,13 +792,19 @@ static func rune_image(n: int) -> Image:
 	return img
 
 
-## The book's keys, his own hand's or a guest's (DuelCommands): F or the left shoulder held, the wheel or the pad's left and
-## right to leaf while it is open. True: it was one of them. Nobody listens where there is no book (the academy's halls).
+## The book's keys, his own hand's or a guest's (DuelCommands): F or the left shoulder held, with it 1 to 4 for a ribbon, the wheel or the pad's
+## left and right to leaf while it is open. True: it was one of them. Nobody listens where there is no book (the academy's halls).
 func read_book(ev: InputEvent) -> bool:
 	if book_key.get_connections().is_empty() or ev.is_echo():
 		return false
 	if ev is InputEventKey:
 		var code: Key = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
+		# (With F down the digits are the ribbons'. Without it they stay whoever's they are: the School Lab's targets.)
+		var slot := [KEY_1, KEY_2, KEY_3, KEY_4].find(code) if code < KEY_SPECIAL else [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4].find(code)
+		if slot >= 0 and Input.is_physical_key_pressed(KEY_F) and _reads():
+			if ev.pressed:
+				book_page.emit(slot)
+			return true
 		if code != KEY_F or ev.alt_pressed or ev.ctrl_pressed or ev.meta_pressed:
 			return false
 		book_key.emit(ev.pressed)
@@ -805,7 +812,7 @@ func read_book(ev: InputEvent) -> bool:
 	if ev is InputEventJoypadButton and ev.button_index == JOY_BUTTON_LEFT_SHOULDER:
 		book_key.emit(ev.pressed)
 		return true
-	if not is_instance_valid(wizard) or wizard.f == null or not wizard.f.has_meta(&"ord_book"):
+	if not _reads():
 		return false
 	var way := 0
 	if ev is InputEventMouseButton:
@@ -817,6 +824,10 @@ func read_book(ev: InputEvent) -> bool:
 	if ev.pressed:
 		book_leaf.emit(way)
 	return true
+
+
+func _reads() -> bool:
+	return is_instance_valid(wizard) and wizard.f != null and wizard.f.has_meta(&"ord_book")
 
 
 ## He opens his book, or puts it away (the virtual controller's: the reader's screen, a guest's packet, a bot).

@@ -1185,15 +1185,13 @@
  "This school's glyph is drawn anew. The old one is no longer read.": "El glifo de esta escuela es nuevo. El anterior ya no se reconoce.",
  "No spells yet": "Aún no hay hechizos",
  "Pause": "Pausa",
- "Flick, let go": "Trazo rápido y suelta",
- "Flick & hold": "Trazo rápido y mantén",
- "Sweep across": "Línea horizontal",
- "Let go": "Suelta",
- "Circle it": "Rodéalo",
- "Flick down": "Trazo hacia abajo",
- "Flick up": "Trazo hacia arriba",
- "Hook back": "Gancho hacia atrás",
  "Book in hand": "Libro en la mano",
  "Forgot the symbol? Hold F to open your book.": "¿Olvidaste el símbolo? Mantén F para abrir tu libro.",
- "Forgot the symbol? Hold LB to open your book.": "¿Olvidaste el símbolo? Mantén LB para abrir tu libro."
+ "Forgot the symbol? Hold LB to open your book.": "¿Olvidaste el símbolo? Mantén LB para abrir tu libro.",
+ "In battle: hold F, then 1 to 4": "En combate: mantén F y presiona de 1 a 4",
+ "Drag a spell to change the order": "Arrastra un hechizo para cambiar el orden",
+ "Put a ribbon in": "Poner cinta",
+ "Take ribbon out": "Quitar cinta",
+ "Not now": "Ahora no",
+ "All four ribbons are in use. Which one comes out?": "Las cuatro cintas están en uso. ¿Cuál sale?"
 }

@@ -203,7 +203,7 @@ func _select(index: int) -> void:
 	if rows[active].state != "known":
 		return
 	var inside: bool = rows[active].key in favourites
-	var line: String = says.no if asking != "" else (says.out if inside else says["in"])
+	var line: String = _say("no" if asking != "" else ("out" if inside else "in"))
 	var b := _button(line, 1150, -66, 204, 62, _toggle)
 	b.name = "RibbonButton"
 	solids[-1].merge({"kind": "tab", "dye": Paint.cloth(rows[active].subject).to_html(false), "tail": true, "rect": Rect2(1150, -66, 222, 62)}, true)
@@ -228,7 +228,7 @@ func _details(row: Dictionary) -> void:
 			edit.add_theme_color_override("font_placeholder_color", Color(QUIET, 0.9))
 			_solid("write", Rect2(edit.position, edit.size))
 		return
-	_label(says.full, 792, 480, 576, 38, 25, QUIET)
+	_label(_say("full"), 792, 480, 576, 38, 25, QUIET)
 	for i in LIMIT:
 		var r := _of(favourites[i])
 		var x := 795 + 144 * i

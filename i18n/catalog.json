@@ -3704,30 +3704,6 @@
  "Pause": [
   "scripts/ordan/book/held_volume.gd"
  ],
- "Flick, let go": [
-  "scripts/ordan/book/held_volume.gd"
- ],
- "Flick & hold": [
-  "scripts/ordan/book/held_volume.gd"
- ],
- "Sweep across": [
-  "scripts/ordan/book/held_volume.gd"
- ],
- "Let go": [
-  "scripts/ordan/book/held_volume.gd"
- ],
- "Circle it": [
-  "scripts/ordan/book/held_volume.gd"
- ],
- "Flick down": [
-  "scripts/ordan/book/held_volume.gd"
- ],
- "Flick up": [
-  "scripts/ordan/book/held_volume.gd"
- ],
- "Hook back": [
-  "scripts/ordan/book/held_volume.gd"
- ],
  "Book in hand": [
   "scripts/ordan/spell_practice.gd"
  ],
@@ -3736,5 +3712,23 @@
  ],
  "Forgot the symbol? Hold LB to open your book.": [
   "scripts/creatures/trial_guide.gd"
+ ],
+ "In battle: hold F, then 1 to 4": [
+  "scripts/ordan/book/ribbon_view.gd"
+ ],
+ "Drag a spell to change the order": [
+  "scripts/ordan/book/ribbon_view.gd"
+ ],
+ "Put a ribbon in": [
+  "scripts/ordan/book/ribbon_view.gd"
+ ],
+ "Take ribbon out": [
+  "scripts/ordan/book/ribbon_view.gd"
+ ],
+ "Not now": [
+  "scripts/ordan/book/ribbon_view.gd"
+ ],
+ "All four ribbons are in use. Which one comes out?": [
+  "scripts/ordan/book/ribbon_view.gd"
  ]
 }

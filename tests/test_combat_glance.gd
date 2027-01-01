@@ -7,7 +7,7 @@ const Volume := preload("res://scripts/ordan/book/held_volume.gd")
 const Book := preload("res://scripts/ordan/book/off_hand_book.gd")
 const Commands := preload("res://scripts/duel/duel_commands.gd")
 const Pose := preload("res://scripts/duel/duel_pose.gd")
-const SAVED := ["grimoire", "trial_read_v1", "academy_story_glyphs_v1"]
+const SAVED := ["grimoire", "grimoire_ribbons", "trial_read_v1", "academy_story_glyphs_v1"]
 var _before := {}
 
 
@@ -15,13 +15,14 @@ func _learn() -> void:
 	for key: String in SAVED:
 		_before[key] = Save.get_value(key, null)
 	Save.set_value(Grimoire.SAVE_KEY, [])
+	Save.set_value(Grimoire.RIBBON_KEY, [])
 	for p: Array in [["telekinesis", "", "bolt"], ["ice", "water", "beam"], ["earth", "fire", "wall"], ["fire", "", "bolt"]]:
 		Grimoire.record({"subject": p[0], "payload": p[1], "form": p[2], "outcome": "known"})
 
 
 func _forget() -> void:
 	for key: String in SAVED:
-		Save.set_value(key, _before[key] if _before[key] != null else ([] if key == "grimoire" else {}))
+		Save.set_value(key, _before[key] if _before[key] != null else ([] if key.begins_with("grimoire") else {}))
 
 
 func _fight(o := {}) -> DuelMatch:
@@ -361,26 +362,23 @@ func test_opening_it_costs_less_than_a_frame() -> void:
 	await _end(m)
 
 
-## One line, one place to put the pen down: the red dot on the first symbol only, the way over to the second, and the arrow out
-## of the last one's end, the same way in every book (EndingHelp.TAIL).
-func test_the_drawing_is_one_line() -> void:
+## The same painter's cloths as in the academy's book: a pair has the first sign on the left leaf and the second on the right, a
+## single sign the right leaf and its words the left.
+func test_the_pages_are_the_academys() -> void:
 	var v: Node3D = Volume.new()
 	add_child(v)
-	# The red dot: the page's ink with it and without it.
-	var dots := func(line: PackedVector2Array, first: bool) -> int:
-		var mesh: ArrayMesh = Volume._ink_mesh({"line": line, "tip": Vector2.INF}, Color.WHITE, first)
-		return Array(mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]).filter(func(c: Color) -> bool: return c.r > 0.6 and c.g < 0.3).size()
 	for form: String in ["bolt", "beam", "wall", "rune", "raise", "burst", "nova", "imbue"]:
-		for two: String in ["", "wave"]:
-			v.set_recipe({"name": "x", "form": form, "a": "triangle" if GlyphBank.canonical_path("triangle").size() > 0 else "M", "b": two, "school_a": "ice", "school_b": "water"})
-			var last: PackedVector2Array = v._routes[1]
-			t.eq(v._starts, [false, true] if two == "" else [true, false], form + two + ": one start, on the first symbol")
-			t.eq([dots.call(last, true) > 0, dots.call(last, false)], [true, 0], "and that is the red dot")
-			var way: Vector2 = Volume.Endings.TAIL.get(form, Vector2.ZERO)
-			if way != Vector2.ZERO:
-				t.check((last[-1] - last[-2]).normalized().dot((way * Vector2(1, -1)).normalized()) > 0.999, form + two + ": out of its end")
-			for p in last:
-				t.check(absf(p.x - Volume.HALF * 0.5) < 0.17 and absf(p.y) < 0.2, form + two + ": on the paper")
+		for two: String in ["", "water"]:
+			var card := {"name": "x", "form": form, "a": "", "b": "", "school_a": "ice", "school_b": two}
+			v.set_recipe(card)
+			var mine: Array = v._leaves[v.key_of(card)]
+			t.eq(mine.size(), 1 if two == "" else 2, form + two + ": a cloth for every sign")
+			t.eq(mine.map(func(c: Node3D) -> int: return v._mine_side.find(c.get_parent())), [1] if two == "" else [0, 1], "on its leaf")
+			t.check(mine.all(func(c: Node3D) -> bool: return c.visible and c.find_children("*", "MeshInstance3D", true, false).any(func(m: MeshInstance3D) -> bool: return m.mesh != null and m.mesh.get_surface_count() > 0)), "cut and there")
+			var open_ := 0
+			for key: String in v._leaves:
+				open_ += int(v._leaves[key].any(func(c: Node3D) -> bool: return c.visible))
+			t.eq(open_, 1, "and no other page's")
 	v.queue_free()
 
 
@@ -388,25 +386,26 @@ func test_every_line_fits_the_page_in_every_language() -> void:
 	var previous := Loc.code()
 	var names := 0
 	var cut := []
+	var least := 1.0
 	for lang: Array in Loc.LANGS:
 		Loc.apply(lang[0])
 		var font := OrdanFonts.name_font(Loc.code())
-		for line: String in Volume.GUIDE.values() + ["Pause", "No spells yet"]:
-			var said := Loc.t(line)
-			t.check(lang[0] == "en" or said != line or line == "Pause", "%s: %s is translated" % [lang[0], line])
-			t.check(not Volume.fit(font, said, 0.056, 2 if line != "Pause" else 1).cut, "%s: %s fits" % [lang[0], said])
+		var said := Loc.t("No spells yet")
+		t.check(lang[0] == "en" or said != "No spells yet", "%s: %s is translated" % [lang[0], said])
+		t.check(not Volume.fit(font, said, 0.066, 2).cut, "%s: %s fits" % [lang[0], said])
 		for form: String in ["bolt", "beam", "wall", "burst", "nova", "rune", "raise", "imbue"]:
 			var finish: String = preload("res://scripts/ordan/book/ending_help.gd").form_name(form)
-			t.check(not Volume.fit(font, finish, 0.072, 1).cut, "%s: %s fits" % [lang[0], finish])
+			t.check(not Volume.fit(font, finish, Volume.TITLE, 1).cut, "%s: %s fits" % [lang[0], finish])
 			for one: String in Pages.Taught.LINES:
 				for two: String in ["", "water", "telekinesis", "necromancy"]:
 					names += 1
 					var name_ := SpellNames.render(Grammar.name_parts(one, two, form, false))
-					var f: Dictionary = Volume.fit(font, Volume.short_name(name_, finish), 0.066, 2)
+					var f: Dictionary = Volume.fit(font, Volume.short_name(name_, finish), Volume.TITLE, 2)
+					least = minf(least, f.h)
 					if f.cut:
 						cut.append("%s %s" % [lang[0], name_])
-	print("   %d names, %d cut: %s" % [names, cut.size(), cut.slice(0, 6)])
-	t.check(cut.size() * 100 <= names, "under one name in a hundred is shortened")
+	print("   %d names, %d cut: %s; the smallest letters %.1f of %.1f cm" % [names, cut.size(), cut.slice(0, 6), least * 100.0, Volume.TITLE * 100.0])
+	t.check(cut.is_empty(), "no name in any language loses a letter")
 	Loc.apply(previous)
 
 
@@ -516,7 +515,7 @@ func test_a_friends_room_of_four() -> void:
 	t.check(Book.of(r.host.wizard(2)).open and mine.open, "his own, over the packets")
 	var other := Book.of(r.guest.wizard(3))
 	t.check(other.open and other.volume.visible, "the third man's book is open on his screen")
-	t.check(_inks(other.volume).all(func(s: String) -> bool: return s == "") and other.volume._inks.all(func(i: Node3D) -> bool: return not i.visible or i.mesh == null), "and there is nothing to read in it")
+	t.check(_inks(other.volume).all(func(s: String) -> bool: return s == "") and other.volume._leaves.is_empty() and other.volume._mine_side.all(func(i: Node3D) -> bool: return not i.visible), "and there is nothing to read in it")
 	t.check(not Book.of(r.guest.wizard(0)).open and not Book.of(r.guest.wizard(1)).open, "nobody else's")
 	t.check(DuelMatch.Glance.of(r.host.court) == null, "a server has no reader")
 	r.host.inputs[3].book(false)

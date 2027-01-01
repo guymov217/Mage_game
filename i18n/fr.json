@@ -1185,15 +1185,13 @@
  "This school's glyph is drawn anew. The old one is no longer read.": "Le glyphe de cette école a été redessiné. L’ancien n’est plus reconnu.",
  "No spells yet": "Aucun sort pour l’instant",
  "Pause": "Pause",
- "Flick, let go": "Trait vif, relâchez",
- "Flick & hold": "Trait vif, maintenez",
- "Sweep across": "Trait horizontal",
- "Let go": "Relâchez",
- "Circle it": "Entourez-le",
- "Flick down": "Trait vers le bas",
- "Flick up": "Trait vers le haut",
- "Hook back": "Crochet arrière",
  "Book in hand": "Grimoire en main",
  "Forgot the symbol? Hold F to open your book.": "Symbole oublié ? Maintenez F pour ouvrir votre grimoire.",
- "Forgot the symbol? Hold LB to open your book.": "Symbole oublié ? Maintenez LB pour ouvrir votre grimoire."
+ "Forgot the symbol? Hold LB to open your book.": "Symbole oublié ? Maintenez LB pour ouvrir votre grimoire.",
+ "In battle: hold F, then 1 to 4": "En combat : maintiens F, puis 1 à 4",
+ "Drag a spell to change the order": "Fais glisser un sort pour changer l'ordre",
+ "Put a ribbon in": "Mettre un ruban",
+ "Take ribbon out": "Retirer le ruban",
+ "Not now": "Pas maintenant",
+ "All four ribbons are in use. Which one comes out?": "Les quatre rubans sont pris. Lequel retirer ?"
 }
