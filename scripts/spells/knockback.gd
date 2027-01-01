@@ -1093,6 +1093,7 @@ static func _throw(k: Knockback, f: Fighter, v: Vector3, info: Dictionary, parts
 				v += drift
 				flight.v = v
 				flight.launch = v
+				PartySmash.done(flight)   # (thrown again before he was up from the last)
 				flight.smash = {"things": 0}
 				PartySmash.launch(f, v, info.get("by"))
 				k.smashed.emit("snap", at, v.normalized(), v.length())
@@ -1164,7 +1165,7 @@ func _grips(dt: float) -> void:
 		if g.has("thrower") and PartySmash.on() and float(g.t) <= float(PartySmash.cfg().wind_s) and PartyThrow.eligible(DuelMatch.current, g.thrower, f):
 			PartySmash.wind(f, PartyThrow.aimed(DuelMatch.current, g.thrower, 1.0), float(g.t), dt)
 		elif g.has("thrower") and PartySmash.on() and PartyThrow.eligible(DuelMatch.current, g.thrower, f):
-			PartySmash.warm(f, g, PartyThrow.aimed(DuelMatch.current, g.thrower, 1.0))
+			PartySmash.warm(f, g, PartyThrow.aimed(DuelMatch.current, g.thrower, (g.v as Vector3).length()))
 		if g.has("part") and _by_part(g, f, up, rate, dt):
 			keep.append(g)
 			continue

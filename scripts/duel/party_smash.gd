@@ -61,11 +61,11 @@ static func wind(f: Fighter, way: Vector3, left: float, dt: float) -> void:
 const WARM_US := 2500
 static var _asked := {}   # file -> true: being read
 
-static func warm(f: Fighter, g: Dictionary, way: Vector3) -> void:
+static func warm(f: Fighter, g: Dictionary, v: Vector3) -> void:
 	var n := int(g.get("warm_n", 0))
 	g.warm_n = n + 1
 	if n % 12 == 0:   # (he may still look elsewhere)
-		g.warm = _ahead(f, way.normalized())
+		g.warm = _ahead(f, v)
 	var until := Time.get_ticks_usec() + WARM_US
 	var left := []
 	for model: String in g.warm:
@@ -92,20 +92,31 @@ static func _read_in(model: String) -> bool:
 	return file != null
 
 
-## The models that stand on his way, the nearest first.
-static func _ahead(f: Fighter, way: Vector3) -> Array:
+## The models that stand where he will fly, thrown at `v`: those nearest to the line of his flight, the first he meets before the others.
+static func _ahead(f: Fighter, v: Vector3) -> Array:
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.8, 2.4, 7.0)
+	box.size = Vector3(2.4, 5.0, 9.0)
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = box
 	q.collision_mask = VoxelPart.LAYER_WORLD
 	var at := f.torso.global_position
-	q.transform = Transform3D(Basis.looking_at(way), at + way * 3.2)
+	var way := v.slide(Vector3.UP).normalized()
+	if way == Vector3.ZERO:   # (straight up)
+		return []
+	q.transform = Transform3D(Basis.looking_at(way), at + way * 4.2 + Vector3.UP * 0.6)
 	var near := []
-	for r: Dictionary in f.torso.get_world_3d().direct_space_state.intersect_shape(q, 48):
+	for r: Dictionary in f.torso.get_world_3d().direct_space_state.intersect_shape(q, 96):
 		var b: Variant = r.collider
-		if b is Breakable and not b.broken and b.model != "":
-			near.append([(b.to_global(b.local_box.get_center()) as Vector3).distance_to(at), b.pid, b.model])
+		if not (b is Breakable) or b.broken or b.model == "":
+			continue
+		var best := INF
+		for k in 10:
+			var s := k * 0.09
+			var on: Vector3 = b.to_local(at + v * s + Vector3.DOWN * 0.5 * f.gravity * s * s)
+			var box_: AABB = b.local_box
+			best = minf(best, on.distance_to(on.clamp(box_.position, box_.end)) + 1.2 * s)
+		if best < 1.9:
+			near.append([best, b.pid, b.model])
 	near.sort()
 	var out := []
 	for e: Array in near.slice(0, 16):
@@ -289,6 +300,7 @@ static func up(f: Fighter, fl: Dictionary, dt: float) -> void:
 			if not s.has("past"):
 				s.past = true
 				_past(f)
+				s.arms = _arms_free(f)
 	else:
 		s.held = 0.0
 
@@ -357,8 +369,13 @@ static func fence(f: Fighter, fl: Dictionary, dt: float) -> void:
 
 
 static func done(fl: Dictionary) -> void:
+	if not fl.has("smash"):
+		return
+	for pair: Array in fl.smash.get("arms", []):
+		if is_instance_valid(pair[0]) and is_instance_valid(pair[1]):
+			(pair[0] as VoxelPart).remove_collision_exception_with(pair[1])
 	var m := DuelMatch.current
-	if not fl.has("smash") or not is_instance_valid(m) or not is_instance_valid(m.court) or not is_instance_valid(m.court.ward):
+	if not is_instance_valid(m) or not is_instance_valid(m.court) or not is_instance_valid(m.court.ward):
 		return
 	for q: Variant in fl.smash.get("out", {}):
 		if is_instance_valid(q):
@@ -455,6 +472,20 @@ static func _past(f: Fighter) -> void:
 			for p: CollisionObject3D in lot:
 				q.add_collision_exception_with(p)
 	_let(f.get_instance_id(), lot.map(func(p: Object) -> int: return p.get_instance_id()), f.torso.global_position, f.get_tree())
+
+
+## His own forearm bent behind his back or under his chin, against a wall or a pot besides, holds him bent for seconds: it gives
+## no more than his trunk does. Until he is up his arms pass his own trunk, head and legs (done: they meet again).
+static func _arms_free(f: Fighter) -> Array:
+	var pairs := []
+	for a: VoxelPart in f.parts:
+		if not is_instance_valid(a) or a.severed or a.missing or not ("Arm" in String(a.part_name) or "forearm" in String(a.part_name)):
+			continue
+		for b: VoxelPart in f.parts:
+			if b != a and is_instance_valid(b) and not b.severed and not b.missing and not b in a.get_collision_exceptions():
+				a.add_collision_exception_with(b)
+				pairs.append([a, b])
+	return pairs
 
 
 ## (By their numbers: the round may end and take him and the pieces with it before the timer does.)

@@ -100,6 +100,11 @@ static func populate(court: Courtyard, arena: String) -> Array:
 		if court.open_arena and b.has_node(^"Lamp"):
 			b.get_node(^"Lamp").queue_free()   # (eight more lamps in the widest courts would cost more than they show)
 		out.append(b)
+	# The courts' own benches, urns and lecterns break under a thrown man too: their pieces' shapes (a third of a second for an
+	# urn) are worked out here, once, behind the curtain.
+	for b: Breakable in Breakable.all:
+		if b.model != "" and not b.masonry and court.is_ancestor_of(b):
+			Breakable.warm(b.model, true)
 	return out
 
 
