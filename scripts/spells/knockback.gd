@@ -1333,7 +1333,7 @@ func _flights(dt: float) -> void:
 		if fl.has("thrower") and not fl.has("helped") and not gripped(f) and PartyThrow.recover(f, float(fl.age) + float(fl.get("held", 0.0)), fl.has("smash")):
 			fl.helped = true
 		elif fl.has("smash") and not gripped(f):
-			PartySmash.up(f, fl)
+			PartySmash.up(f, fl, dt)
 		var recent := false
 		if fl.has("thrower") and not fl.has("landed") and not fl.has("slammed"):
 			# A hand often meets the wall a step before the torso. Remember
@@ -1396,7 +1396,10 @@ func _flights(dt: float) -> void:
 		if speed > 1.0:
 			fl.v = vel
 		_tame_loose(f, fl)
+		if fl.has("smash"):
+			PartySmash.fence(f, fl, dt)
 		if float(fl.t) <= 0.0:
+			PartySmash.done(fl)
 			for q: VoxelPart in f.parts:
 				if is_instance_valid(q):
 					q.continuous_cd = false

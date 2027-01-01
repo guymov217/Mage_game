@@ -13,6 +13,7 @@ extends RefCounted
 ##   his body   what met nothing yet whips on past what did (`whip`); hat and scraps go on the way he came.
 ## The host decides; a guest draws the same from the same cues ("slam", "smash": DuelWorld). Nothing here draws a random number.
 const Rules := preload("res://scripts/duel/party_rules.gd")
+const CrashWounds := preload("res://scripts/spells/crash_wounds.gd")
 const KINDS := ["wood", "stone", "ward", "floor", "snap"]
 
 
@@ -184,34 +185,148 @@ static func charged(fl: Dictionary, mps: float) -> float:
 
 
 ## Never helpless for longer than lie_s allows, wherever he came to rest (against a wall, on a heap, on a sill: where
-## PartyThrow.recover does not call it the floor): he begins to rise then, with a hand up.
-static func up(f: Fighter, fl: Dictionary) -> void:
-	if f.alive and f.state in ["down", "rising"] and float(fl.age) < 3.0:
-		fl.t = maxf(float(fl.t), 0.05)   # (the flight is followed until he stands)
-	if not f.alive or f.limp or not f.can_stand() or is_instance_valid(f.grabbed_by):
+## PartyThrow.recover does not call it the floor): he begins to rise then, with a hand up that lasts until he is upright: a man
+## who "stands" bent over a rail or with his back under a board is not on his feet yet. The flight is followed until he is.
+static func up(f: Fighter, fl: Dictionary, dt: float) -> void:
+	if not f.alive or not is_instance_valid(f.torso):
 		return
-	if float(fl.age) > 0.6 and f.torso.linear_velocity.length() < 2.0 and f.torso.global_basis.y.y < (0.95 if fl.smash.has("set") else 0.7):
-		_off_ledge(f, fl)
-	# (On one good leg, or with a foot on the sill, his rise comes to nothing: the hand that helps him sets him on his feet.)
-	if (f.state == "rising" and (f.rise_stall > 0.05 or (f.rise_t > 0.7 and f.torso.global_basis.y.y < 0.2))) or (f.state == "stand" and float(fl.smash.get("set", 0.0)) > float(fl.age)):
-		var t := f.torso
-		t.angular_velocity += (t.global_basis.y.normalized().cross(Vector3.UP) * 6.0 - t.angular_velocity) * 0.15
-	if f.state == "stand" and float(fl.smash.get("set", 0.0)) > float(fl.age):
+	var c := cfg()
+	var s: Dictionary = fl.smash
+	var t := f.torso
+	var tall := t.global_basis.y.y
+	s.tall = float(s.get("tall", 0.0)) + dt if f.state == "stand" and tall > 0.92 else 0.0
+	if f.state in ["down", "rising", "stand"] and float(s.tall) < 0.2 and float(fl.age) < float(c.help_s):
 		fl.t = maxf(float(fl.t), 0.05)
+	if f.limp or not f.can_stand() or is_instance_valid(f.grabbed_by):
+		return
+	var gone := float(fl.age) + float(fl.get("held", 0.0))   # (since the grip)
+	var late := clampf((gone - float((c.lie_s as Array)[1])) / 0.7, 0.0, 1.0)
+	if float(fl.age) > 0.6 and f.state != "stand" and t.linear_velocity.length() < 2.0 and tall < (0.95 if s.has("set") else 0.7):
+		_off_ledge(f, fl)
+	if f.state == "down":
+		# (Sliding still, or rocking on a heap: he gets up all the same once it is time, if there is a floor under him.)
+		if late > 0.0 and (t.linear_velocity.length() < 2.0 or late > 0.3 and t.linear_velocity.length() < 5.0 and _near_floor(f)):
+			f.help_up()
+			f.down_timer = minf(f.down_timer, 0.02)
+		return
 	if f.state == "rising":
 		if f.help_t <= 0.0:
 			f.help_up()
-		if f.rise_stall > 0.2 and f.torso.global_basis.y.y > 0.4:
-			fl.smash.set = float(fl.age) + 0.9
+		if (f.rise_stall > 0.2 or f.rise_t > 0.85 and late >= 1.0) and tall > 0.4:
+			s.set = true
 			f.set_standing(true)
 			f.rise_stall = 0.0
-			return
-		if f.rise_stall > 0.05 and not fl.smash.has("past"):
-			fl.smash.past = true
-			_past(f)
-	elif f.state == "down" and float(fl.age) + float(fl.get("held", 0.0)) >= float((cfg().lie_s as Array)[1]) and f.torso.linear_velocity.length() < 2.0:
-		f.help_up()
-		f.down_timer = minf(f.down_timer, 0.02)
+	# Turned upright where his own legs do not manage it: head down in the wreck, on one good leg, a foot on the sill, a beam at his back.
+	if f.state == "rising" and (f.rise_stall > 0.05 or f.rise_t > 0.45 and tall < 0.2 or late >= 0.8) or f.state == "stand" and tall < 0.92:
+		var axis := t.global_basis.y.normalized().cross(Vector3.UP)
+		if tall < -0.9:
+			axis = t.global_basis.x.normalized()
+		elif tall < 0.0:
+			axis = axis.normalized()
+		t.angular_velocity += (axis * (6.0 + 3.0 * late) - t.angular_velocity) * (0.15 + 0.1 * late)
+		s.held = float(s.get("held", 0.0)) + dt
+		if float(s.held) > 0.1:
+			_clear(f)
+			if not s.has("past"):
+				s.past = true
+				_past(f)
+	else:
+		s.held = 0.0
+
+
+static func _near_floor(f: Fighter) -> bool:
+	var skip := []
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q):
+			skip.append(q.get_rid())
+	return f.torso.global_position.y - _floor_at(f.get_world_3d().direct_space_state, f.torso.global_position, skip) < 1.0 * f.S
+
+
+## What he leans on and cannot rise along (a stall's post, a screen, a wall) lets him a step away: the way its faces push him.
+static func _clear(f: Fighter) -> void:
+	var off := Vector3.ZERO
+	for q: VoxelPart in f.parts:
+		if not is_instance_valid(q) or q.severed or q.missing or not q.is_inside_tree():
+			continue
+		var st := PhysicsServer3D.body_get_direct_state(q.get_rid())
+		for i in (st.get_contact_count() if st != null else 0):
+			var o := st.get_contact_collider_object(i) as CollisionObject3D
+			if o != null and o.collision_layer & VoxelPart.LAYER_WORLD:
+				off += st.get_contact_local_normal(i).slide(Vector3.UP)
+	if off.length() < 0.3:
+		return
+	off = off.normalized()
+	var dv := clampf(1.0 - Knockback.com_velocity(f).dot(off), 0.0, 0.1)
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q) and not q.severed and not q.missing:
+			q.apply_central_impulse(off * dv * q.mass)
+
+
+## The academy's ward is a hand's breadth thick and a limb flung at it at the speed of a smash is through it in two steps (and as he
+## gets up his legs meet no wall at all): no part of him goes further into it than its own skin, and one that did comes back.
+static func fence(f: Fighter, fl: Dictionary, dt: float) -> void:
+	var m := DuelMatch.current
+	if not is_instance_valid(m) or not is_instance_valid(m.court) or not is_instance_valid(m.court.ward):
+		return
+	var w: AcademyWard = m.court.ward
+	var out: Dictionary = fl.smash.get_or_add("out", {})   # his parts on the wrong side of it, which it lets back in
+	for q: VoxelPart in f.parts:
+		if not is_instance_valid(q) or q.severed or q.missing:
+			continue
+		var at := q.global_position
+		var v := q.linear_velocity
+		var r := 0.3 * minf(q.half_ext.x, q.half_ext.z)
+		var least := INF
+		for plane: Array in [[Vector3.RIGHT, at.x - w.x0], [Vector3.LEFT, w.x1 - at.x], [Vector3.BACK, at.z - w.z0], [Vector3.FORWARD, w.z1 - at.z]]:
+			var n: Vector3 = plane[0]
+			var room := float(plane[1]) - r
+			least = minf(least, room)
+			if room > 1.0:
+				continue
+			var most := maxf(room, 0.0) / dt if room > -0.01 else -minf(3.0, -room * 20.0)   # (the fastest it may go outward)
+			var going := -v.dot(n)
+			if going > most:
+				v += n * (going - most)
+		if v != q.linear_velocity:
+			q.linear_velocity = v
+		if least < -0.03 and not out.has(q):
+			out[q] = true
+			q.add_collision_exception_with(w)
+		elif least > 0.0 and out.has(q):
+			out.erase(q)
+			q.remove_collision_exception_with(w)
+
+
+static func done(fl: Dictionary) -> void:
+	var m := DuelMatch.current
+	if not fl.has("smash") or not is_instance_valid(m) or not is_instance_valid(m.court) or not is_instance_valid(m.court.ward):
+		return
+	for q: Variant in fl.smash.get("out", {}):
+		if is_instance_valid(q):
+			(q as VoxelPart).remove_collision_exception_with(m.court.ward)
+
+
+## A stone he himself has brought down falls on him (FallingBlock, FallingShaft): it is part of his crash and on the same bill, it
+## breaks no bone, and a leg that is bad already takes no more of it: no throw leaves a man unable to stand. Anyone else under
+## it, and he himself once he is up, takes it whole.
+static func under(ev: HitEvent, f: Fighter, part: VoxelPart, J: float) -> float:
+	var k := Knockback.current
+	if not is_instance_valid(k):
+		return J
+	var fl: Dictionary = k.flights.get(f.get_instance_id(), {})
+	if not fl.has("smash"):
+		return J
+	var crash: Dictionary = Tuning.value("knockback.crash")
+	ev.can_sever = false
+	ev.set_meta("bone_safe", true)
+	if part.function() < float(crash.legs_least) and (String(part.part_name).begins_with("shin") or String(part.part_name).begins_with("thigh")):
+		return 0.0
+	var bill := maxf(float(fl.get("budget", 0.0)), CrashWounds.full_bill(float(cfg().charge_mps)))
+	fl.budget = bill
+	var part_of := bill * float(crash.crash_share)
+	J = minf(J, maxf(Breakable.J_MIN, minf(part_of * float(crash.wound_share), part_of - float(fl.get("spent", 0.0)))))
+	fl.spent = float(fl.get("spent", 0.0)) + J
+	return J
 
 
 ## He came down across a low wall or a sill, his legs hanging: he slides off it to the nearest side he can stand on (never down
@@ -279,20 +394,23 @@ static func _past(f: Fighter) -> void:
 		if is_instance_valid(q) and not q.severed and not q.missing:
 			for p: CollisionObject3D in lot:
 				q.add_collision_exception_with(p)
-	_let(f, lot, f.torso.global_position)
+	_let(f.get_instance_id(), lot.map(func(p: Object) -> int: return p.get_instance_id()), f.torso.global_position, f.get_tree())
 
 
-static func _let(f: Fighter, lot: Array, from: Vector3) -> void:
-	f.get_tree().create_timer(0.25, false, true).timeout.connect(func() -> void:
-		if not is_instance_valid(f) or not f.is_inside_tree() or not is_instance_valid(f.torso):
+## (By their numbers: the round may end and take him and the pieces with it before the timer does.)
+static func _let(who: int, lot: Array, from: Vector3, tree: SceneTree) -> void:
+	tree.create_timer(0.25, false, true).timeout.connect(func() -> void:
+		var f := instance_from_id(who) as Fighter
+		if f == null or not f.is_inside_tree() or not is_instance_valid(f.torso):
 			return
 		if f.alive and f.torso.global_position.distance_to(from) < 1.6:
-			_let(f, lot, from)
+			_let(who, lot, from, f.get_tree())
 			return
 		for q: VoxelPart in f.parts:
 			if is_instance_valid(q):
-				for p: Variant in lot:
-					if is_instance_valid(p):
+				for id: int in lot:
+					var p := instance_from_id(id) as CollisionObject3D
+					if p != null:
 						q.remove_collision_exception_with(p))
 
 
@@ -336,6 +454,7 @@ static func stuck(f: Fighter, fl: Dictionary, dt: float) -> void:
 
 ## Every crash of a smash, drawn on every machine: `what` (KINDS) at `at`, `dir` the way he was going (the floor's: along it).
 static func show(what: String, at: Vector3, dir: Vector3, mps: float) -> void:
+	Debris.smashes = true
 	var h := hard(mps)
 	var fx := Fx.current
 	if is_instance_valid(fx) and not fx.headless:
@@ -376,7 +495,15 @@ static func show(what: String, at: Vector3, dir: Vector3, mps: float) -> void:
 static func _mark(kind: String, at: Vector3, normal: Vector3, size: float) -> void:
 	var d := VfxDirector.current
 	if is_instance_valid(d) and is_instance_valid(d.decals):
-		d.decals.place(kind, at, normal, size, absi(hash(at.snappedf(0.05))))
+		_on_scenery(d.decals.place(kind, at, normal, size, absi(hash(at.snappedf(0.05)))))
+
+
+## The courtyard's and the library's scenery is drawn on a layer of its own (CourtyardDressing: the light that picks out the
+## wizards passes it by), and a mark that projects onto the common one showed on him and not on the wall.
+static func _on_scenery(d: Decal) -> void:
+	var m := DuelMatch.current
+	if d != null and is_instance_valid(m) and String(m.opts.get("arena", "courtyard")) in ["courtyard", "library"]:
+		d.cull_mask = 1 << (Tuning.i("env.scene_layer") - 1)
 
 
 ## A short kick of the camera and a shake that is over in less than half a second, by the speed: whoever is thrown feels it
@@ -431,4 +558,4 @@ class Plough extends Node3D:
 		fx.burst("debris", spot + Vector3.UP * 0.04, 4 + int(now), (Vector3.UP + way * 0.5).normalized(), 0.7 + now * 0.07, Color(0.42, 0.43, 0.5))
 		fx.burst("dust", spot + Vector3.UP * 0.04, 4, (Vector3.UP * 0.5 + way).normalized(), 0.6, Color(0.55, 0.54, 0.55, 0.4))
 		if is_instance_valid(VfxDirector.current) and is_instance_valid(VfxDirector.current.decals):
-			VfxDirector.current.decals.place("swept", spot, Vector3.UP, 0.42, int(gone * 1000.0) + int(age * 1000.0))
+			_on_scenery(VfxDirector.current.decals.place("swept", spot, Vector3.UP, 0.42, int(gone * 1000.0) + int(age * 1000.0)))

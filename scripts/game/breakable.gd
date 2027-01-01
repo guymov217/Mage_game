@@ -510,10 +510,25 @@ func reach() -> float:
 
 # ---------------------------------------------------------------------------------------------- the pieces
 
+## The render layers the whole is drawn on: its pieces stand, fly and lie in the same light it stood in. (In the courtyard and the
+## library the scenery has a layer of its own, past the lamps that pick out the wizards: on the common one a struck stone turned
+## white in a dark wall.)
+var _layers := 1
+func lit_layers() -> int:
+	if not _assembled and is_instance_valid(visual):
+		if visual is VisualInstance3D:
+			return (visual as VisualInstance3D).layers
+		for g: Node in visual.find_children("*", "GeometryInstance3D", true, false):
+			return (g as VisualInstance3D).layers
+	elif not _assembled and structure != null and is_instance_valid(structure) and structure.draw != null:
+		return structure.draw.layers_of(node)
+	return _layers
+
 ## The whole model is swapped for its pieces, each with its own shape: from now the prop is a set of lumps that can come off one by one.
 func _assemble() -> void:
 	if _assembled:
 		return
+	_layers = lit_layers()
 	_assembled = true
 	if not has_chunk_model:
 		return
@@ -529,6 +544,7 @@ func _assemble() -> void:
 		visual = null
 	for i in (t.names as Array).size():
 		var mi := piece_mesh(t, i)
+		mi.layers = _layers
 		_root.add_child(mi)
 		_chunks.append({"node": mi, "c": (t.c as Array)[i], "alive": true, "ground": (t.ground as Array)[i], "nb": (t.nb as Array)[i], "litres": (t.litres as Array)[i], "shape": null})
 	# The whole shape gives way to the pieces' own.

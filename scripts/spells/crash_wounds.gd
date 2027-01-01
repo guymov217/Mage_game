@@ -190,9 +190,13 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 	# (A smash's wound is large: the robe over it opens in the next step, 1/120 s later, not in the step that opened the flesh.)
 	var entry := {}
 	if fl.has("smash") and f.is_inside_tree():
-		f.get_tree().physics_frame.connect(func() -> void:
-			if is_instance_valid(f) and is_instance_valid(part) and not part.severed and not part.missing:
-				ClothLayer.after_chips(f, part, res)
+		var who := f.get_instance_id()
+		var where := part.get_instance_id()
+		f.get_tree().physics_frame.connect(func() -> void:   # (by their numbers: the round may end in between)
+			var man := instance_from_id(who) as Fighter
+			var limb := instance_from_id(where) as VoxelPart
+			if man != null and limb != null and not limb.severed and not limb.missing:
+				ClothLayer.after_chips(man, limb, res)
 				entry.opened = int((res.get("cloth", {}) as Dictionary).get("opened", 0)), CONNECT_ONE_SHOT)
 	else:
 		ClothLayer.after_chips(f, part, res)
