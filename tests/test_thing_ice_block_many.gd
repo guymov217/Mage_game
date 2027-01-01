@@ -2,7 +2,7 @@ extends "res://tests/duel_a_kit.gd"
 ## The lake's hanging block of ice (scripts/ordan/maps/things/ice_block.gd), many times: real aimed throws from everywhere in rooms
 ## of 2, 4 and 6, and its slabs rising under people who stand, walk or lie there. Nobody is without control for more than the one
 ## limit, nobody dies, loses a limb or his legs. The rest of it: test_thing_ice_block.gd.
-##   THROWS=n LANDINGS=n: so many in each room (the gate takes fewer); SEATS=n: only that room.
+##   THROWS=n LANDINGS=n: so many in each room (the gate takes fewer); SEATS=n: only that room; SEED=n: other throws and places.
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Bells := preload("res://tests/bell_throw_kit.gd")
 const Ices := preload("res://tests/ice_block_kit.gd")
@@ -87,7 +87,7 @@ func test_many_throws() -> void:
 	for seats: int in _rooms():
 		var m: DuelMatch = null
 		var rng := RandomNumberGenerator.new()
-		rng.seed = 400 + seats
+		rng.seed = 400 + seats + 1000 * _env("SEED", 0)
 		var here := 0
 		var missed := []
 		for i in n:
@@ -164,7 +164,7 @@ func test_slabs_rise_under_people() -> void:
 	for seats: int in _rooms():
 		var m: DuelMatch = null
 		var rng := RandomNumberGenerator.new()
-		rng.seed = 900 + seats
+		rng.seed = 900 + seats + 1000 * _env("SEED", 0)
 		for i in n:
 			printerr("   room %d, slabs %d" % [seats, i])
 			m = await _again(m, seats)

@@ -20,7 +20,7 @@ static func room(holder: Node, more := {}) -> DuelMatch:
 	# (Nor does the open arena's visitor, once a minute, which wounds whom it finds.)
 	var visitor := m.court.get_node_or_null("OpenCreatures")
 	if visitor != null:
-		visitor.process_mode = Node.PROCESS_MODE_DISABLED
+		visitor.set(&"_retry", INF)
 	return m
 
 
