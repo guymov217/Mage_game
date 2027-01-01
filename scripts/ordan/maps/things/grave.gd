@@ -132,11 +132,7 @@ func burst(quiet := false) -> void:
 		if dead:
 			body.collision_mask &= ~VoxelPart.LAYER_CORPSE   # (he stood among them)
 	if dead:
-		var some := lumps.duplicate()
-		get_tree().create_timer(0.9, false, true).timeout.connect(func() -> void:
-			for b: Variant in some:
-				if is_instance_valid(b):
-					b.collision_mask |= VoxelPart.LAYER_CORPSE)
+		goods.later(0.9, goods.solid_to_the_dead.bind(lumps.map(func(b: Node) -> int: return b.get_instance_id())))
 	goods.open(self, v * 0.45, man, quiet)
 	if quiet:
 		return

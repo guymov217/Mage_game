@@ -40,9 +40,9 @@ func _run() -> void:
 	seed(12)
 	# thing: 0 the angel, 1.. the tombs, in the order the map places them. side: of the flight, the camera's. from: he to it.
 	shots = [{"thing": 1, "in": Goods.BONES, "by": 0, "side": -1.0, "from": 2.5, "for": 5.4}, {"thing": 4, "in": Goods.BODY, "by": 1, "side": 1.0, "from": 2.5, "for": 4.0},
-		{"thing": 6, "in": Goods.EMPTY, "by": 1, "side": 1.0, "from": 2.5, "for": 4.2}]
+		{"thing": 6, "in": Goods.EMPTY, "by": 1, "side": 1.0, "cam": -1.0, "from": 2.5, "for": 4.2}]
 	if scene == "angel":
-		shots = [{"thing": 0, "in": Goods.BONES, "by": 0, "side": 1.0, "from": 2.7, "for": 7.5}, {"thing": 1, "in": Goods.BONES, "by": 1, "side": -1.0, "from": 2.5, "for": 4.9}]
+		shots = [{"thing": 0, "in": Goods.BONES, "by": 0, "side": 1.0, "from": 2.7, "aside": 0.3, "for": 7.5}, {"thing": 1, "in": Goods.BONES, "by": 1, "side": -1.0, "from": 2.5, "for": 4.9}]
 	var fill := []
 	fill.resize(40)
 	fill.fill(Goods.EMPTY)
@@ -120,9 +120,11 @@ func _shoot(q: Dictionary) -> void:
 	var he := 1 - she
 	state = ""
 	blow_at = INF
+	_cut = 0
 	_eye = Vector3.INF
 	_place(he, t.global_position - d * float(q.from), t.global_position)
-	_place(she, t.global_position - d * (float(q.from) + 1.7) - s * 1.1, m.wizard(he).f.torso.global_position)
+	_place(she, t.global_position - d * (float(q.from) + 1.7) - s * float(q.get("aside", 1.1)), m.wizard(he).f.torso.global_position)
+	s *= float(q.get("cam", 1.0))      # (the camera may stand on the other side of his flight)
 	for i in 50:
 		await get_tree().physics_frame
 	var t0 := m.clock
@@ -182,9 +184,9 @@ func _play(she: int, he: int) -> void:
 	if scene == "angel" and t.kind == "tomb_angel" and blow_at < INF:
 		var age := m.clock - blow_at
 		ci.move_axis = Vector2.ZERO
-		if age > 0.55 and age < 1.8:      # she sees it coming and gets out of its way
-			var aside := -s
-			ci.move_axis = Vector2(aside.dot(ci.cam.flat_right()), aside.dot(ci.cam.flat_forward()))
+		var far := (m.wizard(she).f.torso.global_position - t.global_position).dot(-d)
+		if age > 0.75 and age < 1.9 and far < 5.5:      # she sees it coming and backs away: its head comes down before her toes
+			ci.move_axis = Vector2((-d).dot(ci.cam.flat_right()), (-d).dot(ci.cam.flat_forward()))
 		elif age > 2.0:
 			_turn(she, t.global_position + Vector3.UP * 0.8, 240.0)
 
@@ -220,6 +222,10 @@ func _look(dt: float) -> void:
 			quick = 5.0
 			spot = m.wizard(1 - int(shot.by)).f.head.global_position + Vector3.UP * 0.1
 			eye = spot + s * 2.3 - d * 0.5 + Vector3.UP * 0.6
+		if int(shot["in"]) == Goods.EMPTY:      # (down into the niche: nobody in it)
+			quick = 4.0
+			spot = foot + d * 0.2 + Vector3.UP * lerpf(0.45, 0.85, smoothstep(1.7, 2.3, age))
+			eye = foot - d * 0.7 + s * 2.2 + Vector3.UP * 1.6
 		if age > 2.5:
 			spot.y = 1.2 if int(shot["in"]) != Goods.EMPTY else 1.3
 			eye = spot + s * (3.3 if int(shot["in"]) != Goods.EMPTY else 2.7) - d * 0.9 + Vector3.UP * 0.35
@@ -231,13 +237,15 @@ func _look(dt: float) -> void:
 				spot = m.wizard(1 - int(shot.by)).f.head.global_position + Vector3.UP * 0.06
 				eye = spot + s * 1.5 + d * 0.75 + Vector3.UP * 0.25
 	if t.kind == "tomb_angel":
-		eye = foot - d * 6.0 + s * 3.0 + Vector3.UP * 1.5
-		spot = foot - d * 1.7 + Vector3.UP * 1.95
-		if age > 2.0:
-			# (A cut.) Over the fallen trunk into the hole.
+		# From the side: him in the hole, the angel's way down and her at the end of it, in one picture.
+		var low := smoothstep(0.9, 1.7, age)
+		eye = foot - d * 5.0 + s * 3.95 + Vector3.UP * 1.9
+		spot = foot - d * lerpf(2.5, 3.1, low) + Vector3.UP * lerpf(1.9, 0.95, low)
+		if age > 2.15:
+			# (A cut.) The stone face, and the hand out of the hole that finds it.
 			quick = 1.0
-			eye = foot - d * 2.35 + s * 1.75 + Vector3.UP * 1.4
-			spot = foot - d * 1.12 + s * 0.15 + Vector3.UP * 0.58
+			eye = foot - d * 2.0 + s * 2.2 + Vector3.UP * 1.05
+			spot = foot - d * 1.2 + s * 0.1 + Vector3.UP * 0.6
 			if _cut == 0:
 				_cut = 1
 				_eye = eye
@@ -258,5 +266,5 @@ func _look(dt: float) -> void:
 	_spot = _spot.lerp(spot, pull)
 	cam.global_position = _eye
 	cam.look_at(_spot)
-	cam.fov = 56.0 if t.kind == "tomb_angel" and age < 2.0 else 44.0
+	cam.fov = (56.0 if age < 2.15 else 44.0) if t.kind == "tomb_angel" else 44.0
 	cam.current = true

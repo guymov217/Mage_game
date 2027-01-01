@@ -6,6 +6,8 @@ const FILE := "res://art/voxel/grave_things.json"
 const SHADER := preload("res://scripts/ordan/maps/things/grave_stone.gdshader")
 const Cells := preload("res://scripts/ordan/maps/thing_cells.gd")
 const SIDES := [Vector3.LEFT, Vector3.RIGHT, Vector3.DOWN, Vector3.UP, Vector3.FORWARD, Vector3.BACK]
+const FRESH := 0.56             # a broken face against the weathered skin: raw stone is dark and dull, in every light
+const BONES := ["skull", "ribs", "hips", "thighl", "thighr", "shinl", "shinr", "upperl", "upperr", "forel", "forer"]
 static var _all := {}
 static var _meshes := {}
 static var _hulls := {}
@@ -48,6 +50,8 @@ static func mesh(id: String, n := -1) -> ArrayMesh:
 	var of: PackedByteArray = p.l
 	var wide: PackedByteArray = p.k
 	var seen: PackedByteArray = p.w if n < 0 else p.f
+	var skin: PackedByteArray = p.w
+	var raw := not id in BONES
 	var at := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -67,9 +71,12 @@ static func mesh(id: String, n := -1) -> ArrayMesh:
 			var v := normal.cross(u)
 			var o := mid + normal * h
 			var first := at.size()
+			var shade := color
+			if raw and skin[i] & (1 << q) == 0:
+				shade = color * (FRESH * (0.84 + 0.32 * fposmod(sin(i * 12.9898) * 437.58, 1.0)))
 			at.append_array([o - u - v, o + u - v, o + u + v, o - u + v])
 			normals.append_array([normal, normal, normal, normal])
-			colors.append_array([color, color, color, color])
+			colors.append_array([shade, shade, shade, shade])
 			uvs.append_array([Vector2.ZERO, Vector2(1, 0), Vector2.ONE, Vector2(0, 1)])
 			index.append_array([first, first + 2, first + 1, first, first + 3, first + 2])
 	var out := ArrayMesh.new()
@@ -115,7 +122,7 @@ static func bitten(id: String, less := []) -> Cells:
 		for i in int(p.n):
 			var w: float = p.s * p.k[i]
 			list.append([p.at + Vector3(p.i.decode_s16(i * 6), p.i.decode_s16(i * 6 + 2), p.i.decode_s16(i * 6 + 4)) * float(p.s) + Vector3.ONE * w * 0.5,
-				Vector3.ONE * w, Color8(p.c[i * 3], p.c[i * 3 + 1], p.c[i * 3 + 2]).srgb_to_linear()])
+				Vector3.ONE * w, Color8(p.c[i * 3], p.c[i * 3 + 1], p.c[i * 3 + 2]).srgb_to_linear() * (1.0 if p.w[i] != 0 or id in BONES else FRESH)])
 		_lists[id] = list
 	var of: PackedByteArray = part(id).l
 	var some: Array = _lists[id]

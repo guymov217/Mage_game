@@ -53,6 +53,7 @@ var _over := {}                        # what this fall has already done on this
 var _sum := 0.0                        # (host) what the spells took from it on its foot
 var _last := -1.0                      # (host) the age of the step before
 var _hand := "L"                       # (host) the hand that will come out of the hole
+var _free := {}                        # (host) the arm that reaches, by its parts: what it touches otherwise
 var _feel := 0.0                       # (tests, films) how near his hand came to the stone face, m
 
 
@@ -575,8 +576,23 @@ func step(age: float, dt: float) -> void:
 		_strike()
 	if age < minf(num("reach_s"), broken()) and _sum >= float(board.cfg().strong_J) and broken() == INF:
 		extra += UP_THERE * (1 + ceili(age * 30.0))
-	_grope(age, dt)
+	if not _grope(age, dt):
+		_solid_arm()
 	_last = age
+
+
+## The arm that feels its way out of the hole is not caught on the jagged edge, nor under himself.
+func _free_arm(q: VoxelPart) -> void:
+	if not _free.has(q):
+		_free[q] = q.collision_mask
+	q.collision_mask = 0
+
+
+func _solid_arm() -> void:
+	for q: Variant in _free:
+		if is_instance_valid(q) and not q.severed:
+			q.collision_mask |= int(_free[q])
+	_free.clear()
 
 
 ## It is down. Who stands where it strikes is felled and hurt; who is near is shaken; what stands there breaks.
@@ -632,20 +648,22 @@ func _crush(f: Fighter) -> void:
 
 ## Lying in there he puts an arm out of the hole, feels about on the step, and what rolls under his hand has a nose. First in the
 ## tomb's hold, then as he gets up; his own arm all the while.
-func _grope(age: float, dt: float) -> void:
+func _grope(age: float, dt: float) -> bool:
 	if not low() or not by_man() or seat < 0 or broken() < INF or age < num("grope_s") or age > num("grope_s") + num("grope_for_s"):
-		return
+		return false
 	var w: Wizard = board._match.wizard(seat)
 	var f := w.f
 	if not f.alive or not f.state in ["down", "rising"] or (f.torso.global_position - global_position).slide(Vector3.UP).length() > 1.3:
-		return
+		return false
+	if _last < num("grope_s"):
+		_hand = _far_hand(w)
 	var side := ""
 	for s: String in [_hand, CastBody.other(_hand)]:
 		if CastBody.hand_there(w, s):
 			side = s
 			break
 	if side == "":
-		return
+		return false
 	var since := age - num("grope_s")
 	var face := global_transform * head_rest()
 	# Up over the edge; about on the step, twice; then brow, nose and chin, a pat.
@@ -670,6 +688,7 @@ func _grope(age: float, dt: float) -> void:
 	# lies: he reaches, he is not dragged out by his hand.
 	var spots := _arm_to(f, side, goal)
 	for q: VoxelPart in spots:
+		_free_arm(q)
 		if laid_there and board.holds[id].rel.has(q):
 			board.holds[id].rel[q] = Transform3D((board.holds[id].rel[q] as Transform3D).basis, global_transform.affine_inverse() * (spots[q] as Vector3))
 		var pull := (((spots[q] as Vector3) - q.global_position) * 20.0).limit_length(5.0) - q.linear_velocity
@@ -677,6 +696,22 @@ func _grope(age: float, dt: float) -> void:
 		q.apply_central_impulse(push)
 		if f.state == "down":
 			f.torso.apply_central_impulse(-push)
+	return true
+
+
+## The hand whose shoulder lies farther from the stone face: that arm comes across to it. The near one would have to reach up past
+## his own ear, and no shoulder turns so far.
+func _far_hand(w: Wizard) -> String:
+	var best := _hand
+	var most := -INF
+	for s: String in ["L", "R"]:
+		var up: VoxelPart = w.f.arm[s].upper
+		if CastBody.hand_there(w, s) and up.parent_part != null:
+			var d := (up.parent_part.global_transform * up.pa).distance_to(nose())
+			if d > most:
+				most = d
+				best = s
+	return best
 
 
 ## Where the middles of his upper arm and forearm are when his hand is at `goal`, or as near as they reach (Fighter._reach_arm).
@@ -714,6 +749,7 @@ func bite(at: Vector3, J: float, dir: Vector3) -> void:
 
 func mend() -> void:
 	_over.clear()
+	_solid_arm()
 	for c: Node in get_children():
 		if c.has_meta("corner"):
 			c.queue_free()

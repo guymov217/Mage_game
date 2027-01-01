@@ -172,11 +172,13 @@ def angel():
     for sg, base in ((-1, 20), (1, 30)):
         v.split(wing & ~body & (x * sg > 0), [(sg * 0.35, 2.3, -.3), (sg * 0.55, 1.45, -.3), (sg * 1.0, 2.9, -.3, 0.05), (sg * 1.05, 2.1, -.3), (sg * 1.1, 1.3, -.3), (sg * 1.65, 3.0, -.3), (sg * 1.7, 2.2, -.3, 0.05), (sg * 1.65, 1.5, -.3), (sg * 0.3, 2.75, -.3)], base, rough=0.10)
     out = {'gown': v.part(body & (y < waist)), 'chest': v.part(body & (y >= waist)), 'wingl': v.part(wing & ~body & (x < 0)), 'wingr': v.part(wing & ~body & (x > 0))}
-    v = Vol((-0.35, -0.45, -0.40), (0.35, 0.35, 0.35), 0.025); x, y, z = v.x, v.y, v.z
+    v = Vol((-0.35, -0.45, -0.40), (0.35, 0.50, 0.35), 0.025); x, y, z = v.x, v.y, v.z
     e = lambda c, r: v.ell(c, r)
-    v.put(e((0, 0.03, -0.05), (0.26, 0.29, 0.26)), MARBLE_D)
-    lock = np.sin(x * 60 + 3 * np.sin(y * 9)) > 0.2
-    v.paint(lock, '727a8c')
+    # Her hair, parted in the middle, and a knot of it on the crown: whole from above too, when she comes down head first.
+    v.put(e((0, 0.04, -0.05), (0.26, 0.31, 0.26)), '8189a0')
+    v.put(e((0, 0.345, -0.10), (0.115, 0.095, 0.115)), '8189a0')
+    lock = np.sin(np.arctan2(z + 0.10, np.abs(x) + 0.02) * 11 + 9 * y) > 0.35
+    v.paint(lock, MARBLE); v.paint((np.abs(x) < 0.0126) & (y > 0.1) & (z > -0.02), MARBLE_D)
     v.put((np.abs(np.abs(x) - 0.20) < 0.07) & (y < 0.05) & (y > -0.36) & (np.abs(z + 0.06) < 0.12), MARBLE_D)
     v.put(e((0, 0, 0.04), (0.195, 0.255, 0.20)), MARBLE_L)
     v.put(v.seg((0, 0.07, 0.225), (0, -0.05, 0.285), 0.022, 0.038), MARBLE_L)
@@ -185,7 +187,7 @@ def angel():
     v.paint((np.abs(y - 0.017) < 0.013) & (np.abs(np.abs(x) - 0.09) < 0.05) & (z > 0.13), '4c5262')
     v.put(e((0, -0.115, 0.205), (0.06, 0.026, 0.035)), MARBLE_L); v.paint((np.abs(y + 0.115) < 0.0126) & (np.abs(x) < 0.06) & (z > 0.12), '4c5262')
     v.put(e((0, -0.20, 0.17), (0.06, 0.05, 0.05)), MARBLE_L)
-    v.put((np.abs(y - 0.20) < 0.026) & (np.hypot(x, z + 0.03) < 0.272) & (np.hypot(x, z + 0.03) > 0.18), 'c3c8d3')
+    v.put((np.abs(y - 0.20 - 0.12 * (0.1 - z)) < 0.022) & e((0, 0.04, -0.05), (0.285, 0.335, 0.285)), MARBLE_L)      # (a band in it, no ring that stands off)
     v.put(v.seg((0, -0.22, 0.0), (0, -0.40, -0.02), 0.10, 0.12), MARBLE)
     v.weather(9, 0.74); out['head'] = v.part()          # (its middle where the angel's head is: 0, 2.94, 0.06)
     return out

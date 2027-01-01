@@ -168,7 +168,7 @@ class Moth extends Node3D:
 			global_position += _v * dt
 			if _v.slide(Vector3.UP).length() > 0.05:
 				rotation.y = lerp_angle(rotation.y, atan2(_v.x, _v.z), 1.0 - exp(-6.0 * dt))
-		var beat := sin(_t * 34.0) * 0.95 + 0.25 if not sits else 0.25 + 0.2 * sin(_t * 3.0)
+		var beat := sin(_t * 34.0) * 0.95 + 0.25 if not sits else 0.85 + 0.3 * sin(_t * 4.0)      # (it sits with its wings up, and breathes)
 		for w: Array in _wings:
 			w[0].rotation.z = float(w[1]) * beat
 
@@ -286,16 +286,32 @@ func _toss(t: Node3D, id: String, n: int, where: Transform3D, rng: RandomNumberG
 ## Rubble that does not press on him who came in, from `after` (the thing's age, s) till he is on his feet: he neither lies on a heap
 ## in there nor climbs up against one.
 func spare(b: RigidBody3D, t: Node3D, after := 0.0) -> void:
-	var off := func() -> void:
-		if is_instance_valid(b):
-			b.collision_mask &= ~VoxelPart.LAYER_BODY
 	if after <= 0.0:
-		off.call()
+		_bodies(b.get_instance_id(), false)
 	else:
-		get_tree().create_timer(after, false, true).timeout.connect(off)
-	get_tree().create_timer(maxf(0.1, num("spare_s") - board.age_of(t)), false, true).timeout.connect(func() -> void:
-		if is_instance_valid(b) and b.collision_layer != 0:
-			b.collision_mask |= VoxelPart.LAYER_BODY)
+		later(after, _bodies.bind(b.get_instance_id(), false))
+	later(maxf(0.1, num("spare_s") - board.age_of(t)), _bodies.bind(b.get_instance_id(), true))
+
+
+## (By its number: a lump may be gone by then, and a callable that holds a freed thing is an error every time.)
+func later(s: float, what: Callable) -> void:
+	get_tree().create_timer(s, false, true).timeout.connect(what)
+
+
+func _bodies(id: int, on: bool) -> void:
+	var b := instance_from_id(id) as RigidBody3D
+	if b != null and not on:
+		b.collision_mask &= ~VoxelPart.LAYER_BODY
+	elif b != null and b.collision_layer != 0:
+		b.collision_mask |= VoxelPart.LAYER_BODY
+
+
+## (grave.gd) The dead man who stood among these lumps is clear of them now.
+func solid_to_the_dead(ids: Array) -> void:
+	for id: int in ids:
+		var b := instance_from_id(id) as RigidBody3D
+		if b != null:
+			b.collision_mask |= VoxelPart.LAYER_CORPSE
 
 
 ## It comes out from among the lumps before they are solid to it.
@@ -304,11 +320,15 @@ func _clear_of_stone(b: Bone, t: Node3D) -> void:
 	var mask := b.collision_mask
 	b.collision_layer = 0
 	b.collision_mask = 0
-	get_tree().create_timer(0.3, false, true).timeout.connect(func() -> void:
-		if is_instance_valid(b) and not b.held:
-			b.collision_layer = layer
-			b.collision_mask = mask
-			spare(b, t, 0.0 if t.kind != "grave" else 1.0))
+	later(0.3, _solid_again.bind(b.get_instance_id(), layer, mask, t))
+
+
+func _solid_again(id: int, layer: int, mask: int, t: Node3D) -> void:
+	var b := instance_from_id(id) as Bone
+	if b != null and not b.held:
+		b.collision_layer = layer
+		b.collision_mask = mask
+		spare(b, t, 0.0 if t.kind != "grave" else 1.0)
 
 
 func _bone(id: String, at: Transform3D, v: Vector3, spin: Vector3) -> Bone:
