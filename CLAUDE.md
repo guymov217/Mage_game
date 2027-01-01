@@ -136,7 +136,11 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   THE BOOKS ARE THINGS OF THIS WORLD (Guy, 1 Jan 2027, on three drafts with glowing symbols on night blue, in parchment seals and in stone
   windows: "I did not connect to the style. I wanted something that blends in better with the look of the map, the players and the
   graphics"): glowing neon signs are rejected too. The book is a solid thing of cells, painted and lit like the market's sign, the furniture
-  and the robes, and the open book is rendered in the place where he stands, never a panel laid over the game. No look of a book is final before independent critics for fit, reading and craft have passed it in rounds.
+  and the robes, and the open book is rendered in the place where he stands, never a panel laid over the game. 
+  THE CHOSEN LOOK (Guy, 1 Jan 2027): the book the market's sign painter would build (branch look/book-world-e-2027-01-01): walnut and plum
+  boards, cream trim, cloth fields, one bold emblem of cells with real thickness, lying on a lectern in the hall. "This direction is better,
+  only the drawings of the spells must be clearer. And see how you can improve the book more."
+  No look of a book is final before independent critics for fit, reading and craft have passed it in rounds.
   THE SYMBOLS IN THEM ARE CRISP (Guy, 1 Jan 2027: "the drawings in the book are too blurred, it is not so clear what one has to draw"): a symbol is
   treated like a letter, a smooth, thick, dark line on a calm ground, big, never stepped or soft; the line's parts (first symbol, second, ending) are
   told apart by colour, one start dot, one arrow at the end, and a light shows the order. Whoever sees it can copy it at once.
