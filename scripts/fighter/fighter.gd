@@ -1259,9 +1259,12 @@ func _legs_apart(on: bool) -> void:
 				continue
 			if String(a.part_name).right(1) == String(b.part_name).right(1):
 				continue
-			if on:
+			# (Each pair once: the engine's list keeps one it is given twice twice, and takes out one at a time. Told to pass while they passed
+			# already, as he rises and again as he stands, his legs went on passing each other when he fell.)
+			var pass_: bool = b in a.get_collision_exceptions()
+			if on and pass_:
 				a.remove_collision_exception_with(b)
-			else:
+			elif not on and not pass_:
 				a.add_collision_exception_with(b)
 
 ## Joint limits, in the parent's frame at rest (everything hanging straight down), in the sense
@@ -9687,21 +9690,27 @@ const RISE_STALL := 1.0
 ## for five seconds, fell and began again). They pass each other until he stands or lies.
 const RISE_KNOT := 0.12
 var _unknotted := false
+var _unknot: Array = []   # [part, part]: the pairs it put aside, and no others
 
 func _limbs_pass(on: bool) -> void:
 	if on == _unknotted:
 		return
 	_unknotted = on
+	if not on:
+		for pr: Array in _unknot:
+			if is_instance_valid(pr[0]) and is_instance_valid(pr[1]):
+				pr[0].remove_collision_exception_with(pr[1])
+		_unknot.clear()
+		return
+	_legs_apart(false)   # (set_standing and fall see to those)
 	for a in parts:
 		if not _is_leg(a):
 			continue
 		for b in parts:
-			if b == a or a.parent_part == b or b.parent_part == a or (_is_leg(b) and String(a.part_name).right(1) == String(b.part_name).right(1)):
+			if b == a or _is_leg(b) or a.parent_part == b or b.parent_part == a or b in a.get_collision_exceptions():
 				continue
-			if on:
-				a.add_collision_exception_with(b)
-			elif not _is_leg(b):
-				a.remove_collision_exception_with(b)   # (leg and leg: _legs_apart)
+			a.add_collision_exception_with(b)
+			_unknot.append([a, b])
 
 ## What lies dead is no obstacle to him: his parts no longer meet the dead's layer (the sand and the living are as they were); lying down again (fall) he meets them as ever.
 func _pass_the_dead() -> void:

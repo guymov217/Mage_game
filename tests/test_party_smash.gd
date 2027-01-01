@@ -164,11 +164,12 @@ func test_the_stone_that_falls_on_him_leaves_him_his_legs() -> void:
 	await Kit.close(self, m)
 
 
-static func _excepted(f: Fighter) -> int:
-	var n := 0
+static func _excepted(f: Fighter) -> Array:
+	var out := []
 	for p: VoxelPart in f.parts:
-		n += p.get_collision_exceptions().size()
-	return n
+		for o: Object in p.get_collision_exceptions():
+			out.append("%s-%s" % [p.part_name, o.part_name if o is VoxelPart else (o.model if o is Breakable else o.get_class())])
+	return out
 
 
 ## One man thrown four times in one room, whatever lies about him by then: he stands up in time each time, whole, on both legs, and the
@@ -216,11 +217,14 @@ func test_thrown_again_and_again_he_stands_up_each_time() -> void:
 				break
 		f.teleport(Vector3(home.x, 0, home.z))
 		await Kit.steps(self, 90)   # (and the wreck him, once he is away from it)
-		print("   thrown ", thrown, " late ", late, " exceptions ", first, " -> ", _excepted(f), " complaints ", gone.n)
+		print("   thrown ", thrown, " late ", late, " exceptions ", first.size(), " -> ", _excepted(f).size(), " complaints ", gone.n)
 		t.eq(thrown, 4, "thrown four times")
 		t.check(late.is_empty(), "up in time each time: %s" % [late])
 		t.check(f.parts.filter(func(p): return is_instance_valid(p) and p.severed).is_empty(), "all of him is still on him")
-		t.check(_excepted(f) <= first, "nothing of the wreck is left in his lists: %d, %d at first" % [_excepted(f), first])
+		var more := _excepted(f)
+		for x: String in first:
+			more.erase(x)
+		t.check(more.is_empty(), "nothing of the wreck is left in his lists, and his arms meet his body again: %s" % [more])
 	OS.remove_logger(gone)
 	t.eq(gone.n, 0, "and the engine has nothing to complain of")
 	await Kit.close(self, m)

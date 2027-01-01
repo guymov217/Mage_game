@@ -47,6 +47,10 @@ func _wall(sd: int, part: String) -> Dictionary:
 		out.rise = int(r.rise) / 120.0
 		out.stand = int(r.stand) / 120.0
 		await Kit.steps(self, 60)
+		for k in 90:   # (a hand that is behind his back now passes his trunk for 0.6 s at the most: Fighter._unwedge)
+			if _apart(f) == before:
+				break
+			await Kit.steps(self, 1)
 		out.apart = _apart(f) - before if f.state == "stand" else -1
 	await Kit.close(self, m)
 	return out
