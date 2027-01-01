@@ -6,7 +6,10 @@ extends Node
 const View := preload("res://scripts/ordan/book/ribbon_view.gd")
 const Look := preload("res://scripts/ordan/book/book_look.gd")
 const Book := preload("res://scripts/ordan/book/grimoire.gd")
-const Sketch := preload("res://tests/favourites_sketch.gd")
+const Model := preload("res://scripts/ordan/book/book_model.gd")
+const FOUR := [["ice", "water", "beam"], ["earth", "fire", "wall"], ["telekinesis", "", "bolt"], ["lightning", "water", "rune"]]
+const OTHERS := [["air", "earth", "burst"], ["fire", "", "bolt"], ["water", "lightning", "wall"], ["ice", "", "wall"], ["fire", "air", "nova"],
+	["earth", "", "raise"], ["air", "", "burst"], ["water", "ice", "bolt"]]
 # What ribbon_view.gd says, in the two longest languages: only to see that it fits. The real texts go through i18n/ when it is installed.
 const TRIAL := {
 	"de": {"what": "Im Kampf F halten: diese vier aufschlagen", "in": "Band einlegen", "out": "Band herausnehmen", "no": "Jetzt nicht",
@@ -27,12 +30,12 @@ func _run() -> void:
 	if lang != "":
 		Loc.apply(lang)
 	Save.set_value(Book.SAVE_KEY, [])
-	var all := Sketch.OTHERS + Sketch.FOUR
+	var all := OTHERS + FOUR
 	for i in all.size():
 		var r: Array = all[i]
 		for k in 1 + (i * 5) % 4:
 			Book.record({"subject": r[0], "payload": r[1], "form": r[2], "outcome": "known", "trace": trace(r[0], r[1], r[2], i), "surface": "stone", "effect": ""})
-	keys = Sketch.FOUR.map(func(r: Array) -> String: return Book.key_for(r[0], r[1], r[2]))
+	keys = FOUR.map(func(r: Array) -> String: return Book.key_for(r[0], r[1], r[2]))
 	if a.has("film"):
 		await _film()
 	elif a.has("cost"):
@@ -110,12 +113,12 @@ func _model() -> void:
 	moon.light_energy = 0.5
 	moon.rotation_degrees = Vector3(-50, 30, 0)
 	world.add_child(moon)
-	var book := preload("res://scripts/ordan/book/book_model.gd").new()
+	var book := Model.new()
 	world.add_child(book)
 	var eye := Camera3D.new()
 	eye.fov = 40
 	world.add_child(eye)
-	var deck := Sketch.FOUR.map(func(r: Array) -> Dictionary: return {"name": SpellNames.render(Grammar.name_parts(r[0], r[1], r[2], false)),
+	var deck := FOUR.map(func(r: Array) -> Dictionary: return {"name": SpellNames.render(Grammar.name_parts(r[0], r[1], r[2], false)),
 		"a": String(Grammar.school(r[0]).symbol), "b": "" if r[1] == "" else String(Grammar.school(r[1]).symbol), "school_a": r[0], "school_b": r[1], "form": r[2]})
 	for page in 4:
 		book.show_spell(deck[page])
@@ -204,7 +207,7 @@ static func trace(subject: String, payload: String, form: String, n: int) -> Pac
 		for p in sign:
 			out.append(at + (p - sign[0]) / unit)
 	var pen := out[-1]
-	var tail: Vector2 = Sketch.Held.TAIL.get(form, Vector2.ZERO)
+	var tail: Vector2 = Model.TAIL.get(form, Vector2.ZERO)
 	for i in 12 if tail != Vector2.ZERO else 0:
 		out.append(pen + tail * (i + 1) / 12.0)
 	out = StrokeSynth.new(40 + n)._wobble(out, 0.006)

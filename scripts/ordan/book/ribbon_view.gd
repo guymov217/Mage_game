@@ -3,6 +3,7 @@ extends "res://scripts/ordan/book/book_view.gd"
 ## The spells they mark stand first in the list, each beside its ribbon, which comes out of a stitched slit in the leaf's edge. On a
 ## known spell's own page a small ribbon is put in or taken out; for a fifth the book asks which of the four comes out.
 ## NOT INSTALLED YET: hub_ui.gd opens book_view.gd. What is missing is the saving of `favourites` and the sixteen languages of SAYS.
+const Silk := preload("res://scripts/ordan/book/silk_ribbon.gd")
 const LIMIT := 4
 const SAYS := {"what": "Hold F in battle to open these four", "in": "Put a ribbon in", "out": "Take ribbon out", "no": "Not now",
 	"full": "All four ribbons are in use. Which one comes out?"}
@@ -14,8 +15,8 @@ signal ribbons_changed(keys: Array)
 var favourites: Array = []                         # (Grimoire keys, in the ribbons' order)
 var asking := ""                                   # (the key that wants a fifth ribbon)
 var says := SAYS
-var _silks := {}                                   # key -> Look.Ribbon
-var _tag: Look.Ribbon
+var _silks := {}                                   # key -> Silk
+var _tag: Silk
 var _quiet := true                                 # (the first page: the ribbons are simply there)
 
 
@@ -88,7 +89,7 @@ func _select(index: int) -> void:
 		_button(says.no, 1210, 184, 176, 44, _toggle).name = "RibbonButton"
 		return
 	var inside: bool = row.key in favourites
-	_tag = Look.Ribbon.new(TAG, colour(row), [], 0.0, 10.0, 0.4).lie(not inside)
+	_tag = Silk.new(TAG, colour(row), [], 0.0, 10.0, 0.4).lie(not inside)
 	_tag.position = Vector2(1402, 206) if inside else Vector2(1393, 200)
 	_tag.rotation = 0.0 if inside else 0.055
 	_hold(_tag)
@@ -107,9 +108,9 @@ func _select(index: int) -> void:
 func _glow(b: Button, silks: Array) -> void:
 	for pair: Array in [[b.mouse_entered, 0.8], [b.focus_entered, 0.8], [b.mouse_exited, 0.0], [b.focus_exited, 0.0]]:
 		(pair[0] as Signal).connect(func() -> void:
-			for r: Look.Ribbon in silks:
+			for r: Variant in silks:          # (one may have left the book meanwhile)
 				if is_instance_valid(r):
-					r.light(pair[1]))
+					(r as Silk).light(pair[1]))
 
 
 ## The four places on the leaf's edge: every ribbon beside its line, the open page's ribbon lit and a little further out.
@@ -117,7 +118,7 @@ func _dress_edge() -> void:
 	var seen := not primer and _medal < 0 and not _show_seal
 	for key: String in _silks.keys():
 		if key not in favourites:
-			var old: Look.Ribbon = _silks[key]
+			var old: Silk = _silks[key]
 			_silks.erase(key)
 			old.draw_out(false, old.queue_free)
 	for i in favourites.size():
@@ -127,7 +128,7 @@ func _dress_edge() -> void:
 			var row := _of(key)
 			if row.is_empty():
 				continue
-			var r := Look.Ribbon.new(SILK, colour(row), signs(row), HELD + 46.0, 34.0, i * 1.7).hang(HELD)
+			var r: Silk = Silk.new(SILK, colour(row), signs(row), HELD + 46.0, 34.0, i * 1.7).hang(HELD)
 			r.key = key
 			r.position = spot
 			r.set_meta("stays", true)
@@ -135,7 +136,7 @@ func _dress_edge() -> void:
 			_silks[key] = r
 			if not _quiet:
 				r.draw_out()
-		var silk: Look.Ribbon = _silks[key]
+		var silk: Silk = _silks[key]
 		silk.visible = seen
 		silk.light(0.75 if seen and rows[active].get("key") == key else 0.0)
 		if silk.position != spot:
@@ -152,7 +153,7 @@ func _slot_y(i: int) -> float:
 
 func _clear() -> void:
 	super()
-	for silk: Look.Ribbon in _silks.values():
+	for silk: Silk in _silks.values():
 		silk.visible = false                       # (_select shows them again; the other parts of the book have none)
 
 
@@ -195,7 +196,7 @@ func _details(row: Dictionary) -> void:
 		b.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 		b.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
 		b.name = "Out%d" % i
-		var silk := Look.Ribbon.new(Vector2(128, 54), colour(r), signs(r), 64.0, 34.0, i * 1.7).lie(true)
+		var silk: Silk = Silk.new(Vector2(128, 54), colour(r), signs(r), 64.0, 34.0, i * 1.7).lie(true)
 		silk.position = Vector2(x + 133, 561)
 		_hold(silk)
 		_label(Book.title(r), x + 4, 594, 130, 52, 21, INK, false, true, true)

@@ -3,7 +3,7 @@ extends RefCounted
 ## and wax. The pictures come from tools/bake_book_look.py (art/book/), the moving parts are three small shaders (art/shaders/book/).
 ## Everything here is made once, when a page is opened; a frame costs only the light that runs along the ink.
 ##   ink()      a drawn line as iron-gall ink, a ColorRect        world_ink()  the same on a leaf of the book in the hand
-##   Ribbon     a silk ribbon with the signs sewn on              silk()       the material both books' ribbons use
+##   silk()     a ribbon's cloth with the signs sewn on, for both books (silk_ribbon.gd is the one that moves on the page)
 ##   skin()     brass plate, leather tab, paper slip, list entry  route()      a line's corners with a pen's breathing width
 
 const PLATE := Rect2(-46, -40, 1540, 880)          # the open book's picture on the 1440 x 800 sheet (REGION in the generator)
@@ -282,73 +282,10 @@ static func sew(mat: ShaderMaterial, signs: Array, at: float, px: float) -> void
 	_set_line(mat, all)
 
 
-## A ribbon of the open book. Its node stands where it leaves the leaf; it runs to the left.
-class Ribbon extends MeshInstance2D:
-	var key := ""
-	var full := Vector2(150, 54)
-	var _mat: ShaderMaterial
-	var _tween: Tween
-
-	func _init(cloth: Vector2, colour: Color, signs: Array, at: float, px: float, phase := 0.0) -> void:
-		full = cloth
-		mesh = grid()
-		_mat = silk("silk_page", cloth, colour, signs, at, px, phase)
-		material = _mat
-
-	func put(parameter: String, value: Variant) -> void:
-		_mat.set_shader_parameter(parameter, value)
-
-	## It hangs from the book's edge: free after `held` units, and its tail bends down.
-	func hang(held: float, droop := 0.30) -> Ribbon:
-		put("free_at", held)
-		put("droop", droop)
-		return self
-
-	## It lies flat on the page; loose: both of its ends are seen.
-	func lie(loose: bool) -> Ribbon:
-		put("free_at", full.x * 2.0)
-		put("loose", 1.0 if loose else 0.0)
-		put("pulled", 0.0 if loose else 1.0)
-		return self
-
-	func light(k: float) -> void:
-		put("lit", k)
-
-	## Out of the slit (or back into it). With reduced motion it is simply there.
-	func draw_out(out := true, then := Callable()) -> void:
-		if _tween != null:
-			_tween.kill()
-		if still() or not is_inside_tree():
-			put("slide", 0.0 if out else full.x + 20.0)
-			put("swing", 0.0)
-			if then.is_valid():
-				then.call()
-			return
-		_tween = create_tween()
-		if out:
-			_come(0.0)
-			_tween.tween_method(_come, 0.0, 2.6, 2.6)
-		else:
-			_tween.tween_method(_go, 0.0, 1.0, 0.24)
-		if then.is_valid():
-			_tween.tween_callback(then)
-
-	func _come(t: float) -> void:
-		put("slide", full.x * (1.0 - _ease(t / 0.55)))
-		put("swing", 0.62 * exp(-maxf(0.0, t - 0.30) * 2.0) * sin(t * 7.4) * smoothstep(0.0, 0.25, t))
-
-	func _go(t: float) -> void:
-		put("slide", (full.x + 20.0) * t * t)
-
-	static func _ease(u: float) -> float:          # (quick out, a little too far, back)
-		var v := clampf(u, 0.0, 1.0) - 1.0
-		return 1.0 + 2.2 * v * v * v + 1.2 * v * v
-
-
 # ------------------------------------------------------------------------------------------------ what can be pressed
 
 ## Nine pieces of a picture drawn at the page's scale (StyleBoxTexture would draw its margins in pixels).
-class Skin extends StyleBox:
+class PlateBox extends StyleBox:
 	var tex: Texture2D
 	var per := 1.0
 	var keep := [0, 0, 0, 0]
@@ -372,8 +309,8 @@ class Skin extends StyleBox:
 					Rect2(b, Vector2(us[i + 1], vs[j + 1]) - b), tint)
 
 
-static func skin(kind: String, tint := Color.WHITE, shift := Vector2.ZERO) -> Skin:
-	var s := Skin.new()
+static func skin(kind: String, tint := Color.WHITE, shift := Vector2.ZERO) -> PlateBox:
+	var s := PlateBox.new()
 	var row: Array = SKINS[kind]
 	s.tex = picture(row[0])
 	s.per = row[1]

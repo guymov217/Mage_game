@@ -9,7 +9,9 @@ varying float lean;
 
 void vertex() {
 	at = (UV * (cloth + 2.0 * pad) - vec2(pad, pad + cloth.y * 0.5));
-	vec2 q = silk_place(at, lean);
+	float bent;
+	vec2 q = silk_place(at, bent);
+	lean = bent;
 	VERTEX = vec3(-q.x * unit, -q.y * unit, VERTEX.z - 0.012 * smoothstep(free_at - 6.0, free_at + 30.0, at.x - slide));
 }
 

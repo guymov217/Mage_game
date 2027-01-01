@@ -2,6 +2,7 @@ extends "res://scripts/ordan/book/book_view.gd"
 ## A SKETCH for Guy (tests/favourites_sketch.gd), not installed in the game: the academy's book with four ribbons for battle.
 ## The four marked spells stand first in the list, each with its ribbon out over the book's edge.
 const LIMIT := 4
+const PAPER := Color("f0e2bf")
 const SAYS := "Ribbons open with F in battle. Other spells still work."
 var favourites: Array = []          # (Grimoire keys, in the ribbons' order)
 var asking := ""                     # (the key that wants a fifth ribbon)
@@ -152,3 +153,10 @@ func _signs(row: Dictionary, centre: Vector2, px: float) -> void:
 		for p in path:
 			out.append(at + (p - box.get_center()) * s)
 		sheet.draw_polyline(out, PAPER, 3.2, true)
+
+
+func _star(p: Vector2, r: float) -> void:
+	var points := PackedVector2Array()
+	for i in 8:
+		points.append(p + Vector2.from_angle(i * TAU / 8.0) * (r if i % 2 == 0 else r * 0.35))
+	sheet.draw_colored_polygon(points, RULE)

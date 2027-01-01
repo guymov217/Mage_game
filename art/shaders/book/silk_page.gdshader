@@ -7,7 +7,9 @@ varying float lean;
 
 void vertex() {
 	at = (UV * (cloth + 2.0 * pad) - vec2(pad, pad + cloth.y * 0.5));
-	vec2 q = silk_place(at, lean);
+	float bent;
+	vec2 q = silk_place(at, bent);
+	lean = bent;
 	VERTEX = vec2(q.x * side, q.y);
 }
 
