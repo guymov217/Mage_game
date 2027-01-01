@@ -1178,6 +1178,48 @@
    "bus": "SFX", "space": "3d", "db": -2.0, "ref_m": 5.0, "max_m": 26.0,
    "max_instances": 1, "cooldown_s": 0.05, "pitch_jitter": 0.0, "db_jitter": 0.0, "status": "ready", "loop": false
   },
+  "world.cactus_stick": {
+   "doc": "Greenhouse, the old cactus (tools/build_cactus_sounds.py): he sticks: a slap and a hundred little points going in.",
+   "files": ["sfx/world_cactus_stick_1.wav"],
+   "bus": "SFX", "space": "3d", "db": 0.0, "ref_m": 5.5, "max_m": 24.0,
+   "max_instances": 2, "cooldown_s": 0.05, "pitch_jitter": 0.02, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.cactus_creak": {
+   "doc": "Greenhouse, the old cactus (tools/build_cactus_sounds.py): the two lean back: green wood stretching, slower and slower, and then not a sound.",
+   "files": ["sfx/world_cactus_creak_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -3.0, "ref_m": 5.5, "max_m": 22.0,
+   "max_instances": 2, "cooldown_s": 0.05, "pitch_jitter": 0.02, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.cactus_spring": {
+   "doc": "Greenhouse, the old cactus (tools/build_cactus_sounds.py): it lets go: one great swish.",
+   "files": ["sfx/world_cactus_spring_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -1.0, "ref_m": 5.5, "max_m": 28.0,
+   "max_instances": 2, "cooldown_s": 0.05, "pitch_jitter": 0.02, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.cactus_snap": {
+   "doc": "Greenhouse, the old cactus (tools/build_cactus_sounds.py): its top half breaks off: celery, a great deal of it.",
+   "files": ["sfx/world_cactus_snap_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -1.0, "ref_m": 5.5, "max_m": 30.0,
+   "max_instances": 2, "cooldown_s": 0.05, "pitch_jitter": 0.02, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.cactus_land": {
+   "doc": "Greenhouse, the old cactus (tools/build_cactus_sounds.py): the top comes down: wet rounds, one after the other.",
+   "files": ["sfx/world_cactus_land_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -1.0, "ref_m": 5.5, "max_m": 30.0,
+   "max_instances": 2, "cooldown_s": 0.05, "pitch_jitter": 0.02, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.cactus_plop": {
+   "doc": "Greenhouse, the old cactus (tools/build_cactus_sounds.py): the last round slides off the stump.",
+   "files": ["sfx/world_cactus_plop_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -3.0, "ref_m": 5.5, "max_m": 22.0,
+   "max_instances": 2, "cooldown_s": 0.05, "pitch_jitter": 0.02, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.cactus_burn": {
+   "doc": "Greenhouse, the old cactus (tools/build_cactus_sounds.py): fire: its needles go up like matches.",
+   "files": ["sfx/world_cactus_burn_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -2.0, "ref_m": 5.5, "max_m": 26.0,
+   "max_instances": 2, "cooldown_s": 0.05, "pitch_jitter": 0.02, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
   "world.great_bell_throw": {
    "doc": "Bell Market, the second toll.",
    "files": ["sfx/world_great_bell_2.wav"],
