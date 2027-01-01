@@ -90,12 +90,13 @@ static func hand_go(w: Wizard, side: String, by: Object = null) -> void:
 	h.merge({"by": 0, "hold": 0.0, "from": h.k, "to": 1.0, "u": 0.0, "s": float(Tuning.value("growing.hand").s)}, true)
 
 
-## The large hand swings across in front of him, from its own side. False while it cannot.
-static func swat(w: Wizard, side: String) -> bool:
+## The large hand swings across in front of him, from its own side: at a man's chest, or `high` up (1) or down (-1, a table). False while it cannot.
+static func swat(w: Wizard, side: String, high := 0.0) -> bool:
 	var man := of(w)
 	if man == null or not man.hands.has(side) or man.hands[side].swing >= 0.0 or w.f.state != "stand" or w.f.arm_broken(side):
 		return false
 	man.hands[side].swing = 0.0
+	man.hands[side].high = clampf(high, -1.0, 1.0)
 	(man.hands[side].met as Dictionary).clear()
 	return true
 
@@ -288,6 +289,8 @@ class Man extends RefCounted:
 			else:
 				stuck_t += dt
 		_keep()
+		if k != 1.0:
+			_land()
 		for side: String in hands.keys():
 			_hand(side, dt)
 		if quiet():
@@ -403,6 +406,25 @@ class Man extends RefCounted:
 				b.global_transform = Transform3D(Basis(PD.quat_of(b)) * k, b.global_position)
 
 
+	## He comes down as fast at any size, and a dwarf's legs are short: what of a landing his knees do not take, all of him is stopped by, so that
+	## no leg goes into the floor by itself and is pulled out of its knee again (Fighter._lift_out).
+	func _land() -> void:
+		if f.state != "stand":
+			return
+		var deep := 0.0
+		for side in ["L", "R"]:
+			var sh: VoxelPart = f.by_name["shin" + side]
+			if not sh.severed and not sh.missing:
+				deep = maxf(deep, f.ground_level - sh.low_y())
+		deep -= float(Growing.cfg().land_deep) * f.S
+		if deep <= 0.0:
+			return
+		for b in _bodies():
+			if b is VoxelPart or b == w.held_wand():
+				b.global_position.y += deep
+				b.linear_velocity.y = maxf(b.linear_velocity.y, 0.0)
+
+
 	## All as it was: the sizes, the weights, to the last digit.
 	func _done() -> void:
 		for b in _mass:
@@ -436,16 +458,17 @@ class Man extends RefCounted:
 				continue
 			var n: Vector3 = hit.normal
 			var thing: Object = hit.collider
-			if thing is Breakable and not (thing as Breakable).broken and n.y < 0.5:
+			var at: Vector3 = hit.point
+			if n.y > 0.5 and at.y < p.global_position.y:
+				continue     # (the floor he lies on)
+			if thing is Breakable and not (thing as Breakable).broken:
 				if _knock_t <= 0.0:
 					_knock_t = float(Growing.cfg().knock_every_s)
-					if _strike(thing, hit.point, -n if n.length() > 0.5 else UP, "head"):
+					if _strike(thing, at, UP if at.y > p.global_position.y else -n, "head"):
 						continue
-				stuck = "ceiling" if n.y < -0.5 else "wall"
+				stuck = "ceiling" if at.y > p.global_position.y else "wall"
 				return false
-			if n.y > 0.5:
-				continue     # (the floor he lies on)
-			if n.y < -0.5:
+			if absf(n.y) > 0.5:
 				stuck = "ceiling"
 				return false
 			if not _aside(n.slide(UP).normalized() * (next - k) * p.half_ext.length() * 1.5):
@@ -512,7 +535,7 @@ class Man extends RefCounted:
 		cs.shape = BoxShape3D.new()
 		cs.disabled = true
 		fo.add_child(cs)
-		hands[side] = {"k": 1.0, "from": 1.0, "to": 1.0, "u": 1.0, "s": 0.4, "by": 0, "hold": 0.0, "shape": cs, "box": box, "swing": -1.0, "met": {}, "was": Vector3.INF, "v": Vector3.ZERO}
+		hands[side] = {"k": 1.0, "from": 1.0, "to": 1.0, "u": 1.0, "s": 0.4, "by": 0, "hold": 0.0, "shape": cs, "box": box, "swing": -1.0, "high": 0.0, "met": {}, "was": Vector3.INF, "v": Vector3.ZERO}
 		return hands[side]
 
 
@@ -583,6 +606,7 @@ class Man extends RefCounted:
 			else:
 				var z := clampf((q - load_) / (0.75 - load_), 0.0, 1.0)
 				at = Vector2(a[0], a[1]).lerp(Vector2(b[0], b[1]), z * z)
+			at.y += float(h.high) * float(c.swing_high)
 		return {"x": at.x * out, "y": at.y, "tuck": 0.0}
 
 
@@ -607,7 +631,10 @@ class Man extends RefCounted:
 			if who is Fighter:
 				var J := minf(float(c.man_J[1]), float(c.man_J[0]) * v.length() * h.k / float(c.most_k)) * pow(k, 2.5)
 				h.met[who.get_instance_id()] = true
-				Knockback.push_only(who, J, (way + UP * float(c.lift)).normalized(), (b as VoxelPart).global_position, "", false, b as VoxelPart)
+				Knockback.push_only(who as Fighter, J, (way + UP * float(c.lift)).normalized(), (b as VoxelPart).global_position, "", false, b as VoxelPart)
+				var kb := Knockback.current      # (off his hand, the man does not fell him who swung it)
+				if kb != null and is_instance_valid(kb) and kb.flights.has(who.get_instance_id()):
+					(kb.flights[who.get_instance_id()].struck as Dictionary)[f.get_instance_id()] = true
 				knocks.append({"what": "hand", "on": who.get_instance_id(), "J": J, "at": at, "broke": false})
 				Sfx.play("thud", at, 1.0)
 			elif b is Breakable and not (b as Breakable).broken:

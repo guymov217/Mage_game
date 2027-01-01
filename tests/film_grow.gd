@@ -60,8 +60,6 @@ func _tick(n: int) -> void:
 ## Four real frames beside one another: a dwarf, himself, a giant, and the one great hand.
 func _drawing() -> void:
 	var m := await _court("courtyard")
-	get_viewport().disable_3d = false
-	var a := m.wizard(0)
 	var b := m.wizard(1)
 	for row: Array in [["1", 0.9, 0.0], ["2", 1.8, 0.0], ["3", 2.9, 0.0], ["4", 1.8, 5.0]]:
 		_stand(m, 0, Vector3(4.2, 0, -3.0), Vector3(4.2, 0, 4.0))
@@ -73,7 +71,9 @@ func _drawing() -> void:
 			Growing.hand(b, "L", row[2], {"by": self})
 		await _tick(150)
 		_see(Vector3(5.0, 1.5, 3.2), Vector3(5.0, 1.4, -3.0), 34.0)
+		get_viewport().disable_3d = false
 		await _snap("grow_" + row[0])
+		get_viewport().disable_3d = true
 		Growing.let_go(b, self)
 		Growing.hand_go(b, "L", self)
 		await _tick(90)
@@ -81,5 +81,115 @@ func _drawing() -> void:
 	get_tree().quit()
 
 
+func _gone(b: Variant) -> bool:
+	return not is_instance_valid(b) or b.broken
+
+
+## Where a man can stand under what hangs out from `b`.
+func _under(m: DuelMatch, b: Breakable) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = Match.dss(m.wizard(0).f.torso)
+	var sum := Vector3.ZERO
+	var n := 0
+	for ix in range(-16, 17):
+		for iz in range(-16, 17):
+			var at := b.global_position * Vector3(1, 0, 1) + Vector3(ix * 0.1, 1.5, iz * 0.1)
+			var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at - UP_ * 1.6, VoxelPart.LAYER_WORLD))
+			var over := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + UP_ * 1.2, VoxelPart.LAYER_WORLD))
+			if not down.is_empty() and down.position.y < 0.1 and not over.is_empty() and over.collider == b:
+				sum += at
+				n += 1
+	return Vector3(sum.x / maxi(n, 1), 0, sum.z / maxi(n, 1))
+
+
+func _say(what: String, m: DuelMatch) -> void:
+	for s in 2:
+		var f := m.wizard(s).f
+		print("FILM ", what, " ", s, " ", f.state, " at ", f.torso.global_position.snappedf(0.01), " ", snappedf(Growing.metres(f), 0.01), " m ", f.growing.knocks.map(func(k): return [k.what, snappedf(k.J, 1.0), k.broke]) if f.growing != null else [])
+
+
+func _look_at(m: DuelMatch, slot: int, at: Vector3) -> void:
+	var d := at - m.wizard(slot).f.torso.global_position
+	m.cams[slot].yaw = atan2(d.x, d.z)
+
+
 func _grow_film() -> void:
+	Tuning.entry("party.first_s").value = 80.0
+	if _scene("dwarf"):
+		var m := await _court()
+		note.text = ""
+		_stand(m, 0, Vector3(6.3, 0, -2.3), Vector3(5.0, 0, -3.2))
+		_stand(m, 1, Vector3(5.0, 0, -3.3), Vector3(6.3, 0, -2.3))
+		await _tick(90)
+		_shot(Vector3(4.6, 1.45, 2.9), Vector3(4.7, 1.12, -3.0), 41.0)
+		_roll(true)
+		await _tick(60)
+		Growing.grow(m.wizard(0), 0.9, {"by": self})
+		for i in 90:
+			await _tick(1)
+			_look_at(m, 1, m.wizard(0).f.torso.global_position)
+		_say("small", m)
+		_look_at(m, 0, Vector3(-20, 0, -2.3))
+		for i in 200:
+			await _tick(1)
+			m.inputs[0].move_axis = Vector2(0, 1) if i > 20 else Vector2.ZERO
+			_look_at(m, 1, m.wizard(0).f.torso.global_position)
+		m.inputs[0].move_axis = Vector2.ZERO
+		Growing.let_go(m.wizard(0), self)
+		for i in 130:
+			await _tick(1)
+			_look_at(m, 0, m.wizard(1).f.torso.global_position)
+			_look_at(m, 1, m.wizard(0).f.torso.global_position)
+		_say("himself", m)
+		_roll(false)
+		await Kit.close(self, m)
+	if _scene("roof"):
+		var m := await _court("bell_market")
+		var stall := _prop(m, "party_stall")
+		var at := _under(m, stall)
+		var front := (at - stall.global_position * Vector3(1, 0, 1)).normalized()
+		var side := front.cross(UP_)
+		_stand(m, 1, at, at + front * 4.0)
+		_stand(m, 0, at + front * 2.4 - side * 1.3, at)
+		await _tick(90)
+		_say("under", m)
+		_shot(at + front * 5.2 + side * 2.2 + UP_ * 1.5, at + UP_ * 1.5, 48.0)
+		_roll(true)
+		await _tick(55)
+		Growing.grow(m.wizard(1), 2.9, {"by": self})
+		await _tick(290)
+		_say("giant", m)
+		_roll(false)
+		await Kit.close(self, m)
+	if _scene("table"):
+		var m := await _court()
+		_shot(Vector3(8.4, 1.9, -6.9), Vector3(6.5, 1.3, -2.2), 54.0)
+		follow = m.wizard(1).f
+		follow_k = 0.25
+		_stand(m, 1, Vector3(5.6, 0, -2.6), Vector3(3.6, 0, -2.7))
+		Growing.grow(m.wizard(1), 2.9, {"by": self})
+		await _tick(100)
+		await _throw(m, Vector3(3.4, 0, -2.9), Vector3(5.6, 0, -2.6), atan2(7.75 - 5.6, -1.95 + 2.6), 3.5, {}, "giant over the table")
+		_say("thrown", m)
+		await Kit.close(self, m)
+	if _scene("hand"):
+		var m := await _court()
+		var a := m.wizard(0)
+		_shot(Vector3(5.2, 1.5, 2.6), Vector3(5.3, 1.15, -2.6), 44.0)
+		_stand(m, 0, Vector3(6.1, 0, -2.3), Vector3(4.0, 0, -2.3))
+		_stand(m, 1, Vector3(4.95, 0, -2.45), Vector3(6.1, 0, -2.3))
+		await _tick(90)
+		_roll(true)
+		await _tick(40)
+		Growing.hand(a, "L", 5.5, {"by": self})
+		await _tick(95)
+		Growing.swat(a, "L", 0.0)
+		await _tick(210)
+		_say("swat", m)
+		_look_at(m, 0, Vector3(7.75, 0, -1.95))
+		await _tick(50)
+		Growing.swat(a, "L", -0.6)
+		await _tick(150)
+		_say("tea", m)
+		_roll(false)
+		await Kit.close(self, m)
 	get_tree().quit()

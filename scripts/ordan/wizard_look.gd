@@ -240,18 +240,9 @@ static func put_hands(w: Node) -> Dictionary:
 		var fo: VoxelPart = fi.arm[side].fore
 		if fo == null or not hd.has(side):
 			continue
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for c: Array in hd[side]:
-			var a := Vector3(c[0], c[1], c[2]) * fo.part_scale
-			var e := Vector3(c[3], c[4], c[5]) * fo.part_scale
-			var ra := float(c[6]) * fo.part_scale
-			var rb := float(c[7]) * fo.part_scale
-			_capsule(st, a, e, ra, rb, sides)
-		st.generate_normals()
 		var mi := MeshInstance3D.new()
 		mi.name = "Hand" + side
-		mi.mesh = st.commit()
+		mi.mesh = _hand_mesh(hd[side], fo.part_scale, 1.0, sides)
 		mi.material_override = mat
 		mi.top_level = true
 		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -262,6 +253,16 @@ static func put_hands(w: Node) -> Dictionary:
 		mi.set_meta("hand_at", ((Vector3(hd[side][0][0], hd[side][0][1], hd[side][0][2]) + Vector3(hd[side][0][3], hd[side][0][4], hd[side][0][5])) * 0.5) * fo.part_scale)
 		out[side] = mi
 	return out
+
+
+## `full`: so much fuller than his own (a hand made large: thin as his own are, its fingers were sticks).
+static func _hand_mesh(rows: Array, size: float, full: float, sides: int) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for c: Array in rows:
+		_capsule(st, Vector3(c[0], c[1], c[2]) * size, Vector3(c[3], c[4], c[5]) * size, float(c[6]) * size * full, float(c[7]) * size * full, sides)
+	st.generate_normals()
+	return st.commit()
 
 
 ## A tapered capsule from `a` (radius ra) to `b` (radius rb) into `st`: a cone's side and a ball at each end.
@@ -395,13 +396,16 @@ static func _large(w: Node, fi: Fighter, side: String, mi: MeshInstance3D) -> vo
 	var now: bool = fi.growing != null and fi.growing.hands.has(side)
 	if not now and not mi.has_meta("large_k"):
 		if big != null:
-			mi.mesh = big.mesh
+			mi.mesh = big.get_meta("own")
 			big.free()
 		return
 	if big == null:
 		big = MeshInstance3D.new()
 		big.name = "Large"
-		big.mesh = mi.mesh
+		var id := _id_of(w)
+		var rows: Array = ((FineBody.for_build(id).get("builds", {}) as Dictionary).get(id, {}) as Dictionary).get("hands", {}).get(side, [])
+		big.mesh = _hand_mesh(rows, (fi.arm[side].fore as VoxelPart).part_scale, float(Tuning.value("growing.hand").full), 2 * Tuning.i("wizard.hand_sides"))
+		big.set_meta("own", mi.mesh)
 		big.material_override = mi.material_override
 		mi.add_child(big)
 		mi.mesh = null
