@@ -55,7 +55,7 @@ static func _came(row: Dictionary) -> float:
 
 
 func test_aimed_throw_goes_through_the_tea_table() -> void:
-	var m := await _room()
+	var m := await _bare()
 	var tea := _find(m, "party_tea")
 	var face := tea.global_position.x - 0.44
 	var row := await _throw(m, tea, Vector3(5.5, 0, Z), PI / 2.0)
@@ -122,7 +122,7 @@ func test_a_clipped_corner_is_not_the_whole_man() -> void:
 	var clips := 0
 	var last := INF
 	for aside: float in [1.7, 1.76, 1.8, 1.84, 1.87, 1.9]:
-		var m := await _room()
+		var m := await _bare()
 		var tea := _find(m, "party_tea")
 		var row := await _throw(m, tea, Vector3(5.5, 0, Z - aside), PI / 2.0)
 		t.check(row.gripped and row.way > 1.0, "thrown from %.2f m aside" % aside)

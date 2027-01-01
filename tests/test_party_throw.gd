@@ -37,6 +37,8 @@ func _shot(m: DuelMatch, solid: bool) -> void:
 		await Kit.steps(self, 1)
 		if not knock.grips.is_empty():
 			break
+	if knock.grips.is_empty():
+		print("   no grip: ", knock.record.slice(-2), " lifted ", m.court.get_node("PartyHeave").log if m.court.has_node("PartyHeave") else [], " he ", f.torso.global_position, " bolt ", piece.pos if piece != null else null)
 	if not t.check(not knock.grips.is_empty() and knock.grips[0].get("thrower") == 0, "direct bolt lifts rival"):
 		print("   throw not captured ", knock.record.slice(0,2))
 		return
