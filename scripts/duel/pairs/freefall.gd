@@ -557,6 +557,15 @@ func _meet_the_floor(drop: Dictionary, low: Vector3) -> void:
 	# its boot bitten off showed nobody that it was bent.)
 	var first := met.filter(func(p): return String(p.part_name).begins_with("shin") or String(p.part_name).begins_with("thigh"))
 	var goes: VoxelPart = first[0] if drop.passes >= int(cfg.body_passes) and speed >= float(cfg.break_mps) and not first.is_empty() else null
+	if goes != null and BrokenLeg.may_break(f, String(goes.part_name).right(1)):
+		# (That leg takes the blow nearly whole, above the break too, and the other only jars its sole: one leg is broken, and everybody sees which.)
+		var above: VoxelPart = f.by_name.get("thigh" + String(goes.part_name).right(1))
+		var other: VoxelPart = f.by_name.get("shin" + ("R" if String(goes.part_name).ends_with("L") else "L"))
+		met = [goes, above, other] if above != goes else [goes, other]
+		# (The robe first, in scraps: torn off by the blows themselves it fell in plates that stood about him.)
+		BrokenLeg.rip(f, goes)
+		share = cfg.break_share
+		deep = cfg.break_crush_m
 	for i in mini(met.size(), share.size()):
 		var p: VoxelPart = met[i]
 		var there := BrokenLeg.spot(p) if p == goes and BrokenLeg.may_break(f, String(p.part_name).right(1)) else _sole(p)

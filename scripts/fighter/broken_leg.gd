@@ -42,7 +42,7 @@ static func show(f: Fighter, p: VoxelPart) -> void:
 	if not ex.is_empty():
 		out = (p.global_basis * (ex[1] as Vector3)).normalized()
 		at = p.global_transform * (ex[0] as Vector3) + out * minf(p.half_ext.x, p.half_ext.z)
-	_rip(f, p)
+	rip(f, p)
 	if SoundDirector.current != null and is_instance_valid(SoundDirector.current):
 		SoundDirector.current.play(CRACK, at, "", float(Tuning.value("lab.freefall").crack_db))
 	var fx := Fx.current
@@ -56,7 +56,7 @@ static func show(f: Fighter, p: VoxelPart) -> void:
 ## The robe comes away below the knees in rags, highest over that leg: the bend beside the sound shin is there to be seen, now and for as
 ## long as he drags it. (The cloth of the shin would turn with the bend and hide it. The
 ## skirt is one cloth round him, ClothLayout: its bins go round him from behind his right, x his left, z ahead.)
-static func _rip(f: Fighter, p: VoxelPart) -> void:
+static func rip(f: Fighter, p: VoxelPart) -> void:
 	if not ClothLayer.on() or f is Creature:
 		return
 	var side := String(p.part_name).right(1)

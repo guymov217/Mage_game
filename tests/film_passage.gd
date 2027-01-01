@@ -160,6 +160,10 @@ func _physics_process(dt: float) -> void:
 		for p: VoxelPart in f.parts:
 			if not p.severed:
 				low = minf(low, p.global_position.y - p.half_ext.y)
+		for n: String in ["shinL", "shinR"]:
+			var b: VoxelPart = f.by_name.get(n)
+			if b != null and b.fractured:
+				print("BONE ", n, " ", b.bone_dir.snappedf(0.01), " left ", b.bone_out_left(), " bend ", b.kink)
 		print("TRACE t ", snappedf(now - opened, 0.01), " y ", snappedf(f.torso.global_position.y, 0.01), " low ", snappedf(low, 0.01), " vy ", snappedf(f.torso.linear_velocity.y, 0.1), " up ", snappedf(f.torso.global_transform.basis.y.y, 0.01), " ", f.state, " ", f.lame, " air ", snappedf(f.air.k, 0.01) if f.air != null else 0.0, " hit ", f.on_ground, " blood ", snappedf(f.blood, 0.1))
 
 
@@ -464,7 +468,7 @@ func _bare() -> void:
 		BrokenLeg.snap(watched, p, float(c.break_J), int(c.break_level), float(c.break_bend))
 		BrokenLeg.show(watched, p)
 	elif "rip" in does:
-		BrokenLeg._rip(watched, p)
+		BrokenLeg.rip(watched, p)
 	await Kit.steps(self, 60)
 	watched.teleport(watched.torso.global_position.slide(Vector3.UP) + ahead * 1.3, true)
 	await Kit.steps(self, 90)
