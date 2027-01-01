@@ -4935,12 +4935,20 @@
     ],
     "bot": [
       {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Stand his own likeness in front of whoever rushes in."
+      },
+      {
         "form": "bolt",
         "when": [
           "he_draws",
           "no_ward"
         ],
-        "why": "Catch the rival mid-stroke with a shard of ice."
+        "why": "He stands and draws: his likeness comes up behind his back."
       },
       {
         "form": "wall",
@@ -4949,15 +4957,7 @@
           "runs",
           "no_ward"
         ],
-        "why": "Stand a frozen guard in the path."
-      },
-      {
-        "form": "nova",
-        "when": [
-          "close",
-          "no_ward"
-        ],
-        "why": "Deny nearby remains to the next raise."
+        "why": "Stand a frozen row in the path."
       }
     ]
   },
@@ -7482,7 +7482,7 @@
           "on_floor",
           "no_ward"
         ],
-        "why": "Slice across belts before being surrounded."
+        "why": "One circle at hip height, through whoever closes in and what he hides behind."
       },
       {
         "form": "wall",
@@ -7491,7 +7491,7 @@
           "runs",
           "no_ward"
         ],
-        "why": "Let a charging foe meet the edge."
+        "why": "Let a charging foe meet the sheet."
       },
       {
         "form": "bolt",
@@ -7500,7 +7500,15 @@
           "he_draws",
           "no_ward"
         ],
-        "why": "A flat edge through the raised sleeve."
+        "why": "A flat edge through the raised sleeve and all that stands before it."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "wood",
+          "no_ward"
+        ],
+        "why": "He stands behind furniture: its upper half comes down on him."
       }
     ]
   },
@@ -7672,6 +7680,21 @@
       {
         "form": "nova",
         "when": [
+          "shots",
+          "close"
+        ],
+        "why": "Stop everything in the air round himself."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "shots"
+        ],
+        "why": "Open the crown on the shot that is coming."
+      },
+      {
+        "form": "nova",
+        "when": [
           "close",
           "no_ward"
         ],
@@ -7684,7 +7707,7 @@
           "he_draws",
           "no_ward"
         ],
-        "why": "Put a slow lane across the next incoming shot."
+        "why": "Stand a sheet of water where the next shot must pass."
       },
       {
         "form": "bolt",

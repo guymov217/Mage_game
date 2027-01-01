@@ -6515,9 +6515,9 @@
     "doc": "Straight-line speed of a stiff raised body in metres per second."
   },
   "combo.frozen_dead.pin_s": {
-    "value": 0.31,
+    "value": 0.8,
     "impl": true,
-    "doc": "Maximum single fall timer on the heavy impact. No refresh or secondary grip."
+    "doc": "Seconds he lies under it: one control, Shift frees him in the second half, a friend's hand at once."
   },
   "lab.frozen_dead": {
     "value": {
@@ -6540,14 +6540,31 @@
       "grab_m": 2.77,
       "probe_s": 0.047,
       "stock_m": 2.78,
-      "shatter_J": 3.0,
-      "tilt_s": 0.26,
-      "reach_m": 1.61,
+      "shatter_J": 8.0,
+      "tilt_s": 0.55,
+      "reach_m": 1.75,
       "deny_s": 2.42,
-      "ankle_s": 0.64
+      "ankle_s": 0.64,
+      "tall_m": 2.3,
+      "small_m": 1.2,
+      "cell_m": 0.045,
+      "most": 8,
+      "nova_n": 3,
+      "nova_wait_s": 0.6,
+      "guard_m": 1.05,
+      "guard_mps": 6.0,
+      "know_m": 7.0,
+      "behind_m": 2.5,
+      "touch_m": 0.85,
+      "go_m": 11.4,
+      "small_go_m": 4.0,
+      "small_mps": 5.5,
+      "ram_mps": 5.0,
+      "ram_m": 2.0,
+      "beam_go_m": 10.0
     },
     "impl": true,
-    "doc": "A straight-gliding frozen dead body. Only genuine fallen or severed parts can rise."
+    "doc": "The foe himself in ice, a head taller (tall_m), a skeleton inside; a fallen body or a severed limb within stock_m is used instead. Heading fixed once risen; tilt_s is the lean he can walk out of. shatter_J: the blunt blow that breaks it. ram: the Ray's statue takes him along ram_m like a post. guard: the Imbue's stands behind its owner."
   },
   "combo.caltrops.s": {
     "value": 2.85,
@@ -8826,7 +8843,7 @@
       "burst_deg": 3.6,
       "burst_m": 5.4,
       "wall_n": 7,
-      "wall_half_m": 0.64,
+      "wall_half_m": 0.5,
       "wall_k": 1.05,
       "wall_high_m": 1.85,
       "rise_m": 1.56,
@@ -8842,9 +8859,23 @@
       "blunt_k": 0.37,
       "line_s": 0.43,
       "cut_w": 0.046,
-      "plane_w": 0.061
+      "plane_w": 0.061,
+      "stand_s": 1.0,
+      "slide_mps": 0.8,
+      "slide_s": 0.6,
+      "plane_m": 2.4,
+      "most": 5,
+      "pass_k": 0.85,
+      "gap_m": 0.45,
+      "saw_s": 1.2,
+      "sheet_m": 5.0,
+      "sheet_s": 4.0,
+      "chest_m": 1.25,
+      "nova_m": 3.4,
+      "crush_k": 0.5,
+      "guard_m": 0.9
     },
-    "doc": "Flat Razor. The ordinary unarmoured depth and single sever ledger remain intact.",
+    "doc": "Flat Razor. What it goes through (most things, pass_k left after each) stands stand_s whole, then all above the plane slides off along it at slide_mps for slide_s as one body and falls (held_cut.gd). plane_m: how wide the Bolt's plane is. Load-bearing masonry takes only the line. The ordinary unarmoured depth and single sever ledger remain intact.",
     "impl": true
   },
   "lab.unlace": {
@@ -8989,9 +9020,65 @@
       "push_mps": 1.37,
       "gouge_m": 0.049,
       "zone_n": 12,
-      "window_s": 1
+      "window_s": 1,
+      "forms": {
+        "bolt": {
+          "r": 1.5,
+          "tall": 1.6,
+          "s": 1.0,
+          "man_s": 1.0
+        },
+        "burst": {
+          "r": 0.8,
+          "tall": 1.35,
+          "s": 0.8,
+          "man_s": 0.8
+        },
+        "beam": {
+          "r": 0.42,
+          "tall": 1.4,
+          "s": 1.2,
+          "man_s": 1.0
+        },
+        "wall": {
+          "r": 0.55,
+          "tall": 1.8,
+          "s": 2.0,
+          "man_s": 1.0
+        },
+        "nova": {
+          "r": 2.1,
+          "tall": 1.7,
+          "s": 1.0,
+          "man_s": 1.0
+        },
+        "rune": {
+          "r": 1.1,
+          "tall": 1.9,
+          "s": 1.25,
+          "man_s": 0.8
+        },
+        "raise": {
+          "r": 1.0,
+          "tall": 2.7,
+          "s": 2.0,
+          "man_s": 1.0
+        },
+        "imbue": {
+          "r": 0.75,
+          "tall": 1.4,
+          "s": 1.0,
+          "man_s": 0.9
+        }
+      },
+      "hold_n": 24,
+      "toss_m": 0.8,
+      "palm_m": 0.12,
+      "open_s": 0.12,
+      "fall_s": 0.36,
+      "beam_wall_m": 9.0
     },
-    "doc": "One immediate half-blow, then a payload-share echo on the original spot. Only projectiles slow.",
+    "doc": "A splash that stops as it opens. forms: r half width m, tall m, s how long it stands, man_s how long a thrown man may hang in it (one control). hold_n: how much hangs at once. toss_m: how high the rune and the fountain throw him. palm_m: how near the Imbue stops a shot. beam_wall_m: how long the sheet of a Ray is. A half-blow at once, the other half where he still stands when the water goes on.",
     "impl": true
   },
   "combo.salt_crust.s": {

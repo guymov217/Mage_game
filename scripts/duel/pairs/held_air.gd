@@ -20,8 +20,8 @@ func count(zone := -1) -> int:
 	return held.filter(func(e): return zone < 0 or e.zone == zone).size()
 
 
-## `q` is a pocket of the cast: {id, a, b, r, end, tall}. `man_s`: how long a man may hang in it.
-func take(q: Dictionary, man_s: float) -> void:
+## `q` is a pocket of the cast: {id, a, b, r, end, tall}. `man_s`: how long a man may hang in it. `but`: whom the water itself is throwing up.
+func take(q: Dictionary, man_s: float, but: Dictionary = {}) -> void:
 	var most := int(c.cfg.hold_n)
 	for p: SolidPieces.Piece in c.court.solid.pieces:
 		if held.size() >= most:
@@ -32,7 +32,7 @@ func take(q: Dictionary, man_s: float) -> void:
 	if Engine.get_physics_frames() % 2 == 0:
 		_loose(q, most)
 	for f: Fighter in c.Growth.bodies():
-		if held.size() < most and _flies(f) and c.inside(q, f.torso.global_position, 0.15):
+		if held.size() < most and not but.has(f.get_instance_id()) and _flies(f) and (c.inside(q, f.torso.global_position, 0.15) or c.inside(q, f.torso.global_position - Vector3.UP * 0.6 * f.S, 0.15)):
 			man(f, q, man_s)
 
 
@@ -123,7 +123,7 @@ func step(dt: float) -> void:
 				e.body.age = e.age
 			"man":
 				var f: Fighter = e.body
-				if DuelDodge.passing(f) or is_instance_valid(f.grabbed_by) or f.on_ground:
+				if DuelDodge.passing(f) or is_instance_valid(f.grabbed_by):
 					release(e)
 					continue
 				for s: Array in e.speeds:
@@ -152,6 +152,8 @@ func _live(e: Dictionary) -> bool:
 func release(e: Dictionary, turn := Basis.IDENTITY, share := 1.0) -> void:
 	held.erase(e)
 	if not _live(e):
+		if e.kind == "shot" and e.body != null and e.body.has_meta(SHOT) and e.body.get_meta(SHOT) == c:
+			e.body.remove_meta(SHOT)
 		return
 	match e.kind:
 		"shot":

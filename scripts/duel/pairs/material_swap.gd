@@ -395,7 +395,7 @@ func details(out: Array) -> void:
 	var t := 0.0 if is_instance_valid(court.hud) and court.hud.reduce_motion else age
 	Lip.lip(out,entry.at+UP*0.042,UP,float(cfg.face_m),t,0.77)
 	for q: Dictionary in swaps:
-		if not is_instance_valid(q.p):
+		if not is_instance_valid(q.p) or traded.has(q.p.fighter):      # (all of him is the thing's now: no patch to show)
 			continue
 		var p: VoxelPart = q.p
 		var steel := Color("bcdced") if ClashSound.is_metal(q.old) else HONEY

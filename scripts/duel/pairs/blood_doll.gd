@@ -6,6 +6,8 @@ const UP := Vector3.UP
 const DARK := Color("2c0510")
 const RED := Color("7d0c20")
 const WET := Color("c42a3c")
+const PALE := Color("f2b9b4")         # his beard and his face come out light, or nobody would know him
+const HAT := Color("43060f")
 var still := false                    # (cast_echo's word for it: caught once, never followed)
 var k := 0.6
 var foot := Vector3.ZERO
@@ -14,6 +16,7 @@ var tilt := Basis.IDENTITY
 var _look: RefCounted
 var _body: VoxelShape
 var _born := 0.0
+var _brow := 1.7                     # above this it is hat
 var _swing := 0.0
 var _axis := Vector3.RIGHT
 var _t := 0.0
@@ -26,6 +29,8 @@ func place(f: Fighter, at: Vector3, _span: float) -> void:
 	_look = Print.of(f, 0.05)
 	var high := f.torso.global_position.y - Print.foot_of(f).y
 	foot = at - UP * high * k
+	if is_instance_valid(f.head):
+		_brow = f.head.global_position.y - Print.foot_of(f).y + f.head.half_ext.y * 0.55
 	knot = foot + UP * 2.05 * k + UP * 0.55
 	_turn = Basis.looking_at(Print.facing(f))
 	_put(at)
@@ -85,10 +90,14 @@ func step(dt: float) -> void:
 		for key: Vector3i in _look.shell():
 			var own: Color = _look.cells[key]
 			var lum := own.get_luminance()
-			var c := DARK.lerp(RED, clampf(0.15 + lum * 1.5, 0.0, 1.0))
-			var n := fposmod(sin(key.x * 12.9 + key.y * 78.2 + key.z * 37.7) * 43758.5, 1.0)
-			if n > 0.985 or not _look.cells.has(key + Vector3i.UP) and n > 0.86:
-				c = WET
+			var high: float = key.y * _look.cell
+			var c := RED.lerp(WET, clampf(lum * 2.2, 0.0, 1.0))
+			if lum > 0.42 or own.g > own.r * 0.72 and lum > 0.2:
+				c = PALE
+			elif high > _brow:
+				c = HAT
+			elif (key.x + key.z) % 5 == 0:
+				c = c.lerp(DARK, 0.35)          # (folds)
 			cubes.append(VoxelShape.cube(Vector3(key) * s, s * 1.08, c, 0.0, 0.25, 1.0))
 		_body.set_cubes(cubes)
 	var rise := clampf(_born * 3.5, 0.02, 1.0)

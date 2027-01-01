@@ -93,13 +93,25 @@ static func paint(out: Array, c: Node) -> void:
 		var a: Vector3 = c.saw.from
 		var b: Vector3 = c.saw.to
 		_spine(out, a, b, 0.079, GLASS[1])
-		for i in 4:
+		if locked:
+			for k: float in [-0.35, 0.35]:
+				_hairline(out, a + axis * k * 0.2, b + axis * k, 0.02, 2.3)
+			_hairline(out, b - axis * 0.35, b + axis * 0.35, 0.026, 2.6)
+		for i in (0 if locked else 4):
 			var p := a.lerp(b, fposmod(t * 2.0 + i * 0.25, 1.0))
 			_bow(out, p, c.saw.dir, axis, 0.26, t + i, locked)
 	for p: Vector3 in c.posts:
-		_posts(out, p, d, t, float(c.cfg.wall_high_m), locked)
-	if c.hunt.is_finite():
 		if locked:
+			_spine(out, p, p + UP * 0.12, 0.05, GLASS[1])          # (the sheet itself: planes())
+		else:
+			_posts(out, p, d, t, float(c.cfg.wall_high_m), locked)
+	if c.hunt.is_finite():
+		if locked and c.spec.form == "raise":
+			var rise := smoothstep(0.0, float(c.cfg.hunt_s), t)
+			_hairline(out, c.hunt, c.hunt + UP * 2.7 * rise, 0.03, 2.6)
+			for k: float in [-0.05, 0.05]:
+				_hairline(out, c.hunt - d * k * 3.0, c.hunt - d * k * 3.0 + UP * 2.4 * rise, 0.014, 1.4)
+		elif locked:
 			var m: Vector3 = c.hunt + UP * float(c.cfg.rise_m) * smoothstep(0.0, float(c.cfg.hunt_s), t)
 			_bow(out, m, d, side, 0.41, t, true)
 			for k: float in [-1.0, 1.0]:
@@ -117,7 +129,7 @@ static func paint(out: Array, c: Node) -> void:
 		for k: float in [-1.0, 1.0]:
 			var p: Vector3 = c.source.torso.global_position + side * k * 0.28 + d * 0.21 + UP * sin(t * 4.2 + k) * 0.067
 			_bow(out, p, d, axis, 0.24, t, locked)
-	if c.fan.is_finite():
+	if c.fan.is_finite() and not locked:
 		var radius := float(c.spec.radius_m) * clampf(t / float(c.cfg.ring_s), 0.0, 1.0)
 		for i in 12:
 			var normal := d.rotated(UP, i * TAU / 12.0)
@@ -152,3 +164,56 @@ static func glow(c: Node) -> Array:
 	if c.hunt.is_finite():
 		return [{"at": c.hunt + UP, "c": GLASS[3], "r": 2.84, "e": 0.73}]
 	return []
+
+
+static func _hairline(out: Array, a: Vector3, b: Vector3, w: float, shine: float, col := PEARL) -> void:
+	var n := clampi(ceili(a.distance_to(b) / (w * 0.95)), 1, 170)
+	for i in n + 1:
+		out.append(VoxelShape.cube(a.lerp(b, float(i) / n), w, col, shine, 0.0))
+
+
+## Pure Edge: the plane itself, a hair of light as wide as a door, with two finer ones behind it. No wobble.
+static func planes(out: Array, c: Node) -> void:
+	var half := float(c.cfg.plane_m) * 0.5 * (0.6 if c.spec.form == "burst" else 1.0)
+	for p: SolidPieces.Piece in c.thrown:
+		if not p.in_flight() or not p.has_meta(&"plane") or p.has_meta(&"unbound") or p.has_meta(&"blunted"):
+			continue
+		var q: Dictionary = p.get_meta(&"plane")
+		for i in 3:
+			var at: Vector3 = p.pos - (q.way as Vector3) * i * 0.22
+			if (at - (q.from as Vector3)).dot(q.way) > 0.0:
+				_hairline(out, at - (q.axis as Vector3) * half * (1.0 - i * 0.08), at + (q.axis as Vector3) * half * (1.0 - i * 0.08), 0.022 - i * 0.005, 2.6 - i * 0.9)
+	if c.posts.size() > 1:
+		var high := UP * float(c.cfg.chest_m)
+		var a: Vector3 = c.posts[0] + high
+		var b: Vector3 = c.posts[c.posts.size() - 1] + high
+		var d: Vector3 = c.flat_aim()
+		for k: float in [-0.35, 0.35]:
+			_hairline(out, a + d * k, b + d * k, 0.03, 2.4)
+		for e: Vector3 in [a, b]:
+			_hairline(out, e - d * 0.35, e + d * 0.35, 0.03, 2.4)
+		var u := fposmod(float(c.age) * 0.6, 1.0)
+		_hairline(out, a.lerp(b, u) - d * 0.35, a.lerp(b, u) + d * 0.35, 0.018, 1.7)
+	if c.fan.is_finite():
+		var r := float(c.cfg.nova_m) * clampf(float(c.age) / float(c.cfg.ring_s), 0.0, 1.0)
+		var n := clampi(ceili(TAU * r / 0.03), 8, 420)
+		for i in n:
+			var u := Vector3(sin(i * TAU / n), 0.0, cos(i * TAU / n))
+			out.append(VoxelShape.cube(c.fan + u * r, 0.028, PEARL, 2.5, 0.0))
+	if not c.sheet.is_empty() and float(c.age) < float(c.sheet.end):
+		var s: Dictionary = c.sheet
+		var u := clampf((float(c.age) - float(s.born)) / 0.14, 0.0, 1.0)
+		for k: float in [-1.0, 1.0]:
+			_hairline(out, s.at + s.side * k * s.half - s.way * 0.3, s.at + s.side * k * s.half + s.way * 2.0 * u, 0.026, 2.2)
+		_hairline(out, s.at - s.side * s.half + s.way * 2.0 * u, s.at + s.side * s.half + s.way * 2.0 * u, 0.028, 2.5)
+	for e: Dictionary in c._halved:
+		var t := float(c.age) - float(e.born)
+		for k: float in [-1.0, 1.0]:
+			var m: Vector3 = e.at + e.side * k * (0.05 + t * 0.9)
+			for i in 10:
+				var g := float(i) * 2.39996
+				var z := 1.0 - 2.0 * (i + 0.5) / 10.0
+				var v := Vector3(sqrt(1.0 - z * z) * cos(g), z, sqrt(1.0 - z * z) * sin(g)) * float(e.r)
+				v += e.side * k * maxf(0.0, -v.dot(e.side) * k)
+				_it(out, m + v, float(e.r) * 0.75, Color("7d766c") if i % 3 else Color("a49b8c"), 0.0)
+			_it(out, m, float(e.r) * 1.1, Color("d9d2c4"), 0.05)

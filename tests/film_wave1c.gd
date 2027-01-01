@@ -192,6 +192,257 @@ func scene_time_crown() -> void:
 	roll(false)
 
 
+## Low, from the side: he is hit, looks round, and there he stands in ice.
+func scene_frozen_dead() -> void:
+	var g := glyphs("ice", "necromancy")
+	await stage(g, Vector3(X, 0, 3.4), Vector3(X, 0, -0.2))
+	var foe := m.wizard(1).f
+	await load_spell(g)
+	await frames(30)
+	look(Vector3(X + 3.0, 0.85, -0.75), Vector3(X, 1.25, -1.35), 56.0)
+	roll(true)
+	await secs(0.4)
+	var c := await fire(foe.torso.global_position)
+	await until_(func() -> bool: return c == null or not c.statues.is_empty(), 1.5)
+	await secs(0.12)
+	aim_at(m, Vector3(X, 1.6, -4.0), 1)        # (he turns to what is behind him)
+	await secs(0.5)
+	await snap("stands")
+	await until_(func() -> bool: return c == null or c.told.has("tipping"), 2.5)
+	await secs(0.36)
+	await snap("leans")
+	await until_(func() -> bool: return c == null or c.told.has("pin") or c.told.has("dodged"), 1.0)
+	await secs(0.1)
+	await snap("falls")
+	await secs(0.45)
+	await snap("pinned")
+	await until_(func() -> bool: return not is_instance_valid(c) or c.statues.is_empty(), 1.5)
+	await secs(0.3)
+	await snap("shards")
+	if is_instance_valid(c):
+		print("TOLD ", c.told.keys())
+	await secs(1.2)
+	roll(false)
+
+
+## At floor height along the table: the disc goes under the lens, through it, and on to his shins.
+func scene_disc_saw() -> void:
+	var g := glyphs("metal", "blades")
+	await stage(g, Vector3(X, 0, 4.4), Vector3(X, 0, -3.4))
+	var foe := m.wizard(1).f
+	prop("tea", Vector3(X, 0, 0.9), PI * 0.5)
+	prop("pots", Vector3(X, 0, -1.2), PI * 0.5)
+	await load_spell(g)
+	await frames(30)
+	look(Vector3(X + 2.5, 0.42, 1.9), Vector3(X, 0.55, 0.3), 58.0)
+	roll(true)
+	await secs(0.3)
+	var c := await fire(Vector3(X, 0.3, -3.4))
+	var eye := [Vector3(X + 2.5, 0.42, 1.9), Vector3(X, 0.5, 0.6)]
+	pan = func() -> Array:
+		if is_instance_valid(c) and not c.rolls.is_empty() and c.rolls[0].p.pos.z > -4.5:
+			var z := clampf(c.rolls[0].p.pos.z, -3.3, 3.0)
+			eye[0] = (eye[0] as Vector3).lerp(Vector3(X + 2.5, 0.42, z + 0.9), 0.12)
+			eye[1] = (eye[1] as Vector3).lerp(Vector3(X, 0.55, z - 0.5), 0.12)
+		return [eye[0], eye[1], 58.0]
+	await until_(func() -> bool: return c == null or not c.rolls.is_empty(), 1.0)
+	await until_(func() -> bool: return c == null or c.told.has("sawn"), 1.5)
+	await secs(0.05)
+	await snap("table")
+	await secs(0.25)
+	await snap("halves")
+	await until_(func() -> bool: return c == null or c.told.has("cut"), 1.5)
+	await secs(0.05)
+	await snap("shins")
+	await secs(0.6)
+	await snap("down")
+	if is_instance_valid(c):
+		print("TOLD ", c.told)
+	await secs(1.0)
+	roll(false)
+
+
+## Square to the plane: table, cabinet and man, one line at one height; a second of nothing; then all of it slides.
+func scene_pure_edge() -> void:
+	var g := glyphs("blades", "arcane")
+	await stage(g, Vector3(X, 0, 4.2), Vector3(X + 0.5, 0, -3.2))
+	prop("casket", Vector3(X - 0.1, 0, 0.9), PI * 0.5)
+	prop("study", Vector3(X + 0.1, 0, -0.7), PI * 0.5)
+	await load_spell(g)
+	await frames(30)
+	look(Vector3(X + 4.3, 1.3, -1.1), Vector3(X, 1.05, -1.1), 50.0)
+	roll(true)
+	await secs(0.4)
+	var c := await fire(Vector3(X + 0.15, 1.3, -3.2))
+	await until_(func() -> bool: return c == null or c.told.has("standing"), 1.5)
+	await secs(0.5)
+	await snap("whole")
+	await until_(func() -> bool: return c == null or c.told.has("slides"), 1.5)
+	await secs(0.35)
+	await snap("slides")
+	await secs(0.35)
+	await snap("off")
+	await secs(1.0)
+	await snap("lies")
+	if is_instance_valid(c):
+		print("TOLD ", c.told)
+	await secs(0.6)
+	roll(false)
+
+
+## From high in a corner: the whole figure in one picture.
+func scene_even_current() -> void:
+	const Bank := preload("res://scripts/duel/pairs/bank_lines.gd")
+	var g := glyphs("lightning", "arcane")
+	await stage(g, Vector3(X, 0, 4.4), Vector3(X, 0, -3.4))
+	var foe := m.wizard(1).f
+	# two square marble pillars, one on each side: the line goes from the one to the other and then through him
+	for at: Vector3 in [Vector3(X - 2.2, 0, 2.3), Vector3(X + 2.2, 0, -0.9)]:
+		var hull := BoxShape3D.new()
+		hull.size = Vector3(0.64, 4.5, 0.9)
+		Breakable.make(m.court, "ac_column", "marble", at, 0.0, hull, Vector3(0, 2.25, 0), [], {}, true, 1.0)
+	await frames(10)
+	await load_spell(g)
+	# the way with the most legs that comes past at a man's height
+	var ask := {"home": pairs_of(m), "source": m.wizard(0).f}
+	var from := m.wizard(0).tip()
+	var best := {"n": 0}
+	var probe: Node3D = (load("res://tests/film_wave1c_probe.gd") as GDScript).new()
+	add_child(probe)
+	probe.home = ask.home
+	probe.source = ask.source
+	probe.set_process(false)
+	for turn in range(20, 76):
+		for pitch in [0]:
+			var d := Vector3(0, 0, -1).rotated(UP, deg_to_rad(turn))
+			var way: Array = Bank.route(probe, from, d, 4, 26.0)
+			for i in range(1, way.size()):
+				var a: Vector3 = way[i].a
+				var b: Vector3 = way[i].b
+				for k in 9:
+					var at := a.lerp(b, (k + 1) / 10.0)
+					if at.y > 0.8 and at.y < 1.5 and i == 2 and absf(at.x - X) < 1.2 and at.z < -2.0 and at.z > -4.2:
+						var score := 50.0 - absf(at.x - X) - absf(at.z + 3.0)
+						if score > float(best.n):
+							best = {"n": score, "d": d, "at": at, "way": way}
+	print("WAY ", best)
+	if best.has("d"):
+		foe.teleport(Vector3(best.at.x, 0, best.at.z), true)
+		await frames(20)
+	look(Vector3(X + 4.5, 2.8, -4.9), Vector3(X - 0.3, 0.95, -0.9), 60.0)
+	roll(true)
+	await secs(0.4)
+	var c := await fire(from + best.get("d", Vector3.FORWARD) * 12.0)
+	await secs(0.12)
+	await snap("thread")
+	await until_(func() -> bool: return c == null or c.told.has("burned_at"), 1.0)
+	await frames(4)
+	await snap("burns")
+	await secs(0.5)
+	await snap("after")
+	if is_instance_valid(c):
+		print("TOLD ", c.told)
+	await secs(1.0)
+	roll(false)
+
+
+## Both in one picture: the pillar on the left, he on the right.
+func scene_material_swap() -> void:
+	var g := glyphs("space", "alchemy")
+	await stage(g, Vector3(X, 0, 2.2), Vector3(X, 0, -1.6))
+	var foe := m.wizard(1).f
+	var hull := CylinderShape3D.new()
+	hull.radius = 0.32
+	hull.height = 4.5
+	Breakable.make(m.court, "ac_column", "marble", Vector3(X - 1.15, 0, 1.5), 0.0, hull, Vector3(0, 2.25, 0), [], {}, true, 1.0)
+	await load_spell(g)
+	await frames(30)
+	look(Vector3(X + 3.0, 1.5, 0.9), Vector3(X - 0.5, 1.15, -0.1), 60.0)
+	roll(true)
+	await secs(0.3)
+	var c := await fire(foe.torso.global_position)
+	await until_(func() -> bool: return c == null or c.told.has("rings"), 1.5)
+	await secs(0.2)
+	await snap("rings")
+	await until_(func() -> bool: return c == null or c.told.has("traded"), 1.0)
+	m.casters[1].input.move_axis = Vector2(0.6, 0.5)
+	await secs(0.5)
+	await snap("traded")
+	shot("earth", Vector3(X + 1.2, 1.4, 2.8), foe.torso.global_position, 15.0, 14.0, 0)
+	await secs(0.35)
+	await snap("chips")
+	await secs(1.4)
+	m.casters[1].input.move_axis = Vector2.ZERO
+	if is_instance_valid(c):
+		print("TOLD ", c.told)
+	await secs(1.0)
+	roll(false)
+
+
+## At arm's length: his hands, his face, and the thing between them.
+func scene_fish() -> void:
+	var g := glyphs("beasts", "alchemy")
+	await stage(g, Vector3(X, 0, 3.0), Vector3(X, 0, -1.6))
+	var foe := m.wizard(1).f
+	await load_spell(g)
+	await frames(30)
+	look(Vector3(X - 1.9, 1.3, -0.2), Vector3(X + 0.05, 1.2, -1.6), 56.0)
+	roll(true)
+	await secs(0.3)
+	var c := await fire(foe.torso.global_position)
+	await until_(func() -> bool: return c == null or c.told.has("wand_fish"), 2.5)
+	m.casters[1].input.move_axis = Vector2(0.35, 0.0)          # (he keeps walking: both his hands are busy)
+	await secs(0.2)
+	await snap("in_hand")
+	await secs(0.3)
+	await snap("leap")
+	await secs(0.45)
+	await snap("again")
+	await until_(func() -> bool: return c == null or c.told.has("fell"), 2.0)
+	var f0 := foe.torso.global_position
+	look(Vector3(X - 2.3, 1.1, 0.3), Vector3(X, 0.7, -1.2), 62.0)
+	await secs(0.65)
+	await snap("floor")
+	await secs(0.35)
+	await snap("away")
+	if is_instance_valid(c):
+		print("TOLD ", c.told)
+	await secs(1.2)
+	roll(false)
+
+
+## Doll and man side by side; the shot takes one and the other flies through the table.
+func scene_poppet() -> void:
+	var g := glyphs("blood", "illusion")
+	await stage(g, Vector3(X, 0, 3.6), Vector3(X, 0, -0.4))
+	var foe := m.wizard(1).f
+	prop("tea", Vector3(X - 0.1, 0, -3.3), 0.2)
+	await load_spell(g)
+	await frames(30)
+	look(Vector3(X + 3.7, 1.3, -0.9), Vector3(X, 0.95, -1.5), 58.0)
+	roll(true)
+	await secs(0.3)
+	var c := await fire(foe.torso.global_position)
+	await until_(func() -> bool: return c == null or not c.echoes.is_empty(), 1.5)
+	await secs(0.9)
+	await snap("doll")
+	if c != null and not c.echoes.is_empty():
+		var q: Dictionary = c.echoes.values()[0]
+		var chest: Vector3 = q.image.chest()
+		shot("earth", chest + Vector3(0.05, 0.12, 2.4), chest, 16.0, 16.0, 0)
+		await until_(func() -> bool: return c.told.has("shoved"), 0.6)
+		await secs(0.12)
+		await snap("hit")
+		await secs(0.25)
+		await snap("flies")
+		await secs(0.4)
+		await snap("table")
+	if is_instance_valid(c):
+		print("TOLD ", c.told)
+	await secs(1.3)
+	roll(false)
+
+
 func until_(done_fn: Callable, s: float) -> bool:
 	for i in roundi(s * HZ):
 		if done_fn.call():

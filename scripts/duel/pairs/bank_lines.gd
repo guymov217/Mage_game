@@ -82,10 +82,10 @@ func draw(way: Array, lead: float, burn: float, gold: Color) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	while bars.size() < way.size():
-		bars.append([_bar(0.016, Color("fff9d3")), _bar(0.05, Color.WHITE), _bar(0.13, gold)])
+		bars.append([_bar(0.024, Color("fff9d3")), _bar(0.08, Color.WHITE), _bar(0.24, gold)])
 		var star := []
 		for i in 4:
-			star.append(_bar(0.05, Color.WHITE))
+			star.append(_bar(0.07, Color.WHITE))
 		stars.append(star)
 	var left := length(way) * lead
 	for i in bars.size():
@@ -108,7 +108,7 @@ func draw(way: Array, lead: float, burn: float, gold: Color) -> void:
 			var n: Vector3 = leg.n
 			var u := n.cross(UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
 			var v := n.cross(u)
-			var size := (0.62 if leg.turns else 0.3) * (0.55 + 0.45 * burn)
+			var size := (0.85 if leg.turns else 0.4) * (0.55 + 0.45 * burn)
 			for k in 4:
 				var ray: Vector3 = [u, v, -u, -v][k]
 				_lay(stars[i][k], leg.b + n * 0.03, leg.b + n * 0.03 + ray * size, burn)
