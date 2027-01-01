@@ -105,6 +105,7 @@ func _host() -> void:
 	m.inputs[0].frame_clock = true
 	m.cams[0].frame_clock = true
 	m.casters[0].charge_max_s = 30.0
+	m.casters[1].cast.connect(func(_ev): _eye())
 	var d: Node = home.doors(1)
 	var spots := []
 	for x in range(-9, 10):
@@ -150,9 +151,6 @@ func _host() -> void:
 	m.court.solid.contacted.connect(func(p, h):
 		if p.caster == m.wizard(1).f:
 			print("HOST ", p.school, " of the guest lands at ", h.at, " on ", h.get("collider"), " table whole ", is_instance_valid(b) and not b.broken))
-	m.casters[1].cast.connect(func(ev):
-		var hit: Dictionary = m.cams[1].aim_hit_px(Vector2.ZERO)
-		print("HOST the guest shoots from ", ev.tip, " at ", ev.lock_point, " eye ", m.cams[1].global_position, " yaw ", m.cams[1].yaw, " pitch ", m.cams[1].pitch, " sees ", hit.get("collider")))
 	m.casters[1].fizzled.connect(func(_s, _at, why): print("HOST the guest's drawing ", why))
 	if not await _until("a table that walks", func(): return home.march != null and home.march.rows.any(func(r): return int(r.hops) >= 2), 50.0):
 		return
@@ -220,9 +218,10 @@ func _throw(ids: Array, at: Vector3, seen: Callable) -> bool:
 		if not pair.commands.charged:
 			continue
 		for i in 60:      # (the eye goes round him as he turns)
-			var delta: Vector3 = at - pair.m.cams[1].global_position
-			pair.commands.aim(atan2(delta.x, delta.z), atan2(delta.y, Vector2(delta.x, delta.z).length()))
+			_look_at(at)
 			await get_tree().physics_frame
+		await get_tree().create_timer(0.3).timeout
+		_eye()
 		pair.commands.press(st.hand)
 		pair.commands.unpress(st.hand)
 		end = Time.get_ticks_msec() + 3000
@@ -235,7 +234,24 @@ func _throw(ids: Array, at: Vector3, seen: Callable) -> bool:
 	return false
 
 
+## His mouse turns his own eye, and the command carries where it looks: a bare commands.aim() would leave his picture behind.
+func _look_at(at: Vector3) -> void:
+	var ci: CasterInput = pair.m.inputs[1]
+	var delta: Vector3 = at - ci.cam.global_position
+	var px := deg_to_rad(Tuning.f("camera.sensitivity_deg_per_px"))
+	var ev := InputEventMouseMotion.new()
+	ev.relative = -Vector2(wrapf(atan2(delta.x, delta.z) - ci.cam.yaw, -PI, PI), atan2(delta.y, Vector2(delta.x, delta.z).length()) - ci.cam.pitch) / px
+	pair.commands.input(ev, ci)
+
+
 # ------------------------------------------------------------------------------------------------ what both write down
+
+## The guest's eye and what is under his crosshair: at his click on his own machine, at the shot on the host's.
+func _eye() -> void:
+	var cam: MagisterCam = pair.m.cams[1]
+	var hit := cam.aim_hit()
+	print("EYE ", JSON.stringify({"t":pair.m.clock, "eye":_flat(cam.global_position), "yaw":cam.yaw, "pitch":cam.pitch, "at":_flat(hit.point), "on":str(hit.collider)}))
+
 
 func _physics_process(_dt: float) -> void:
 	var m := _m()

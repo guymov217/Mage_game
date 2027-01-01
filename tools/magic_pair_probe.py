@@ -40,7 +40,7 @@ def main():
                     if children[0][0].poll() is not None:
                         break
                     time.sleep(0.1)
-        rows, ok = [], True
+        rows, eyes, ok = [], [], True
         for proc, log in children:
             rc = proc.wait(timeout=240)
             text = log.read_text(errors="replace")
@@ -49,6 +49,7 @@ def main():
             if rc or "SCRIPT ERROR" in text or not result or not result[0]["passed"]:
                 ok = False
                 print(text[-1500:])
+            eyes.append([json.loads(s[4:]) for s in text.splitlines() if s.startswith("EYE ")])
             rows.append({r["k"]: r for r in (json.loads(s[5:]) for s in text.splitlines() if s.startswith("SNAP "))})
         host, guest = rows
         same = wrong = walked = 0
@@ -71,6 +72,15 @@ def main():
                     walked += 1
                     worst = max(worst, min(dist(at, h) for h in there))
         print(f"COMPARED {same} moments alike, {wrong} different; the walking table seen {walked} times, at most {worst:.2f} m off; seat 1 at most {seat:.2f} m off")
+        aimed, eye, point = 0, 0.0, 0.0
+        for g in eyes[1]:      # (each click of the guest's with the shot it became on the host)
+            shot = min((h for h in eyes[0] if abs(h["t"] - g["t"]) < 1.0), key=lambda h: abs(h["t"] - g["t"]), default=None)
+            print("AIM guest", g, "\n    host ", shot)
+            if shot:
+                aimed += 1
+                eye, point = max(eye, dist(g["eye"], shot["eye"])), max(point, dist(g["at"], shot["at"]))
+        print(f"AIMED {aimed} shots; the guest's eye at most {eye:.3f} m from the host's copy, his crosshair's point at most {point:.3f} m")
+        ok = ok and aimed >= 3 and eye < 0.1 and point < 0.15
         return 0 if ok and not wrong and same > 20 and walked > 0 and worst < 0.6 else 1
     finally:
         for proc, _ in children:
