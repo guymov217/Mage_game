@@ -3718,10 +3718,13 @@ func _land_hard(speed: float) -> void:
 			targets.append(low)
 	for q in targets:
 		var at: Vector3 = q.global_position - Vector3(0, q.half_ext.y * 0.9, 0)
-		if air != null and air.sole(q) != null:
-			at = air.sole(q)
+		var way := Vector3.DOWN
+		var own: Array = air.sole(q) if air != null else []
+		if not own.is_empty():
+			at = own[0]
+			way = own[1]
 		# (The blow is driven down into the sand, which holds him: the hurt without a bounce.)
-		var res: Dictionary = apply_hit(q, {"impulse": J / targets.size(), "type": "blunt", "hardness": 0.8, "sharpness": 0.0, "point": at, "dir": Vector3.DOWN, "heavy": 0.2, "crush": minf(0.08, 0.002 * J), "fall": true})
+		var res: Dictionary = apply_hit(q, {"impulse": J / targets.size(), "type": "blunt", "hardness": 0.8, "sharpness": 0.0, "point": at, "dir": way, "heavy": 0.2, "crush": minf(0.08, 0.002 * J), "fall": true})
 		if Combat.current:
 			Combat.current.hit.emit({"kind": "hit", "p": at, "dir": Vector3.DOWN, "J": J / targets.size(), "type": "blunt", "char": self, "part": q, "attacker": null, "res": res, "killed": not alive, "fall": true})
 	if J > 14.0 and state == "stand":
