@@ -389,7 +389,7 @@ func danger(age: float) -> Array:
 	var out := []
 	if age < num("land_s"):
 		out.append({"at": global_position, "r": 1.3})
-	else:
+	if age > num("fall_s"):
 		for i in slabs.size():
 			if age < rears(i) + num("rise_s"):
 				var s: Dictionary = slabs[i]
@@ -550,15 +550,15 @@ func _free_people(age: float) -> void:
 		_let_through(f, Vector3.ZERO, shells[i], 0.0)
 
 
-## Which solid of it he is in, or -1.
-func _caught(f: Fighter) -> int:
+## Which solid of it he is in, or -1: `share` of a part's width and more (who leans on a slab, or holds his arm to it, is not in it).
+func _caught(f: Fighter, share := 0.75) -> int:
 	var space := get_world_3d().direct_space_state
 	var ask := PhysicsShapeQueryParameters3D.new()
 	ask.collision_mask = VoxelPart.LAYER_WORLD
 	for q: VoxelPart in f.parts:
 		if not is_instance_valid(q) or q.severed:
 			continue
-		ask.shape = box(q.half_ext * 1.8)
+		ask.shape = box(q.half_ext * 2.0 * share)
 		ask.transform = q.global_transform.orthonormalized()
 		for h: Dictionary in space.intersect_shape(ask, 8):
 			var i := shells.find(h.collider)
@@ -578,7 +578,7 @@ func _let_through(f: Fighter, out: Vector3, b: Breakable, least := 0.5) -> void:
 			u.out = out
 			u.until = maxf(u.until, board.age_of(self) + least)
 			return
-	_under.append({"f": f, "out": out, "until": board.age_of(self) + least, "spot": null, "thru": [b]})
+	_under.append({"f": f, "out": out, "until": board.age_of(self) + least, "spot": null, "late": 0.0, "thru": [b]})
 	board._through(f, b, true)
 
 
@@ -592,7 +592,7 @@ func _clear_under(dt: float) -> void:
 			continue
 		var out: Vector3 = u.out
 		if board.age_of(self) >= float(u.until) or not state == ACTIVE:
-			if ask and _caught(f) < 0:
+			if ask and _caught(f, 0.9 if float(u.late) < num("free_s") * 0.5 else 0.75) < 0:
 				_solid_again(u)
 				_under.remove_at(k)
 				continue
@@ -603,9 +603,18 @@ func _clear_under(dt: float) -> void:
 						u.thru.append(b)
 						board._through(f, b, true)
 			out = ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).limit_length(0.3) / 0.3
+			# (Who stands braces himself against any push: he is moved as firmly as that needs; and wedged fast, he is set there.)
+			u.late += dt
+			if float(u.late) > num("free_s"):
+				board.log_.append({"what": "set_free", "slot": f.slot, "t": board._match.clock})
+				f.teleport((u.spot as Vector3) * Vector3(1, 0, 1) + Vector3.UP * global_position.y, f.state == "stand")
+				u.late = 0.0
+				u.spot = null
+				continue
+		var firm := 50.0 if f.state == "stand" and float(u.late) > 0.0 else 14.0
 		for q: VoxelPart in f.parts:
 			if is_instance_valid(q) and not q.severed:
-				q.apply_central_impulse(out * maxf(0.0, 2.4 - q.linear_velocity.dot(out)) * minf(1.0, dt * 14.0) * q.mass)
+				q.apply_central_impulse(out * maxf(0.0, 2.4 - q.linear_velocity.dot(out)) * minf(1.0, dt * firm) * q.mass)
 
 
 func _solid_again(u: Dictionary) -> void:
@@ -626,12 +635,12 @@ func _spot_for(f: Fighter, toward: Vector3) -> Vector3:
 	var at := f.torso.global_position
 	var last := piece(INF).origin if state in [ACTIVE, SPENT] and board.age_of(self) > num("pick_s") else Vector3.INF
 	var ask := PhysicsShapeQueryParameters3D.new()
-	ask.shape = box(Vector3(0.6, 1.0, 0.6))
+	ask.shape = box(Vector3(0.85, 1.0, 0.85))
 	ask.collision_mask = VoxelPart.LAYER_WORLD
 	var best := INF
 	var to := at
 	for k in cracks.size():
-		for far: float in [1.7, 2.3, 2.9, 3.5, 4.2, 5.0]:
+		for far: float in [2.3, 2.9, 3.5, 4.2, 5.0]:
 			var p := dir(float(cracks[k]) + lane + 0.04) * far
 			if last != Vector3.INF and p.distance_to(last * Vector3(1, 0, 1)) < 0.85:
 				continue
@@ -646,8 +655,29 @@ func _spot_for(f: Fighter, toward: Vector3) -> Vector3:
 	return to
 
 
+## The last piece takes loose things in its way (hats, chips) before it, on every machine.
+func _sweep(age: float) -> void:
+	var t := age - num("slide_s")
+	if t < 0.3 or t > 0.34 + num("glide_s"):
+		return
+	var at := piece(age)
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = box(Vector3.ONE * (PIECE + 0.1))
+	ask.transform = global_transform * at
+	ask.collision_mask = 0xFFFFFFFF
+	var out := (global_basis * at.origin).slide(Vector3.UP).normalized()
+	for h: Dictionary in get_world_3d().direct_space_state.intersect_shape(ask, 16):
+		var b := h.collider as RigidBody3D
+		if b == null or b.freeze or (b is VoxelPart and (b as VoxelPart).fighter != null and not (b as VoxelPart).severed):
+			continue
+		var side := (b.global_position - ask.transform.origin).slide(Vector3.UP).slide(out).normalized()
+		b.linear_velocity = (out + side * 0.7) * (0.6 + 2.2 * (1.0 - (t - 0.34) / num("glide_s"))) + Vector3.UP * 0.2
+
+
 ## (What is left of it once it is over: somebody it still has to let out.)
 func _physics_process(dt: float) -> void:
+	if state in [ACTIVE, SPENT] and not held_up():
+		_sweep(board.age_of(self))
 	if state == SPENT and not _under.is_empty() and not board._replica:
 		_clear_under(dt)
 

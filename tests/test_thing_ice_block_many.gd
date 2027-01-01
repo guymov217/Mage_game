@@ -36,9 +36,27 @@ func _again(m: DuelMatch, seats: int) -> DuelMatch:
 		m.protected_until[s] = 0.0
 		m.wizard(s).f.untouchable = false
 	th.spans.clear()
+	th.log_.clear()
 	b._forget_people()
 	await Kit.steps(self, 40)
 	return m
+
+
+## Says whose spine or pelvis went, when and by what.
+func _told(m: DuelMatch, cords: Dictionary, what: Array) -> void:
+	for w: Wizard in m.court.wizards:
+		if int(cords.get(100 + w.slot, 0)) > w.f.torso.alive.count(1) + 12:
+			print("   torn %s slot %d: torso %d of %d at age %.3f" % [what, w.slot, w.f.torso.alive.count(1), cords[100 + w.slot], m.court.things.age_of(Ices.of(m))])
+		cords[100 + w.slot] = w.f.torso.alive.count(1)
+		var now := Vector2(w.f.cord_legs, w.f.pelvis_f)
+		var was: Vector2 = cords.get(w.slot, Vector2.ONE)
+		if now.x < was.x - 0.01 or now.y < was.y - 0.01:
+			var th: Variant = m.court.things
+			print("   hurt %s slot %d: cord %.2f pelvis %.1f at age %.3f, %s, lost %s, at %s, last %s" % [what, w.slot, now.x, now.y, th.age_of(Ices.of(m)), w.f.state,
+				th.lost.has(w.f.get_instance_id()), (w.f.torso.global_position - Ices.of(m).position).snappedf(0.01), th.log_.slice(-2)])
+			print("      torso %d of %d, blows %s, pushes %s" % [w.f.torso.alive.count(1), w.f.torso.alive.size(), m.court.knock.hits.slice(-3).map(func(h): return [h.f.slot, h.get("J"), h.get("speed"), str(h.get("what"))]),
+				m.court.wizards.map(func(o): return [o.slot, o.f.state, (o.f.torso.global_position - Ices.of(m).position).snappedf(0.1)])])
+		cords[w.slot] = now
 
 
 func _whole(f: Fighter) -> String:
@@ -58,6 +76,7 @@ func test_many_throws() -> void:
 	var hits := 0
 	var tried := 0
 	var inside := []
+	var freed := 0
 	var from_throw := 0
 	for seats: int in _rooms():
 		var m: DuelMatch = null
@@ -83,6 +102,7 @@ func test_many_throws() -> void:
 				far = rng.randf_range(1.9, 4.2)
 			var off: bool = await Ices.throw(self, m, by, who, far, a, 830000 + seats * 100 + i, rng.randfn(0.0, 3.0))
 			# (What the throw itself did to him before it touched him is the throw's.)
+			var cords := {}
 			var broken := m.wizard(who).f.pelvis_f < 1.0
 			from_throw += int(off and broken)
 			if not off:
@@ -92,6 +112,7 @@ func test_many_throws() -> void:
 			here += 1
 			while b.state == Things.ACTIVE or not th.lost.is_empty():
 				await Kit.steps(self, 1)
+				_told(m, cords, [seats, i])
 				if m.wizard(who).f.pelvis_f < 1.0 and not broken:
 					broken = true
 					hurt.append([seats, i, "his pelvis at age %.2f" % th.age_of(b)])
@@ -100,19 +121,20 @@ func test_many_throws() -> void:
 						late.append([seats, i])
 						print("   late: %s %s" % [[seats, i], th.lost[id]])
 			await Kit.steps(self, 60)
+			freed += th.log_.filter(func(e): return e.what == "set_free").size()
 			all.append_array(th.spans.map(func(r): return float(r.s)))
 			for s in seats:
 				var f := m.wizard(s).f
 				if _whole(f) != "" and not (s == who and broken and f.cord_legs > 0.9 and f.leg_func("L") > 0.45 and f.leg_func("R") > 0.45):
 					hurt.append([seats, i, s, _whole(f)])
-				for k in b.shells.size():
-					if b.shells[k].standing() and th._inside(f, b.shells[k]):
+				for k: int in [b._caught(f)]:
+					if k >= 0:
 						inside.append([seats, i, s, k, snappedf(f.torso.global_position.y, 0.01), f.state, (b.shells[k].global_transform.affine_inverse() * f.torso.global_position).snappedf(0.01)])
 		print("   room of %d: %d of %d set it off, missed [from m, degrees]: %s" % [seats, here, n, missed])
 		await Kit.close(self, m)
 	all.sort()
 	print("   %d throws, %d falls: %.2f / %.2f / %.2f s, the longest %s" % [hits, all.size(), all[0], all[all.size() / 2], all[-1], all.slice(-6)])
-	print("   %d of them came with a pelvis the throw had broken" % from_throw)
+	print("   %d of them came with a pelvis the throw had broken; %d were wedged and set free" % [from_throw, freed])
 	t.check(hits >= tried * 0.85, "a thrown body sets it off: %d of %d" % [hits, tried])
 	t.check(late.is_empty() and all[-1] <= 3.41, "nobody over the limit: %s" % [late])
 	t.check(hurt.is_empty(), "nobody dead, nobody without a limb or his legs: %s" % [hurt])
@@ -125,6 +147,7 @@ func test_slabs_rise_under_people() -> void:
 	var late := []
 	var hurt := []
 	var inside := []
+	var freed := 0
 	var tipped := 0
 	var fell := {"stand": [0, 0], "walk": [0, 0], "down": [0, 0]}
 	var wet := 0
@@ -159,8 +182,10 @@ func test_slabs_rise_under_people() -> void:
 					m.inputs[s].move_axis = Vector2.UP.rotated(TAU * rng.randf()) * 0.25
 				on[s] = [k, how]
 			var was := {}
+			var cords := {}
 			while b.state == Things.ACTIVE or not th.lost.is_empty():
 				await Kit.steps(self, 1)
+				_told(m, cords, [seats, i, "slabs"])
 				for s in seats:
 					var f := m.wizard(s).f
 					if th.age_of(b) > b.num("rear_s") + 1.3:
@@ -177,6 +202,7 @@ func test_slabs_rise_under_people() -> void:
 						tipped += 1
 						was.erase(s)
 			await Kit.steps(self, 60)
+			freed += th.log_.filter(func(e): return e.what == "set_free").size()
 			all.append_array(th.spans.map(func(r): return float(r.s)))
 			for s in seats:
 				var f := m.wizard(s).f
@@ -184,13 +210,14 @@ func test_slabs_rise_under_people() -> void:
 				fell[on[s][1]][1] += int(th.log_.any(func(e): return e.what == "slab" and e.slot == s))
 				if _whole(f) != "":
 					hurt.append([seats, i, s, _whole(f)])
-				for k in b.shells.size():
-					if b.shells[k].standing() and th._inside(f, b.shells[k]):
+				for k: int in [b._caught(f)]:
+					if k >= 0:
 						inside.append([seats, i, s, k, on[s], f.state, (b.shells[k].global_transform.affine_inverse() * f.torso.global_position).snappedf(0.01)])
 			th.log_.clear()
 		await Kit.close(self, m)
 	all.sort()
 	print("   on rising slabs [people, tipped off]: %s; %d falls: %.2f / %.2f / %.2f s, the longest %s" % [fell, all.size(), all[0], all[all.size() / 2], all[-1], all.slice(-6)])
+	print("   %d were wedged and set free" % freed)
 	t.check(int(fell.stand[1]) >= int(fell.stand[0]) - 1, "who stands on one is tipped off it")
 	t.check(late.is_empty() and all[-1] <= 3.41, "nobody over the limit: %s" % [late])
 	t.check(hurt.is_empty(), "nobody dead, nobody without a limb or his legs: %s" % [hurt])

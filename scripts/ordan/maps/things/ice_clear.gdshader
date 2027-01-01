@@ -5,7 +5,7 @@ render_mode cull_back, depth_draw_always;
 uniform vec3 middle = vec3(0.0);      // of this piece, in its own frame
 uniform vec3 half_size = vec3(0.6, 0.75, 0.6);
 uniform vec3 lamp = vec3(0.0, -1.2, 0.0);   // the light, in its own frame
-uniform vec3 lamp_tint : source_color = vec3(1.0, 0.52, 0.20);
+uniform vec3 lamp_tint : source_color = vec3(1.0, 0.70, 0.30);
 uniform float lamp_power = 0.0;
 uniform vec3 cold = vec3(0.10, 0.42, 0.62);
 uniform float cold_power = 0.0;       // light out of the lake under it

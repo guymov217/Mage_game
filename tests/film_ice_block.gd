@@ -7,8 +7,10 @@ extends Node
 ## VIEWS="x,y,z,x,y,z,fov;..." (eye and spot from its foot): each of them from these besides the film's own camera.
 const Bells := preload("res://tests/bell_throw_kit.gd")
 const START_S := 5.0
-const END := 7.6
+const END := 7.0
 var FROM := 0.12 + float(OS.get_environment("TURN"))         # where he flies from, round the block (rad)
+## ALONE=1: nobody near it, nothing happens (AT=-2, VIEWS): the thing as it stands.
+var ALONE := OS.get_environment("ALONE") != ""
 var HER := Vector3(1.55, 0, 3.75).rotated(Vector3.UP, float(OS.get_environment("TURN")))
 
 var stills := OS.get_environment("STILLS")
@@ -76,8 +78,8 @@ func _run() -> void:
 	m.court.get_node("PartyRules").set_physics_process(false)      # (the arena's own pulse is not in this story)
 	m.clock = START_S - 1.2
 	_say("cracks %s lane %.0f slabs %d, seats %s" % [b.cracks.map(func(a): return roundi(rad_to_deg(a))), rad_to_deg(b.lane), b.slabs.size(), m.court.spawns.map(func(s): return s.position - b.position)])
-	_place(0, HER, Vector3.ZERO)                                    # she throws
-	_place(1, _round(FROM, 2.75), HER)                              # him
+	_place(0, HER if not ALONE else Vector3(-6.5, 0, -6.0), Vector3.ZERO)                                    # she throws
+	_place(1, _round(FROM, 2.75) if not ALONE else Vector3(6.5, 0, -6.0), HER)                              # him
 	m.court.knock.pushed.connect(func(f: Fighter, i: Dictionary):
 		if i.get("grip", false):
 			_grip_at = minf(_grip_at, m.clock)
@@ -86,7 +88,7 @@ func _run() -> void:
 		if _touch == INF and b.state == 2:
 			_touch = m.clock
 			_say("TOUCH row %s, he is at %s" % [m.court.things.capture(), Knockback.com(m.wizard(1).f)])
-		if _touch == INF and m.clock > START_S + 7.0 or _age() > END:
+		if _touch == INF and m.clock > START_S + (7.0 if not ALONE else 2.0) or _age() > END:
 			break
 		for q in 2:
 			_play(q)
@@ -126,7 +128,7 @@ func _play(q: int) -> void:
 	var ci: CasterInput = m.inputs[q]
 	var me := m.wizard(q).f
 	var age := _age()
-	if not me.alive:
+	if not me.alive or ALONE:
 		return
 	if q == 0 and OS.get_environment("HALL") != "" and age < 0.0:       # (pictures only: thrown by hand)
 		if not _plan.has(q) and m.clock >= START_S:
@@ -176,7 +178,7 @@ func _process(dt: float) -> void:
 	for c: MagisterCam in m.cams:
 		c._ui.visible = false
 	if stills == "":
-		if _grip_at < INF and get_viewport().disable_3d:
+		if m.clock >= START_S + 0.8 and get_viewport().disable_3d:      # (her hand is at the end of its curl)
 			get_viewport().disable_3d = false
 			_say("from frame %d" % Engine.get_frames_drawn())
 	elif not _busy and not _due.is_empty() and (_age() >= float(_due[0]) and _touch < INF or (float(_due[0]) < 0.0 and _grip_at < INF) or (float(_due[0]) < -1.5 and m.clock >= START_S - 0.35)):
@@ -227,8 +229,8 @@ func _look(dt: float) -> void:
 	var t := Basis(Vector3.UP, float(OS.get_environment("TURN")))
 	var age := _age()
 	if age < 1.0:
-		_cut(0, o + t * Vector3(-2.0, 1.6, 4.9), o + t * Vector3(0.35, 1.35, 0.9), 42.0, dt, 4.0)
-	elif age < 4.0:
+		_cut(0, o + t * Vector3(-2.0, 1.6, 4.9), o + t * Vector3(0.95, 1.3, 2.05), 43.0, dt, 4.0)
+	elif age < 3.7:
 		_cut(1, o + t * Vector3(-2.6, 2.7, 5.2), o + t * Vector3(0.5, 0.6, 1.4), 47.0, dt, 1.0)
 	else:
-		_cut(2, o + t * Vector3(-1.6, 1.2, 5.0), o + t * Vector3(0.5, 0.5, 2.2), 45.0, dt, 1.0)
+		_cut(2, o + t * Vector3(2.4, 1.7, 4.6), o + t * Vector3(-0.7, 0.6, 2.95), 46.0, dt, 1.0)
