@@ -7,7 +7,7 @@ uniform float bright = 1.0;
 
 void fragment() {
 	vec3 c = texture(skin, UV).rgb * pow(COLOR.g, 1.8);
-	ALBEDO = c * (1.0 - COLOR.r * 0.72);
+	ALBEDO = c * (1.0 - COLOR.r * 0.86);
 	EMISSION = c * COLOR.r * bright;
 	ROUGHNESS = 0.9;
 }

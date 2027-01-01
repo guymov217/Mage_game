@@ -17,6 +17,7 @@ var asking := ""                                   # (the key that wants a fifth
 var says := SAYS
 var _silks := {}                                   # key -> Silk
 var _tag: Silk
+var _just := false                                 # (this page was opened by its own ribbon's button)
 var _quiet := true                                 # (the first page: the ribbons are simply there)
 
 
@@ -86,11 +87,11 @@ func _select(index: int) -> void:
 	if primer or row.state != "known":
 		return
 	if asking != "":
-		_button(says.no, 1210, 184, 176, 44, _toggle).name = "RibbonButton"
+		_button(says.no, 1216, 165, 170, 44, _toggle).name = "RibbonButton"
 		return
 	var inside: bool = row.key in favourites
 	_tag = Silk.new(TAG, colour(row), [], 0.0, 10.0, 0.4).lie(not inside)
-	_tag.position = Vector2(1402, 206) if inside else Vector2(1393, 200)
+	_tag.position = Vector2(1402, 187) if inside else Vector2(1394, 183)
 	_tag.rotation = 0.0 if inside else 0.055
 	_hold(_tag)
 	var b := _button(says.out if inside else says["in"], 1216, 184, 172, 44, _toggle)
@@ -104,6 +105,12 @@ func _select(index: int) -> void:
 	b.add_theme_color_override("font_outline_color", colour(row).darkened(0.55))
 	b.add_theme_constant_override("outline_size", 5)
 	_glow(b, [_tag])
+	if _just and not Look.still():
+		b.modulate.a = 0.0
+		create_tween().tween_property(b, "modulate:a", 1.0, 0.25).set_delay(0.25)
+		if inside:
+			_tag.draw_out()
+	_just = false
 
 
 func _glow(b: Button, silks: Array) -> void:
@@ -170,6 +177,7 @@ func _toggle() -> void:
 		ribbons_changed.emit(favourites)
 	else:
 		asking = key
+	_just = true
 	_order()
 	_select(rows.find_custom(func(r: Dictionary) -> bool: return r.key == key))
 	(sheet.get_node("RibbonButton") as Button).grab_focus.call_deferred()
@@ -200,7 +208,7 @@ func _details(row: Dictionary) -> void:
 		var silk: Silk = Silk.new(Vector2(128, 54), colour(r), signs(r), 64.0, 34.0, i * 1.7).lie(true)
 		silk.position = Vector2(x + 133, 561)
 		_hold(silk)
-		_label(Book.title(r), x + 4, 594, 130, 52, 21, INK, false, true, true)
+		_label(Book.title(r), x - 1, 594, 141, 56, 21, INK, false, true, true)
 		_glow(b, [silk, _silks.get(favourites[i])])
 
 

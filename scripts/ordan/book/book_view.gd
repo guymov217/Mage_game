@@ -304,8 +304,8 @@ func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 	_clear()
 	var known := Scrolls.record()
 	var totals := scroll_progress()
-	_label(Loc.t("Ink scrolls"), 79, 49, 306, 61, 42, INK, true, false)
-	_label(Loc.t("Deciphered") + "   %d / %d" % [totals.decoded, totals.pages], 386, 49, 257, 61, 24, TEAL)
+	_label(Loc.t("Ink scrolls"), 112, 47, 290, 61, 40, INK, true, false)
+	_label(Loc.t("Deciphered") + "   %d / %d" % [totals.decoded, totals.pages], 404, 49, 196, 61, 23, TEAL)
 	var story := Loc.t("Story stages") + "  %d/%d" % [totals.beats, Course.ROOMS.size()]
 	var chapters := Loc.t("Chapters") + "  %d/%d" % [totals.chapters, Scrolls.PAGES.size()]
 	var trials := Loc.t("Academy trials") + "  %d/%d" % [totals.trials, totals.encounters]
@@ -368,6 +368,7 @@ func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 		_label("%d / %d" % [Course.bookmark(chapter), Course.pages(chapter)], 935, 270, 290, 100, 52, RUST, true)
 		_label(Loc.t("Complete this chapter to open its scrolls."), 803, 492, 554, 85, 25, INK, false, true, true)
 		_label("F4    ·    " + Loc.t("Class journal"), 796, 598, 568, 54, 25, TEAL)
+	Look.dress(_tab(0, Loc.t("Ink scrolls"), _open_scrolls), "tab", true)
 	_award_button(_scroll_page.bind(chapter, slot, retry))
 	_button(Loc.t("Close the book") + "   [B]", 790, 693, 260, 50, closed.emit)
 	_button(Loc.t("The Spellbook"), 1071, 693, 295, 50, _select.bind(active), true)

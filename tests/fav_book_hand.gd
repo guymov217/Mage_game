@@ -255,11 +255,11 @@ func _hold(fore: VoxelPart, frame: Basis, hand: Vector3, left: float, size: floa
 		Look._capsule(st, bend, end, 0.0085 * s, 0.0070 * s, 10)
 	var ball := Vector3(left * 0.020 * s, foot - 0.030 * s, page + 0.002 * s)
 	var joint := Vector3(left * 0.024 * s, foot + 0.006 * s, page + 0.014 * s)
-	var nail := Vector3(left * 0.017 * s, foot + 0.062 * s, page + 0.0110 * s)
+	var nail := Vector3(left * 0.015 * s, foot + 0.066 * s, page + 0.0120 * s)
 	Look._capsule(st, wrist, ball, 0.0145 * s, 0.0175 * s, 10)
 	Look._capsule(st, mid, ball, 0.0155 * s, 0.0175 * s, 10)
-	Look._capsule(st, ball, joint, 0.0175 * s, 0.0125 * s, 10)
-	Look._capsule(st, joint, nail, 0.0125 * s, 0.0098 * s, 10)
+	Look._capsule(st, ball, joint, 0.0175 * s, 0.0130 * s, 10)
+	Look._capsule(st, joint, nail, 0.0130 * s, 0.0104 * s, 10)
 	var dark := []
 	for i in 9:
 		var q := (ball.lerp(nail, i / 7.0) - Vector3(left * along, RISE * size + lift_m, 0.0)) / size

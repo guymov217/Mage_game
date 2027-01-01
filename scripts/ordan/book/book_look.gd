@@ -173,6 +173,7 @@ static func _ink_material(shader: String, line: PackedVector4Array, school: Colo
 	mat.set_shader_parameter("shine", school.lerp(Color("ffd890"), 0.30))
 	mat.set_shader_parameter("bead", opts.get("bead", 0.0))
 	mat.set_shader_parameter("aged", opts.get("aged", 0.0))
+	mat.set_shader_parameter("mottle", opts.get("mottle", 1.0))
 	var red: PackedVector4Array = opts.get("barbs", PackedVector4Array())
 	mat.set_shader_parameter("barb_n", red.size())
 	mat.set_shader_parameter("barb_w", opts.get("barb_w", 3.0))

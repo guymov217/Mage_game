@@ -10,7 +10,7 @@ func _init() -> void:
 	super()
 	back_m = 0.070
 	for n: VisualInstance3D in find_children("*", "VisualInstance3D", true, false):
-		if n != _grip and n != _shade:
+		if n != _grip:
 			n.layers = 0
 	add_child(model)
 
@@ -31,3 +31,8 @@ func _process(dt: float) -> void:
 	super(dt)
 	model.unfold(smoothstep(0.0, 1.0, unfold))
 	model.tick(dt)
+	# (the thumb of _hold, seen from the book's own frame)
+	var s := float(_wizard.f.arm["L"].fore.part_scale) if is_instance_valid(_wizard) and is_instance_valid(_wizard.f) else 1.0
+	var size := zoom
+	var left := -1.0 if _wizard.wand_side() == "R" else 1.0
+	model.thumb(Vector2(left * (0.019 * s - along) / size, (0.030 * s - RISE * size) / size) if unfold >= 1.0 else Vector2.INF)

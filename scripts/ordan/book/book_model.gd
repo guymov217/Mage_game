@@ -23,6 +23,7 @@ var _inks: Array[MeshInstance3D] = []
 var _names: Array[Label3D] = []
 var _hold: Label3D
 var _link: MultiMeshInstance3D
+var _thumb: MeshInstance3D
 var _ribbons: Array[MeshInstance3D] = []
 var _long := [0.0, 0.0]
 var _clock := 0.0
@@ -265,13 +266,14 @@ func _lay(i: int, sign: String, school: Color, form: String, first: bool) -> Dic
 	var all := box.expand(path[-1] + tail)
 	var k := minf(minf(282.0 / all.size.x, (222.0 if form == "beam" else 246.0) / all.size.y), 236.0 / unit)
 	var area := LEAF / UNIT
-	var mid := Vector2(area.x * (0.49 if i == 0 else 0.51), area.y * 0.5 + (6.0 if form == "beam" else 30.0))
+	var mid := Vector2(area.x * (0.475 if i == 0 else 0.53), area.y * 0.5 + (6.0 if form == "beam" else 30.0))
 	var put := PackedVector2Array()
 	for p in path:
 		put.append(mid + (p - all.get_center()) * k)
 	# (brighter than in the big book, with the same dark rim: it is read from across the shoulder)
-	var base := Look.pigment(school)
-	var opts := {"bead": 17.0 if first else 0.0, "seed": i, "pigment": base.lerp(school, 0.52)}
+	var base := Look.pigment(school).lerp(school, 0.7)
+	base = base * clampf(0.40 / maxf(Look.luma(base), 0.05), 1.0, 2.2)
+	var opts := {"bead": 17.0 if first else 0.0, "seed": i, "pigment": base, "mottle": 0.35}
 	if tail != Vector2.ZERO:
 		var tip := put[-1] + tail * k
 		opts.barbs = Look.barbs(tip, tail, 44.0, put[-1] + tail.normalized() * 15.0)
@@ -289,13 +291,18 @@ func _trail(from: Dictionary, to: Dictionary) -> void:
 	var a: Vector2 = from.end
 	var b: Vector2 = to.start
 	var box: Rect2 = from.box
-	var out := box.end.x + 0.004
-	var over := Vector2(out, a.y)
-	if a.x < box.end.x - 0.05:          # (it ends on the far side: over the sign, or under it)
-		over.y = box.end.y + 0.012 if box.end.y - a.y < a.y - box.position.y else box.position.y - 0.012
+	var out := box.end.x + 0.006
 	var track := PackedVector2Array()
-	for i in 41:
-		track.append(a.bezier_interpolate(a.lerp(over, 0.45) + Vector2(0, (over.y - a.y) * 0.55), over, b - Vector2(0.012, 0), i / 40.0))
+	if a.x < box.end.x - 0.05:          # (it ends on the far side: over the sign, or under it, and down into the gutter)
+		var y := box.end.y - 0.003 if box.end.y - a.y < a.y - box.position.y else box.position.y + 0.003
+		var turn := Vector2(out - 0.020, y)
+		for i in 21:
+			track.append(a.bezier_interpolate(Vector2(a.x + 0.012, y), Vector2(a.x + 0.03, y), turn, i / 20.0))
+		for i in range(1, 21):
+			track.append(turn.bezier_interpolate(Vector2(out + 0.012, y), Vector2(out + 0.012, lerpf(y, b.y, 0.5)), b - Vector2(0.016, 0), i / 20.0))
+	else:
+		for i in 41:
+			track.append(a.lerp(b - Vector2(0.016, 0), i / 40.0))
 	var long := 0.0
 	for i in 40:
 		long += track[i].distance_to(track[i + 1])
@@ -314,9 +321,9 @@ func _trail(from: Dictionary, to: Dictionary) -> void:
 		return
 	var head: Vector2 = spots[-1]
 	var way := (b - head).normalized()
-	for turn: float in [-0.72, 0.72]:
-		for k in [1, 2]:
-			spots.append(head - way.rotated(turn) * 0.0105 * k)
+	var dots := spots.size()
+	for turn: float in [-0.7, 0.7]:          # (its head: two short bars)
+		spots.append(head - way.rotated(turn) * 0.011 + way * 0.004)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var dot := QuadMesh.new()
@@ -331,11 +338,40 @@ func _trail(from: Dictionary, to: Dictionary) -> void:
 	for i in spots.size():
 		var p: Vector2 = spots[i]
 		var d := absf(p.x)
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.BACK, PI / 4.0), Vector3(p.x * cos(FOLD), p.y, maxf(_bow(d), -0.004) + d * sin(FOLD) + 0.0042)))
+		var turned := Basis(Vector3.BACK, PI / 4.0)
+		if i >= dots:
+			turned = Basis(Vector3.BACK, way.rotated(-0.7 if i == dots else 0.7).angle()) * Basis.from_scale(Vector3(2.5, 0.8, 1.0))
+		mm.set_instance_transform(i, Transform3D(turned, Vector3(p.x * cos(FOLD), p.y, maxf(_bow(d), -0.004) + d * sin(FOLD) + 0.0042)))
 	_link.multimesh = mm
 
 
 # ------------------------------------------------------------------------------------------------ ribbons
+
+## The reader's thumb lies at `at` (the book's own metres, x and y): a soft shade under it. Vector2.INF: no thumb.
+func thumb(at: Vector2) -> void:
+	if _thumb == null:
+		var soft := GradientTexture2D.new()
+		soft.gradient = Gradient.new()
+		soft.gradient.set_color(0, Color(0.16, 0.07, 0.03, 0.62))
+		soft.gradient.set_color(1, Color(0.16, 0.07, 0.03, 0.0))
+		soft.fill = GradientTexture2D.FILL_RADIAL
+		soft.fill_from = Vector2(0.5, 0.5)
+		soft.fill_to = Vector2(1.0, 0.5)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_texture = soft
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.062, 0.125)
+		quad.material = mat
+		_thumb = MeshInstance3D.new()
+		_thumb.mesh = quad
+		_plain(_thumb)
+		add_child(_thumb)
+	_thumb.visible = at != Vector2.INF
+	if _thumb.visible:
+		_thumb.position = Vector3(at.x, at.y, 0.0035 + absf(at.x) * sin(FOLD) + 0.003)
+
 
 func set_ribbons(cards: Array, page: int) -> void:
 	for i in 4:
@@ -355,12 +391,12 @@ func set_ribbons(cards: Array, page: int) -> void:
 		var open := i == page
 		var long := 246.0 if open else 196.0
 		var signs := [card.a, card.get("b", "")]
-		var mat := Look.silk("silk_world", Vector2(long, 88.0 if open else 78.0), Look.dye(Caster.school_color(card.school_a)), signs, long * (0.57 if open else 0.53), 57.0, i * 1.7)
+		var mat := Look.silk("silk_world", Vector2(long, 88.0 if open else 78.0), Look.dye(Caster.school_color(card.school_a)) * 1.5, signs, long * (0.57 if open else 0.53), 57.0, i * 1.7)
 		mat.set_shader_parameter("unit", UNIT)
 		mat.set_shader_parameter("free_at", 30.0)
 		mat.set_shader_parameter("droop", 0.10)
-		mat.set_shader_parameter("lit", 1.0 if open else 0.0)
-		mat.set_shader_parameter("glow", 0.78 if open else 0.44)
+		mat.set_shader_parameter("lit", 0.45 if open else 0.0)
+		mat.set_shader_parameter("glow", 0.85 if open else 0.62)
 		mat.set_shader_parameter("pad", 4.0)
 		r.material_override = mat
 		r.position = Vector3(-LEAF.x - 0.001, 0.168 - 0.112 * i, 0.004 if open else -0.006)

@@ -392,7 +392,7 @@ def plate(out):
     col = np.clip(col, 0, 1) ** 1.0
     im = save(col, full, os.path.join(out, "open_book.webp"), 86)
     # the same leaves and leather for the book in the hand
-    small = im.crop([int((v - o) * SCALE) for v, o in ((-26, X0), (-24, Y0), (1466, X0), (824, Y0))]).resize((746, 424), Image.LANCZOS)
+    small = im.crop([int((v - o) * SCALE) for v, o in ((-26, X0), (-24, Y0), (1466, X0), (824, Y0))]).resize((1120, 636), Image.LANCZOS)
     small.save(os.path.join(out, "hand_book.webp"), quality=86, method=6)
     print("hand_book.webp", small.size, os.path.getsize(os.path.join(out, "hand_book.webp")) // 1024, "KB")
 

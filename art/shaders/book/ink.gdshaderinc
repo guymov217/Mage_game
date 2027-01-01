@@ -9,6 +9,7 @@ uniform float bead = 0.0;        // the start's bead: its radius
 uniform vec4 barb[4];            // the ending's red pieces: from x, y to z, w
 uniform int barb_n = 0;
 uniform float barb_w = 3.0;
+uniform float mottle = 1.0;      // how uneven the ink dried (small signs seen from afar: nearly even)
 uniform float aged = 0.0;        // 1: an old faint note, without gloss or light
 
 const vec3 VERMILION = vec3(0.72, 0.105, 0.065);
@@ -22,7 +23,7 @@ vec4 lay(vec4 under, vec4 top) {
 vec4 ink_here(vec2 p, float aa, out vec3 glow) {
 	vec2 away;
 	vec4 s = line_near(p, away);
-	float rough = texture(dense, vec2(s.y / 260.0, 0.5 + s.z / 46.0)).r;
+	float rough = mix(0.66, texture(dense, vec2(s.y / 260.0, 0.5 + s.z / 46.0)).r, mottle);
 	float d = s.x + (rough - 0.55) * 0.9 * min(1.0, s.w * 0.25);
 	float deep = clamp(-d / max(s.w, 0.01), 0.0, 1.0);
 	float gloss = smoothstep(2.2, 4.0, s.w) * (1.0 - aged);
