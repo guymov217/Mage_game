@@ -871,8 +871,8 @@ func _lie_on_him(dt: float) -> void:
 				aside = aside - along * aside.dot(along)
 				aside = aside.normalized() if aside.length() > 0.05 else along.cross(UP)
 				n.sleeping = false
-				n.linear_velocity = aside * 1.5 + UP * 1.3
-				n.angular_velocity = UP.cross(aside) * 7.0
+				n.linear_velocity = aside * 2.4 + UP * 2.0
+				n.angular_velocity = UP.cross(aside) * 9.0
 			continue
 		var v := n.linear_velocity
 		var off := f.head.global_position - n.global_transform * (n.get_meta(&"middle", Vector3.ZERO) as Vector3)

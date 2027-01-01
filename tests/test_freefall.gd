@@ -203,9 +203,11 @@ func test_a_second_fall_breaks_no_second_leg_and_takes_none_off() -> void:
 	for n in 2:
 		if not await until(8 * HZ, func(): return f.state == "stand"):
 			break
+		# (On whole floor again: on the rim of the hole the first fall broke, the slabs may not lie even enough to open, and he is only jolted.)
+		await lane(m, 5.4, [5.7, -5.7][n])
 		await Kit.steps(self, HZ)
 		var again := await _drops(m)
-		t.check(again.get("passes", 0) == 4 and again.get("landed", 0.0) > 14.0, "again the whole fall (%s, %s)" % [again.get("passes"), again.get("landed")])
+		t.check(again.get("passes", 0) == 4 and again.get("landed", 0.0) > 14.0, "again the whole fall (%s)" % str(again))
 		t.check(_bones(f) == bones and not again.has("leg_broken") and again.has("leg_held"), "and no other bone (%s)" % str(_bones(f)))
 		t.check(_off(f).is_empty(), "nor does the broken one come off (%s)" % str(_off(f)))
 	t.check(first.has("leg_broken"), "the first said which")

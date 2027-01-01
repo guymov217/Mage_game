@@ -23,6 +23,7 @@ static func snap(f: Fighter, p: VoxelPart, J: float, level: int, bend: float) ->
 		var at := Vector3.ZERO
 		at[int(p.kink[0])] = float(p.kink[1])
 		p.set_kink(at, bend, int(p.kink[4]))
+		p.show_bone(at)
 	return true
 
 
