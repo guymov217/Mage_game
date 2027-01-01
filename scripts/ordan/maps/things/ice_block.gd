@@ -598,10 +598,10 @@ func _clear_under(dt: float) -> void:
 			continue
 		var out: Vector3 = u.out
 		if board.age_of(self) >= float(u.until) or not state == ACTIVE:
-			# (Free is he whom nothing of it touches any more, or who stands on the free spot and only brushes it: let go half in the
-			# ice he would be pushed back into it.)
-			var there: bool = u.set or (u.spot != null and ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).length() < 0.3)
-			if ask and _caught(f, 0.6 if there else 0.95) < 0:
+			# (Free is he whom nothing of it touches any more, or who has come to rest on the free spot and only brushes it: let go
+			# half in the ice, or with an arm still on its way, he would be pushed back into it.)
+			var there: bool = float(u.late) > num("free_s") * 0.5 and (u.set or u.spot != null and ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).length() < 0.3)
+			if ask and (not u.set or float(u.late) > 0.2) and _caught(f, 0.6 if there else 0.95) < 0:
 				board.log_.append({"what": "out_of_ice", "slot": f.slot, "t": board._match.clock, "late": u.late, "how": f.state})
 				_solid_again(u)
 				_under.remove_at(k)
@@ -658,7 +658,7 @@ func _spot_for(f: Fighter, toward: Vector3, tried: Array) -> Vector3:
 	var at := f.torso.global_position
 	var last := piece(INF).origin if state in [ACTIVE, SPENT] and board.age_of(self) > num("pick_s") else Vector3.INF
 	var ask := PhysicsShapeQueryParameters3D.new()
-	ask.shape = box(Vector3(0.95, 1.6, 0.95))
+	ask.shape = box(Vector3(1.1, 1.6, 1.1))
 	ask.collision_mask = VoxelPart.LAYER_WORLD
 	var taken := tried.duplicate()
 	for w: Wizard in board.court.wizards:
