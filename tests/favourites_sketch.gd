@@ -125,12 +125,16 @@ func _stage() -> void:
 		print("CARD ", c.name, " ", c.form)
 	panel.bind(m, deck)
 	panel.volume.free()
-	book = Held.new()
+	book = _carried()
 	m.court.add_child(book)
 	panel.volume = book
 	book.bind(m.wizard(0))
 	await lane(m, 9.0)
 	await frames(40)
+
+
+func _carried() -> Held:
+	return Held.new()
 
 
 func _open(i: int) -> void:

@@ -5,11 +5,11 @@ extends "res://scripts/ordan/book/book_view.gd"
 ## NOT INSTALLED YET: hub_ui.gd opens book_view.gd. What is missing is the saving of `favourites` and the sixteen languages of SAYS.
 const Silk := preload("res://scripts/ordan/book/silk_ribbon.gd")
 const LIMIT := 4
-const SAYS := {"what": "Hold F in battle to open these four", "in": "Put a ribbon in", "out": "Take ribbon out", "no": "Not now",
+const SAYS := {"what": "Hold F in battle to open the ribbons", "in": "Put a ribbon in", "out": "Take ribbon out", "no": "Not now",
 	"full": "All four ribbons are in use. Which one comes out?"}
 const SLIT_X := 31.0                               # the slits sit on the left leaf's edge ..
 const HELD := 58.0                                 # .. and the cover ends this far from them
-const SILK := Vector2(160, 56)
+const SILK := Vector2(162, 56)
 const TAG := Vector2(196, 44)
 signal ribbons_changed(keys: Array)
 var favourites: Array = []                         # (Grimoire keys, in the ribbons' order)
@@ -21,9 +21,9 @@ var _quiet := true                                 # (the first page: the ribbon
 
 
 func _fit() -> void:
-	var k := minf(size.x / 1636.0, size.y / 900.0)          # (room on the left for what hangs out of the book)
+	var k := minf(size.x / 1664.0, size.y / 900.0)          # (room on the left for what hangs out of the book)
 	sheet.scale = Vector2(k, k)
-	sheet.position = (size - SIZE * k) * 0.5 + Vector2(58.0 * k, 4.0 * k)
+	sheet.position = (size - SIZE * k) * 0.5 + Vector2(38.0 * k, 6.0 * k)
 
 
 func _reload() -> void:
@@ -96,6 +96,7 @@ func _select(index: int) -> void:
 	var b := _button(says.out if inside else says["in"], 1216, 184, 172, 44, _toggle)
 	b.name = "RibbonButton"
 	b.rotation = _tag.rotation
+	b.position = _tag.position + Vector2(-180.0, -22.0).rotated(b.rotation)
 	for k in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(k, StyleBoxEmpty.new())
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -128,7 +129,7 @@ func _dress_edge() -> void:
 			var row := _of(key)
 			if row.is_empty():
 				continue
-			var r: Silk = Silk.new(SILK, colour(row), signs(row), HELD + 46.0, 34.0, i * 1.7).hang(HELD)
+			var r: Silk = Silk.new(SILK, colour(row), signs(row), HELD + 41.0, 33.0, i * 1.7).hang(HELD)
 			r.key = key
 			r.position = spot
 			r.set_meta("stays", true)

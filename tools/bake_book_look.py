@@ -353,13 +353,13 @@ def plate(out):
         for inset, ww in ((0, 1.5), (4.6, 0.65)):
             q = 30
             x0, x1, y0, y1 = lx + inset, rx - inset, ty + inset, by - inset
-            for px, py, sx, sy in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x1, y1, -1, -1), (x0, y1, 1, -1)):
+            for px, py, sx, sy in ((x0, y0, 1, 1), (x1, y0, -1, 1)):
                 orn.line([(px, py + sy * q), (px + sx * 9, py + sy * q)], ww * 0.8)
                 orn.line([(px + sx * q, py), (px + sx * q, py + sy * 9)], ww * 0.8)
-            orn.line([(x0 + q, y0), (x1 - q, y0)], ww); orn.line([(x0 + q, y1), (x1 - q, y1)], ww)
-            orn.line([(x0, y0 + q), (x0, y1 - q)], ww); orn.line([(x1, y0 + q), (x1, y1 - q)], ww)
+            orn.line([(x0 + q, y0), (x1 - q, y0)], ww); orn.line([(x0, y1), (x1, y1)], ww)
+            orn.line([(x0, y0 + q), (x0, y1)], ww); orn.line([(x1, y0 + q), (x1, y1)], ww)
         for px, sx in ((lx, 1), (rx, -1)):
-            for py, sy in ((ty, 1), (by, -1)):
+            for py, sy in ((ty, 1),):                # (the lower corners are plain: what can be pressed stands there)
                 P = lambda a, b: (px + sx * a, py + sy * b)
                 F = lambda pts: [P(*q) for q in pts]
                 orn.swell(F(bezier((1, 1), (16, 4), (26, 15), (30, 33))), 0.7, 2.7)

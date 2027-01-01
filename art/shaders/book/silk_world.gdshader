@@ -18,6 +18,7 @@ void vertex() {
 void fragment() {
 	vec4 c = silk_here(at, lean, max(length(fwidth(at)) * 0.55, 0.02), 0.0);
 	if (c.a < 0.5) { discard; }
+	c.rgb = pow(max(c.rgb, vec3(0.0)), vec3(2.2));          // (the sums are sRGB, as on the page)
 	ALBEDO = c.rgb * (1.0 - glow * 0.6);
 	EMISSION = c.rgb * glow;
 }

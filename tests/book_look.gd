@@ -12,9 +12,9 @@ const OTHERS := [["air", "earth", "burst"], ["fire", "", "bolt"], ["water", "lig
 	["earth", "", "raise"], ["air", "", "burst"], ["water", "ice", "bolt"]]
 # What ribbon_view.gd says, in the two longest languages: only to see that it fits. The real texts go through i18n/ when it is installed.
 const TRIAL := {
-	"de": {"what": "Im Kampf F halten: diese vier aufschlagen", "in": "Band einlegen", "out": "Band herausnehmen", "no": "Jetzt nicht",
+	"de": {"what": "Im Kampf F halten: Bänder aufschlagen", "in": "Band einlegen", "out": "Band herausnehmen", "no": "Jetzt nicht",
 		"full": "Alle vier Bänder sind vergeben. Welches kommt heraus?"},
-	"ru": {"what": "Удерживайте F в бою: откроются эти четыре", "in": "Вложить ленту", "out": "Вынуть ленту", "no": "Не сейчас",
+	"ru": {"what": "Удерживайте F в бою: откроются ленты", "in": "Вложить ленту", "out": "Вынуть ленту", "no": "Не сейчас",
 		"full": "Все четыре ленты заняты. Какую вынуть?"}}
 var view: View
 var keys := []

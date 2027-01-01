@@ -1,8 +1,8 @@
 #include "res://art/shaders/book/stroke.gdshaderinc"
 // Iron-gall ink with the school's colour in it: dark where it dried at the rims, glossy on top, and now and then a light runs along
 // the line the way the wand must go. A vermilion bead says where to begin; vermilion barbs say where the ending flies.
-uniform vec3 pigment : source_color = vec3(0.2, 0.2, 0.3);
-uniform vec3 shine : source_color = vec3(1.0, 0.8, 0.5);
+uniform vec3 pigment = vec3(0.2, 0.2, 0.3);
+uniform vec3 shine = vec3(1.0, 0.8, 0.5);
 uniform sampler2D dense : repeat_enable, filter_linear_mipmap;
 uniform float head = -1.0;       // where the light is, in arc length (below 0: nowhere)
 uniform float bead = 0.0;        // the start's bead: its radius

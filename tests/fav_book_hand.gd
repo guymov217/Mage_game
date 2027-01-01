@@ -15,6 +15,7 @@ var lift_m := -0.02
 var behind := -0.055                 # (the boards stand in the hand: fingers behind the cover, the thumb over the page)
 var unfold := 1.0                    # (0 shut in the hand .. 1 open)
 var ribbon_signs := true
+var back_m := 0.082                  # (how far behind the pages the fingers lie)
 var _ribbons: Array[MultiMeshInstance3D] = []
 var _grip := MeshInstance3D.new()
 var _shade: MultiMeshInstance3D          # (the thumb's shadow on the page: skin on paper does not read from five metres)
@@ -239,7 +240,7 @@ func _hold(fore: VoxelPart, frame: Basis, hand: Vector3, left: float, size: floa
 	var wrist := to * (fore.get_global_transform_interpolated() * (Vector3(0, Tuning.f("wizard.wrist_y_m"), 0) * s) - hand)
 	var foot := lift_m
 	var page := -behind + 0.008 * size
-	var back := -behind - 0.082 * size
+	var back := -behind - back_m * size
 	var mid := Vector3(0.0, foot - 0.036 * s, lerpf(back, page, 0.42))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

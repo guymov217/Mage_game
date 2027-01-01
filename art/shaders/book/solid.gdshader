@@ -6,7 +6,7 @@ uniform sampler2D skin : source_color, repeat_disable, filter_linear_mipmap_anis
 uniform float bright = 1.0;
 
 void fragment() {
-	vec3 c = texture(skin, UV).rgb * COLOR.g;
+	vec3 c = texture(skin, UV).rgb * pow(COLOR.g, 1.8);
 	ALBEDO = c * (1.0 - COLOR.r * 0.72);
 	EMISSION = c * COLOR.r * bright;
 	ROUGHNESS = 0.9;

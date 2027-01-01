@@ -11,6 +11,6 @@ void fragment() {
 	vec4 c = ink_here(p, max(max(fwidth(p.x), fwidth(p.y)), 0.02) * 0.75, glow);
 	float g = clamp(max(glow.r, max(glow.g, glow.b)), 0.0, 1.0);
 	float a = max(c.a, g * 0.85);
-	ALBEDO = (c.rgb * c.a / max(a, 1e-4) + glow / max(a, 0.2)) * bright;
+	ALBEDO = pow(max(c.rgb * c.a / max(a, 1e-4) + glow / max(a, 0.2), vec3(0.0)), vec3(2.2)) * bright;          // (the sums are sRGB, as on the page)
 	ALPHA = a;
 }

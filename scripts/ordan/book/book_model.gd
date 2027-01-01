@@ -138,7 +138,8 @@ static func _leaf(side: float, ink: bool, lift := 0.0) -> ArrayMesh:
 		var uv := []
 		for v: Vector3 in p:
 			uv.append(Vector2((v.x + (LEAF.x if side < 0.0 else 0.0)) / LEAF.x, 0.5 - v.y / LEAF.y) if ink else _uv(_page(v.x, v.y)))
-		_quad(st, p, uv, 0.84, [1.0, 1.0, 1.0, 1.0])
+		var dim := [a, b, b, a].map(func(d: float) -> float: return 1.0 - 0.52 * exp(-absf(d) / 0.013) - 0.16 * exp(-absf(d) / 0.05))
+		_quad(st, p, uv, 0.84, dim)
 	return st.commit()
 
 
@@ -157,7 +158,9 @@ func _half(side: float) -> Node3D:
 		var z := lerpf(BOARD_Z, -0.0035, (k + 0.5) / n)
 		var w := LEAF.x + 0.0085 * (1.0 - k / float(n))
 		var e := Vector2(720.0 + side * (697.0 + 2.0 * (k % 4)), 300.0 + 40.0 * k)
-		_block(st, Vector3(side * w * 0.5, -0.0015, z), Vector3(w, LEAF.y + 0.003 * (1.0 - k / float(n)), (-0.0035 - BOARD_Z) / n * (0.80 if k % 2 == 0 else 1.0)), e, 0.52 - 0.02 * (n - k))
+		# (they stay under the open leaf where it dips into the gutter)
+		var from := 0.016 * log(0.020 / clampf(-z - 0.0025, 0.0012, 0.020)) + 0.003
+		_block(st, Vector3(side * (w + from) * 0.5, -0.0015, z), Vector3(w - from, LEAF.y + 0.003 * (1.0 - k / float(n)), (-0.0035 - BOARD_Z) / n * (0.80 if k % 2 == 0 else 1.0)), e, 0.52 - 0.02 * (n - k))
 	# brass round the two outer corners, proud of the leather
 	for end: float in [-1.0, 1.0]:
 		_block(st, Vector3(side * (HALF - 0.0085), end * (RISE - 0.030), BOARD_Z - 0.007), Vector3(0.021, 0.066, 0.036), Vector2(-20, -18), 0.58, true)
@@ -235,10 +238,10 @@ func show_spell(card: Dictionary, bright: Callable = Caster.school_color) -> voi
 	var cut := ceili(words.size() / 2.0)
 	_write(_names[0], " ".join(words.slice(0, cut)), 0.094)
 	_write(_names[1], " ".join(words.slice(cut)), 0.094)
-	_names[0].position.y = 0.05 if one else 0.178
+	_names[0].position.y = 0.05 if one else 0.184
 	_names[1].get_parent().remove_child(_names[1])
 	(left if one else right).add_child(_names[1])
-	_names[1].position = Vector3(-LEAF.x * 0.52, -0.055, 0.009) if one else Vector3(LEAF.x * 0.52, 0.178, 0.009)
+	_names[1].position = Vector3(-LEAF.x * 0.52, -0.055, 0.009) if one else Vector3(LEAF.x * 0.52, 0.184, 0.009)
 	var form: String = card.get("form", "")
 	_write(_hold, "hold" if form == "beam" and a != "" else "", 0.085)          # (a Ray is the same flick, held)
 	var from := _lay(0, "" if one else a, bright.call(card.get("school_a", "")), "", true)
@@ -277,36 +280,58 @@ func _lay(i: int, sign: String, school: Color, form: String, first: bool) -> Dic
 	node.material_override = Look.world_ink(line, area, school, opts)
 	_long[i] = line[-1].z
 	var out := func(p: Vector2) -> Vector2: return Vector2(p.x * UNIT - (LEAF.x if i == 0 else 0.0), LEAF.y * 0.5 - p.y * UNIT)
-	var frame := Look.bounds(put).grow(26.0)
+	var frame := Look.bounds(put).grow(15.0)
 	return {"start": out.call(put[0]), "end": out.call(put[-1]), "box": Rect2(out.call(Vector2(frame.position.x, frame.end.y)), frame.size * UNIT)}
 
 
-## Faint dots from where the first sign's box is left to the second sign's start: the pen stays down.
+## Faint dots from where the first sign ends to where the second starts, round the ink and never through it: the pen stays down.
 func _trail(from: Dictionary, to: Dictionary) -> void:
 	var a: Vector2 = from.end
 	var b: Vector2 = to.start
-	var way := (b - a).normalized()
-	while (from.box as Rect2).has_point(a) and a.distance_to(b) > 0.08:
-		a += way * 0.004
-	b -= way * 0.026
-	var n := maxi(3, roundi(a.distance_to(b) / 0.021))
+	var box: Rect2 = from.box
+	var out := box.end.x + 0.004
+	var over := Vector2(out, a.y)
+	if a.x < box.end.x - 0.05:          # (it ends on the far side: over the sign, or under it)
+		over.y = box.end.y + 0.012 if box.end.y - a.y < a.y - box.position.y else box.position.y - 0.012
+	var track := PackedVector2Array()
+	for i in 41:
+		track.append(a.bezier_interpolate(a.lerp(over, 0.45) + Vector2(0, (over.y - a.y) * 0.55), over, b - Vector2(0.012, 0), i / 40.0))
+	var long := 0.0
+	for i in 40:
+		long += track[i].distance_to(track[i + 1])
+	var spots := []
+	var gap := 0.0225
+	var ahead := 0.034          # (clear of the ink at both ends)
+	var s := 0.0
+	for i in 40:
+		var d := track[i].distance_to(track[i + 1])
+		while s + d >= ahead and ahead < long - 0.030:
+			spots.append(track[i].lerp(track[i + 1], (ahead - s) / maxf(d, 1e-5)))
+			ahead += gap
+		s += d
+	if spots.is_empty():
+		_link.multimesh = null
+		return
+	var head: Vector2 = spots[-1]
+	var way := (b - head).normalized()
+	for turn: float in [-0.72, 0.72]:
+		for k in [1, 2]:
+			spots.append(head - way.rotated(turn) * 0.0105 * k)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var dot := QuadMesh.new()
-	dot.size = Vector2(0.0092, 0.0092)
+	dot.size = Vector2(0.0105, 0.0105)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.36, 0.20, 0.10, 0.62)
+	mat.albedo_color = Color(0.60, 0.22, 0.12, 0.66)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dot.material = mat
 	mm.mesh = dot
-	mm.instance_count = n + 7
-	for i in n + 7:
-		var p := a.lerp(b, minf(i, n) / float(n))
-		if i > n:          # (two little barbs at its head)
-			p = b - way.rotated((0.62 if i % 2 == 0 else -0.62)) * 0.0085 * ceilf((i - n) / 2.0)
+	mm.instance_count = spots.size()
+	for i in spots.size():
+		var p: Vector2 = spots[i]
 		var d := absf(p.x)
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.BACK, PI / 4.0), Vector3(p.x * cos(FOLD), p.y, maxf(_bow(d), -0.008) + d * sin(FOLD) + 0.0042)))
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.BACK, PI / 4.0), Vector3(p.x * cos(FOLD), p.y, maxf(_bow(d), -0.004) + d * sin(FOLD) + 0.0042)))
 	_link.multimesh = mm
 
 
@@ -330,7 +355,7 @@ func set_ribbons(cards: Array, page: int) -> void:
 		var open := i == page
 		var long := 246.0 if open else 196.0
 		var signs := [card.a, card.get("b", "")]
-		var mat := Look.silk("silk_world", Vector2(long, 88.0 if open else 78.0), Look.dye(Caster.school_color(card.school_a)), signs, long * (0.60 if open else 0.60), 58.0, i * 1.7)
+		var mat := Look.silk("silk_world", Vector2(long, 88.0 if open else 78.0), Look.dye(Caster.school_color(card.school_a)), signs, long * (0.57 if open else 0.53), 57.0, i * 1.7)
 		mat.set_shader_parameter("unit", UNIT)
 		mat.set_shader_parameter("free_at", 30.0)
 		mat.set_shader_parameter("droop", 0.10)

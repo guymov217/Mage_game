@@ -2,8 +2,8 @@
 // A ribbon of dyed silk. Along it: 0 where it was sewn in .. cloth.x at its swallow tail; across: -cloth.y/2 .. cloth.y/2.
 // `slide` units of it are still inside the book. Beyond `free_at` nothing holds it up: it bends, hangs and sways.
 uniform vec2 cloth = vec2(150.0, 54.0);
-uniform vec3 dye : source_color = vec3(0.3, 0.1, 0.1);
-uniform vec3 thread : source_color = vec3(1.0, 0.93, 0.76);
+uniform vec3 dye = vec3(0.3, 0.1, 0.1);
+uniform vec3 thread = vec3(1.0, 0.93, 0.76);
 uniform sampler2D weave : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float slide = 0.0;
 uniform float free_at = 60.0;
