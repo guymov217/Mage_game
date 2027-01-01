@@ -20,6 +20,13 @@ static func cfg() -> Dictionary:
 	return Tuning.value("party.smash")
 
 
+## He is on the flight of an aimed throw, or lies where it left him: the stone that comes down on him now is what the throw
+## knocked over. It hurts him as ever and never takes his legs for good (SpellHits: "wreck"), as the crash itself (CrashWounds).
+static func thrown(f: Fighter) -> bool:
+	var m := DuelMatch.current
+	return is_instance_valid(m) and is_instance_valid(m.court) and is_instance_valid(m.court.knock) and m.court.knock.flights.get(f.get_instance_id(), {}).has("smash")
+
+
 static func on() -> bool:
 	return bool(cfg().on)
 
