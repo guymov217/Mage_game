@@ -26271,8 +26271,8 @@
       "wall_m": 2.33,
       "wall_touch_m": 1.23,
       "raise_m": 4.18,
-      "fan_m": 4.51,
-      "spread_deg": 22.7,
+      "fan_m": 6.0,
+      "spread_deg": 22.0,
       "hit_k": 0.61,
       "charge": 0.62,
       "pit_m": 0.049,
@@ -26280,10 +26280,19 @@
       "pulse_s": 0.38,
       "kick_mps": 1.57,
       "arc_s": 0.21,
-      "fork_s": 0.32
+      "fork_s": 0.32,
+      "legs": 4,
+      "way_m": 26.0,
+      "lead_s": 0.2,
+      "beat_lead_s": 0.12,
+      "hang_s": 0.33,
+      "hold_s": 1.4,
+      "ray_m": 7.0,
+      "rod_s": 5.0,
+      "fence_s": 4.0
     },
     "impl": true,
-    "doc": "Even Current reserves one equal share per real conductor, with unchanged arc range, cap and ward."
+    "doc": "Straight legs at true angles off iron, bronze, marble, glass, ice and wet floor: at most legs, way_m in all. The thread runs lead_s ahead with the way already fixed; then all of it burns at once and hangs hang_s. One equal share per body and per wet link, no loss at a corner; ward and arc cap unchanged."
   },
   "lab.repelling_palm": {
     "value": {

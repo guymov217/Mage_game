@@ -28387,7 +28387,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Spread equal current through a wet rush."
+        "why": "Six straight rays, none of them lost on the way."
       },
       {
         "form": "rune",
@@ -28400,13 +28400,21 @@
         "why": "Let a runner relay the charged step."
       },
       {
+        "form": "bolt",
+        "when": [
+          "wet",
+          "no_ward"
+        ],
+        "why": "He stands on wet floor: the line turns there and is as strong after it."
+      },
+      {
         "form": "beam",
         "when": [
           "near",
           "still",
           "no_ward"
         ],
-        "why": "Link the guard to other wet targets."
+        "why": "Hold the figure on whoever stands."
       },
       {
         "form": "bolt",
@@ -28414,7 +28422,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Arc through an exposed group."
+        "why": "A straight line the whole length of the yard."
       }
     ]
   },
