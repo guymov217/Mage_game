@@ -1,8 +1,8 @@
 extends Node
 ## What bots of the social rooms do to each other (a probe, not a gate suite): one JSON line a round, `BOTS {...}`.
-##   -- --probe bots_census        MAPS=lake,library (all seven)  ROUNDS=3 (the ranks 2, 3, 4 in turn)  SEED=1  SEATS=4
+##   -- --probe bots_census        MAPS=lake,library (all seven)  ROUNDS=3 (the ranks 2, 3, 4 in turn; FROM=1: not the first)  SEED=1  SEATS=4
 ##   off_*: gripped or off his feet, the suites' own measure of "without control" (worst_s and lost_s follow a flight to its end)
-##   long: who was without control over 3.4 s: [seat, till, s, steps of each why]
+##   long: who was without control over 3.4 s: [seat, till, s, steps of each why]; STUCK lines say, every 3.4 s, how he lies and what touches him
 ##   PARTY=0: an ordinary duel for two instead, and only what its bots did, as one number: the same with BOTS=1 and BOTS=0
 ##   BOTS=0: as it was before (bots throw only by chance, and the lake has nothing near its middle)
 const SOCIAL := preload("res://scripts/duel/duel_arenas.gd").SOCIAL
@@ -23,7 +23,7 @@ func _ready() -> void:
 func _run() -> void:
 	Tuning.value("party.bots_throw").on = _env("BOTS", "1") == "1"
 	for map: String in _env("MAPS", ",".join(SOCIAL)).split(","):
-		for i in int(_env("ROUNDS", "3")):
+		for i in range(int(_env("FROM", "0")), int(_env("ROUNDS", "3"))):
 			await _round(map, 2 + i % 3, int(_env("SEED", "1")) * 100 + i)
 	get_tree().quit()
 
@@ -38,6 +38,24 @@ static func lost(f: Fighter, knock: Knockback) -> String:
 	if f.state != "stand":
 		return "rising" if f.state == "rising" else ("down" if f.can_stand() else "hurt")
 	return ""
+
+
+## What lies against his body or presses on it.
+static func _touch(f: Fighter) -> Array:
+	var out := {}
+	var ball := SphereShape3D.new()
+	ball.radius = 0.16
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.exclude = f.parts.filter(func(p: Variant) -> bool: return is_instance_valid(p)).map(func(p: VoxelPart) -> RID: return p.get_rid())
+	for p: Variant in f.parts:
+		if is_instance_valid(p) and not p.severed:
+			q.transform.origin = p.global_position
+			for hit: Dictionary in f.get_world_3d().direct_space_state.intersect_shape(q, 6):
+				if is_instance_valid(hit.collider):
+					var of: String = str(hit.collider.get_parent().name) + "/" + str(hit.collider.name)
+					out[of] = str(out.get(of, "")) + " " + str(p.part_name)
+	return out.keys().map(func(k: String) -> String: return k + ":" + out[k])
 
 
 func _plain(map: String, tier: int, sd: int) -> void:
@@ -108,6 +126,9 @@ func _round(map: String, tier: int, sd: int) -> void:
 				seat.off += 1
 				seat.off_grip = seat.off_grip or why == "gripped"
 				seat.off_worst = maxi(seat.off_worst, seat.off)
+				if seat.off % 408 == 0:
+					print("STUCK ", map, " ", sd, " seat ", s, " for ", seat.off, " ", w.f.state, " rise ", snappedf(w.f.rise_t, 0.01), " stall ", snappedf(w.f.rise_stall, 0.01), " timer ", snappedf(w.f.down_timer, 0.1), " up ",
+						snappedf(w.f.torso.global_basis.y.y, 0.01), " at ", w.f.torso.global_position.snappedf(0.01), " speed ", snappedf(w.f.torso.linear_velocity.length(), 0.01), " on him ", _touch(w.f))
 			else:
 				if seat.off_grip:
 					row.off_thrown_s.append(snappedf(seat.off / 120.0, 0.01))
@@ -129,6 +150,9 @@ func _round(map: String, tier: int, sd: int) -> void:
 				seat.run += 1
 				seat.why[why] = int(seat.why.get(why, 0)) + 1
 				seat.worst = maxi(seat.worst, seat.run)
+	for s in n:      # (somebody the end of the round found without control)
+		if seats[s].run > 408 or seats[s].off > 408:
+			row.long.append([s, snappedf(m.clock, 0.01), snappedf(maxi(seats[s].run, seats[s].off) / 120.0, 0.01), seats[s].why])
 	row.length_s = snappedf(steps / 120.0, 0.1)
 	row.cause = m.last.get("cause", "")
 	row.deaths = range(n).filter(func(s: int) -> bool: return m.is_out(s) or not m.wizard(s).f.alive).size()

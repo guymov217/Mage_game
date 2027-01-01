@@ -9,6 +9,7 @@ const Frames = preload("res://scripts/duel/duel_frames.gd")
 const Report = preload("res://scripts/duel/duel_report.gd")
 const DraftRoom = preload("res://scripts/duel/draft_room.gd")
 const Arenas = preload("res://scripts/duel/duel_arenas.gd")
+const LandingBeat = preload("res://scripts/duel/landing_beat.gd")
 const VERSION := Arenas.VERSION
 const SEND_HZ := 30.0
 const FRAME_HZ := 20.0
@@ -42,6 +43,7 @@ var _ready_round := 0
 var _clock := 0.0
 var _seq := 0
 var _last_phase := ""
+var _tail := 0.0     # s of settled poses already sent after the end (host); -1: no more
 var _first := true
 var _status: Label
 var _status_art: Control
@@ -540,6 +542,21 @@ func _resume() -> void:
 	print("DUEL ready slot=", 0 if host else local_seat, " round=", m.round_i)
 
 
+## Is it still worth a pose? The match is over, but in a social room somebody may be getting up: the poses go on until
+## everybody has stood (or lain) still for a moment, at most duel.landing_up_s, and the last one goes reliably.
+## Nothing of the result waits for it, and nothing goes out once the host looks back at the match (ReplayStage stops the court).
+func _still_to_see(dt: float) -> bool:
+	if m.phase != "match_over":
+		_tail = 0.0
+		return true
+	if _tail < 0.0 or m.beat == null or not m.court.can_process():
+		return false
+	_tail = 0.0 if LandingBeat.unsettled(m) else _tail + dt
+	if _tail >= 0.25 or m.phase_t >= Tuning.f("duel.landing_up_s"):
+		_tail = -1.0
+	return true
+
+
 func _send_pose(force: bool) -> void:
 	_seq += 1
 	var d: Dictionary = pose.capture(m)
@@ -559,7 +576,7 @@ func _send_pose(force: bool) -> void:
 
 
 func _apply_pose(d: Dictionary) -> void:
-	if not d.get("seq") is int or d.seq <= _seq or d.get("round") != m.round_i:
+	if not d.get("seq") is int or d.seq <= _seq or d.get("round") != m.round_i or m.has_node("DuelReview"):   # (he looks back already)
 		return
 	if d.get("phase") not in ["bow", "fight", "final_test", "over", "match_over"]:
 		return
@@ -655,9 +672,11 @@ func _physics_process(dt: float) -> void:
 		for i in range(0, batch.size(), 128):
 			net.send_to(peer, "duel_out", {"op": "world", "round": m.round_i, "batch": batch.slice(i, i + 128)})
 		var changed := m.phase != _last_phase
-		if changed or (_clock >= 1.0 / FRAME_HZ and m.phase != "match_over"):
+		var see := _still_to_see(dt)
+		var last := see and _tail < 0.0
+		if changed or last or (_clock >= 1.0 / FRAME_HZ and see):
 			_clock = fmod(_clock, 1.0 / FRAME_HZ)
-			_send_pose(changed)
+			_send_pose(changed or last)
 	elif _clock >= 1.0 / SEND_HZ and m.phase in ["bow", "fight", "final_test"]:
 		_clock = fmod(_clock, 1.0 / SEND_HZ)
 		_send_guest({"op": "input", "body": commands.sample(m.round_i)})

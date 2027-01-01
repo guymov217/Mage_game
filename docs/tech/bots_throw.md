@@ -22,13 +22,37 @@ Plan: `fun_plan_he.md`, appendix H2 and N1. Social rooms only.
 `LandingBeat` is now on the referee of a networked social room too (a host, or a dedicated server). The phase stays "over" until the
 last landing is done, at most `duel.landing_max_s`; poses go out as long as it does, so nothing on the wire changed. No slow motion, no
 wait for a hat there. Leaving in that time ends the match at once (`DuelPair._only_landing`; the room server settles a decided
-match itself). The public casual party queue keeps its old clock and its old lake: `LeagueServer` and `LeagueClient` say
+match itself). After "match_over" a host of two (`DuelPair._still_to_see`) goes on sending poses until everybody has stood, or lain
+still, for a quarter of a second, at most `duel.landing_up_s`; the last goes reliably. Or the man who stands at the host's lies at
+the guest's for good. It ends when either looks back at the match. On a room server the end clears the guests' courts, so there
+it changes nothing. The public casual party queue keeps its old clock and its old lake: `LeagueServer` and `LeagueClient` say
 `public` in the match's options when the room is not a private one. `guest_holds` keeps a guest's view on the fallen man in a room for more than two (`PartyRoster`).
 
 ## On the lake
 
 `tools/gen_furniture_lake.py` makes `party_sled` and `party_bench`. Places in `party_furnish.gd` (`ICE_*`): four metres round the middle
 stay free, and round (0, 0, 3.2) in a duel for two. They are in the list of props, so `DuelArenas.VERSION` goes up at the join.
+
+## Measured (1 January 2027)
+
+21 rounds, three on each of the seven maps, bots alone, seeds 100 to 102:
+
+| | before (`BOTS=0`) | after |
+|---|---|---|
+| throws | 0 | 27 |
+| things broken by bodies | 1 | 18, 5 of them furniture |
+| bodies against a wall | 0 | 6 |
+| deaths | 17 | 16 |
+| round length | 43.5 s | 43.1 s |
+| without control, each seat and round | 1.5 s | 3.0 s |
+| same victim twice in a row | | never |
+| least time between two throws of one bot | | 34.6 s |
+| longest from the grip till he stands | | 2.98 s |
+
+Nobody who was thrown was without control for 3.4 s. Who was merely knocked down sometimes was, before and after: 3.5 s is what an
+ordinary fall takes (2 s down, 1.5 s up), and in a few rounds somebody hung half risen against a wreck or a wall (8.9 s before; 13 and
+26 s after, neither seen again with the same seed in another order). That is the old fault of the rise, mended in
+`game/freefall-leg-2026-12-31`: run the census again after the join, its `STUCK` lines say how he lies and what touches him.
 
 ## Measure and film
 

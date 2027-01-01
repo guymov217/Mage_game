@@ -41,31 +41,35 @@ func _fight(row: Array) -> void:
 			broke.append([snappedf(m.clock, 0.01), f.slot, what.model]))
 	m.court.knock.wall_slam.connect(func(_a: Vector3, _n: Vector3, v: float) -> void: broke.append([snappedf(m.clock, 0.01), -1, "wall %.1f" % v]))
 	var n := -1
-	var rolling := false
+	var looking := {}     # bots that look at their thing right now (every look is counted, two at once too)
 	var until := float(OS.get_environment("ORDAN_FILM_UNTIL")) if OS.has_environment("ORDAN_FILM_UNTIL") else 99.0
 	while not m.phase in ["over", "match_over"] and m.clock < until:
 		await Kit.steps(self, 1)
 		for b in m.court.get_children():
-			if b is DuelBot and b._throws != null and b._throws.state == Throws.LOOK and not rolling and (s == null or s.state == Throws.IDLE) and not is_same(s, b._throws):
-				n += 1
-				s = b._throws
-				him = m.wizard(s.victim).f
-				var e := _eye(m, b.wizard.f.torso.global_position, him.torso.global_position, s.goal.at)
-				print("FILM look ", row[0], " seed ", sd, " throw ", n, " t ", snappedf(m.clock, 0.01), " by ", b.wizard.slot, " of ", him.slot, " into ", s.goal.kind, " ", s.goal.what.get("model"), " seen by ", e)
-				if n == int(row[4]) or int(row[4]) == -2:
-					_shot(e.at, b.wizard.f.torso.global_position.lerp(him.torso.global_position, 0.45), e.fov)
-					rolling = true
-					_roll(true)
-					print("FILM take ", row[0], " ", sd, " ", n)
-					await _follow(m, row, broke)
-					if int(row[4]) != -2:
-						m.queue_free()
-						await Kit.steps(self, 4)
-						s = null
-						return
-					rolling = false
-		if s != null and s.state == Throws.IDLE:
-			s = null
+			if not b is DuelBot or b._throws == null:
+				continue
+			var looks: bool = b._throws.state == Throws.LOOK
+			if looks == looking.has(b):
+				continue
+			if not looks:
+				looking.erase(b)
+				continue
+			looking[b] = true
+			n += 1
+			s = b._throws
+			him = m.wizard(s.victim).f
+			var e := _eye(m, b.wizard.f.torso.global_position, him.torso.global_position, s.goal.at)
+			print("FILM look ", row[0], " seed ", sd, " throw ", n, " t ", snappedf(m.clock, 0.01), " by ", b.wizard.slot, " of ", him.slot, " into ", s.goal.kind, " ", s.goal.what.get("model") if is_instance_valid(s.goal.what) else "", " seen by ", e)
+			if n == int(row[4]) or int(row[4]) == -2:
+				_shot(e.at, b.wizard.f.torso.global_position.lerp(him.torso.global_position, 0.45), e.fov)
+				_roll(true)
+				print("FILM take ", row[0], " ", sd, " ", n)
+				await _follow(m, row, broke)
+				if int(row[4]) != -2:
+					m.queue_free()
+					await Kit.steps(self, 4)
+					s = null
+					return
 	print("FILM end ", row[0], " seed ", sd, " at ", snappedf(m.clock, 0.1), " throws ", m.round_log.filter(func(e: Dictionary) -> bool: return e.what == "bot_throw").map(func(e: Dictionary) -> Array: return [e.step, e.slot, e.victim, e.kind]), " broke ", broke)
 	m.queue_free()
 	Engine.time_scale = 1.0

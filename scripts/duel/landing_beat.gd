@@ -79,6 +79,21 @@ func step(dt: float) -> void:
 			_watch(w.f)
 
 
+## Whether anybody is still on his way down or up: a guest is shown it after the match is over too (DuelPair), or the man who
+## stands at the host's would lie at the guest's for good. Who cannot stand any more, or is dead, only has to lie still.
+static func unsettled(d: DuelMatch) -> bool:
+	for w: Wizard in d.court.wizards:
+		if not is_instance_valid(w) or not is_instance_valid(w.f) or not is_instance_valid(w.f.torso):
+			continue
+		var f := w.f
+		if f.alive and f.can_stand():
+			if f.state != "stand" or f.in_air() or d.court.knock.gripped(f):
+				return true
+		elif f.torso.linear_velocity.length() > float(Tuning.arr("duel.landing_rest")[0]):
+			return true
+	return false
+
+
 ## "" while he is still coming down.
 func _settled(w: Wizard, e: Dictionary, dt: float) -> String:
 	var f := w.f
