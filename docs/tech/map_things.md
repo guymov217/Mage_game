@@ -107,8 +107,8 @@ sounds `world.iceblock_*` (`tools/build_ice_block_sounds.py`). The lake's side o
 - **Holes.** They are cut in the floor's plates as solids (strips of a quarter of a plate) on every machine at the same age, and drawn by `lake_sheet.gdshader` from one picture of
   1/32 m, laid once. `LakeIce` soaks boots in them as in its own. A late guest needs nothing but the row.
 - **Who is caught** in something of it that has just become solid (reaching into the inner half of a part of him) passes through it and is led to the nearest free place in a
-  lane (nothing of it there up to a man's height, and nobody else), out of a hole first; after 0.8 s he is set down there. He is let go only when nothing of it touches him
-  any more, or when he stands on that place: let go half in the ice he would be pushed back into it. So it stays for as long as the ruin stands. No fall it causes breaks a spine or a pelvis (`MapThings._struck_down`; the throw's own blow against the
+  lane (nothing of it there up to a man's height, and nobody else), out of a hole first; after 0.8 s he is set down there. He is let go only when nothing of it has touched him
+  for 0.17 s on end, or when he stands on that place: let go half in the ice, or with a foot still in the air over it, he would be pushed back into it. So it stays for as long as the ruin stands. No fall it causes breaks a spine or a pelvis (`MapThings._struck_down`; the throw's own blow against the
   block is the throw's).
 - **The middle.** With three seats and more it stands between the seats, so the straight shot across the middle meets it (and sets it off); every seat's own lane beside it is free.
 - **The lantern** stands on the ice UNDER the block, not behind it as in the design: so its light goes up through the ice for every seat, and the fall puts it out.

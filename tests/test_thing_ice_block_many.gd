@@ -94,7 +94,7 @@ func test_many_throws() -> void:
 	var hits := 0
 	var tried := 0
 	var inside := []
-	var freed := 0
+	var freed := []
 	var from_throw := 0
 	for seats: int in _rooms():
 		var m: DuelMatch = null
@@ -142,7 +142,7 @@ func test_many_throws() -> void:
 				await Kit.steps(self, 60 if tick == 0 else 8)
 				if b._under.is_empty():
 					break
-			freed += th.log_.filter(func(e): return e.what == "set_free").size()
+			freed.append_array(th.log_.filter(func(e): return e.what == "set_free").map(func(e): return snappedf(float(e.far) + (10.0 if e.again else 0.0), 0.1)))
 			all.append_array(th.spans.map(func(r): return float(r.s)))
 			for s in seats:
 				var f := m.wizard(s).f
@@ -156,7 +156,7 @@ func test_many_throws() -> void:
 		await Kit.close(self, m)
 	all.sort()
 	print("   %d throws, %d falls: %.2f / %.2f / %.2f s, the longest %s" % [hits, all.size(), all[0], all[all.size() / 2], all[-1], all.slice(-6)])
-	print("   %d of them came with a pelvis the throw had broken; %d were wedged and set free" % [from_throw, freed])
+	print("   %d of them came with a pelvis the throw had broken; %d were wedged and set free, so far off (+ 10: again) %s" % [from_throw, freed.size(), freed])
 	t.check(hits >= tried * 0.85, "a thrown body sets it off: %d of %d" % [hits, tried])
 	t.check(late.is_empty() and all[-1] <= 3.41, "nobody over the limit: %s" % [late])
 	t.check(hurt.is_empty(), "nobody dead, nobody without a limb or his legs: %s" % [hurt])
@@ -169,7 +169,7 @@ func test_slabs_rise_under_people() -> void:
 	var late := []
 	var hurt := []
 	var inside := []
-	var freed := 0
+	var freed := []
 	var tipped := 0
 	var fell := {"stand": [0, 0], "walk": [0, 0], "down": [0, 0]}
 	var wet := 0
@@ -227,7 +227,7 @@ func test_slabs_rise_under_people() -> void:
 				await Kit.steps(self, 60 if tick == 0 else 8)
 				if b._under.is_empty():
 					break
-			freed += th.log_.filter(func(e): return e.what == "set_free").size()
+			freed.append_array(th.log_.filter(func(e): return e.what == "set_free").map(func(e): return snappedf(float(e.far) + (10.0 if e.again else 0.0), 0.1)))
 			all.append_array(th.spans.map(func(r): return float(r.s)))
 			for s in seats:
 				var f := m.wizard(s).f
@@ -243,7 +243,7 @@ func test_slabs_rise_under_people() -> void:
 		await Kit.close(self, m)
 	all.sort()
 	print("   on rising slabs [people, tipped off]: %s; %d falls: %.2f / %.2f / %.2f s, the longest %s" % [fell, all.size(), all[0], all[all.size() / 2], all[-1], all.slice(-6)])
-	print("   %d were wedged and set free" % freed)
+	print("   %d were wedged and set free, so far off (+ 10: again) %s" % [freed.size(), freed])
 	# (One or another was led away from the heap before his slab rose.)
 	t.check(int(fell.stand[1]) >= int(fell.stand[0]) - maxi(1, int(fell.stand[0]) / 10), "who stands on one is tipped off it")
 	t.check(late.is_empty() and all[-1] <= 3.41, "nobody over the limit: %s" % [late])

@@ -619,8 +619,8 @@ func _clear_under(dt: float) -> void:
 			out = ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).limit_length(0.3) / 0.3
 			# (Who stands braces himself against any push: he is moved as firmly as that needs; and wedged fast, he is set there.)
 			u.late += dt
-			if float(u.late) > num("free_s"):
-				board.log_.append({"what": "set_free", "slot": f.slot, "t": board._match.clock})
+			if float(u.late) > num("free_s") and int(u.clear) == 0:
+				board.log_.append({"what": "set_free", "slot": f.slot, "t": board._match.clock, "far": ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).length(), "again": u.set})
 				f.teleport((u.spot as Vector3) * Vector3(1, 0, 1) + Vector3.UP * global_position.y, f.state == "stand")
 				# (Wedged there too: the next nearest.)
 				if u.set:
