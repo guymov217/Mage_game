@@ -34,15 +34,13 @@ vec4 body_at(vec4 near, float px) {
 	vec3 c = hue[int(near.z + 0.5)];
 	float from_mid = near.x + near.w;
 	float u = fract((near.y - flow * TIME * wide * 2.6) / (wide * 6.2));
-	float dart = min(pow(u, 0.75) * 0.56, (1.0 - u) * 2.6) * near.w;
-	float core = in_side(from_mid - dart, max(px, wide * 0.05));
-	float deep = smoothstep(0.0, near.w * 0.9, -near.x);
-	vec3 o = mix(c * 0.86, mix(c, PALE, 0.16), deep);
-	o = mix(o, mix(c, PALE, 0.80), core);
+	float dart = min(0.10 + pow(u, 1.25) * 0.66, (1.0 - u) * 4.2) * near.w;
 	float back = head - near.y;
-	if (lamp > 0.0 && back >= 0.0) {
-		o = mix(o, PALE, lamp * exp(-back / trail) * smoothstep(0.0, near.w * 0.45, -near.x));
-	}
+	float lit = back >= 0.0 ? lamp * exp(-back / trail) : 0.0;          // (the running light fills the core, the rim keeps its colour)
+	dart = mix(dart, near.w * 0.74, lit);
+	float core = in_side(from_mid - dart, max(px, wide * 0.05));
+	vec3 o = mix(c * 0.88, c, smoothstep(near.w * 0.10, near.w * 0.34, -near.x));
+	o = mix(o, mix(c, PALE, 0.74 + 0.26 * lit), core);
 	return vec4(o, in_side(near.x, px));
 }
 
@@ -62,7 +60,7 @@ vec4 light_at(vec2 p, float px) {
 		float s = w.x + h * length(ba);
 		int k = int(w.y + 0.5);
 		part[k] = min(part[k], d);
-		if (d < rim && over.x < rim && s - over.y > wide * 3.2) {          // (the line crosses itself: what is drawn later lies on top)
+		if (d < rim && over.x < rim && s - over.y > wide * 6.5) {          // (the line crosses itself: what is drawn later lies on top)
 			under = over;
 			over = vec4(d, s, w.y, half_);
 		} else if (d < over.x) {
@@ -110,19 +108,16 @@ vec4 light_at(vec2 p, float px) {
 	}
 	rgb = mix(rgb, line.rgb, line.a);
 	a = max(a, line.a);
-	if (act == 2) {          // held: an hourglass in a ring
-		vec2 q = (p - tip.xy - tip.zw * wide * 2.15) / wide;
-		float r = length(q);
-		float disc = in_side((r - 2.25) * wide, px);
-		float ring = in_side((abs(r - 1.98) - 0.20) * wide, px);
-		vec2 g = abs(q);
-		float glass = in_side(max(g.y - 1.16, (g.x - g.y * 0.74 - 0.05) * 0.8) * wide, px);
-		float lid = in_side(max(abs(g.y - 1.16) - 0.15, g.x - 1.02) * wide, px);
-		rgb = mix(rgb, vec3(0.03, 0.04, 0.10), disc);
-		rgb = mix(rgb, hue[2], ring);
-		rgb = mix(rgb, PALE, max(glass, lid));
-		rgb += hue[2] * 0.30 * exp(-max(r - 2.2, 0.0) * 1.3) * (1.0 - disc) * breath;
-		a = max(a, disc);
+	if (act == 2) {          // held: an hourglass of light stands at its end
+		vec2 g = abs(p - tip.xy - tip.zw * wide * 2.5) / wide;
+		float glass = max(g.y - 1.45, (g.x - g.y * 0.70 - 0.10) * 0.82);
+		float lid = max(abs(g.y - 1.52) - 0.20, g.x - 1.34);
+		float d = min(glass, lid);
+		float gap = in_side((d - 0.34) * wide, px);
+		float fill = in_side(d * wide, px);
+		rgb = mix(rgb * (1.0 - 0.8 * gap * (1.0 - line.a)), mix(hue[2], PALE, smoothstep(0.0, 0.35, -d)), fill);
+		rgb += hue[2] * 0.30 * exp(-max(d, 0.0) * 1.3) * (1.0 - fill) * breath;
+		a = max(a, max(gap * 0.8, fill));
 	}
 	if (joint.z > 0.0) {          // here the hand rests: a small gold diamond
 		vec2 q = abs(p - joint.xy);
@@ -135,8 +130,8 @@ vec4 light_at(vec2 p, float px) {
 	if (start.z > 0.0) {          // and here the wand touches down: a gold star
 		vec2 q = p - start.xy;
 		vec2 t = vec2(q.x + q.y, q.y - q.x) * 0.7071;
-		float d = min(star_at(q, start.z, start.z * 0.20), star_at(t, start.z * 0.56, start.z * 0.17));
-		float gap = in_side(d - rim * 0.9, px);
+		float d = min(star_at(q, start.z, start.z * 0.23), star_at(t, start.z * 0.50, start.z * 0.19));
+		float gap = in_side(d - rim * 0.5, px);
 		rgb = mix(rgb, vec3(0.04, 0.05, 0.12), gap);
 		float fill = in_side(d, px);
 		rgb = mix(rgb, mix(GOLD, PALE, 1.0 - smoothstep(0.10, 0.34, length(q) / start.z)), fill);
@@ -146,10 +141,10 @@ vec4 light_at(vec2 p, float px) {
 	return vec4(rgb, a);          // (the colour is already weighed by its cover: what has no cover is light that is added)
 }
 
-// A stray cell of light: a small block, its upper face bright. uv: 0..1 on it; seed: none shines as the next.
-vec4 cell_at(vec2 uv, vec4 c, float seed) {
-	float side = step(0.70, uv.y);
-	vec3 o = mix(mix(c.rgb, PALE, 0.30), c.rgb * 0.52, side);
-	float a = c.a * (1.0 - 0.35 * flow * (0.5 + 0.5 * sin(TIME * (0.7 + seed) + seed * 40.0)));
+// A cell of light. kind 1: a small block that flickers, its upper face bright; 2: cut into the ground, flat; 3: a stone that stands.
+vec4 cell_at(vec2 uv, vec4 c, vec2 kind) {
+	if (kind.x > 1.5 && kind.x < 2.5) { return vec4(c.rgb * c.a, c.a) * cell_light; }
+	vec3 o = mix(mix(c.rgb, PALE, 0.35), c.rgb * 0.50, step(0.68, uv.y));
+	float a = c.a * (kind.x > 2.5 ? 1.0 : 1.0 - 0.35 * flow * (0.5 + 0.5 * sin(TIME * (0.7 + kind.y) + kind.y * 40.0)));
 	return vec4(o * a * cell_light, a);
 }

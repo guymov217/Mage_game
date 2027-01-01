@@ -49,7 +49,7 @@ static func luma(c: Color) -> float:
 static func dye(school: Color) -> Color:
 	var c := school.lerp(Color("1a1c44"), 0.30)
 	var l := luma(c)
-	var k := clampf(l, 0.20, 0.335) / maxf(l, 0.01)
+	var k := clampf(l, 0.15, 0.235) / maxf(l, 0.01)
 	return Color(minf(c.r * k, 0.9), minf(c.g * k, 0.9), minf(c.b * k, 0.9))
 
 
@@ -125,10 +125,11 @@ static func silk(cells: Vector2i, colour: Color, tails := 1, phase := 0.0) -> Sh
 	return mat
 
 
-## One or two signs in light thread, `high` units high, for a ribbon `cloth` units large that runs to the left from x = 0.
+## One or two signs in thread that shines in their schools' colours, `high` units high, for a ribbon `cloth` units large that runs to the left from x = 0.
 static func threads(schools: Array, cloth: Vector2, high: float, width: float, loose: bool, on_page := true) -> Ink:
 	var ink := Ink.new(width, on_page)
-	var signs := schools.filter(func(id: String) -> bool: return id != "").map(func(id: String) -> PackedVector2Array: return Line.sign_of(id))
+	var named := schools.filter(func(id: String) -> bool: return id != "")
+	var signs := named.map(func(id: String) -> PackedVector2Array: return Line.sign_of(id))
 	var cell := cloth.y / 11.0
 	var gap := high * 0.24
 	var wide := -gap
@@ -147,7 +148,7 @@ static func threads(schools: Array, cloth: Vector2, high: float, width: float, l
 		var out := PackedVector2Array()
 		for p: Vector2 in signs[i]:
 			out.append((p - box.position) * k + Vector2(x + width * 0.5, -box.size.y * k * 0.5))
-		ink.stroke(out, THREAD)
+		ink.stroke(out, Light.tone_of(named[i]).lerp(Light.WAND, 0.42))
 		x += box.size.x * k + width + gap
 	return ink
 

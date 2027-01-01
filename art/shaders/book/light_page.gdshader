@@ -15,5 +15,5 @@ void vertex() {
 void fragment() {
 	vec2 dx = dFdx(at);
 	vec2 dy = dFdy(at);
-	COLOR = kind.x > 0.5 ? cell_at(at, tone, kind.y) : light_at(at, max(length(dx), length(dy)));
+	COLOR = kind.x > 0.5 ? cell_at(at, tone, kind) : light_at(at, max(length(dx), length(dy)));
 }

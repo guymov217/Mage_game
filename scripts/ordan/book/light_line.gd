@@ -4,14 +4,14 @@ extends RefCounted
 ##   build(parts, hues, wide, opts) -> {"mesh", "matter"}        parts already in the page's units (laid)
 ## Nothing on it needs a legend: a gold star where the wand touches down; a pale core that flies the way the hand goes; a gold diamond
 ## where the hand rests and the next sign begins (the same diamond stands between the words); and an ending that does what its form does:
-##   Bolt: a spear of light, its sparks ahead of it      Ray: it is held, an hourglass in a ring       Burst: it breaks into rays
+##   Bolt: a spear of light, its sparks ahead of it      Ray: it is held, an hourglass at its end       Burst: it breaks into rays
 ##   Wall: the line runs into stones that stand          Rune: a spear into a seal on the floor        Raise: a spear that lifts stones
 ##   Nova: the ring closes and throws light outward      Mark: brackets close on its point             others: a spear
 const Line := preload("res://scripts/ordan/book/spell_line.gd")
-const WAND := Color("ffdc8c")          # the wand's own light: the ending belongs to no school
-const STONE := Color("ffe2a6")
+const WAND := Color("ffecb8")          # the wand's own light: the ending belongs to no school
+const STONE := Color("ffd078")
 const MOST := 120                       # legs of one line
-const STAR := 2.15                      # the star's points, in line widths
+const STAR := 1.8                      # the star's points, in line widths
 const SPEAR := 3.0
 
 
@@ -118,9 +118,9 @@ class Cells extends RefCounted:
 		_rng.seed = 7
 
 	## A cell of light, `s` wide, standing square to the page.
-	func put(p: Vector2, s: float, c: Color, seed := 0.0, high := 0.0) -> void:
+	func put(p: Vector2, s: float, c: Color, seed := 0.0, high := 0.0, kind := 1.0) -> void:
 		var half := Vector2(s, high if high > 0.0 else s) * 0.5
-		quad(Rect2(p - half, half * 2.0), Rect2(0, 0, 1, 1), c, 1.0, seed)
+		quad(Rect2(p - half, half * 2.0), Rect2(0, 0, 1, 1), c, kind, seed)
 
 	func quad(r: Rect2, uv: Rect2, c: Color, kind: float, seed: float) -> void:
 		var n := _v.size()
@@ -135,16 +135,13 @@ class Cells extends RefCounted:
 	## What the ending does to the world, in chunks.
 	func act(last: Dictionary, end: Vector2, way: Vector2) -> void:
 		var side := way.orthogonal()
-		var b := wide * 0.92
 		match last.form:
 			"bolt":
 				for q: Vector3 in [Vector3(3.9, 0.9, 0.5), Vector3(4.6, -0.6, 0.42), Vector3(5.6, 0.35, 0.34), Vector3(2.4, -2.0, 0.42), Vector3(1.3, 2.3, 0.36)]:
 					put(end + (way * q.x + side * q.y) * wide, q.z * wide, WAND, q.x * 0.13)
 			"wall":
-				for k in 4:
-					put(end + Vector2(signf(way.x) * (wide * 0.5 + b * 0.62), (k - 1.5) * b * 1.06), b, STONE, 0.3 * k)
-				for k in 2:
-					put(end + Vector2(signf(way.x) * (wide * 0.5 + b * 1.68), (k * 2 - 1.0) * b * 0.53), b, Color(STONE, 0.72), 0.3 * k)
+				for k in 5:
+					put(end + Vector2(signf(way.x) * wide * 1.15, (k - 2.0) * wide * 0.96), wide * (1.15 if k % 2 == 0 else 0.95), STONE, 0.0, wide * 0.84, 3.0)
 			"rune", "raise":
 				var up: bool = last.form == "raise"
 				if up:
@@ -193,35 +190,30 @@ class Cells extends RefCounted:
 			if near < wide * wide * 1.7 or p.distance_to(all[0]) < wide * 2.6 or p.distance_to(all[-1]) < wide * 4.0:
 				continue
 			n -= 1
-			put(p, wide * (0.43 if _rng.randf() < 0.6 else 0.29), Color(hues[k], _rng.randf_range(0.35, 0.85)), _rng.randf())
+			put(p, wide * (0.46 if _rng.randf() < 0.6 else 0.32), Color(hues[k], _rng.randf_range(0.55, 1.0)), _rng.randf())
 
-	## Two arcs of a rune's outer band, opened to make room for the sign: script between two cuts, dim.
+	## Two arcs of a rune's seal, opened to make room for the sign: one cut, its script, a point to the middle and two raised stones, all dim.
 	func seal(room: Rect2, left: Color, right: Color) -> void:
-		var c := wide * 0.29
-		var r := room.size.y * 0.60
+		var c := 4.5
+		var r := room.size.y * 0.58
 		for side: float in [-1.0, 1.0]:
 			var hue := left if side < 0.0 else right
 			var mid := Vector2(room.position.x + r if side < 0.0 else room.end.x - r, room.get_center().y)
 			var seen := {}
-			for ring: Array in [[0.0, 0.50], [9.0, 0.40]]:
-				var rad: float = r - ring[0] * c
-				var n := ceili(rad * 2.0 / c)
-				for k in n:
-					var a := lerpf(-0.92, 0.92, float(k) / n)
-					if fposmod(a * r / c, 17.0) < 2.5:          # (a cut is made in strokes)
-						continue
-					_cell(mid + Vector2(side * cos(a), sin(a)) * rad, c, Color(hue, ring[1]), seen)
-			var letters := floori(1.7 * r / (c * 5.0))
-			for k in letters:
-				var a := (k - (letters - 1) * 0.5) * 5.0 * c / r
-				var bits := 0
-				for f in 2:
-					for bit: int in FRAGMENTS[_rng.randi() % FRAGMENTS.size()]:
-						bits |= 1 << bit
-				for bit in 15:
-					if bits & (1 << bit):
-						var rad := r - (2.0 + bit / 3) * c - c * 0.5
-						_cell(mid + Vector2(side * cos(a), sin(a)) * rad + Vector2(-side * sin(a), cos(a)) * (bit % 3 - 1) * c, c, Color(hue, 0.42), seen)
+			var at := func(a: float, rad: float) -> Vector2: return mid + Vector2(side * cos(a), sin(a)) * rad
+			for k in range(-60, 61):
+				var a := 0.86 * k / 60.0
+				if absi(k) % 20 > 2:          # (a cut is made in strokes)
+					_cell(at.call(a, r), c, Color(hue, 0.62), seen)
+			for k in range(-4, 5):
+				if absi(k) == 3:
+					put(at.call(k * 0.17, r - c * 3.6), c * 3.0, Color(hue, 0.80), 0.2, c * 3.0, 3.0)
+					continue
+				for bit: int in FRAGMENTS[_rng.randi() % FRAGMENTS.size()]:
+					var turn := k * 0.17
+					_cell(at.call(turn, r - (2.0 + bit / 3) * c) + Vector2(-side * sin(turn), cos(turn)) * (bit % 3 - 1) * c, c, Color(hue, 0.46), seen)
+			for k in range(-3, 4):
+				_cell(at.call(0.0, r - (13.5 - absi(k)) * c) + Vector2(0, k * c), c, Color(hue, 0.62), seen)
 
 	const FRAGMENTS := [[1, 3, 5], [7, 9, 11], [1, 4, 7, 10, 13], [12, 13, 14], [0, 4, 8], [2, 4, 6], [3, 7, 11], [0, 1, 5, 8], [9, 13, 11], [6, 7, 8]]
 
@@ -229,7 +221,7 @@ class Cells extends RefCounted:
 		var q := Vector2i((p / c).round())
 		if not seen.has(q):
 			seen[q] = true
-			put(Vector2(q) * c, c, hue, _rng.randf())
+			put(Vector2(q) * c, c, hue, 0.0, 0.0, 2.0)
 
 	## The line's own ground first, the cells on it.
 	func mesh(ground: Rect2) -> ArrayMesh:
@@ -297,9 +289,9 @@ static func reach(parts: Array, k: float, width: float) -> Rect2:
 	var way := heading(last.points)
 	match last.form:
 		"beam":
-			return out.merge(Rect2(end + way * width * 2.15, Vector2.ZERO).grow(width * 2.3))
+			return out.merge(Rect2(end + way * width * 2.5, Vector2.ZERO).grow(width * 1.9))
 		"wall":
-			return out.merge(Rect2(end + way * width * 1.4, Vector2.ZERO).grow(width * 1.5))
+			return out.merge(Rect2(end + way * width * 1.15, Vector2.ZERO).grow_individual(0, width * 2.5, width * 0.7, width * 2.5))
 		"rune":
 			return out.merge(Rect2(end.x - width * 3.7, end.y, width * 7.4, width * 3.8))
 		"nova":

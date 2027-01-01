@@ -23,7 +23,7 @@ func _bake() -> void:
 		"book": func() -> void: await _shoot("open_book", Cells.book(6), Vector3(124, 70.5, 9), 8, 0.62, 15, 90),
 		"desk": func() -> void: await _shoot("desk", Cells.desk(330, 200), Vector3(165, 100, 1), 0, 0.0, 15, 84, 1.0),
 		"ring": func() -> void: await _shoot("ring", Cells.ring(22), Vector3(27.5, 27.5, 0), 4, 0.40, 4),
-		"tab": func() -> void: await _shoot("button_tab", Cells.plate(24, 11, 2, Cells.TEAL, Cells.TEAL_DARK, Cells.GOLD, 3, 1, 1), Vector3(12, 5.5, 0), 3, 0.45, 4),
+		"tab": func() -> void: await _shoot("button_tab", Cells.plate(24, 11, 2, Cells.VELVET, Cells.VELVET_DARK, Cells.GOLD, 0, 1, 1), Vector3(12, 5.5, 0), 3, 0.45, 4),
 		"slit": func() -> void: await _shoot("slit", Cells.slit(13), Vector3(2.5, 6.5, 0), 3, 0.4, 3),
 		"hand": _hand,
 	}

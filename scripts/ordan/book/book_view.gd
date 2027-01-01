@@ -548,7 +548,7 @@ func _told_apart(row: Dictionary, where: Rect2, px: int) -> void:
 		if i < parts.size():
 			_hold(Look.drawing([parts[i]], here, 3.6, hues, {"star": 0.0, "cells": 0, "breath": 0.7, "end": parts[i].role == "ending", "still": true}, 40.0))
 		elif not parts.is_empty():
-			_hold(Look.drawing([{"role": "ending", "school": "", "form": "burst", "points": PackedVector2Array([Vector2.ZERO, Vector2(0.01, 0)])}], here, 3.6, hues,
+			_hold(Look.drawing([{"role": "ending", "school": "", "form": "burst", "points": PackedVector2Array([Vector2.ZERO, Vector2(0.01, 0)])}], here, 6.0, hues,
 				{"star": 0.0, "cells": 0, "breath": 0.7, "still": true}, 40.0))
 		x += icon + gap
 		var n := face.get_string_size(words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x

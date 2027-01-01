@@ -22,9 +22,9 @@ const FOLD := 0.105
 const TURN_S := 0.38
 const LEAF := Vector2i(36, 41)                     # cells of an open leaf, and how many of them lie in the gutter's shade
 const GUTTER := 3
-const ROOM := Vector2(33, 31)                      # what a sign may take of a leaf together with its ending, in cells
-const PEN := 2.2
-const TITLE := 0.066
+const ROOM := Vector2(34, 32)                      # what a sign may take of a leaf together with its ending, in cells
+const PEN := 2.1
+const TITLE := 0.060
 const TITLE_Y := 16.4
 var left: Node3D
 var right: Node3D
@@ -185,7 +185,7 @@ func set_ribbons(cards: Array, page: int) -> void:
 			for old in r.get_children():
 				old.free()
 			var cloth := Vector2(cells) * 18.0
-			r.mesh = Cells.ribbon(cells.x, cells.y, Look.dye(Caster.school_color(card.school_a)).lightened(0.06)).mesh(Vector3(0, cells.y * 0.5, 0.5))
+			r.mesh = Cells.ribbon(cells.x, cells.y, Look.dye(Caster.school_color(card.school_a))).mesh(Vector3(0, cells.y * 0.5, 0.5))
 			r.material_override = ShaderMaterial.new()
 			r.material_override.shader = load("res://art/shaders/book/silk_world.gdshader")
 			var thread := MeshInstance3D.new()

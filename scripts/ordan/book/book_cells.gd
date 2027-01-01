@@ -5,22 +5,22 @@ extends RefCounted
 ## (ink_line.gd).
 ## Nothing here knows of a screen, a wizard or a save.
 
-const PLUM := Color("141a36")
-const COVER := Color("44558a")
-const COVER_DARK := Color("394878")
-const COVER_LIGHT := Color("5668a0")
-const GOLD := Color("d8a24c")
+const PLUM := Color("12152a")
+const COVER := Color("454e74")
+const COVER_DARK := Color("3a4264")
+const COVER_LIGHT := Color("525c84")
+const GOLD := Color("cf9a4a")
 const GOLD_DARK := Color("96682f")
 const GOLD_LIGHT := Color("ffdc92")
-const PAPER := Color("1b2348")
-const PAPER_DARK := Color("161d3d")
-const PAPER_LINE := Color("7d6240")
+const PAPER := Color("1a2140")
+const PAPER_DARK := Color("151b35")
+const PAPER_LINE := Color("6f5738")
 const SHEET := Color("b98b48")                     # the edges of the leaves are gilt
 const SHEET_DARK := Color("6b4f34")
-const STAR := Color("3b4a80")
-const TEAL := Color("2f8f8f")
-const TEAL_DARK := Color("1d2c52")
-const RED := Color("6d3f8c")
+const STAR := Color("333f6b")
+const VELVET := Color("6d2f55")
+const VELVET_DARK := Color("2c1a34")
+const RED := Color("6d2f55")
 const CREAM := Color("fff0cf")
 const THREAD_DARK := Color("d8a24c")
 
@@ -104,14 +104,15 @@ static func half(unit: int, side: int) -> RefCounted:
 			for z: int in cut.board:
 				var edge := d == w - 1 or y == 0 or y == h - 1
 				v.put(X.call(d), y, z, PLUM if edge else tone, 0.045)
-	# gold set into it: single cells in a row, one cell in from the edge, and a diamond now and then
+	# gold set into it: one quiet line, and a brighter diamond in the middle of every side
 	var lane := 2 if unit == 6 else 1
 	for y in range(lane, h - lane):
 		for d in range(3, w - lane):
-			var on_side: bool = d == w - 1 - lane
-			var on_end: bool = y == lane or y == h - 1 - lane
-			if on_side and y % 4 != 0 or on_end and d % 4 != 0:
-				v.put(X.call(d), y, cut.board - 1, GOLD if chance(d, y, 9) > 0.25 else GOLD_DARK, 0.05)
+			if d == w - 1 - lane or y == lane or y == h - 1 - lane:
+				v.put(X.call(d), y, cut.board - 1, GOLD_DARK, 0.05)
+	for k in range(-2, 3):
+		for q: Vector2i in [Vector2i(w - 1 - lane, h / 2 + k), Vector2i(w / 2 + k, lane), Vector2i(w / 2 + k, h - 1 - lane)]:
+			v.put(X.call(q.x), q.y, cut.board - 1, GOLD_LIGHT if absi(k) < 2 else GOLD, 0.03)
 	# the outside: a frame of gold cells round a diamond, seen by everybody else
 	var mid := Vector2i(w / 2, h / 2)
 	var inset := 10 if unit == 6 else 4
@@ -123,7 +124,7 @@ static func half(unit: int, side: int) -> RefCounted:
 			if frame and (d + y) % 4 != 0 or far == big or far == big - 3:
 				v.put(X.call(d), y, 0, GOLD_DARK, 0.06)
 			elif far < big / 3:
-				v.put(X.call(d), y, 0, TEAL if far < big / 3 - 1 else GOLD, 0.05)
+				v.put(X.call(d), y, 0, VELVET if far < big / 3 - 1 else GOLD, 0.05)
 	# the sheets, a step further out with every one, and the open leaf on top
 	var reach: int = w - cut.rim - cut.sheets
 	var top: int = cut.top + cut.ends
@@ -147,7 +148,7 @@ static func half(unit: int, side: int) -> RefCounted:
 			var rim := mini(reach - 1 - d, mini(y - top, foot - y))
 			if rim == 0 or (rim == 1 and n < 0.45) or (rim == 2 and n < 0.16):
 				tone = PAPER_DARK
-			elif n > 0.975:
+			elif n > 0.985 and unit == 6:
 				tone = PAPER.lerp(STAR, 0.22)
 			if d < cut.curve.size():
 				tone = PAPER.lerp(PLUM.darkened(0.55), [0.75, 0.55, 0.38, 0.30, 0.2, 0.17, 0.14, 0.1, 0.08, 0.06, 0.04, 0.03][d * (12 / cut.curve.size())])
@@ -184,9 +185,9 @@ static func half(unit: int, side: int) -> RefCounted:
 ## A quiet line round both leaves together: open towards the spine, with a small stepped knot in its corners.
 static func _page_frame(v: RefCounted, X: Callable, reach: int, top: int, foot: int) -> void:
 	var a := 13                                                   # (from where the leaf lies flat)
-	var b := reach - 5
-	var t := top + 3
-	var f := foot - 3
+	var b := reach - 3
+	var t := top + 2
+	var f := foot - 2
 	for d in range(a, b - 3):
 		v.paint(X.call(d), t, PAPER_LINE, 0.02)
 		v.paint(X.call(d), f, PAPER_LINE, 0.02)
@@ -312,9 +313,9 @@ static func ribbon(w: int, h: int, dye: Color, tails := 1) -> RefCounted:
 			var cut := notch - ceili(absf(y - mid))
 			if x < cut or tails > 1 and w - 1 - x < cut:
 				continue
-			var c := dye if (x + y) % 2 == 0 else dye.darkened(0.07)
+			var c := dye if (x + y) % 2 == 0 else dye.darkened(0.045)
 			if y == 0 or y == h - 1:
-				c = THREAD_DARK if x % 3 == 1 and x > 0 and x < w - 1 else dye.darkened(0.28)
+				c = THREAD_DARK if x % 3 == 1 and x > 0 and x < w - 1 else dye.darkened(0.30)
 			v.put(x, y, 0, c, 0.03)
 	return v
 
