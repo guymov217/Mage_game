@@ -205,7 +205,7 @@ Knockback keeps a node (one per courtyard, like HitQueue) that follows every wiz
   `Social.landing_blow(drop)` = clamp(2.6 x drop, 8, 52) N s at `Social.landing_point` on the part that took it, through
   apply_hit (blunt, may not sever), charged to the caster. Falls from height stay Wrecksmith's own (`Fighter._land_hard`).
 - **What the thing does to him** (Guy, 31 Dec: "who crashes through a thing is hurt where he hit it"; scripts/spells/crash_wounds.gd,
-  `knockback.crash`): a wall slam, `_meet_furniture` and `_strike_props` all call the one `crash.crash`. The wounds are at the
+  `knockback.crash`): a wall slam, `_meet_furniture`, `_strike_props` and a map's special thing (MapThings._meet) all call the one `crash.crash`. The wounds are at the
   solver's own contacts of his flight (`feel`: part, spot, that spot's own speed into the face a step before), never at a
   guessed point; how much by that speed and by the matter (glass scratches, wood bruises and leaves slivers, stone and metal
   crater). The robe tears first, then voxels go through HitChips onto flesh and bone; nothing is severed, no limb's bone broken.

@@ -27,9 +27,13 @@ One ordinary physical thing stands in each social map (Guy, 31 Dec 2026). The sh
 
 ## What the base promises
 
-- **Social rooms only.** Not ranked, teams, cup, trials, the School Lab, nor a room whose switch is off. An older version is refused (`DuelArenas.VERSION` 14).
+- **Social rooms only.** Not ranked, teams, cup, trials, the School Lab, nor a room whose switch is off. An older version is refused (`DuelArenas.VERSION` 16).
 - **What sets it off.** A thrown body always, any part of him. A spell of 60 N s in one cast; a weaker one (12 and up) only loosens it, and a second then sets it
   off. A dash into its face; not past it.
+- **What it does to him.** He is hurt where he met it, as on a wall or a table: `_meet` calls `crash.crash` (crash_wounds.gd), by what the shell is made of
+  (`add_shell`'s matter), and an aimed throw's harder crash is told as everywhere (`Knockback.smashed`, party_smash.gd). Taken along by a hold he gets the rest of
+  his wounds there, and the crash and the floor are one bill (`release`). Whom a thing throws (`release(f, v, true)`, `push(..., true)`) smashes on into whatever
+  comes next. All of it inside the limit.
 - **The limit.** From the first touch to standing 3.4 s at most. It is enforced, not only planned (`_in_time`): a rise that begins late or is knocked down again is
   hurried (`rise_least_s`), in the last 0.4 s his back is straightened, and at the limit he is on his feet. Coming down from a thing's throw never cuts his spine, nor does the next scratch there (`_struck_down`, `Fighter.cord_mark` and `cord_back`: what was torn then never counts, and a blade into that hole
   weakens his legs to 0.6 at worst; a cut anywhere else takes them as ever), so only a lost leg or lost blood keeps him down. A hold ends by itself in time; jump or a fresh direction key ends it sooner (a key he was
