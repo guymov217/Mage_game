@@ -3175,7 +3175,7 @@
       "break_mps": 14.0,
       "break_J": 90.0,
       "break_level": 3,
-      "break_robe": {"ahead": 0.5, "wide": 1.8, "from": 0.47, "rag": 0.14},
+      "break_robe": {"ahead": 0.5, "wide": 3.2, "from": 0.45, "rag": 0.14},
       "other_leg_min": 0.62,
       "crack_db": 7.0,
       "keep_wait_s": 0.4,

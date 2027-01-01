@@ -30,7 +30,8 @@ static func show(f: Fighter, p: VoxelPart) -> void:
 	fx.blood_at(at + out * 0.22, 0.5)
 
 
-## The robe comes away on that side from the knee down, in rags: the bend is there to be seen, now and for as long as he drags it. (The
+## The robe comes away below the knees in rags, highest over that leg: the bend beside the sound shin is there to be seen, now and for as
+## long as he drags it. (The cloth of the shin would turn with the bend and hide it. The
 ## skirt is one cloth round him, ClothLayout: its bins go round him from behind his right, x his left, z ahead.)
 static func _rip(f: Fighter, p: VoxelPart) -> void:
 	if not ClothLayer.on() or f is Creature:
@@ -41,15 +42,15 @@ static func _rip(f: Fighter, p: VoxelPart) -> void:
 		return
 	var c: Dictionary = Tuning.value("lab.freefall").break_robe
 	var mid := atan2(float(c.ahead), 1.0 if side == "L" else -1.0)
-	# (In rags a few bins wide: ClothLayer draws a piece of no more than so many cells and thins out a larger one.)
+	# (In rags four bins wide: ClothLayer draws a piece of no more than so many cells and thins out a larger one.)
 	var rags := {}
 	for b in ClothLayout.BINS:
 		var off := absf(angle_difference((b + 0.5) / float(ClothLayout.BINS) * TAU - PI, mid))
 		if off < float(c.wide):
-			var bt: PackedInt32Array = rags.get_or_add(b / 3, PackedInt32Array())
+			var bt: PackedInt32Array = rags.get_or_add(b / 4, PackedInt32Array())
 			bt.append(b)
 			bt.append(roundi(255.0 * (float(c.from) + float(c.rag) * float(hash([b, side]) & 255) / 255.0 + 0.2 * pow(off / float(c.wide), 3.0))))
-			rags[b / 3] = bt
+			rags[b / 4] = bt
 	for k: int in rags:
 		ClothLayer.current._op(f, surf, "drop", {"fam": "skirt", "r": ClothLayout.R_HEM, "bt": rags[k], "burn": false})
 
