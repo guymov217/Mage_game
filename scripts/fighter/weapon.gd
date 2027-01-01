@@ -1384,6 +1384,8 @@ func _process(_dt: float) -> void:
 		var t := global_transform if Engine.get_physics_frames() < _snap_until else get_global_transform_interpolated()
 		t = draw_turn * t
 		t.origin += draw_shift
+		if holder is Fighter and holder.draw_grow != 1.0:
+			t = holder.draw_frame * t
 		vis.global_transform = t
 		if not _flames.is_empty():
 			_flicker_flames(t)

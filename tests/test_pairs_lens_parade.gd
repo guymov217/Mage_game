@@ -50,8 +50,8 @@ func test_motion_while_the_rod_fires() -> void:
 	await moving_lens(ID,ORDER)
 
 
-## Three boulders tap his hat off. The pea lifts him off the floor.
-func test_the_pea_carries_the_push_and_the_boulders_only_tap() -> void:
+## The pea lifts him off the floor. The boulder that rolls after it, twice as high as he, waits for him to stand and taps his hat off.
+func test_the_pea_carries_the_push_and_the_boulder_only_taps() -> void:
 	var m := await duel()
 	await lane(m,8.0,5.0)
 	var f := m.wizard(1).f
@@ -60,21 +60,28 @@ func test_the_pea_carries_the_push_and_the_boulders_only_tap() -> void:
 	var floor_y := f.torso.global_position.y
 	var x := f.torso.global_position.x
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
-	if windy_paid(c,ID,"bolt") and t.check(c.thrown.size()==1 and c.balls.size()==3,"one real shot and three boulders"):
+	if windy_paid(c,ID,"bolt") and t.check(c.thrown.size()==1 and c.balls.size()==1,"one real shot and one boulder"):
 		var notes: Dictionary = c.told
 		var p: SolidPieces.Piece = c.thrown[0]
-		t.check(p.radius<0.1 and c.balls.all(func(b):return b.r>=0.5),"the small one is the real one")
-		var saw := {"up":0.0}
-		if t.check(await until(HZ,func():return notes.has("tapped") or notes.has("pressure")),"they arrive"):
-			t.check(notes.has("tapped") and not notes.has("pressure") and hits.is_empty(),"a boulder first, and it is no blow")
-			t.check(hat==null or hat.flown,"it takes his hat")
-			t.check(await until(HZ,func():return notes.has("lifted_off")),"then the pea")
+		var ball: Dictionary = c.balls[0]
+		var saw := {"up":0.0,"wide":0.0}
+		if t.check(await until(HZ,func():return notes.has("lifted_off")),"the pea is there first"):
+			t.check(p.radius<0.1 and not notes.has("tapped") and (hat==null or not hat.flown),"the small one is the real one, and leaves him his hat")
 			for i in HZ:
 				saw.up = maxf(saw.up,f.torso.global_position.y-floor_y)
 				await Kit.steps(self,1)
-			t.eq(hits.size(),1,"one blow in all")
-			t.check(float(notes.lifted_off)>4.0 and saw.up>0.15,"off the floor at %.1f m/s, %.2f m up" % [float(notes.lifted_off),saw.up])
+			t.check(float(notes.lifted_off)>4.0 and saw.up>0.35,"off the floor at %.1f m/s, %.2f m up" % [float(notes.lifted_off),saw.up])
 			t.check(f.torso.global_position.x-x>1.5,"and carried %.1f m" % (f.torso.global_position.x-x))
+			var came := await until(5*HZ,func():
+				saw.wide = maxf(saw.wide,2.0*c.size_of(ball) if is_instance_valid(c) else 0.0)
+				return notes.has("tapped"))
+			t.check(came and saw.wide>=3.0,"then a boulder %.1f m wide" % saw.wide)
+			t.check(f.state=="stand","and he is on his feet to see it")
+			t.check(hat==null or hat.flown,"it takes his hat")
+			var at := f.torso.global_position
+			await Kit.steps(self,HZ/2)
+			t.eq(hits.size(),1,"and nothing else: one blow in all")
+			t.check(f.torso.global_position.distance_to(at)<0.4 and f.state=="stand","he does not even step back: %.2f m, %s" % [f.torso.global_position.distance_to(at),f.state])
 	await Kit.close(self,m)
 
 

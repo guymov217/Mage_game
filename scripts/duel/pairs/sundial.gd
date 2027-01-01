@@ -6,6 +6,7 @@ const Sun := preload("res://scripts/duel/pairs/shadow_projection.gd")
 const Wisp := preload("res://scripts/duel/pairs/shadow_wisp.gd")
 const Body := preload("res://scripts/duel/pairs/measure_body.gd")
 const Plate := preload("res://scripts/duel/pairs/forge_contact.gd")
+const Push := preload("res://scripts/duel/pairs/true_push.gd")
 const Art := preload("res://scripts/duel/pairs/sundial_art.gd")
 var lamps := []
 var dark := []
@@ -112,6 +113,7 @@ func _contact(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3) -> void:
 	if warded(f, d, at, "shadow"):
 		return
 	var cells: int = (f as Creature).visual.cell_count() if f is Creature and trial_id <= 0 else 0
+	Push.keep_hat(self, f, float(cfg.tell_s))     # (the giant wears it)
 	var h := blow(f, p, at, d, budget * float(cfg.hit_k), "shadow")
 	if h == null:
 		return
@@ -234,6 +236,7 @@ func _follow(dt := 0.0) -> void:
 			var lease := Body.begin(self, q.f, q.p, q.k, span, true)
 			if not lease.is_empty():
 				changes[lease.id] = lease
+				GrownBody.start(q.f, _drawn(q.k))
 				cue("hand_close" if q.k < 1.0 else "hand_open", q.p.global_position)
 				cue("ice_crack" if q.k < 1.0 else "charge_hum_rise", q.p.global_position)
 	for q: Dictionary in changes.values():
@@ -244,6 +247,13 @@ func _follow(dt := 0.0) -> void:
 func _restore(q: Dictionary) -> void:
 	changes.erase(q.id)
 	Body.finish(self, q)
+	if is_instance_valid(q.f):
+		GrownBody.stop(q.f)
+
+
+## How large he is drawn: as his shadow promised, a giant or a dwarf; his weight takes the ordinary step of Size.
+func _drawn(k: float) -> float:
+	return float(cfg.giant_k if k > 1.0 else cfg.dwarf_k)
 
 
 func bolt() -> void:

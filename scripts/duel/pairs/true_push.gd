@@ -61,6 +61,13 @@ static func launch(c: Node, f: Fighter, v: Vector3, down_s := -1.0) -> bool:
 	return true
 
 
+## His hat stays on through this push, for `s` seconds: a pair that still needs it on his head says so before the blow.
+static func keep_hat(c: Node, f: Fighter, s: float) -> void:
+	for w: Wizard in c.court.wizards:
+		if is_instance_valid(w) and w.f == f and is_instance_valid(w.hat):
+			w.hat.hold_t = maxf(w.hat.hold_t, s)
+
+
 ## What this throw broke or struck so far, oldest first (Knockback.hits since `from`). A thing that broke is gone by the next
 ## step: ask is_instance_valid(h.what) before you touch it, and h.broken for whether it gave way.
 static func struck(f: Fighter, from: int) -> Array:

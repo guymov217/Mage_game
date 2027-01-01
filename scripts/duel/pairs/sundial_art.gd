@@ -120,7 +120,7 @@ static func _follow(out: Array, q: Dictionary, x: Vector3, time: float) -> void:
 	# He is the picture himself; a little ink still runs round his hem for as long as it holds.
 	var f: Fighter = q.f
 	var foot := Vector3(f.torso.global_position.x, f.ground_level + 0.05, f.torso.global_position.z)
-	var r := 0.42 * float(q.k)
+	var r := 0.42 * f.draw_grow
 	for i in 22:
 		var a := TAU * i / 22.0 + time * 0.9
 		var out_ := x * cos(a) + x.cross(UP) * sin(a)

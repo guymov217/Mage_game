@@ -6059,6 +6059,8 @@
     "doc": "Stake. Maximum duration of one shadow catch. Never refreshed by a moving stake or successive light samples."
   },
   "combo.shadow_size.long_ratio": {"value": 1.15, "impl": true, "doc": "Shadow then Size, projected ground length in body heights."},
+  "wizard.grow_spring": {"value": 90.0, "impl": true, "doc": "scripts/duel/pairs/grown_body.gd: how hard a man drawn larger or smaller as one is pulled to his new size, 1/s2."},
+  "wizard.grow_damp": {"value": 10.0, "impl": true, "doc": "grown_body.gd: and how soon he stops swinging about it, 1/s."},
   "lab.sundial": {
     "value": {
       "strike_mps": 21,
@@ -6100,7 +6102,9 @@
       "tall_k": 0.75,
       "stretch_mps": 2.6,
       "slab_J": 90,
-      "blow_mps": 22
+      "blow_mps": 22,
+      "giant_k": 1.75,
+      "dwarf_k": 0.55
     },
     "impl": true,
     "doc": "His real shadow lies on the floor for tell_s before the body follows it, read again at the end, and he keeps the size for step_s times the payload share."
@@ -12773,6 +12777,9 @@
         0.9,
         0.72
       ],
+      "giant_m": 1.75,
+      "giant_mps": 5.5,
+      "giant_wait_m": 0.9,
       "far_m": 17.0,
       "tap_J": 1.0,
       "pea_mps": 6.0,

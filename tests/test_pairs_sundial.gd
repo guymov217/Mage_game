@@ -286,3 +286,33 @@ func test_opposing_light_and_size_break_the_imbue() -> void:
 				t.check(await until(HZ, func(): return notes.has("cancelled")), "actual opposing contact " + other)
 				t.check(not f.has_meta(&"measure_owner") and notes.has("restored"), "counter cleans up")
 		await Kit.close(self, m)
+
+
+## Whom his long shadow makes big is drawn a giant as one piece, standing on the same floor; a shot at his high head meets him.
+func test_a_giant_is_drawn_whole_and_met_where_he_is_drawn() -> void:
+	var m := await duel()
+	await lane(m, 5.0, 5.0)
+	var f := m.wizard(1).f
+	_lamp(m.court, f.torso.global_position + LOW)
+	var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if windy_paid(c, ID, "bolt"):
+		var notes: Dictionary = c.told
+		if t.check(await until(2 * HZ, func(): return notes.has("measured")), "he takes his shadow's size"):
+			await Kit.steps(self, HZ)
+			t.check(f.draw_grow > 1.65 and f.draw_grow < 1.85, "drawn %.2f times his size" % f.draw_grow)
+			var sole := Vector3(f.torso.global_position.x, f.ground_level, f.torso.global_position.z)
+			var crown := f.head.to_global(Vector3(0.0, f.head.half_ext.y * 0.3, 0.0))
+			var high := f.draw_frame * crown
+			t.check((f.draw_frame * sole).distance_to(sole) < 0.02 and high.y - sole.y > 2.5, "on his own feet, his head %.2f m up" % (high.y - sole.y))
+			var p := SolidPieces.Piece.new()
+			p.radius = 0.06
+			p.caster = m.wizard(0).f
+			p.pos = high - Vector3.RIGHT * 2.0
+			p.age = 1.0
+			var space := m.court.get_world_3d().direct_space_state
+			var met := SolidPieces.current.sweep(space, p, Vector3.RIGHT * 4.0)
+			t.check(not met.is_empty() and met.collider is VoxelPart and (met.collider as VoxelPart).fighter == f, "a shot at his high head meets him")
+			p.pos = high + Vector3.UP * 1.2 - Vector3.RIGHT * 2.0
+			t.check(SolidPieces.current.sweep(space, p, Vector3.RIGHT * 3.0).is_empty(), "one above it does not")
+			t.check(await until(6 * HZ, func(): return f.draw_grow == 1.0 and not f.has_node("GrownBody")), "and he is himself again")
+	await Kit.close(self, m)

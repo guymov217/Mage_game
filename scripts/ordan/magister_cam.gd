@@ -137,7 +137,7 @@ func pivot() -> Vector3:
 	if wizard == null or wizard.f == null or wizard.f.torso == null:
 		return global_position
 	var tp := wizard.f.torso.global_position if frame_clock else wizard.f.torso.get_global_transform_interpolated().origin
-	var y := tp.y - wizard.f.torso_y * wizard.f.S + Tuning.f("camera.pivot_h_m")
+	var y := tp.y - wizard.f.torso_y * wizard.f.S + Tuning.f("camera.pivot_h_m") * wizard.f.draw_grow
 	# (The trunk bobs as he walks: the camera does not.)
 	_pivot_y = y if is_nan(_pivot_y) else lerpf(_pivot_y, y, 0.15)
 	return Vector3(tp.x, _pivot_y, tp.z)
@@ -148,7 +148,8 @@ func wanted(p: Vector3) -> Vector3:
 	# (out to his wand side: the right, a left-hander's left)
 	var side := -1.0 if wizard != null and wizard.wand_side() == "L" else 1.0
 	var shoulder := Vector3(sin(yaw),0.0,cos(yaw)).cross(Vector3.UP)
-	return p - _free_direction() * Tuning.f("camera.distance_m") + Vector3.UP * Tuning.f("camera.height_m") + shoulder * Tuning.f("camera.side_m") * side
+	var big := wizard.f.draw_grow if wizard != null and is_instance_valid(wizard.f) else 1.0     # (grown, he fills no more of his own picture)
+	return p + (Vector3.UP * Tuning.f("camera.height_m") + shoulder * Tuning.f("camera.side_m") * side - _free_direction() * Tuning.f("camera.distance_m")) * big
 
 
 ## The wizard's own bodies (the camera's ball and the aim's ray pass through him).

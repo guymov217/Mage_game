@@ -11,9 +11,9 @@ const TAKES := {
 	"dark_adapt": {"form": "bolt", "arena": "library", "z": -1.6, "gap": 6.4, "eye": Vector3(0.2, 1.5, 7.3), "mark": Vector3(0.2, 2.0, 0.0), "fov": 58.0, "secs": 4.4, "foe": "pace"},
 	"smoke_lid": {"form": "bolt", "arena": "library", "z": -1.6, "gap": 3.6, "eye": Vector3(1.9, 2.15, 5.3), "mark": Vector3(1.9, 1.25, 0.0), "fov": 50.0, "secs": 4.7, "foe": "pace"},
 	"fool_plate": {"form": "bolt", "arena": "library", "z": -1.6, "gap": 6.0, "eye": Vector3(1.9, 1.6, 5.6), "mark": Vector3(2.3, 0.95, 0.0), "fov": 50.0, "secs": 3.9, "foe": "still"},
-	"lens_parade": {"form": "bolt", "arena": "library", "x": -0.5, "z": -1.6, "gap": 8.0, "eye": Vector3(4.3, 1.6, 6.6), "mark": Vector3(4.8, 1.3, 0.0), "fov": 54.0, "secs": 3.3, "foe": "still"},
+	"lens_parade": {"form": "bolt", "arena": "library", "x": -2.5, "z": -1.6, "gap": 6.0, "eye": Vector3(3.7, 1.7, 7.6), "mark": Vector3(3.9, 1.5, 0.0), "fov": 54.0, "secs": 5.6, "foe": "still"},
 	"stale_light": {"form": "bolt", "arena": "library", "x": -2.0, "z": -1.6, "gap": 5.0, "eye": Vector3(3.9, 1.6, 6.2), "mark": Vector3(3.9, 1.1, 0.0), "fov": 52.0, "secs": 3.3, "foe": "flee"},
-	"sundial": {"form": "bolt", "arena": "library", "x": -1.0, "z": -1.6, "gap": 5.0, "eye": Vector3(2.6, 2.3, 6.2), "mark": Vector3(3.0, 1.0, 0.0), "fov": 52.0, "secs": 3.7, "foe": "still"},
+	"sundial": {"form": "bolt", "arena": "library", "x": -1.0, "z": -1.6, "gap": 3.6, "eye": Vector3(1.6, 1.7, 7.4), "mark": Vector3(1.9, 1.7, 0.0), "fov": 50.0, "secs": 5.9, "foe": "still"},
 }
 var m: DuelMatch
 var lens: Camera3D
@@ -208,6 +208,10 @@ func _physics_process(dt: float) -> void:
 				for q: SolidPieces.Piece in SolidPieces.current.pieces:
 					if q.in_flight():
 						print("    fly %s %s %.1f m/s %.1f kg" % [q.school, q.pos - _at(0), q.vel.length(), q.mass_kg])
+			if is_instance_valid(cast_) and "balls" in cast_:
+				for b: Dictionary in cast_.balls:
+					print("    boulder %s r %.2f pace %s" % [(b.at as Vector3) - _at(0), cast_.size_of(b), b.get("waits", "-")])
+			print("  grow %.2f hat %s" % [o.draw_grow, "off" if m.wizard(1).hat == null or m.wizard(1).hat.flown else "on"])
 			print("  %.1f foe (%.2f %.2f %.2f) %s J%.0f  me (%.2f %.2f) %s %s" % [since, p.x, p.y, p.z, o.state, o.blood if "blood" in o else 0.0, e.x, e.y, m.wizard(0).f.state, _new_words()])
 	var foe := m.wizard(1)
 	if not is_instance_valid(foe) or not foe.f.alive:
@@ -361,7 +365,9 @@ func _act(t_: float) -> void:
 				_second(["square"], "bolt", _at(1.5) + UP * 0.5)
 		"sundial":
 			# Big as his shadow, he comes on.
-			m.inputs[1].move_axis = Vector2(0.0, 0.7) if t_ > 1.7 and t_ < 3.3 else Vector2.ZERO
+			m.inputs[1].move_axis = Vector2(0.0, 0.7) if t_ > 2.1 and t_ < 3.0 else Vector2.ZERO
+			# And he who did it to him thinks better of it.
+			me.move_axis = Vector2(0.0, -0.8) if t_ > 2.5 and t_ < 3.4 else Vector2.ZERO
 			if is_instance_valid(lamp_):
 				var to := foe.torso.global_position + (Vector3(-2.1, 0.75, 0.5) if t_ > 0.15 else Vector3(-0.5, 3.0, 0.4))
 				lamp_.global_position = lamp_.global_position.lerp(to, 0.05)
