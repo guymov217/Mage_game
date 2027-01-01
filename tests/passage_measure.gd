@@ -1,6 +1,7 @@
 extends "res://tests/pair_duel_kit.gd"
 ## What a falling pair costs a man, counted over many seeds (main.gd -- --probe passage_measure; not a suite, it judges nothing).
-##   PAIRS=gravity+space,gravity+earth   CASES=stand,walk,side   SEEDS=8   FORM=bolt
+##   PAIRS=gravity+space,gravity+earth   CASES=stand,walk,side   SEEDS=8   FROM=0   FORM=bolt
+##   WARD=0.9   he raises his Ward that many seconds after the cast and holds it
 ## One line of JSON a duel: how often he passed, the speeds, the voxels, the cloth, the blows, the bones and the blood ten seconds on.
 var m: DuelMatch
 
@@ -31,7 +32,7 @@ func _run() -> void:
 	for id: String in _env("PAIRS", "gravity+space").split(","):
 		for case_: String in _env("CASES", "stand,walk,side").split(","):
 			for s in int(_env("SEEDS", "8")):
-				await _one(id, case_, 11 + 17 * s)
+				await _one(id, case_, 11 + 17 * (s + int(_env("FROM", "0"))))
 	print("MEASURE done")
 	get_tree().quit()
 
@@ -90,7 +91,19 @@ func _one(id: String, case_: String, s: int) -> void:
 	var back := 0                    # how often he sank down again before he stood
 	var was := ""
 	var dumped := false
+	var shield := int(float(_env("WARD", "-1")) * HZ)
+	var pane := DuelWard.of_fighter(f)
+	var held := []                   # the seconds at which his Ward went up or down, and whether it was up at the landing
+	var is_up := false
 	for i in 12 * HZ:
+		if i == shield:
+			m.inputs[1].press(1 - m.inputs[1].wand_hand())
+		if pane != null and pane.up != is_up:
+			is_up = pane.up
+			held.append("%s %.2f" % ["up" if is_up else "off", i / 120.0])
+		if told.has("landed") and not row.has("ward_then"):
+			row.ward_then = is_up
+			row.landed_at = snappedf(i / 120.0, 0.01)
 		if i == int(0.9 * HZ):
 			m.inputs[1].move_axis = Vector2.ZERO
 		if fell < 0.0 and f.state in ["down", "dead"]:
@@ -124,6 +137,9 @@ func _one(id: String, case_: String, s: int) -> void:
 		m.inputs[1].move_axis = Vector2.ZERO
 		row.walked = snappedf((f.torso.global_position - from).slide(UP).length(), 0.01)
 		row.after = f.state
+	if shield >= 0:
+		m.inputs[1].unpress(1 - m.inputs[1].wand_hand())
+		row.ward = held
 	row.passes = told.get("passes", 0)
 	row.speeds = speeds
 	row.landed = snappedf(float(told.get("landed", 0.0)), 0.1)

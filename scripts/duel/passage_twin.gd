@@ -22,8 +22,14 @@ func start(who: Fighter, at: Vector3, by: Vector3) -> void:
 	middle = at
 	near_y = at.y
 	far_y = at.y + by.y
-	if DisplayServer.get_name() != "headless":
-		RenderingServer.frame_pre_draw.connect(_pose)
+	# (Last of all that is posed this frame, and still before the frame is handed over: told just before the drawing, the
+	# numbers of his elbows and knees came a frame after his place, and in a fast fall his sleeves were drawn out into strings.)
+	process_priority = 2000
+	set_process(DisplayServer.get_name() != "headless")
+
+
+func _process(_dt: float) -> void:
+	_pose()
 
 
 func _exit_tree() -> void:

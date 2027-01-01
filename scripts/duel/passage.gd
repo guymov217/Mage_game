@@ -464,8 +464,15 @@ static func _man(f: Fighter, from: Vector3) -> Array:
 			# (the trunk, the skirt over his legs, and the bright edge of the robe down the front of both)
 			var fwd := turn.z
 			out.append([c + y, c - y, thick, cloth, thick])
-			out.append([c - up * (e.y * 0.35), c - up * (e.y + 0.62), thick * 1.02, cloth, thick * 1.45])
-			out.append([c + up * e.y * 0.7 + fwd * thick * 0.95, c - up * (e.y + 0.60) + fwd * thick * 1.4, 0.038, trim, 0.05])
+			# (the skirt hangs where his legs are, as his own does: under a leaning trunk the two halves of him stood a hand's breadth apart)
+			var legs := -up
+			for n: String in ["thighL", "thighR", "shinL", "shinR"]:
+				var q: VoxelPart = f.by_name.get(n)
+				if is_instance_valid(q) and not q.severed:
+					legs += (q.global_position - p.global_position) * 2.0
+			legs = legs.normalized()
+			out.append([c - up * (e.y * 0.35), c + legs * (e.y + 0.62) - fwd * thick * 0.7, thick * 1.02, cloth, thick * 1.5])
+			out.append([c + up * e.y * 0.7 + fwd * thick * 0.88, c + legs * (e.y + 0.60) + fwd * thick * 0.76, 0.038, trim, 0.05])
 		else:
 			out.append([c + y, c - y, thick, boot if part.begins_with("shin") else cloth, thick])
 	return out

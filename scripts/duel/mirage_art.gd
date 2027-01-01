@@ -100,9 +100,6 @@ func _copy(source: GeometryInstance3D, center: Vector3) -> void:
 	pose.origin -= center
 	image.transform = pose
 	image.visible = true
-	# (Set just before the frame is drawn, a place only reaches the picture with the next frame's; the joints' own numbers go
-	# at once. On a body falling fast the image hung a frame behind its elbows and came apart at them.)
-	image.force_update_transform()
 	row.seen = _stamp
 	if source.material_override is ShaderMaterial:
 		_skin(source,image,global_position-center)
@@ -151,7 +148,6 @@ func _glow(w: Wizard, center: Vector3) -> void:
 		add_child(_light)
 	var src := w._tip_light
 	_light.position = src.global_position-center
-	_light.force_update_transform()
 	_light.light_energy = src.light_energy
 	_light.light_color = src.light_color
 	_light.omni_range = src.omni_range

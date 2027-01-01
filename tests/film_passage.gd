@@ -328,6 +328,7 @@ func _stills() -> void:
 	var names := _env("EYES", "side").split(",")
 	await _told("marker", 600)
 	var mark := now
+	_look(names[0])                  # (the passage knows whose eye it is drawn for before the world stands still)
 	for want: float in _env("AT", "0.2").split_floats(","):
 		if want < 0.0:
 			await until(400, func(): return now - mark >= 0.6 + want)
@@ -342,6 +343,10 @@ func _stills() -> void:
 			get_viewport().get_texture().get_image().save_png("%s/%s_%+05.2f.png" % [dir, n, want])
 			if _env("STATS", "") != "" and n == names[0]:
 				await _stats("%s %+05.2f" % [n, want])
+		if trace:
+			print("FILM eye ", get_viewport().get_camera_3d().global_position.snappedf(0.01))
+			for p: VoxelPart in watched.parts:
+				print("FILM part ", p.part_name, " ", (p.global_position - spot).snappedf(0.01), " up ", p.global_basis.y.snappedf(0.01), " half ", p.half_ext.snappedf(0.01))
 		print("FILM still ", want, " ", watched.state, " y ", snappedf(watched.torso.global_position.y, 0.01))
 		get_viewport().disable_3d = true
 		get_tree().paused = false
