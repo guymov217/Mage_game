@@ -8,9 +8,9 @@ const Heave := preload("res://scripts/duel/party_heave.gd")
 ## with the thing (0-1), what the rival does ("" stands, "ward", "rides", "walks"), seconds after the burst, a further turn of the
 ## thrower's look (degrees, up)
 const SCENES := [
-	["table", "courtyard", [0, 3.9], [-2.5, 2.5], [3.3, 2.2], [0.6, 1.7, 7.3], [0.5, 1.05, 2.6], 56.0, 0.35, "", 1.7, 0.0],
+	["table", "courtyard", [0, 3.9], [-3.6, 4.9], [3.2, 4.4], [5.7, 1.7, 6.7], [1.4, 1.05, 4.2], 56.0, 0.3, "", 1.9, 0.0],
 	["cabinet", "courtyard", [4.9, 3.9], [1.0, 2.4], [6.2, 4.6], [3.9, 1.8, 7.4], [4.0, 1.2, 3.6], 58.0, 0.3, "", 1.9, 0.0],
-	["ward", "courtyard", [0, 3.9], [-2.5, 2.5], [3.3, 2.2], [1.4, 1.5, 7.2], [1.4, 1.1, 2.8], 54.0, 0.35, "ward", 1.3, 0.0],
+	["ward", "courtyard", [0, 3.9], [-2.5, 2.5], [2.6, 2.2], [0.9, 1.5, 7.2], [0.7, 1.1, 2.8], 54.0, 0.35, "ward", 1.3, 0.0],
 	["wrong", "courtyard", [0, 3.9], [-2.5, 2.5], [0, 3.9], [-0.4, 1.7, 7.3], [0.0, 1.4, 3.2], 58.0, 0.3, "rides", 2.0, 0.0],
 ]
 
@@ -40,10 +40,10 @@ func _sketch() -> void:
 	note.text = ""
 	var b := _piece(m, Vector3(0, 0, 3.9))
 	var me := Vector3(-2.5, 0, 2.5)
-	var him := Vector3(3.3, 0, 2.2)
+	var him := Vector3(2.5, 0, 2.3)
 	_stand(m, 0, me, him)
 	_stand(m, 1, him, me)
-	await Kit.steps(self, 200)
+	await Kit.steps(self, 260)
 	_shot(Vector3(0.6, 1.7, 7.3), Vector3(0.5, 1.05, 2.6), 56.0)
 	var heave: Heave = m.court.get_node("PartyHeave")
 	get_viewport().disable_3d = false
@@ -88,7 +88,7 @@ func _play(row: Array) -> void:
 	_stand(m, 1, flat.call(row[4]), flat.call(row[3]))
 	if row[9] == "rides":
 		f.teleport(b.global_position + Vector3.UP * (float(b.call(&"tall")) + 0.02))
-	await Kit.steps(self, 210)
+	await Kit.steps(self, 250)
 	m.casters[0].pool.mana = Tuning.f("mana.max")
 	var mid := func() -> Vector3: return b.global_position + Vector3.UP * float(b.call(&"tall")) * 0.8
 	await _gaze(cam, mid, 20)

@@ -42,7 +42,7 @@ func _run() -> void:
 	for spec: String in rooms.split(",", false):
 		var arena := spec.get_slice(":", 0)
 		var m := await _open(arena, int(spec.get_slice(":", 1)), 7 + turn)
-		for b: Breakable in Breakable.all.filter(func(x: Breakable) -> bool: return m.court.is_ancestor_of(x) and x.is_in_group(&"party_furniture")):
+		for b: Variant in Breakable.all.filter(func(x: Breakable) -> bool: return m.court.is_ancestor_of(x) and x.is_in_group(&"party_furniture")):   # (one may fall to another)
 			if is_instance_valid(b) and not b.broken:
 				await _one(m, b, arena, turn)
 				turn += 1
