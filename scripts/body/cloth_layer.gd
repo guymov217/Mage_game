@@ -656,7 +656,7 @@ func _skirt_rest(surf: ClothSurface, bt: PackedInt32Array) -> PackedInt32Array:
 
 
 func _ring(surf: ClothSurface, v: PackedInt32Array) -> int:
-	return surf.open_all(ring_cells(surf, v))
+	return surf.open_wound(ring_cells(surf, v))
 
 
 ## The cells of `surf` within the ring of the removed voxels `v`.
@@ -711,7 +711,7 @@ static func ring_cells(surf: ClothSurface, v: PackedInt32Array) -> PackedInt32Ar
 					break
 		if found:
 			keep.append(s)
-	return surf.open_wound(keep)
+	return keep
 
 
 func _shatter(f: Fighter, surf: ClothSurface, o: Dictionary) -> int:
