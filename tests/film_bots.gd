@@ -2,7 +2,8 @@ extends "res://tests/film_furniture.gd"
 ## Bots throw each other (scripts/duel/bot/bot_throw.gd), filmed as it really happens: seeded fights between bots alone, nobody
 ## placed, nothing helped. Not a suite.
 ##   -- --probe film_bots film       ORDAN_FILM_BOTS=<JSON rows>   row: map, seats, rank, seed, which of that fight's throws (-1: none,
-##                                   it only tells what there is), seconds kept after the crash
+##                                   it only tells what there is; -2: every one), seconds kept after the crash
+##                                   ORDAN_FILM_UNTIL: no fight is followed longer than this (s of its clock)
 ## It looks from the side of the line on which he is going to fly, from where thrower, man and thing are all in sight.
 const Throws := preload("res://scripts/duel/bot/bot_throw.gd")
 var s: RefCounted = null       # whose throw is being looked at
@@ -41,7 +42,8 @@ func _fight(row: Array) -> void:
 	m.court.knock.wall_slam.connect(func(_a: Vector3, _n: Vector3, v: float) -> void: broke.append([snappedf(m.clock, 0.01), -1, "wall %.1f" % v]))
 	var n := -1
 	var rolling := false
-	while not m.phase in ["over", "match_over"]:
+	var until := float(OS.get_environment("ORDAN_FILM_UNTIL")) if OS.has_environment("ORDAN_FILM_UNTIL") else 99.0
+	while not m.phase in ["over", "match_over"] and m.clock < until:
 		await Kit.steps(self, 1)
 		for b in m.court.get_children():
 			if b is DuelBot and b._throws != null and b._throws.state == Throws.LOOK and not rolling and (s == null or s.state == Throws.IDLE) and not is_same(s, b._throws):
@@ -50,11 +52,13 @@ func _fight(row: Array) -> void:
 				him = m.wizard(s.victim).f
 				var e := _eye(m, b.wizard.f.torso.global_position, him.torso.global_position, s.goal.at)
 				print("FILM look ", row[0], " seed ", sd, " throw ", n, " t ", snappedf(m.clock, 0.01), " by ", b.wizard.slot, " of ", him.slot, " into ", s.goal.kind, " ", s.goal.what.get("model"), " seen by ", e)
-				if n == int(row[4]):
+				if n == int(row[4]) or int(row[4]) == -2:
 					_shot(e.at, b.wizard.f.torso.global_position.lerp(him.torso.global_position, 0.45), e.fov)
 					rolling = true
 					_roll(true)
-					if await _follow(m, row, broke):
+					print("FILM take ", row[0], " ", sd, " ", n)
+					await _follow(m, row, broke)
+					if int(row[4]) != -2:
 						m.queue_free()
 						await Kit.steps(self, 4)
 						s = null
@@ -62,14 +66,14 @@ func _fight(row: Array) -> void:
 					rolling = false
 		if s != null and s.state == Throws.IDLE:
 			s = null
-	print("FILM end ", row[0], " seed ", sd, " at ", snappedf(m.clock, 0.1), " throws ", m.round_log.filter(func(e: Dictionary) -> bool: return e.what == "bot_throw").map(func(e: Dictionary) -> Array: return [snappedf(e.t, 0.01), e.slot, e.victim, e.kind]), " broke ", broke)
+	print("FILM end ", row[0], " seed ", sd, " at ", snappedf(m.clock, 0.1), " throws ", m.round_log.filter(func(e: Dictionary) -> bool: return e.what == "bot_throw").map(func(e: Dictionary) -> Array: return [e.step, e.slot, e.victim, e.kind]), " broke ", broke)
 	m.queue_free()
 	Engine.time_scale = 1.0
 	await Kit.steps(self, 4)
 
 
 ## Draw, shot, grip, flight, crash, and him after it.
-func _follow(m: DuelMatch, row: Array, broke: Array) -> bool:
+func _follow(m: DuelMatch, row: Array, broke: Array) -> void:
 	var knock: Knockback = m.court.knock
 	var was := broke.size()
 	var hit := -1
@@ -106,7 +110,6 @@ func _follow(m: DuelMatch, row: Array, broke: Array) -> bool:
 	_roll(false)
 	print("FILM done ", row[0], " ", row[3], " broke ", broke.slice(was), " alive ", is_instance_valid(him) and him.alive)
 	cam_at = Vector3.ZERO
-	return true
 
 
 func _clear(m: DuelMatch, from: Vector3, to: Vector3) -> bool:

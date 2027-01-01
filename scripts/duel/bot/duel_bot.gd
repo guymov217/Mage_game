@@ -220,6 +220,8 @@ func _physics_process(dt: float) -> void:
 		_fire_at = clock + _review_s
 		if not ready or _unsafe(me.pos, cam.global_position + cam.look_dir() * cam.global_position.distance_to(target)):
 			return
+		if _throws != null and _throws.holds_fire(target):
+			return
 		var h := input.wand_hand()
 		if h < 0:
 			return

@@ -73,10 +73,10 @@ func _round(map: String, tier: int, sd: int) -> void:
 			if is_instance_valid(b) and b.model in ["party_sled", "party_bench"]:
 				b.free()
 	var bot := DuelBot.drive(m.court, m.casters[0], tier, DuelMatch.round_seed(sd, 1))
-	row = {"map": map, "seats": n, "tier": tier, "seed": sd, "tk": 0, "grips": 0, "broken": {}, "walls": 0, "order": [], "twice": 0}
+	row = {"map": map, "seats": n, "tier": tier, "seed": sd, "tk": 0, "grips": 0, "broken": {}, "walls": 0, "order": [], "twice": 0, "thrown_s": []}
 	seats = []
 	for s in n:
-		seats.append({"out": 0, "run": 0, "worst": 0, "hurt": 0})
+		seats.append({"out": 0, "run": 0, "worst": 0, "hurt": 0, "grip": false})
 		m.casters[s].cast.connect(func(ev: CastEvent) -> void:
 			if ev.spec != null and ev.spec.form == "bolt" and ev.spec.subject == "telekinesis":
 				row.tk += 1)
@@ -104,9 +104,13 @@ func _round(map: String, tier: int, sd: int) -> void:
 			if why == "hurt":
 				seat.hurt += 1
 			if why in ["", "hurt"]:
+				if seat.grip:
+					row.thrown_s.append(snappedf(seat.run / 120.0, 0.01))
 				seat.run = 0
+				seat.grip = false
 			else:
 				seat.out += 1
+				seat.grip = seat.grip or why == "gripped"
 				seat.run += 1
 				seat.worst = maxi(seat.worst, seat.run)
 	row.length_s = snappedf(steps / 120.0, 0.1)
@@ -119,7 +123,7 @@ func _round(map: String, tier: int, sd: int) -> void:
 	for b in m.court.get_children():
 		if b is DuelBot and b._throws != null:
 			for e: Dictionary in b._throws.log_:
-				row.bots.append([b.wizard.slot, e.victim, e.kind, e.result, snappedf(e.t, 0.1)])
+				row.bots.append([b.wizard.slot, e.victim, e.kind, e.result, snappedf(e.t, 0.1)] + ([snappedf(e.shot.far, 0.1), snappedf(e.shot.near, 0.01), snappedf(e.shot.v, 0.1), e.shot.ward, e.shot.other] if e.has("shot") and not e.shot.is_empty() else []))
 	row.asides = 0
 	for b in m.court.get_children():
 		if b is DuelBot:

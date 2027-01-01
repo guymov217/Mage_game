@@ -32,6 +32,7 @@ var _error := 0.0
 var _far := 0.0
 var _violet: Color
 var _nudged := false
+var _shot := {}               # (tests, the census) how its Bolt went: from how far, how near it came to him, was his Ward up
 
 
 ## Null wherever bots fight as they always did: no social room, a room of teams, a cup, a lesson, a trial, a bot without the glyph.
@@ -206,6 +207,8 @@ func plan(me: Dictionary, foe: Dictionary) -> bool:
 	var far := (me.pos as Vector3).distance_to(foe.pos)
 	if far < float(cfg.reach_m[0]) or far > float(cfg.reach_m[1]) or m.clock - float(m.court.get_meta(ROOM, {"t": -INF}).t) < float(cfg.room_s):
 		return false
+	if not _open(foe.pos):
+		return false
 	if rng.randf() >= _rank("try_p"):
 		_ready_at = bot.clock + 1.0
 		return false
@@ -219,6 +222,23 @@ func plan(me: Dictionary, foe: Dictionary) -> bool:
 	_go(LOOK)
 	bot._note("eye_thing", {"kind": goal.kind, "at": goal.at, "victim": slot})
 	return true
+
+
+## A Bolt has a way there: nothing of the court between the wand and him, by a hand's breadth on both sides. (What the eyes see
+## over a low wall the wand may not reach.)
+func _open(at: Vector3) -> bool:
+	var from := bot.wizard.tip()
+	var side := (at - from).cross(UP).normalized() * float(cfg.clear_m)
+	var space := m.court.get_world_3d().direct_space_state
+	for k: float in [-1.0, 1.0]:
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from + side * k, at + side * k, VoxelPart.LAYER_WORLD)).is_empty():
+			return false
+	return true
+
+
+## The charged glyph waits for that way too, as long as a charge waits (the hand lets go by itself in the end).
+func holds_fire(target: Vector3) -> bool:
+	return state == DRAW and not _open(target)
 
 
 # ------------------------------------------------------------------------------------------------ doing it
@@ -271,8 +291,9 @@ func step(me: Dictionary, foe: Dictionary, dt: float) -> bool:
 					_stop(2.0)     # (the stroke failed, or a Ward came between)
 			return false
 		FLY:
+			_look_after_it(foe)
 			if t > float(cfg.fly_s):
-				log_.append({"t": m.clock, "victim": victim, "kind": goal.get("kind", ""), "result": "nudged" if _nudged else "missed"})
+				log_.append({"t": m.clock, "victim": victim, "kind": goal.get("kind", ""), "result": "nudged" if _nudged else "missed", "shot": _shot})
 				_stop(float(cfg.miss_s))
 			return false
 		TURN:
@@ -287,6 +308,19 @@ func step(me: Dictionary, foe: Dictionary, dt: float) -> bool:
 	return false
 
 
+func _look_after_it(foe: Dictionary) -> void:
+	var w := m.wizard(victim)
+	if not is_instance_valid(w) or not is_instance_valid(w.f.torso) or not is_instance_valid(m.court.solid):
+		return
+	var at := w.f.torso.global_position
+	if _shot.is_empty():
+		_shot = {"far": at.distance_to(bot.wizard.f.torso.global_position), "near": INF, "v": Knockback.com_velocity(w.f).length(), "ward": false, "other": not foe.is_empty() and int(foe.slot) != victim}
+	_shot.ward = _shot.ward or (not foe.is_empty() and bool(foe.ward))
+	for p: SolidPieces.Piece in m.court.solid.pieces:
+		if p.caster == bot.wizard.f and p.school == "telekinesis":
+			_shot.near = minf(_shot.near, at.distance_to(p.pos))
+
+
 func _stand() -> void:
 	bot.input.move_axis = Vector2.ZERO
 	bot._next_walk = bot.clock + 0.15
@@ -295,13 +329,14 @@ func _stand() -> void:
 func _draw(me: Dictionary) -> bool:
 	var rules := bot.brain.rules
 	var rank := bot.brain.rank
-	var rich := float(me.mana) >= float(rules.surplus)
+	var rich := float(me.mana) >= float(cfg.rich)      # (a middling Bolt from far off does not always lift a man)
 	bot._intent = {"symbols": [C], "ending": "bolt", "size": rules.sizes[2 if rich else 1], "noise": rank.noise, "charge_s": float(cfg.charge_s) if rich else 0.0,
 		"speed": float(rules.speed) * float(rank.speed_k), "delay": 0.0, "feint": false, "echo": false, "high": false, "arm": false, "lead": float(cfg.lead_k),
 		"low": rng.randf() < float(cfg.low_p) and _far < float(cfg.low_from_m)}
 	# (It means this one: it takes more care over it than over the next spell in a row.)
 	bot._aim_error = bot.brain.aim_error() * float(cfg.care_k)
 	_nudged = false
+	_shot = {}
 	bot._next_attack = bot.clock + float(rank.think_s)
 	if not bot.hand.start(bot.input, bot._intent, bot.get_viewport().get_visible_rect().size, float(rules.feint_k)):
 		return false
@@ -348,7 +383,7 @@ func _turn(dt: float, t: float) -> bool:
 ## Told that something is coming at him, and neither his dash nor his Ward answered: if it is violet he walks out of the line,
 ## to the side where less stands that he could be thrown into.
 func step_aside(me: Dictionary, foe: Dictionary) -> bool:
-	if me.down or me.airborne or foe.is_empty() or not violet(foe) or rng.randf() >= float(bot.brain.rank.read_p):
+	if me.down or me.airborne or foe.is_empty() or not violet(foe) or rng.randf() >= float(bot.brain.rank.read_p) * float(cfg.aside_k):
 		return false
 	var line := ((me.pos as Vector3) - (foe.pos as Vector3)).slide(UP).normalized()
 	var side := line.cross(UP)

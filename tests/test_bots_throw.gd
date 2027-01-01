@@ -142,7 +142,7 @@ func test_a_bot_steps_out_of_the_line() -> void:
 			var axis: Vector2 = m.bot.input.move_axis
 			var way: Vector3 = m.bot.cam.flat_right() * axis.x + m.bot.cam.flat_forward() * axis.y
 			t.check(absf(way.x) < 0.05 and absf(way.z) > 0.9, "across the line, not along it")
-	t.check(n > 20 and n <= 40, "as often as its rank reads a spell: %d of 40" % n)
+	t.check(n > 4 and n < 30, "now and then, by its rank: %d of 40" % n)
 	me.down = true
 	t.check(not s.step_aside(me, foe), "not from the floor")
 	await Kit.close(self, m)
