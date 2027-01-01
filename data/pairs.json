@@ -26245,7 +26245,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Trade the rush's armour against the entry patch."
+        "why": "Turn the rush to stone: it slows at once."
       },
       {
         "form": "rune",
@@ -26264,7 +26264,7 @@
           "still",
           "no_ward"
         ],
-        "why": "Read the first plate down the lane."
+        "why": "Let it creep up whoever stands."
       },
       {
         "form": "bolt",
@@ -26272,7 +26272,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Exchange part of a distant plate through a side gate."
+        "why": "Make him heavy, or wood for the fire that follows."
       }
     ]
   },

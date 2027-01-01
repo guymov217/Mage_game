@@ -24461,7 +24461,7 @@
       "read_s": 0.043,
       "wall_m": 1.39,
       "wall_n": 3,
-      "half_m": 2.24,
+      "half_m": 2.1,
       "raise_m": 2.33,
       "ring_m": 2.16,
       "ring_n": 5,
@@ -24485,10 +24485,18 @@
       "span_s": 3.67,
       "swap_n": 12,
       "share_kg": 0.23,
-      "delay_s": 0.041
+      "delay_s": 0.041,
+      "turn_s": 0.4,
+      "ring_hold_m": 1.3,
+      "long_s": 3.0,
+      "short_s": 2.0,
+      "thing_s": 6.0,
+      "creep_s": 1.3,
+      "iron_kg": 14.0,
+      "iron_turns_J": 14.0
     },
     "impl": true,
-    "doc": "Equal live cells trade material between a reachable entry and the same worn plate. Only the marked patch changes hardness, wear and mass. Reversal restores both surviving sides."
+    "doc": "Two rings turn turn_s; who has left ring_hold_m when they close is spared. Then his whole robe, hat and plate are the thing's matter for long_s (short_s where many are taken) and the thing hangs in his cloth: traded_matter.gd holds the table of matters (walk, share of a hit, look). Equal live cells of the struck plate trade material with the entry; reversal restores all."
   },
   "lab.furniture_door": {
     "value": {
