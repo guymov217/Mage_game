@@ -59,6 +59,7 @@ var _limp := 0.0                 # telekinesis has him, or has thrown him: he ha
 var _aim := 0.0                  # 0..1: he holds a spell: his trunk and his legs are quiet under the wand
 var _rel := {}                   # each arm's pose on its way to the one it is sent to: [the upper arm on the trunk, the elbow's bend]
 var _brace := false              # felled by the landing itself: he keeps himself on hands and knees where he lies
+var _met := false                # off his feet, the floor has stopped his fall: what comes now is no flight
 var _downed := false             # he was in the air, or came down, and is off his feet since
 var _pairs: Array = []           # [arm, part of him] whose contact his getting up has put aside
 var _up_t := 9.0                 # on his feet again for so long
@@ -109,6 +110,13 @@ func step(dt: float, grounded: bool, inp: Dictionary, floor_y: float, has_floor:
 	if land_t >= 0.0 and land_t < 0.35 and free and v.y < float(c.min_vy) * 1.5:
 		free = false
 	if _brace and speed < 2.5:
+		free = false
+	# (Knocked down, the floor has him from the moment it stops his fall: legs still kicking there walked him half a metre off.)
+	if stand or v.y > float(c.hit_mps):
+		_met = false
+	elif t > 0.0 and above < f.torso_y and _fell > float(c.hit_mps) and -v.y < float(c.hit_k) * _fell:
+		_met = true
+	if _met:
 		free = false
 	if free and not own and not dash:
 		if k <= 0.0 and t <= 0.0 and not _taken(stand, speed, high):
@@ -461,6 +469,7 @@ func _rise(dt: float) -> void:
 
 
 func _quit() -> void:
+	_met = false
 	_brace = false
 	_give_legs()
 	k = 0.0
