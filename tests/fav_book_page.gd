@@ -2,6 +2,7 @@ extends "res://scripts/ordan/book/book_view.gd"
 ## A SKETCH for Guy (tests/favourites_sketch.gd), not installed in the game: the academy's book with four ribbons for battle.
 ## The four marked spells stand first in the list, each with its ribbon out over the book's edge.
 const LIMIT := 4
+const SAYS := "Ribbons open with F in battle. Other spells still work."
 var favourites: Array = []          # (Grimoire keys, in the ribbons' order)
 var asking := ""                     # (the key that wants a fifth ribbon)
 
@@ -42,7 +43,7 @@ func _select(index: int) -> void:
 	var row: Dictionary = rows[active]
 	for l in sheet.get_children():
 		if l is Label and l.visible and l.text == Loc.t("Field notes") and l.position.x < 100.0:
-			l.text = "Battle ribbons    %d / %d" % [favourites.size(), LIMIT]
+			l.text = SAYS
 	if row.state != "known":
 		return
 	var in_it: bool = row.key in favourites

@@ -53,12 +53,29 @@ func _shot(key: String, settle := 3) -> void:
 	print("SHOT ", key, " ", Time.get_ticks_msec())
 
 
+## The stroke a page keeps, as the battle page teaches it: each sign from its own start, the next one from where the last one ended,
+## and the same ending (Held.TAIL); a hand's small wobble over it.
 func _trace(subject: String, payload: String, form: String, n: int) -> PackedVector2Array:
-	var symbols := [String(Grammar.school(subject).symbol)]
-	if payload != "":
-		symbols.append(String(Grammar.school(payload).symbol))
-	return Book.trace_of(StrokeSynth.new(40 + n).draw({"symbols": symbols, "ending": form, "noise": 0.25, "size": 0.23, "speed": 1.0,
-		"comma_s": 0.55, "events": true, "hz": 120, "screen": Vector2(1600, 900)}))
+	var out := PackedVector2Array()
+	for id: String in [subject, payload]:
+		if id == "":
+			continue
+		var sign := GlyphBank.canonical_path(String(Grammar.school(id).symbol))
+		var box := Rect2(sign[0], Vector2.ZERO)
+		for p in sign:
+			box = box.expand(p)
+		var at := Vector2.ZERO if out.is_empty() else out[-1]
+		var unit := maxf(box.size.x, box.size.y)
+		for p in sign:
+			out.append(at + (p - sign[0]) / unit)
+	var pen := out[-1]
+	for i in 12 if Held.TAIL.has(form) else 0:
+		out.append(pen + Held.TAIL[form] * (i + 1) / 12.0)
+	out = StrokeSynth.new(40 + n)._wobble(out, 0.006)
+	var st := Stroke.new()
+	for i in out.size():
+		st.add(out[i] * 200.0, i / 120.0)
+	return Book.trace_of(st)
 
 
 func _choose() -> void:
@@ -74,15 +91,18 @@ func _choose() -> void:
 	await get_tree().process_frame
 	for r: Dictionary in page.rows:
 		print("ROW ", Book.title(r), "  ", r.key)
+	# Three in use, the page of a spell without one: the act itself. Then the same page after the click.
+	var last: String = page.favourites.pop_back()
+	page._order()
+	page._select(page.rows.find_custom(func(r: Dictionary) -> bool: return r.key == last))
+	await _shot("choose_put")
+	page._toggle()
+	await _shot("choose_put_done")
 	page._select(1)
 	await _shot("choose")
 	page._select(4)
 	page._toggle()
 	await _shot("choose_fifth")
-	page._select(7)
-	page.asking = ""
-	page._select(7)
-	await _shot("choose_other")
 
 
 func _deck() -> Array:
@@ -126,16 +146,35 @@ func _open(i: int) -> void:
 func _tune() -> void:
 	_open(1)
 	await frames(90)
-	var spots := [[Vector3(-2.4, 0, 2.6), Vector3(5.9, 0, 2.6)], [Vector3(-3.6, 0, 1.9), Vector3(4.6, 0, 3.2)], [Vector3(2.4, 0, 2.6), Vector3(-5.9, 0, 2.6)],
-		[Vector3(0.5, 0, 5.2), Vector3(-7.5, 0, 2.5)], [Vector3(-4.5, 0, 2.6), Vector3(3.6, 0, -1.2)], [Vector3(-4.2, 0, 0.6), Vector3(4.6, 0, 0.2)],
-		[Vector3(0.6, 0, 5.0), Vector3(0.0, 0, -4.0)], [Vector3(4.5, 0, -2.6), Vector3(-4.2, 0, 0.5)]]
-	for i in spots.size():
-		get_viewport().disable_3d = true
-		_place(spots[i][0], spots[i][1])
-		await frames(70)
-		_face()
-		await frames(50)
-		await _shot("spot_%s_%d" % [OS.get_environment("ARENA"), i])
+	_place(SPOTS.courtyard[0], SPOTS.courtyard[1])
+	await frames(70)
+	_face()
+	await frames(50)
+	var eye := Camera3D.new()
+	m.court.add_child(eye)
+	var i := 0
+	var his := get_viewport().get_camera_3d()
+	for v: Array in [[0.26, -0.02, -0.055], [0.42, -0.02, -0.055]]:
+		book.tilt = v[0]
+		book.lift_m = v[1]
+		book.behind = v[2]
+		his.current = true
+		_open(i)
+		await frames(3)
+		await _shot("tune_%d_game" % i)
+		await _outside(eye, "tune_%d" % i)
+		i += 1
+
+
+func _outside(eye: Camera3D, tag: String) -> void:
+	eye.current = true
+	var w := m.wizard(0)
+	var fwd := Vector3(sin(w.face_yaw), 0, cos(w.face_yaw))
+	var left := -fwd.cross(Vector3.UP)
+	var mid := book.global_position
+	for v in [["left", left * 1.9 + Vector3.UP * 0.1], ["front", fwd * 1.9 + left * 0.5 - Vector3.UP * 0.25], ["near", -fwd * 1.1 + left * 0.35 + Vector3.UP * 0.1]]:
+		eye.look_at_from_position(mid + v[1], mid - Vector3.UP * 0.2)
+		await _shot(tag + "_" + v[0], 2)
 
 
 func _place(a: Vector3, b: Vector3) -> void:
@@ -183,14 +222,7 @@ func _battle() -> void:
 	# How the hand carries it, from outside and close by.
 	var eye := Camera3D.new()
 	m.court.add_child(eye)
-	eye.current = true
-	var w := m.wizard(0)
-	var fwd := Vector3(sin(w.face_yaw), 0, cos(w.face_yaw))
-	var left := -fwd.cross(Vector3.UP)
-	var mid := book.global_position
-	for v in [["left", left * 1.9 + Vector3.UP * 0.1], ["front", fwd * 1.9 + left * 0.5 - Vector3.UP * 0.25], ["near", -fwd * 1.1 + left * 0.35 + Vector3.UP * 0.1]]:
-		eye.look_at_from_position(mid + v[1], mid - Vector3.UP * 0.1)
-		await _shot("hold_" + v[0], 2)
+	await _outside(eye, "hold")
 
 
 func _pen(ci: CasterInput, st: Stroke, look_from := INF, tag := "") -> void:
@@ -217,7 +249,7 @@ func _strip() -> void:
 	await _spot()
 	await _shot("s0_before", 4)
 	_open(0)
-	for i in 10:
+	for i in 7:
 		await _shot("s1_%02d" % i, 1)
 	get_viewport().disable_3d = true
 	await frames(60)
@@ -225,11 +257,11 @@ func _strip() -> void:
 	book.form_now = panel.cards[1].form
 	panel.step_page(1)
 	book.set_cards(panel.cards, 1)
-	for i in 10:
+	for i in 7:
 		await _shot("s3_%02d" % i, 1)
 	get_viewport().disable_3d = true
 	await frames(60)
 	_face()
 	var ci := m.court.caster
-	await _pen(ci, pair_stroke(m, ["square", "M"], "wall", 0.25), 0.55, "s4")
+	await _pen(ci, pair_stroke(m, ["square", "M"], "wall", 0.25), 0.7, "s4")
 	check(ci.charged() and panel.pinned and book.visible, "drawn from the open page: the spell is on the wand, the book still open")
