@@ -152,7 +152,7 @@ func step(dt: float, grounded: bool, inp: Dictionary, floor_y: float, has_floor:
 		_fell = 0.0
 
 
-static var stuck_s := 0.3        ## (tests: INF, the rise as it was) a rise that has been over for so long and has not brought him up is held by something
+static var stuck_s := 0.12       ## (tests: INF, the rise as it was) a rise that has been over for so long and has not brought him up is held by something
 
 ## Getting up with his head or a shoulder against a wall or a column, or in under a ledge, his own drive pressed him into it, half risen, for
 ## seconds, and he sank down and began again. He takes himself off it at a step's pace (from under it, ducking), and his trunk comes upright.
@@ -176,7 +176,7 @@ func work_loose(dt: float) -> void:
 				off += (Knockback.com(f) - st.get_contact_local_position(i)).slide(UP).normalized()
 	_loose_t -= dt
 	# (Wedged in a niche, what holds him on one side pushes him into the other: he makes for the open.)
-	var wedged := f.rise_stall > 0.8
+	var wedged := f.rise_stall > 0.5
 	if wedged and off != Vector3.ZERO:
 		if _loose_t <= 0.0 or _open == Vector3.ZERO:
 			_open = _way_out()
@@ -188,7 +188,7 @@ func work_loose(dt: float) -> void:
 	if _duck > 0.0:
 		f.land_sag = maxf(f.land_sag, 0.4 * f.S * minf(1.0, _duck * 1.6))
 	if _loose_t > 0.0:
-		var pace := 1.8 if wedged else 1.0
+		var pace := 2.0 if wedged else 1.3
 		for p: VoxelPart in f.parts:
 			if is_instance_valid(p) and not p.severed and not p.missing:
 				p.apply_central_impulse(_loose * clampf(pace - p.linear_velocity.dot(_loose), 0.0, pace) * 0.25 * p.mass)
