@@ -917,7 +917,7 @@ func draw(age: float) -> void:
 		block.transform = sway * thing.block(age)
 		_rig.transform = sway * Transform3D(Basis(Vector3.UP, thing.yaw), Vector3.ZERO)
 		_block_mat.set_shader_parameter("lamp", block.transform.affine_inverse() * Vector3(0, 0.25, 0))
-		_block_mat.set_shader_parameter("lamp_power", 1.5 * breath * (1.0 + 1.2 * exp(-5.0 * age) if on else 1.0))
+		_block_mat.set_shader_parameter("lamp_power", 2.3 * breath * (1.0 + 1.2 * exp(-5.0 * age) if on else 1.0))
 		_block_mat.set_shader_parameter("sheath", 0.85 * smoothstep(0.0, 0.4, age) if held else 0.0)
 	_rime.visible = held
 	if held:

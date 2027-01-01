@@ -430,7 +430,7 @@ func restore(v: PackedFloat32Array) -> void:
 func _lose(f: Fighter, by: String) -> void:
 	var id := f.get_instance_id()
 	if not lost.has(id):
-		lost[id] = {"f": f, "t0": _match.clock, "by": by, "cord": f.cord_mark()}
+		lost[id] = {"f": f, "t0": _match.clock, "by": by, "cord": f.cord_mark(), "pelvis": f.pelvis_f}
 
 
 ## He came down from a thing's throw, on the floor, on a prop or on somebody: it hurts him as ever, and never cuts his spine
@@ -438,6 +438,7 @@ func _lose(f: Fighter, by: String) -> void:
 func _struck_down(f: Fighter, _what: Object, _J: float) -> void:
 	if lost.has(f.get_instance_id()):
 		f.cord_back(lost[f.get_instance_id()].cord)
+		f.pelvis_f = maxf(f.pelvis_f, float(lost[f.get_instance_id()].pelvis))      # (nor breaks his pelvis: half his legs for the round)
 
 
 ## What of the limit is gone when he begins to rise now: the time since the touch and the rise itself.
@@ -459,6 +460,7 @@ func _watch(dt: float) -> void:
 			lost.erase(id)
 			continue
 		row.cord = f.cord_mark()
+		row.pelvis = f.pelvis_f
 		var gone := now() - float(row.t0)
 		_in_time(f, gone, dt)
 		if f.state == "stand" and not holds.has(id) and gone > 0.05:

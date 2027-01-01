@@ -46,6 +46,28 @@ static func clear_of(m: DuelMatch, who: Array, r := 5.4) -> void:
 			k += 1
 
 
+## Nothing but the thing itself stands where she and he are set down, nor on his way.
+static func open(m: DuelMatch, far: float, turn: float) -> bool:
+	var b := of(m)
+	var n := Ice.dir(turn)
+	var he := n * far
+	var she := n * (far + 0.6) + n.cross(Vector3.UP) * 1.9
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = VoxelPart.LAYER_WORLD
+	var own: Array[RID] = []
+	for shell: Breakable in b.shells:
+		own.append(shell.get_rid())
+	q.exclude = own
+	for way: Array in [[he, Vector3.ZERO], [she, he]]:
+		var d: Vector3 = way[1] - way[0]
+		q.shape = Ice.box(Vector3(0.7, 1.2, d.length() + 0.6))
+		q.transform = Transform3D(Basis.looking_at(d.normalized()), b.position + (way[0] + way[1]) * 0.5 + Vector3.UP * 0.9)
+		if not m.court.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			return false
+	# (Nor is he set down in one of its own legs.)
+	return b.feet.all(func(a: float) -> bool: return (Ice.dir(a) * 1.95).distance_to(he) > 0.5)
+
+
 ## `who` is thrown at it by `by`, from `far` metres, from the side `turn`. True: his body set it off.
 static func throw(holder: Node, m: DuelMatch, by := 0, who := 1, far := 2.8, turn := 0.07, cast := 820000, off_deg := 0.0) -> bool:
 	var b := of(m)

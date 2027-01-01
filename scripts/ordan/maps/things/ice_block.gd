@@ -43,7 +43,7 @@ var _thrower := -1                                # (host)
 var _out := Vector3.BACK                          # (host) the face he is on
 var _read := 0.0
 var _last := -1.0
-var _under: Array = []
+var _under: Array = []                            # (host) whoever is being moved clear of it: {f, out, until, spot, thru}
 var _looking := {}
 var _picked := false
 
@@ -403,7 +403,7 @@ func danger(age: float) -> Array:
 func armed(hit: Dictionary) -> void:
 	_thrower = int(hit.get("thrower", -1))
 	_last = -1.0
-	_under.clear()
+	_forget_people()
 	_hurt.clear()
 	_picked = false
 	var f: Fighter = hit.f if hit.has("f") else null
@@ -543,8 +543,15 @@ func _free_people(age: float) -> void:
 		return
 	var all: Array = board.court.wizards
 	var f: Fighter = all[Engine.get_physics_frames() / 6 % all.size()].f
-	if not f.alive or f.torso == null or _under.any(func(u: Array) -> bool: return is_same(u[0], f)):
+	if not f.alive or f.torso == null or _under.any(func(u: Dictionary) -> bool: return is_same(u.f, f)):
 		return
+	var i := _caught(f)
+	if i >= 0:
+		_let_through(f, Vector3.ZERO, shells[i], 0.0)
+
+
+## Which solid of it he is in, or -1.
+func _caught(f: Fighter) -> int:
 	var space := get_world_3d().direct_space_state
 	var ask := PhysicsShapeQueryParameters3D.new()
 	ask.collision_mask = VoxelPart.LAYER_WORLD
@@ -556,35 +563,93 @@ func _free_people(age: float) -> void:
 		for h: Dictionary in space.intersect_shape(ask, 8):
 			var i := shells.find(h.collider)
 			if i >= 0:
-				var mid := f.torso.global_position
-				var out := (mid - (shells[i] as Node3D).global_position).slide(Vector3.UP)
-				if i >= _first and i < _first + slabs.size():
-					# (Off a slab to the side he is on.)
-					var n: Vector3 = (shells[i] as Node3D).global_basis.y.slide(Vector3.UP).normalized()
-					out = n * (1.0 if out.dot(n) > 0.0 else -1.0)
-				elif i > 0 and i < _first:
-					out = (mid - global_position).slide(Vector3.UP)
-				_let_through(f, out.normalized() if out.length() > 0.05 else -way(), shells[i], 0.0)
-				return
+				return i
+	return -1
 
 
-## He passes through `b`, and is moved along `out` until he is clear of it (`least` s from now at the soonest: it may still be rising).
+## He passes through `b`, and is moved along `out` (`least` s long, while it is still rising), then to the nearest free place in a
+## lane, until he is clear of all of it.
 func _let_through(f: Fighter, out: Vector3, b: Breakable, least := 0.5) -> void:
-	_under.append([f, out, b, board.age_of(self) + least])
+	for u: Dictionary in _under:
+		if is_same(u.f, f):
+			if not b in u.thru:
+				u.thru.append(b)
+				board._through(f, b, true)
+			u.out = out
+			u.until = maxf(u.until, board.age_of(self) + least)
+			return
+	_under.append({"f": f, "out": out, "until": board.age_of(self) + least, "spot": null, "thru": [b]})
 	board._through(f, b, true)
-	board._apart.append([f, b])
 
 
 func _clear_under(dt: float) -> void:
 	var ask := Engine.get_physics_frames() % 4 == 0
-	for i in range(_under.size() - 1, -1, -1):
-		var f: Variant = _under[i][0]
-		if not is_instance_valid(f) or (f as Fighter).torso == null or (ask and board.age_of(self) >= float(_under[i][3]) and not board._inside(f, _under[i][2])):
-			_under.remove_at(i)
+	for k in range(_under.size() - 1, -1, -1):
+		var u: Dictionary = _under[k]
+		var f: Fighter = u.f if is_instance_valid(u.f) else null
+		if f == null or f.torso == null:
+			_under.remove_at(k)
 			continue
-		for q: VoxelPart in (f as Fighter).parts:
+		var out: Vector3 = u.out
+		if board.age_of(self) >= float(u.until) or not state == ACTIVE:
+			if ask and _caught(f) < 0:
+				_solid_again(u)
+				_under.remove_at(k)
+				continue
+			if u.spot == null:
+				u.spot = _spot_for(f, out)
+				for b: Breakable in shells:
+					if b.standing() and not b in u.thru:
+						u.thru.append(b)
+						board._through(f, b, true)
+			out = ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).limit_length(0.3) / 0.3
+		for q: VoxelPart in f.parts:
 			if is_instance_valid(q) and not q.severed:
-				q.apply_central_impulse((_under[i][1] as Vector3) * maxf(0.0, 2.4 - q.linear_velocity.dot(_under[i][1])) * minf(1.0, dt * 14.0) * q.mass)
+				q.apply_central_impulse(out * maxf(0.0, 2.4 - q.linear_velocity.dot(out)) * minf(1.0, dt * 14.0) * q.mass)
+
+
+func _solid_again(u: Dictionary) -> void:
+	if is_instance_valid(u.f):
+		for b: Variant in u.thru:
+			if is_instance_valid(b):
+				board._through(u.f, b, false)
+
+
+func _forget_people() -> void:
+	for u: Dictionary in _under:
+		_solid_again(u)
+	_under.clear()
+
+
+## The nearest place in a lane where nothing of it stands and nothing else does; of two as near, that on the side `toward`.
+func _spot_for(f: Fighter, toward: Vector3) -> Vector3:
+	var at := f.torso.global_position
+	var last := piece(INF).origin if state in [ACTIVE, SPENT] and board.age_of(self) > num("pick_s") else Vector3.INF
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = box(Vector3(0.6, 1.0, 0.6))
+	ask.collision_mask = VoxelPart.LAYER_WORLD
+	var best := INF
+	var to := at
+	for k in cracks.size():
+		for far: float in [1.7, 2.3, 2.9, 3.5, 4.2, 5.0]:
+			var p := dir(float(cracks[k]) + lane + 0.04) * far
+			if last != Vector3.INF and p.distance_to(last * Vector3(1, 0, 1)) < 0.85:
+				continue
+			var q := to_global(p)
+			var cost := (q - at).slide(Vector3.UP).length() - 0.25 * (q - at).slide(Vector3.UP).normalized().dot(toward)
+			if cost >= best:
+				continue
+			ask.transform = Transform3D(Basis(Vector3.UP, float(cracks[k]) + lane), q + Vector3.UP * 0.75)
+			if get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty():
+				best = cost
+				to = q
+	return to
+
+
+## (What is left of it once it is over: somebody it still has to let out.)
+func _physics_process(dt: float) -> void:
+	if state == SPENT and not _under.is_empty() and not board._replica:
+		_clear_under(dt)
 
 
 ## The last piece: down the lane that leads to who threw him (or else to whoever is nearest), and a step short of them.
@@ -663,7 +728,6 @@ func let_go(f: Fighter) -> void:
 
 
 func ended() -> void:
-	_under.clear()
 	_eyes(INF)
 
 
@@ -738,7 +802,7 @@ func _break(i: int) -> void:
 
 func look(state_: int, old: int) -> void:
 	if state_ == READY:
-		_under.clear()
+		_forget_people()
 		_hurt.clear()
 	if view != null:
 		view.look(state_, old)

@@ -2,7 +2,7 @@ extends Node
 ## A film of the hanging block of ice (main.gd -- --probe film_ice_block). Not in the gate. The social lake for two, the seats driven
 ## by a script through the same buttons and mouse motion as a player: the throw is a drawn C, let go on the view of its caster; the
 ## block, the flights, the slabs and where the last piece goes are the game's own. Only the starting places, the camera and the
-## hidden HUD are ours. STILLS=folder AT=ages after the touch (s): only those moments, as pictures.
+## hidden HUD are ours. STILLS=folder AT=ages after the touch (s; -1: as he is gripped, -2: before anything): only those moments, as pictures.
 ## HALL=seats TURN=radians: another hall, the two of them and where he comes from turned that far round it (for pictures).
 ## VIEWS="x,y,z,x,y,z,fov;..." (eye and spot from its foot): each of them from these besides the film's own camera.
 const Bells := preload("res://tests/bell_throw_kit.gd")
@@ -90,7 +90,7 @@ func _run() -> void:
 			break
 		for q in 2:
 			_play(q)
-		var now := "%s %s" % [m.court.wizards.map(func(w): return snappedf(w.f.torso.global_position.y, 0.05)), m.court.wizards.map(func(w): return w.f.state)]
+		var now := "%s %s %s" % [m.court.wizards.map(func(w): return snappedf(w.f.torso.global_position.y, 0.05)), m.court.wizards.map(func(w): return w.f.state), m.court.wizards.map(func(w): return (w.f.torso.global_position - b.position).snappedf(0.1))]
 		if Engine.get_physics_frames() % 24 == 0 and now != _told:
 			_told = now
 			_say(now)
@@ -179,7 +179,7 @@ func _process(dt: float) -> void:
 		if _grip_at < INF and get_viewport().disable_3d:
 			get_viewport().disable_3d = false
 			_say("from frame %d" % Engine.get_frames_drawn())
-	elif not _busy and not _due.is_empty() and (_age() >= float(_due[0]) and _touch < INF or (float(_due[0]) < 0.0 and _grip_at < INF)):
+	elif not _busy and not _due.is_empty() and (_age() >= float(_due[0]) and _touch < INF or (float(_due[0]) < 0.0 and _grip_at < INF) or (float(_due[0]) < -1.5 and m.clock >= START_S - 0.35)):
 		var at := float(_due.pop_front())
 		_busy = true
 		get_viewport().disable_3d = false
@@ -227,8 +227,8 @@ func _look(dt: float) -> void:
 	var t := Basis(Vector3.UP, float(OS.get_environment("TURN")))
 	var age := _age()
 	if age < 1.0:
-		_cut(0, o + t * Vector3(-3.9, 1.6, 3.6), o + t * Vector3(0.75, 1.35, 1.7), 36.0, dt, 4.0)
+		_cut(0, o + t * Vector3(-2.0, 1.6, 4.9), o + t * Vector3(0.35, 1.35, 0.9), 42.0, dt, 4.0)
 	elif age < 4.0:
-		_cut(1, o + t * Vector3(-4.5, 2.7, 4.6), o + t * Vector3(0.45, 0.75, 1.5), 44.0, dt, 1.0)
+		_cut(1, o + t * Vector3(-2.6, 2.7, 5.2), o + t * Vector3(0.5, 0.6, 1.4), 47.0, dt, 1.0)
 	else:
-		_cut(2, o + t * Vector3(-2.9, 1.5, 4.9), o + t * Vector3(0.3, 0.55, 2.4), 42.0, dt, 1.0)
+		_cut(2, o + t * Vector3(-1.6, 1.2, 5.0), o + t * Vector3(0.5, 0.5, 2.2), 45.0, dt, 1.0)

@@ -36,7 +36,7 @@ func _again(m: DuelMatch, seats: int) -> DuelMatch:
 		m.protected_until[s] = 0.0
 		m.wizard(s).f.untouchable = false
 	th.spans.clear()
-	b._under.clear()
+	b._forget_people()
 	await Kit.steps(self, 40)
 	return m
 
@@ -47,7 +47,7 @@ func _whole(f: Fighter) -> String:
 	for q: VoxelPart in f.parts:
 		if is_instance_valid(q) and q.severed:
 			return "without " + String(q.part_name)
-	return "" if f.leg_func("L") > 0.5 and f.leg_func("R") > 0.5 else "legs %.2f %.2f" % [f.leg_func("L"), f.leg_func("R")]
+	return "" if f.leg_func("L") > 0.5 and f.leg_func("R") > 0.5 else "legs %.2f %.2f, cord %.2f, pelvis %.1f" % [f.leg_func("L"), f.leg_func("R"), f.cord_legs, f.pelvis_f]
 
 
 func test_many_throws() -> void:
@@ -58,6 +58,7 @@ func test_many_throws() -> void:
 	var hits := 0
 	var tried := 0
 	var inside := []
+	var from_throw := 0
 	for seats: int in _rooms():
 		var m: DuelMatch = null
 		var rng := RandomNumberGenerator.new()
@@ -74,29 +75,44 @@ func test_many_throws() -> void:
 			var by := i % seats
 			var who := (by + 1) % seats
 			tried += 1
-			if not await Ices.throw(self, m, by, who, far, a, 830000 + seats * 100 + i, rng.randfn(0.0, 3.0)):
+			# (From a place where nothing stands between her, him and it.)
+			for turn in 12:
+				if Ices.open(m, far, a):
+					break
+				a += 0.2
+				far = rng.randf_range(1.9, 4.2)
+			var off: bool = await Ices.throw(self, m, by, who, far, a, 830000 + seats * 100 + i, rng.randfn(0.0, 3.0))
+			# (What the throw itself did to him before it touched him is the throw's.)
+			var broken := m.wizard(who).f.pelvis_f < 1.0
+			from_throw += int(off and broken)
+			if not off:
 				missed.append([snappedf(far, 0.1), roundi(rad_to_deg(a)), "gripped" if m.court.knock.hits.size() > 0 else ""])
 				continue
 			hits += 1
 			here += 1
 			while b.state == Things.ACTIVE or not th.lost.is_empty():
 				await Kit.steps(self, 1)
+				if m.wizard(who).f.pelvis_f < 1.0 and not broken:
+					broken = true
+					hurt.append([seats, i, "his pelvis at age %.2f" % th.age_of(b)])
 				for id: int in th.lost:
 					if m.clock - float(th.lost[id].t0) > 3.41 and not [seats, i] in late:
 						late.append([seats, i])
 						print("   late: %s %s" % [[seats, i], th.lost[id]])
+			await Kit.steps(self, 60)
 			all.append_array(th.spans.map(func(r): return float(r.s)))
 			for s in seats:
 				var f := m.wizard(s).f
-				if _whole(f) != "":
+				if _whole(f) != "" and not (s == who and broken and f.cord_legs > 0.9 and f.leg_func("L") > 0.45 and f.leg_func("R") > 0.45):
 					hurt.append([seats, i, s, _whole(f)])
 				for k in b.shells.size():
 					if b.shells[k].standing() and th._inside(f, b.shells[k]):
-						inside.append([seats, i, s, k])
+						inside.append([seats, i, s, k, snappedf(f.torso.global_position.y, 0.01), f.state, (b.shells[k].global_transform.affine_inverse() * f.torso.global_position).snappedf(0.01)])
 		print("   room of %d: %d of %d set it off, missed [from m, degrees]: %s" % [seats, here, n, missed])
 		await Kit.close(self, m)
 	all.sort()
 	print("   %d throws, %d falls: %.2f / %.2f / %.2f s, the longest %s" % [hits, all.size(), all[0], all[all.size() / 2], all[-1], all.slice(-6)])
+	print("   %d of them came with a pelvis the throw had broken" % from_throw)
 	t.check(hits >= tried * 0.85, "a thrown body sets it off: %d of %d" % [hits, tried])
 	t.check(late.is_empty() and all[-1] <= 3.41, "nobody over the limit: %s" % [late])
 	t.check(hurt.is_empty(), "nobody dead, nobody without a limb or his legs: %s" % [hurt])
@@ -160,6 +176,7 @@ func test_slabs_rise_under_people() -> void:
 					elif was.get(s, 0.0) > 0.0 and m.clock - float(was[s]) < 0.7 and f.state != "stand":
 						tipped += 1
 						was.erase(s)
+			await Kit.steps(self, 60)
 			all.append_array(th.spans.map(func(r): return float(r.s)))
 			for s in seats:
 				var f := m.wizard(s).f
@@ -169,7 +186,7 @@ func test_slabs_rise_under_people() -> void:
 					hurt.append([seats, i, s, _whole(f)])
 				for k in b.shells.size():
 					if b.shells[k].standing() and th._inside(f, b.shells[k]):
-						inside.append([seats, i, s, k, on[s]])
+						inside.append([seats, i, s, k, on[s], f.state, (b.shells[k].global_transform.affine_inverse() * f.torso.global_position).snappedf(0.01)])
 			th.log_.clear()
 		await Kit.close(self, m)
 	all.sort()
