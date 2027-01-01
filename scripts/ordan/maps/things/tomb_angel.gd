@@ -70,6 +70,7 @@ static func num(key: String) -> float:
 
 
 func build() -> void:
+	marks = false      # (Guy, 1 Jan 2027: no line on the floor) the shadow of the falling figure says where
 	extra_most = float(USED * 3 - 1)
 	room = Vector3(3.0, 4.6, 3.0)
 	tail_s = 6.0
@@ -351,7 +352,7 @@ func draw(age: float) -> void:
 	if shade.visible:
 		var d := fall()
 		shade.transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)).scaled_local(Vector3.ONE * lerpf(1.18, 1.0, u)), d * (num("foot_m") + 1.9) + Vector3.UP * 0.022)
-		(shade.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color.a = lerpf(0.25, 0.85, u)
+		(shade.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color.a = lerpf(0.45, 0.95, sqrt(u))
 
 
 func danger(age: float) -> Array:

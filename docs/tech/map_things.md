@@ -8,7 +8,7 @@ One ordinary physical thing stands in each social map (Guy, 31 Dec 2026). The sh
 | `scripts/ordan/maps/map_thing.gd` | what a thing extends: its hooks, each with a doc line |
 | `scripts/ordan/maps/thing_shell.gd` | its solids (`add_shell`): a Breakable that is bitten, never broken; `stand(false)` takes it away |
 | `scripts/ordan/maps/thing_cells.gd` | its look in voxels: `set_cells`; a blow takes voxels where it landed, `mend` puts them back |
-| `scripts/ordan/maps/danger_mark.gd` | the chalk edge on the floor, from `danger()` |
+| `scripts/ordan/maps/danger_mark.gd` | the chalk edge on the floor, from `danger()`; the angel has none (Guy, 1 Jan 2027): its own shadow says where (`marks = false`) |
 | `tests/map_thing_block.gd` | the smallest whole example |
 
 ## Adding one
