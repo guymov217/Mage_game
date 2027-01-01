@@ -65,3 +65,5 @@ harder crash and with `game/base-red-2026-12-31` joined, has 9 of 12 (1 January 
 ## Measure and film
 
 `-- --probe bots_census` (MAPS, ROUNDS, SEED, SEATS, BOTS=0 for how it was); `-- --probe film_bots film` (ORDAN_FILM_BOTS).
+The film of 1 January (1600x900, `--fixed-fps 24`): `["greenhouse",4,4,642,1,5.2,2.4]` through a screen, `["bell_market",3,5,645,1,7.5,2.4]`
+against a bell, `["lake",4,4,503,3,7.0,2.6]` through the sled; cut short at both ends, and 0.7 s of the hanging in the second.
