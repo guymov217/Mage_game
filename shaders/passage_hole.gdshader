@@ -33,6 +33,8 @@ uniform vec4 body_c[40];
 uniform vec4 copy_ball[4];           // who is there, whole: a ball round each of his pictures,
 uniform vec4 copy_rows[4];           // and which rows are his (from, to)
 uniform int copies = 0;
+uniform vec4 window = vec4(0.0);     // the wearer's own eye at the far mouth: where it looks (in this frame), and the cosine within which nothing stands in its way
+uniform float near_m = 0.0;          // and how near it the thin broken edge is left out
 uniform vec4 plug[4];                // seen from above, the broken lid that hides where he is cut (x, z, radius, on)
 
 varying vec3 at;
@@ -142,6 +144,15 @@ void fragment() {
 		}
 		if (!held && e0 < 0.94) {
 			discard;
+		}
+		// (Pushed close by a wall behind him, his own eye stands just over the edge: seen flat, a few of its cells lay as a band across
+		// the whole picture and over his rival. Near the eye and before the crosshair it goes, cell by cell.)
+		if (!held && near_m > 0.0) {
+			vec2 mid = (floor(at.xz / cell) + 0.5) * cell;
+			vec3 to = vec3(mid.x, 0.0, mid.y) - eye;
+			if (length(to) < near_m * (0.85 + 0.3 * k0.b) || dot(normalize(to), window.xyz) > window.w) {
+				discard;
+			}
 		}
 		col = mix(soil, stone_a, step(0.6, k0.b)) * (0.6 + 0.6 * k0.b);
 		n = vec3(0.0, -1.0, 0.0);

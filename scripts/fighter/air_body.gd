@@ -67,6 +67,10 @@ var _met := false                # off his feet, the floor has stopped his fall:
 var _downed := false             # he was in the air, or came down, and is off his feet since
 var _pairs: Array = []           # [arm, part of him] whose contact his getting up has put aside
 var _up_t := 9.0                 # on his feet again for so long
+var _loose := Vector3.ZERO        # held by something as he gets up: the way off it,
+var _open := Vector3.ZERO         # (wedged: the way with the most room)
+var _loose_t := 0.0              # for so long yet,
+var _duck := 0.0                 # 0..1: and his head is in under it
 var _stood := Vector3.INF        # his half size about his trunk as he left the floor
 
 
@@ -146,6 +150,72 @@ func step(dt: float, grounded: bool, inp: Dictionary, floor_y: float, has_floor:
 		_landing(dt, inp, stand, grounded)
 	else:
 		_fell = 0.0
+
+
+static var stuck_s := 0.3        ## (tests: INF, the rise as it was) a rise that has been over for so long and has not brought him up is held by something
+
+## Getting up with his head or a shoulder against a wall or a column, or in under a ledge, his own drive pressed him into it, half risen, for
+## seconds, and he sank down and began again. He takes himself off it at a step's pace (from under it, ducking), and his trunk comes upright.
+func work_loose(dt: float) -> void:
+	var tor := f.torso
+	var off := Vector3.ZERO
+	var under := false
+	for p: VoxelPart in f.parts:
+		if not is_instance_valid(p) or p.severed or p.missing:
+			continue
+		var st := PhysicsServer3D.body_get_direct_state(p.get_rid())
+		for i in st.get_contact_count():
+			if st.get_contact_collider_object(i) is VoxelPart:
+				continue
+			var n := st.get_contact_local_normal(i)
+			if n.y > 0.75:
+				continue     # (the floor)
+			off += n.slide(UP)
+			if n.y < -0.4:     # (out again the way the rest of him lies)
+				under = true
+				off += (Knockback.com(f) - st.get_contact_local_position(i)).slide(UP).normalized()
+	_loose_t -= dt
+	# (Wedged in a niche, what holds him on one side pushes him into the other: he makes for the open.)
+	var wedged := f.rise_stall > 0.8
+	if wedged and off != Vector3.ZERO:
+		if _loose_t <= 0.0 or _open == Vector3.ZERO:
+			_open = _way_out()
+		off = _open
+	if off.length() > 0.2:
+		_loose = off.normalized() if _loose_t <= 0.0 else (_loose * 3.0 + off.normalized()).normalized()
+		_loose_t = 0.35
+	_duck = 1.0 if under else maxf(0.0, _duck - dt * 2.5)
+	if _duck > 0.0:
+		f.land_sag = maxf(f.land_sag, 0.4 * f.S * minf(1.0, _duck * 1.6))
+	if _loose_t > 0.0:
+		var pace := 1.8 if wedged else 1.0
+		for p: VoxelPart in f.parts:
+			if is_instance_valid(p) and not p.severed and not p.missing:
+				p.apply_central_impulse(_loose * clampf(pace - p.linear_velocity.dot(_loose), 0.0, pace) * 0.25 * p.mass)
+	tor.angular_velocity += (PD.quat_of(tor) * UP).cross(UP) * 0.9 * (1.0 - 0.7 * _duck) - tor.angular_velocity * 0.15
+
+
+## Across the floor, the way with the most room about him.
+func _way_out() -> Vector3:
+	var from := Knockback.com(f)
+	var space := Match.dss(f.torso)
+	var room := PackedFloat32Array()
+	for i in 16:
+		var d := Vector3.BACK.rotated(UP, TAU * i / 16.0)
+		var least := 2.0
+		for h: float in [-0.35, 0.0, 0.35]:
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from + UP * h, from + UP * h + d * 2.0, VoxelPart.LAYER_WORLD))
+			if not hit.is_empty():
+				least = minf(least, from.distance_to((hit.position as Vector3) - UP * h))
+		room.append(least)
+	var best := 0
+	var most := -1.0
+	for i in 16:
+		var w3 := room[i] + 0.6 * (room[(i + 1) % 16] + room[(i + 15) % 16])
+		if w3 > most:
+			most = w3
+			best = i
+	return Vector3.BACK.rotated(UP, TAU * best / 16.0)
 
 
 func _below() -> float:
@@ -450,6 +520,7 @@ func _rise(dt: float) -> void:
 	if f.state == "rising" and _downed and on and f.alive:
 		_up_t = 0.0
 		if _pairs.is_empty():
+			_open = Vector3.ZERO
 			f.slack_arms(0.0, float(c.give_arm[1]), float(c.give_arm[0]))
 			f._legs_apart(false)     # (each leg past the other, as standing: Fighter.fall sets them against each other again)
 			for a: VoxelPart in f.parts:

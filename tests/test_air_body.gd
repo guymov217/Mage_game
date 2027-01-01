@@ -201,6 +201,50 @@ func test_pushed_over_from_behind_he_gets_up() -> void:
 		await _shut()
 
 
+## Lying with his head in under a ledge, or against a wall, he does not hang there half risen and sink down again: he comes out from there and stands.
+func test_he_gets_up_from_under_a_ledge_and_off_a_wall() -> void:
+	var was := AirBody.stuck_s
+	var up := {"ledge": [], "wall": []}
+	for what: String in up:
+		for free: bool in [false, true]:
+			await open({"headless": true, "seed": 42})
+			AirBody.on = true
+			AirBody.stuck_s = was if free else INF
+			await put(Vector3(-2.0, 0, 2.6), PI * 0.5)
+			Knockback.push_only(f, 340.0, Vector3(1, 0.3, 0), f.torso.global_position, "air")
+			await steps(120)
+			var head := f.head.global_position
+			var way := (head - f.torso.global_position).slide(UP).normalized()
+			var b := StaticBody3D.new()
+			b.collision_layer = VoxelPart.LAYER_WORLD
+			var s := CollisionShape3D.new()
+			s.shape = BoxShape3D.new()
+			s.shape.size = Vector3(2.4, 0.3 if what == "ledge" else 3.0, 1.2)
+			b.add_child(s)
+			m.court.add_child(b)
+			var at := head.slide(UP) + way * (0.45 if what == "ledge" else 0.8) + UP * (f.ground_level + (0.95 if what == "ledge" else 1.5))
+			b.global_transform = Transform3D(Basis.looking_at(-way), at)
+			var last := 120
+			var sank := 0
+			var state := f.state
+			for i in range(120, 1600):
+				await get_tree().physics_frame
+				if f.state != "stand":
+					last = i
+				sank += int(state == "rising" and f.state == "down")
+				state = f.state
+				if i > last + 120:
+					break
+			up[what].append([last, sank])
+			b.free()
+			await _shut()
+	AirBody.stuck_s = was
+	print("AIR up from under a ledge, off a wall [steps, sank], without and with it ", up)
+	for what: String in up:
+		t.check(up[what][1][0] < 600 and up[what][1][1] == 0, "%s: up in one go (%s)" % [what, str(up[what][1])])
+	t.check(up.ledge[1][0] <= up.ledge[0][0], "no later than without it (%s)" % str(up.ledge))
+
+
 ## Telekinesis leaves him loose, in a duel as in a social room; air does not (they never look alike).
 func test_thrown_by_telekinesis_he_hangs_loose() -> void:
 	for school: String in ["telekinesis", "air"]:

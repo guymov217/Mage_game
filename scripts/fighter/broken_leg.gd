@@ -135,6 +135,16 @@ static func haste(f: Fighter) -> float:
 	return float((Tuning.value("injury.limp").haste as Array)[0 if _on_it(f) else 1])
 
 
+## How much more than Fighter's own pace for one leg he asks of himself, by the way he goes (ahead, sideways, back): the dragged foot and the
+## one he stands on hold him back by about as much.
+static func pace(way: Vector3) -> float:
+	var c: Array = Tuning.value("injury.limp").pace
+	var l := Vector2(way.x, way.z).length()
+	if l < 0.05:
+		return 1.0
+	return lerpf(float(c[0] if way.z > 0.0 else c[2]), float(c[1]), absf(way.x) / l)
+
+
 ## What his feet push with: next to nothing off the broken one.
 static func push(_f: Fighter, d: float) -> float:
 	var c: Array = Tuning.value("injury.limp").push

@@ -4954,7 +4954,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			if rise_stall > RISE_KNOT:
 				_limbs_pass(true)
 				# (On one good leg the last of it is more than it can do, a low wall at his shoulder is enough: he is steadied and stands.)
-				if air != null and BrokenLeg.stands_up(self):
+				if air != null and (BrokenLeg.stands_up(self) or (rise_stall > air.stuck_s and torso.global_basis.y.y > 0.7)):
 					set_standing(true)
 					rise_stall = 0.0
 			if rise_stall > RISE_STALL and rise_stall - dt <= RISE_STALL:
@@ -4966,6 +4966,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			fall(99.0)
 	if air != null and state in ["rising", "stand"] and BrokenLeg.unsteady(self):
 		BrokenLeg.steady(self)
+	elif air != null and state == "rising" and not kneeling and rise_stall > air.stuck_s:
+		air.work_loose(dt)
 	var rising := state == "rising"
 	var e1 := PD.smooth(0.0, 0.45, rise_t) if rising else 1.0
 	var e2 := PD.smooth(0.35, 1.0, rise_t) if rising else 1.0
@@ -5160,6 +5162,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	pace_now = speed / (3.8 if sprint else 2.1)
 	var dir_f = (1.0 + 0.35 * move_local.z if move_local.z < 0.0 else 1.0) * (1.0 - 0.15 * abs(move_local.x))
 	var move_world = yaw_q * move_local * speed * dir_f
+	if lame != "":
+		move_world *= BrokenLeg.pace(move_local)
 	if has_meta(&"ord_rawhide_joint"):
 		var shrink: Variant = get_meta(&"ord_rawhide_joint")
 		if is_instance_valid(shrink):

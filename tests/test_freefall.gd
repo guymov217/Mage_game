@@ -125,6 +125,12 @@ func test_the_whole_fall_breaks_one_leg_and_he_limps_on_it() -> void:
 			var limp := await _pace(m, 4.0)
 			t.check(f.state == "stand" and limp.mps > 0.12 * pace.mps and limp.mps < 0.36 * pace.mps, what + ": he limps, as slow as one leg makes him (%.2f m/s of %.2f)" % [limp.mps, pace.mps])
 			t.check(limp.over > pace.over + 0.12 and limp.dips >= 2, what + ": his body goes over on that side at every step (%.2f rad, %d times)" % [limp.over, limp.dips])
+			# (Sideways and back he gets off the spot too: no slower than a third less than ahead, sideways.)
+			if seed_ == 3:
+				var beside := await _pace(m, 3.0, Vector2(1, 0))
+				var back := await _pace(m, 3.0, Vector2(0, -1))
+				print("LIMP ahead %.2f sideways %.2f back %.2f of %.2f m/s" % [limp.mps, beside.mps, back.mps, pace.mps])
+				t.check(beside.mps > 0.2 * pace.mps and beside.mps < 0.5 * pace.mps and back.mps > 0.14 * pace.mps and back.mps < 0.4 * pace.mps, what + ": sideways and back too (%.2f, %.2f)" % [beside.mps, back.mps])
 			# (What mends a bone mends this one, and the limp is gone with it.)
 			f._unbreak(p)
 			await Kit.steps(self, HZ / 2)
@@ -139,10 +145,10 @@ func _clear_bells(m: DuelMatch) -> void:
 
 
 ## He walks at the other for so long: his speed over the last 2.5 s (stepping up out of the gap in the paving he may catch himself with one quick step), how far his trunk goes over to the lame side (either side while he has none), how often.
-func _pace(m: DuelMatch, seconds: float) -> Dictionary:
+func _pace(m: DuelMatch, seconds: float, axis := Vector2(0, 1)) -> Dictionary:
 	var f := m.wizard(1).f
 	var from := f.torso.global_position
-	m.inputs[1].move_axis = Vector2(0, 1)
+	m.inputs[1].move_axis = axis
 	var over := 0.0
 	var dips := 0
 	var was := false

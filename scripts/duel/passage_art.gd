@@ -11,6 +11,7 @@ const N := 9
 const MOST := 40                     # round limbs one mouth can show
 const LOWER := 0
 const UPPER := 1
+const NEAR_EDGE_M := 2.6      ## (a player's own eye: the far mouth's thin edge is left out as near as this)
 const KIND := [0.0, 0.33, 0.66]      # slab, wedge, grain
 static var _plans := {}              # key -> ImageTexture
 static var _meshes := {}             # key -> MultiMesh
@@ -163,7 +164,13 @@ func tick(dt: float, rush: float) -> void:
 		# A player's own eye near the far mouth, under it or a little over it: what would hang between him and the crosshair is left out.
 		var own: bool = cam is MagisterCam and (e - (where[UPPER] as Vector3)).slide(UP).length() < 6.5
 		var way := -cam.global_basis.z
-		rim_mat[UPPER].set_shader_parameter("window", Vector4(way.x, way.y, way.z, cos(deg_to_rad(cam.fov * 0.24)) if own else 0.0))
+		var open := cos(deg_to_rad(cam.fov * 0.24))
+		rim_mat[UPPER].set_shader_parameter("window", Vector4(way.x, way.y, way.z, open if own else 0.0))
+		if own:
+			rim_mat[UPPER].set_shader_parameter("clear_at", Vector4(e.x, e.y, e.z, 1.1))
+		# (The hole's own frame lies turned over, as its disc does.)
+		hole_mat[UPPER].set_shader_parameter("window", Vector4(way.x, -way.y, -way.z, open))
+		hole_mat[UPPER].set_shader_parameter("near_m", NEAR_EDGE_M if own else 0.0)
 
 
 ## Who is part way through, in the holes' own frame: for each man rows of [a, b, radius, colour, radius at b], measured from the near mouth.
