@@ -63,6 +63,7 @@ var _limp := 0.0                 # telekinesis has him, or has thrown him: he ha
 var _aim := 0.0                  # 0..1: he holds a spell: his trunk and his legs are quiet under the wand
 var _rel := {}                   # each arm's pose on its way to the one it is sent to: [the upper arm on the trunk, the elbow's bend]
 var _brace := false              # felled by the landing itself: he keeps himself on hands and knees where he lies
+var _met := false                # off his feet, the floor has stopped his fall: what comes now is no flight
 var _downed := false             # he was in the air, or came down, and is off his feet since
 var _pairs: Array = []           # [arm, part of him] whose contact his getting up has put aside
 var _up_t := 9.0                 # on his feet again for so long
@@ -118,6 +119,13 @@ func step(dt: float, grounded: bool, inp: Dictionary, floor_y: float, has_floor:
 	if through > 0.0:
 		free = true
 	elif _brace and speed < 2.5:
+		free = false
+	# (Knocked down, the floor has him from the moment it stops his fall: legs still kicking there walked him half a metre off.)
+	if stand or v.y > float(c.hit_mps):
+		_met = false
+	elif t > 0.0 and above < f.torso_y and _fell > float(c.hit_mps) and -v.y < float(c.hit_k) * _fell:
+		_met = true
+	if _met:
 		free = false
 	if free and not own and not dash:
 		if through <= 0.0 and k <= 0.0 and t <= 0.0 and not _taken(stand, speed, high):
@@ -442,6 +450,7 @@ func _rise(dt: float) -> void:
 	if f.state == "rising" and _downed and on and f.alive:
 		_up_t = 0.0
 		if _pairs.is_empty():
+			f.slack_arms(0.0, float(c.give_arm[1]), float(c.give_arm[0]))
 			f._legs_apart(false)     # (each leg past the other, as standing: Fighter.fall sets them against each other again)
 			for a: VoxelPart in f.parts:
 				if not is_instance_valid(a) or a.severed or not (String(a.part_name).begins_with("forearm") or String(a.part_name).begins_with("upperArm")):
@@ -469,6 +478,7 @@ func _rise(dt: float) -> void:
 
 
 func _quit() -> void:
+	_met = false
 	_brace = false
 	_give_legs()
 	k = 0.0
@@ -527,12 +537,13 @@ func fall_vy(trunk_vy: float) -> float:
 	return sum / mass if mass > 0.0 else trunk_vy
 
 
-## Where the floor meets that shin (a landing's wound is there): its own sole, however he holds the leg. (Fighter takes it straight under a
-## shin that hangs with its knee a little bent, 0.2: the same place on it here, and the same way into it.) [where, which way], or [].
+## Where a hard landing hurts that shin, [where, which way], or []. Fighter takes it straight below it in the world, and the shin under
+## the man who came down without this piece lay folded, its front to the floor: that same place on it here, however he holds the leg now.
 func sole(q: VoxelPart) -> Array:
 	if k <= 0.02 and land_t < 0.0:
 		return []
-	var down := PD.quat_of(q) * (Quaternion(X, -0.2) * Vector3.DOWN)
+	var o := 1.0 if q.part_name == "shinL" else -1.0
+	var down := PD.quat_of(q) * Vector3(float(c.sole_at[0]) * o, float(c.sole_at[1]), float(c.sole_at[2])).normalized()
 	return [q.global_position + down * q.half_ext.y * 0.9, down]
 
 
@@ -648,7 +659,7 @@ func leg(side: String, hip: Vector3, t_rot: Quaternion, l1: float, l2: float) ->
 func drive_arm(side: String, dt: float) -> bool:
 	var e := float(_arm[side])
 	if e < 0.5 or (k < 0.2 and land_t < 0.0):
-		_rel.erase(side)
+		_hand_back(side)
 		return false
 	var up: VoxelPart = f.arm[side].upper
 	var fo: VoxelPart = f.arm[side].fore
@@ -665,7 +676,7 @@ func drive_arm(side: String, dt: float) -> bool:
 	var hz := float(c.arm_wn)
 	if land_t >= 0.0:
 		if kind == "give" or _back > 0.95:
-			_rel.erase(side)
+			_hand_back(side)
 			return false
 		var to := Vector3(out * 0.75, 0.15, 0.35)
 		var reach := false
@@ -750,6 +761,12 @@ func drive_arm(side: String, dt: float) -> bool:
 		var tq := PD.torque_for(wand, err * 196.0 - (wand.angular_velocity - fo.angular_velocity) * 28.0)
 		wand.apply_torque_impulse(PD.clamp_len(tq, 12.0 * f.MS) * dt)
 	return true
+
+
+## His own again: it comes into the place he wants it in with a weak hand at first, not with a snap (never under a wand he aims).
+func _hand_back(side: String) -> void:
+	if _rel.erase(side) and (w == null or w.aim_point == null):
+		f.slack_arms(0.0, float(c.give_arm[1]), float(c.give_arm[0]))
 
 
 ## The two bones of an arm to `p` (from the shoulder, in the trunk's frame), the elbow toward `pole`: [the upper arm's line, its front,
