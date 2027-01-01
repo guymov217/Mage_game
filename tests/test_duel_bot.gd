@@ -13,7 +13,7 @@ var t
 class ScreenedEyes extends BotEyes:
 	var hidden := Vector3.INF
 
-	func visible(_cam: MagisterCam, p: Vector3) -> bool:
+	func visible(_cam: MagisterCam, p: Vector3, _rival: Fighter = null) -> bool:
 		return not hidden.is_equal_approx(p)
 
 

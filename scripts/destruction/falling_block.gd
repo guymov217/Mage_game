@@ -157,6 +157,7 @@ func _crush(state: PhysicsDirectBodyState3D, part: VoxelPart, at: Vector3) -> vo
 	crushed[f.get_instance_id()] = J
 	var ev := HitEvent.new()
 	ev.kind = "blunt"
+	ev.set_meta(&"wreck", preload("res://scripts/duel/party_smash.gd").thrown(f))
 	ev.part = String(part.part_name)
 	ev.point = at
 	ev.velocity = v

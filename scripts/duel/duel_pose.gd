@@ -81,6 +81,8 @@ func capture(m: DuelMatch, recipient: int = 1, batch: BodyBatch = null) -> Dicti
 			frame.coop = m.coop_rules.capture()
 	if m.court.relics != null:
 		frame.relics = m.court.relics.capture()
+	if m.court.things != null:
+		frame.things = m.court.things.capture()
 	return frame
 
 
@@ -167,6 +169,12 @@ func _fighter(m: DuelMatch, s: int, recipient: int, batch: BodyBatch) -> Diction
 		data.hat = w.hat.body_.global_transform
 	elif is_instance_valid(w.hat) and w.hat.tilt != Vector2.ZERO:
 		data.sit = w.hat.tilt
+	if m.court.knock != null and m.court.knock.gripped(f):
+		var held := m.court.knock.held_by(f)
+		if not held.is_empty():
+			data.held = held
+	if f.has_meta(DuelMatch.HatHand.META):
+		data.cuff = f.get_meta(DuelMatch.HatHand.META).cuff()
 	if cs.charge != null:
 		var ch := cs.charge
 		var spec := ch.ev.spec
@@ -192,6 +200,11 @@ func valid_beasts(m: DuelMatch, snap: Dictionary) -> bool:
 		if not m.court.relics.valid(snap.get("relics")):
 			return false
 	elif snap.has("relics"):
+		return false
+	if m.court.things != null:
+		if not m.court.things.valid(snap.get("things")):
+			return false
+	elif snap.has("things"):
 		return false
 	if not m.opts.coop and snap.has("coop"):
 		return false
@@ -271,6 +284,8 @@ func apply(m: DuelMatch, snap: Dictionary) -> bool:
 	_restore(m, _local_slot, fighters[_local_slot])
 	if m.court.relics != null:
 		m.court.relics.restore(snap.relics)
+	if m.court.things != null:
+		m.court.things.restore(snap.things)
 	if m.open_rules != null:
 		if m.opts.coop:
 			m.coop_rules.sync(snap.coop)
@@ -321,6 +336,13 @@ func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
 	if is_instance_valid(w.hat):
 		var sit: Variant = data.get("sit")
 		w.hat.tilt = (sit as Vector2).limit_length(0.6) if sit is Vector2 and sit.is_finite() else Vector2.ZERO
+	# Drawing only: by what he is held and whose wand holds him, and the sleeve of a raised hand.
+	var held: Variant = data.get("held")
+	if held is Array and held.size() == 2 and held[0] is int and held[1] is int and held[0] >= 0 and held[0] < f.parts.size() \
+			and held[1] >= 0 and held[1] < m.court.wizards.size():
+		Knockback.GripFx.hold(f.parts[held[0]], m.wizard(held[1]))
+	var cuff: Variant = data.get("cuff")
+	WizardLook.sleeves_back(w, clampf(cuff, -1.0, 1.0) if cuff is float and is_finite(cuff) else 0.0)
 	cs.clock = data.time
 	cs.pool.time = data.time
 	cs.pool.last_cast_time = data.spent
@@ -397,7 +419,9 @@ func _parts(f: Fighter, a: PackedFloat32Array, scars: PackedInt32Array) -> void:
 			# A previous count may include wounds not yet painted. Restore the
 			# actual mesh count before remove_voxels updates the collision shape.
 			p.alive_count = p.alive.size() - p.dead_voxels().size()
+			var fresh := PackedInt32Array(cuts[i].filter(func(v: int) -> bool: return v < p.alive.size() and p.alive[v]))
 			p.remove_voxels(cuts[i], true, false)
+			ClothLayer.open_over(f, p, fresh)
 		# A large wound can take several packets to paint. The verdict and
 		# HUD use the exact count immediately, even after a lost packet.
 		p.alive_count = int(a[j + 8])

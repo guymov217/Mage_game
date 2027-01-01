@@ -204,6 +204,16 @@ Knockback keeps a node (one per courtyard, like HitQueue) that follows every wiz
 - **Landing** (the floor, a wall: his speed falls under half its peak, peak >= `impact_min_mps` 6 m/s): Wrecksmith's
   `Social.landing_blow(drop)` = clamp(2.6 x drop, 8, 52) N s at `Social.landing_point` on the part that took it, through
   apply_hit (blunt, may not sever), charged to the caster. Falls from height stay Wrecksmith's own (`Fighter._land_hard`).
+- **What the thing does to him** (Guy, 31 Dec: "who crashes through a thing is hurt where he hit it"; scripts/spells/crash_wounds.gd,
+  `knockback.crash`): a wall slam, `_meet_furniture`, `_strike_props` and a map's special thing (MapThings._meet) all call the one `crash.crash`. The wounds are at the
+  solver's own contacts of his flight (`feel`: part, spot, that spot's own speed into the face a step before), never at a
+  guessed point; how much by that speed and by the matter (glass scratches, wood bruises and leaves slivers, stone and metal
+  crater). The robe tears first, then voxels go through HitChips onto flesh and bone; nothing is severed, no limb's bone broken.
+  The crash and the floor after it share one bill, what the plain landing of a man that fast takes (`floor_share`). A leg that
+  already works badly (`legs_least`) loses nothing more, so throws alone never leave him unable to stand. Creatures the same
+  (CreatureReact, `beast`). Off in ranked (`ranked: false`) until its balance is decided. Guests: the voxels come with the
+  host's pose and open the robe over them (DuelPose, ClothLayer.open_over); the tear, the bits and the slivers by the "crash"
+  cue of DuelWorld. Measured by tests/crash_probe.gd, tested by test_crash_wounds, filmed by tests/film_crash.gd.
 - **The arena bound**: the academy's ward stops him (his trunk has continuous collision while he flies, so he never tunnels);
   the 8 m/s cap keeps any flight under ~7 m.
 
@@ -1020,3 +1030,24 @@ grant immunity to the owner of a loose limb, or leave a standing target in conti
 
 A flying hat clears its own wearer after `wizard.hat_clear_s` and leaves with the arena.
 With this change, the minimum stagger step is 0.50 m to retain the intended medium fire travel.
+
+## The aimed throw smashes (Guy, 31 Dec: "even harder into things")
+
+Only the aimed throw of the social rooms (`PartyThrow.eligible`), only while `party.smash.on`. `scripts/duel/party_smash.gd`;
+all numbers under `party.smash`. A flight that has no `smash` record (every other push, ranked, exams, cup, campaign) goes
+the old way through every line of `Knockback`.
+
+- **The snap.** Speed by the Bolt's own push (`throw_mps`), with a cap of its own in `_cap`; in the last `wind_s` of the hang he
+  is drawn back, then goes, the held part first.
+- **Furniture** leaves him `carry` of his speed; its pieces fly by the blow (`fling`, N s, so a guest's fly the same) and may
+  strike `chains` other props.
+- **Stone.** `blow` leaves a wall's or a floor's block (`holds`, from `holds_l` litres) `hold_frac` of itself at the first blow: it
+  loses chunks, its neighbours chip (`answer`), he sticks to it (`stick_s`) and goes down along it. Anything slighter takes all
+  of the blow; if it goes he flies on through it with `stone_carry`.
+- **The floor.** `skid`: he ploughs; the line is drawn on every machine from one cue.
+- **The bill of hit points is CrashWounds' as before**; only the mark is bigger (`wound`).
+- **Time.** `lie_s` counts from the grip to the first move to rise.
+- **Wire.** `Knockback.smashed` -> `["smash", 0, what, at, dir, mps]` (DuelWorld) -> `PartySmash.show`: picture, sound and camera.
+  No hitstop. FeelService keeps the player's motion setting.
+
+Measured by `-- --probe harder_probe`; tests in `tests/test_party_smash.gd`.

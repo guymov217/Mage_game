@@ -27,6 +27,9 @@ var _merge_todo: Array = [] # [cell key, Array of pieces] waiting to merge
 var _sinking: Array = []    # {n, t, y0}
 var _clock := 0.0           # its own time (s): when each body was first seen lying
 var _lying_since := {}      # instance id -> _clock
+const UNDER_N := 3          # lying pieces looked under a time (`_look_under`)
+var _turn_p := 0
+var _turn_m := 0
 var _moved := {}            # a piece's instance id -> the heap that holds its solids now
 
 
@@ -245,6 +248,52 @@ func _wake() -> void:
 			_loosen(p)
 
 
+## A few of the lying pieces a time, in turn: is there anything within a finger's breadth under it at all? What it was fixed
+## on is known by the solver's shape number (`_who`), and a heap that lost a piece in that very step has given the number to
+## another: such a piece would hang for good over nothing.
+func _look_under() -> void:
+	var n := 0
+	var all := Breakable.pieces
+	for tries in all.size():
+		if n >= UNDER_N or all.is_empty():
+			return
+		_turn_p = _turn_p % all.size()
+		var p: Variant = all[_turn_p]
+		if is_instance_valid(p) and p.is_inside_tree() and p.has_meta("heap_n"):
+			var members: Array = p.get_meta("members")
+			if _turn_m < members.size():
+				var rec: Dictionary = members[_turn_m]
+				_turn_m += 1
+				n += 1
+				if not (rec.get("on", []) as Array).is_empty() and not _borne(p, rec.shapes):
+					_turn_m -= 1
+					_loosen(take(p, _turn_m))
+				continue
+		elif is_instance_valid(p) and p is RigidBody3D and p.is_inside_tree() and (p as RigidBody3D).freeze and p.has_meta(&"stood_on"):
+			n += 1
+			if not _borne(p, p.get_children().filter(func(c: Node) -> bool: return c is CollisionShape3D)):
+				_loosen(p)
+		_turn_p += 1
+		_turn_m = 0
+
+
+func _borne(p: CollisionObject3D, shapes: Array) -> bool:
+	var space := p.get_world_3d().direct_space_state
+	for cs: Variant in shapes:
+		if not is_instance_valid(cs) or (cs as CollisionShape3D).shape == null:
+			continue
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = (cs as CollisionShape3D).shape
+		q.transform = (cs as CollisionShape3D).global_transform.translated(Vector3.DOWN * 0.04)
+		q.margin = 0.01
+		q.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
+		for r: Dictionary in space.intersect_shape(q, 24):
+			var o := r.collider as CollisionObject3D
+			if o != p or not shapes.has(o.shape_owner_get_owner(o.shape_find_owner(r.shape))):
+				return true
+	return false
+
+
 func _undone(on: Array) -> bool:
 	return not on.is_empty() and not on.any(func(id: int) -> bool: return _ground(_body(id)))
 
@@ -300,6 +349,7 @@ func _physics_process(dt: float) -> void:
 	_clock += dt
 	if Engine.get_physics_frames() % 12 == 0:
 		_wake()
+		_look_under()
 	_prune()
 	if live.size() > Tuning.i("debris.live_max"):
 		_enforce_live()

@@ -101,6 +101,8 @@ static func current(m: DuelMatch) -> Dictionary:
 	var beat := schedule(m.round_i, m.clock, match_seed, seats, m.opts.get("open_arena", false))
 	if beat.id == "dance" and not Dance.enabled(m):
 		beat.id = ""
+	if m.court.things != null and m.court.things.quiet(m.clock + beat.due):
+		beat.id = ""
 	# Leave custom short rounds without a Ward an ordinary spark.
 	if beat.id == "rebound" and m.clock + beat.due >= m.final_test_at_s() - 0.00001:
 		beat.id = "spark"

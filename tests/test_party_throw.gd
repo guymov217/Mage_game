@@ -60,7 +60,8 @@ func _shot(m: DuelMatch, solid: bool) -> void:
 		t.check(hits.size() == 1 and hits[0][1].x < -0.9 and top + at.x < 10.18, "one actual stop against the wall")
 		t.check(recoil > 0.08, "bounded recoil from masonry")
 	else:
-		t.check(hits.is_empty() and top > 2.6, "free flight and ordinary landing, no false wall")
+		# (A smash carries him over the floor to the real wall, eight metres off: that one may speak, and nothing before it.)
+		t.check(hits.all(func(h): return h[0].x > 9.8 and h[1].x < -0.9) and top > 2.6, "free flight and ordinary landing, no false wall")
 	t.check(knock.grips.is_empty() and Knockback.guarded(f), "no repeat grip while recovering")
 	var ticks := fly
 	while ticks < fly + 205 + ceili(float(Tuning.arr("party.lie_there")[0]) * 120.0) and f.state != "stand":

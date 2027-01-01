@@ -36,9 +36,17 @@ const STAGGER := KnockbackModel.STAGGER
 const DOWN := KnockbackModel.DOWN
 const FLY := KnockbackModel.FLY
 const TIER_NAMES := KnockbackModel.TIER_NAMES
+const HEAD_SHARE := 0.45   # what the head takes of the landing blow on the trunk
 
 const PartyThrow := preload("res://scripts/duel/party_throw.gd")
+const GripFx := preload("res://scripts/ordan/vfx/grip_fx.gd")
+const PartyRise := preload("res://scripts/duel/party_rise.gd")
+const CrashWounds := preload("res://scripts/spells/crash_wounds.gd")
+const PartySmash := preload("res://scripts/duel/party_smash.gd")   # (the aimed throw of the social rooms, and nothing else)
+const MapThings := preload("res://scripts/ordan/maps/map_things.gd")
 signal wall_slam(at: Vector3, normal: Vector3, speed: float)
+signal slammed(f: Fighter, hit: Dictionary, thrower: int)   ## the same slam for the referee: who met which wall (PartyThrow.contact), thrown by which seat
+signal smashed(what: String, at: Vector3, dir: Vector3, mps: float)   # an aimed throw of the social rooms: what PartySmash.show draws here and on every guest
 signal pushed(f: Fighter, info: Dictionary)       ## every push of a wizard: {P, dv, tier, dir, at, blast, tk}
 signal impact(f: Fighter, what: Object, J: float) ## a thrown wizard struck a prop, a wizard or the floor (what: null)
 
@@ -65,6 +73,7 @@ static var own_push := {}
 var clock := 0.0
 var flights := {}     # fighter instance id -> {f, t, peak, v, struck: {}, by_tk}
 var downs := {}       # fighter instance id -> the Fighter knocked down by a push (its rise starts the no-juggling guard)
+var risers := {}      # fighter instance id -> PartyRise: a man an aimed throw put down, followed until he is up (social rooms)
 var guard := {}       # fighter instance id -> clock until which a push is held to a stagger
 var grips: Array = [] # {f, t, v (the throw's dv), tier, mode: "lift" | "hold" (feet down) | "dead", parts}
 var grip_guard := {}  # fighter instance id -> clock until which he cannot be gripped again (INF: until he stands, then cc_immunity_s)
@@ -77,6 +86,7 @@ var hits: Array = []  # what thrown wizards struck (tests): {f, what, J}
 var _loose_ev: Array = []   # the blasts whose loose pieces were pushed (weak: their ids), once each
 var dusts: Array = []       # staggers whose feet slide with dust: {f, t, next}
 var puffs := 0              # dust puffs made (tests)
+var crash := CrashWounds.new()   # what a wall, a piece of furniture or a prop does to him who flies into it
 
 
 static func attach(holder: Node) -> Knockback:
@@ -90,6 +100,7 @@ static func attach(holder: Node) -> Knockback:
 func _ready() -> void:
 	current = self
 	process_physics_priority = 11   # (after HitQueue's blows of the step)
+	smashed.connect(PartySmash.show)
 
 
 func _exit_tree() -> void:
@@ -807,14 +818,15 @@ static func _flare(f: Fighter, hdir: Vector3) -> void:
 ## sum that fades with knockback.cap_window_s, the time constant) leaves only dv_soft[2] less it for the next (bolts every
 ## few steps on a man pinned to a wall do not drive him through it or up it). Returns what may be added.
 static var _added := {}   # fighter instance id -> [physics frame, Vector3 added that frame, |dv| added lately (fading)]
-static func _cap(f: Fighter, v: Vector3) -> Vector3:
+## `most`: the aimed throw of the social rooms has a cap of its own (party.smash).
+static func _cap(f: Fighter, v: Vector3, most := -1.0) -> Vector3:
 	var fid := f.get_instance_id()
 	var frame := Engine.get_physics_frames()
 	var rec: Array = _added.get(fid, [frame, Vector3.ZERO, 0.0])
 	var added: Vector3 = rec[1] if int(rec[0]) == frame else Vector3.ZERO
 	var lately := float(rec[2]) * exp(-float(frame - int(rec[0])) / (Tuning.f("knockback.cap_window_s") * Engine.physics_ticks_per_second))
 	var now := com_velocity(f) + added
-	var cap_h := float(Tuning.arr("knockback.dv_soft")[2])
+	var cap_h := float(Tuning.arr("knockback.dv_soft")[2]) if most < 0.0 else most
 	var h_now := Vector2(now.x, now.z)
 	var h_new := h_now + Vector2(v.x, v.z)
 	var lim := maxf(cap_h, h_now.length())
@@ -1033,7 +1045,11 @@ static func _throw(k: Knockback, f: Fighter, v: Vector3, info: Dictionary, parts
 	var live := f.alive and parts.is_empty()
 	if live and f.state == "stand" and tier >= DOWN and not guarded(f):
 		f.fall(float(Tuning.arr("knockback.down_s")[0 if tier == DOWN else 1]), true)
-	if parts.is_empty():
+	var drift := Vector3.ZERO
+	if parts.is_empty() and info.has("thrower") and PartySmash.on():
+		drift = com_velocity(f).slide(Vector3.UP)   # (drawn back a moment ago: he leaves at the throw's speed all the same)
+		v = _cap(f, v - drift, PartySmash.most() + drift.length())
+	elif parts.is_empty():
 		v = _cap(f, v)   # (on top of the grip's own lift: the caps hold on the result)
 	elif v.length() > Tuning.f("knockback.part_dv_max"):
 		v = v * (Tuning.f("knockback.part_dv_max") / v.length())
@@ -1078,6 +1094,13 @@ static func _throw(k: Knockback, f: Fighter, v: Vector3, info: Dictionary, parts
 			flight.held = info.get("held", 0.0)
 			flight.v = v
 			flight.launch = v
+			if PartySmash.on():
+				v += drift
+				flight.v = v
+				flight.launch = v
+				flight.smash = {"things": 0}
+				PartySmash.launch(f, v, info.get("by"))
+				k.smashed.emit("snap", at, v.normalized(), v.length())
 
 
 ## During an open-arena return the old wizard leaves the tree immediately.
@@ -1132,6 +1155,7 @@ func _grips(dt: float) -> void:
 			if steer:
 				info.thrower = g.thrower
 				info.held = g.get("held", Tuning.f("knockback.tk_grip_s"))
+				info.by = g.get("part")
 			_throw(self, f, g.v, info, parts)
 			if String(g.mode) == "dead":
 				g.thrown = true
@@ -1142,6 +1166,8 @@ func _grips(dt: float) -> void:
 		# with his feet down, only his drift and his spin are stopped (his legs carry him).
 		var rate := minf(1.0, dt * 14.0)
 		var hold := String(g.mode) == "hold"
+		if g.has("thrower") and PartySmash.on() and float(g.t) <= float(PartySmash.cfg().wind_s) and PartyThrow.eligible(DuelMatch.current, g.thrower, f):
+			PartySmash.wind(f, PartyThrow.aimed(DuelMatch.current, g.thrower, 1.0), float(g.t), dt)
 		if g.has("part") and _by_part(g, f, up, rate, dt):
 			keep.append(g)
 			continue
@@ -1165,17 +1191,30 @@ func _by_part(g: Dictionary, f: Fighter, up: Vector3, rate: float, dt: float) ->
 	var grabbed: VoxelPart = g.part if is_instance_valid(g.part) else null
 	if grabbed == null or grabbed.severed or grabbed.missing:
 		return false
+	var holder := _wizard_at(int(g.get("thrower", -1)))
+	if holder != null:
+		GripFx.hold(grabbed, holder)
 	var pull: Dictionary = Tuning.value("party.held_part")
-	if float(g.held) - float(g.t) > Tuning.f("knockback.tk_grip_s"):
+	var gone := float(g.held) - float(g.t)
+	var by_head := grabbed == f.head
+	var rest := float(pull.rest)
+	var sway := Vector3.ZERO
+	if by_head:
+		# By the head he would only stand in the air: he is shaken by it like a rag, side to side, and all under it swings after.
+		var shake: Array = pull.head
+		rest = float(shake[2])
+		if gone > float(shake[3]):
+			sway = Vector3(g.v.z, 0.0, -g.v.x).normalized() * float(shake[0]) * sin(TAU * float(shake[1]) * (gone - float(shake[3])))
+	if gone > Tuning.f("knockback.tk_grip_s") + (float(pull.head[4]) if by_head else 0.0):
 		up = Vector3.ZERO   # (lifted as far as the plain grip lifts him; there he hangs)
-	var way := Vector3(g.v.x, 0.0, g.v.z).normalized() * float(pull.on_mps) + Vector3.UP * float(pull.up_mps)
+	var way := Vector3(g.v.x, 0.0, g.v.z).normalized() * float(pull.on_mps) + Vector3.UP * float(pull.up_mps) + sway
 	var held := _held_parts(f, [])
 	var fixes := []
 	var over := Vector3.ZERO   # (what they got between them beyond the plain grip's)
 	var M := 0.0
 	for q: VoxelPart in held:
 		var plain := ((up - q.linear_velocity) * rate + Vector3.UP * f.gravity * dt) * q.mass
-		var fix := (way - q.linear_velocity) * float(pull.stiff) * q.mass if q == grabbed else plain * float(pull.rest)
+		var fix := (way - q.linear_velocity) * float(pull.stiff) * q.mass if q == grabbed else plain * rest
 		over += fix - plain
 		fixes.append(fix)
 		M += q.mass
@@ -1197,6 +1236,19 @@ func _by_part(g: Dictionary, f: Fighter, up: Vector3, rate: float, dt: float) ->
 		var q: VoxelPart = held[i]
 		q.apply_impulse(fixes[i] - over * (q.mass / M), grasp if q == grabbed else Vector3.ZERO)
 	return true
+
+
+static func _wizard_at(slot: int) -> Wizard:
+	var m := DuelMatch.current
+	return m.wizard(slot) if is_instance_valid(m) and is_instance_valid(m.court) and slot >= 0 and slot < m.court.wizards.size() else null
+
+
+## The part he is held by and the seat that holds him, for the pictures a guest gets (DuelPose "held"): [part index, seat], or [].
+func held_by(f: Fighter) -> Array:
+	for g: Dictionary in grips:
+		if is_same(g.f, f) and g.has("part") and is_instance_valid(g.part):
+			return [f.parts.find(g.part), int(g.get("thrower", -1))]
+	return []
 
 
 ## Release an unthrown living grip in place. The original recovery
@@ -1225,6 +1277,9 @@ func _physics_process(dt: float) -> void:
 	_wards()
 	_grips(dt)
 	_flights(dt)
+	for fid in risers.keys():
+		if not risers[fid].step(dt):
+			risers.erase(fid)
 	_skids(dt)
 	_guards()
 	_rises()
@@ -1300,13 +1355,23 @@ func _flights(dt: float) -> void:
 		fl.t = float(fl.t) - dt
 		fl.age = float(fl.get("age", 0.0)) + dt
 		_hip_lift(f, fl)
+		PartySmash.stuck(f, fl, dt)
+		PartySmash.settle(fl)
+		crash.feel(f, fl, dt)
+		crash.step(f, fl, dt)
 		var tor := f.torso
 		var vel := tor.linear_velocity
 		var speed := vel.length()
 		var peak := float(fl.peak)
 		var before: Vector3 = fl.v
-		if fl.has("thrower") and not fl.has("helped") and not gripped(f) and PartyThrow.recover(f, float(fl.age) + float(fl.get("held", 0.0))):
+		if fl.has("thrower") and not fl.has("helped") and not gripped(f) and PartyThrow.recover(f, float(fl.age) + float(fl.get("held", 0.0)), fl.has("smash")):
 			fl.helped = true
+			if not risers.has(fid):
+				risers[fid] = PartyRise.new(f)
+		elif fl.has("smash") and not gripped(f):
+			PartySmash.up(f, fl)
+			if f.state == "rising" and not risers.has(fid):
+				risers[fid] = PartyRise.new(f)   # (it is PartySmash that got him up, against a wall or on a heap: he is followed all the same)
 		var recent := false
 		if fl.has("thrower") and not fl.has("landed") and not fl.has("slammed"):
 			# A hand often meets the wall a step before the torso. Remember
@@ -1316,18 +1381,33 @@ func _flights(dt: float) -> void:
 				fl.launch = before
 				fl.approach = fl.age
 				recent = true
+		# The map's special thing before all (map_things.gd): whoever flies into it sets it off, however he was thrown.
+		if not gripped(f) and MapThings.meet(self, f, fl, fl.launch if recent else before):
+			continue
 		# Furniture first: what he breaks is not a wall to bounce off. (And a man come back off a wall may still come down on a table.)
 		if not gripped(f) and _meet_furniture(f, fl, fl.launch if recent else before, dt):
 			continue
 		if recent and not PartyThrow.open_touch(fl.struck):
 			var hit := PartyThrow.contact(f, fl.launch)
+			if hit.is_empty() and fl.has("smash"):
+				hit = PartySmash.stopped(f, fl, vel)
+			if not hit.is_empty() and fl.has("smash") and _through(f, fl, hit):
+				continue
 			if not hit.is_empty():
+				hit.incoming = fl.launch
 				fl.slammed = true
 				fl.landed = true
-				PartyThrow.rebound(f, hit.normal, hit.speed)
+				if fl.has("smash"):
+					PartySmash.stick(fl, hit.normal, hit.speed)
+				else:
+					PartyThrow.rebound(f, hit.normal, hit.speed)
 				hits.append({"f":f,"what":hit.wall,"part":hit.part,"at":hit.body_at,"wall_at":hit.at,"speed":hit.speed,"J":body_mass(f)*float(hit.speed),"slam":true})
 				PartyThrow.show_slam(hit.at, hit.normal, hit.speed)
+				if fl.has("smash"):
+					smashed.emit("ward" if hit.wall is AcademyWard else String((hit.wall as Object).get_meta("matter", "stone")), hit.at, -(hit.normal as Vector3), hit.speed)
+				crash.crash(f, fl, hit.wall, hit.at, before.length())
 				wall_slam.emit(hit.at, hit.normal, hit.speed)
+				slammed.emit(f, hit, int(fl.thrower))
 		if speed > 3.5 and not fl.has("slammed"):
 			_strike_props(f, fl, vel, before)
 			_strike_wizards(f, fl, vel)
@@ -1335,7 +1415,7 @@ func _flights(dt: float) -> void:
 		# A limb may hit first. During aimed throws a sudden drop in
 		# midair is not ground contact and must not silence the wall hit.
 		var grounded := not fl.has("thrower") or tor.global_position.y - f.ground_level <= 0.8 * f.S
-		if grounded and float(fl.peak) >= Tuning.f("knockback.impact_min_mps") and speed < float(fl.peak) * 0.5 and not fl.has("landed"):
+		if grounded and float(fl.peak) >= Tuning.f("knockback.impact_min_mps") and speed < float(fl.peak) * 0.5 and not fl.has("landed") and not fl.has("crash"):
 			fl.landed = true
 			var padded := false
 			for pad in f.get_tree().get_nodes_in_group(&"springstep_mat"):
@@ -1345,8 +1425,8 @@ func _flights(dt: float) -> void:
 			if padded:
 				fl.land_age = Tuning.f("knockback.land_hold_s")
 			else:
-				_land(f, float(fl.peak) - speed, before)
-				_skid(f, before)
+				_land(f, PartySmash.charged(fl, float(fl.peak) - speed), before)
+				_skid(f, before, fl.has("smash"))
 		if fl.has("landed"):
 			# A body lands, it does not bounce: for land_hold_s after it, no part of him goes up faster than land_bounce_mps
 			# (what came through the floor's contact in a step was thrown back up at 3-4 m/s).
@@ -1495,14 +1575,48 @@ func _meet_furniture(f: Fighter, fl: Dictionary, incoming: Vector3, dt: float) -
 		"at":hit.at, "normal":hit.normal, "speed":hit.speed, "J":hit.J, "furniture":true, "broken":hit.smashed, "prop":true})
 	Sfx.play("thud", hit.at, clampf(float(hit.J) / Tuning.f("knockback.prop_sound_J"), 0.5, 1.0))
 	impact.emit(f, hit.wall, hit.J)
+	crash.crash(f, fl, hit.wall, hit.at, (hit.incoming as Vector3).length())
+	if fl.has("smash"):
+		fl.smash.things += 1
+		smashed.emit("wood", hit.at, (hit.incoming as Vector3).normalized(), hit.speed)
+		PartySmash.whip(f, hit.part, hit.incoming)
 	if not hit.smashed:
 		return false
-	var way := PartyThrow.carry_on(f, hit.incoming, hit.normal)
+	var way := PartyThrow.carry_on(f, hit.incoming, hit.normal, float(PartySmash.cfg().carry) if fl.has("smash") else Tuning.f("party.furniture_carry"))
 	fl.v = way
 	fl.peak = way.length()
 	if fl.has("launch"):
 		fl.launch = way
 		fl.approach = fl.age
+	return true
+
+
+## (party.smash) He is on stone at the speed of a smash. The stone takes the blow it can stand (PartySmash.blow) and its
+## neighbours chip. True when it went: he flies on through it, slower, into what is behind.
+func _through(f: Fighter, fl: Dictionary, hit: Dictionary) -> bool:
+	var wall: Object = hit.wall
+	var came: Vector3 = fl.launch
+	fl.smash.things += 1
+	PartySmash.whip(f, hit.part, came)
+	if not wall is Breakable:
+		return false
+	var b := wall as Breakable
+	var J := Tuning.f("knockback.impact_J_k") * body_mass(f) * float(hit.speed)
+	var id := b.get_instance_id()
+	if not b.broken and not (fl.struck as Dictionary).has(id):
+		fl.struck[id] = true
+		b.struck(hit.at, PartySmash.blow(b, J), -(hit.normal as Vector3))
+	if not b.broken:
+		PartySmash.answer(f, fl, b, hit.at, hit.normal, J, hit.speed)
+		return false
+	hits.append({"f": f, "what": b, "id": id, "part": hit.part, "source_part": hit.part, "at": hit.at, "speed": hit.speed, "J": J, "prop": true, "broken": true})
+	crash.crash(f, fl, b, hit.at, came.length())
+	smashed.emit("stone", hit.at, -(hit.normal as Vector3), hit.speed)
+	impact.emit(f, b, J)
+	fl.launch = PartyThrow.carry_on(f, came, hit.normal, float(PartySmash.cfg().stone_carry))
+	fl.approach = fl.age
+	fl.v = fl.launch
+	fl.peak = (fl.launch as Vector3).length()
 	return true
 
 
@@ -1513,12 +1627,19 @@ func _strike_props(f: Fighter, fl: Dictionary, vel: Vector3, before: Vector3) ->
 	for r: Dictionary in found:
 		var b = r.get("collider")
 		if not (b is Breakable) or (b as Breakable).broken or (fl.struck as Dictionary).has((b as Breakable).get_instance_id()) \
-				or (b as Breakable).is_in_group(PartyThrow.FURNITURE):   # (its own contact rule: _meet_furniture)
+				or (b as Breakable).is_in_group(PartyThrow.FURNITURE) \
+				or (b as Breakable).has_meta(&"map_thing"):   # (their own contact rules: _meet_furniture, MapThings.meet)
 			continue
 		(fl.struck as Dictionary)[(b as Breakable).get_instance_id()] = true
+		if fl.has("smash") and (b as Breakable).family != "tile":
+			fl.smash.met = {"wall": b, "part": r.source, "at": r.at, "came": before if before.length() > vel.length() else vel, "age": fl.age}
 		var J := Tuning.f("knockback.impact_J_k") * M * sp
 		var at: Vector3 = r.at
-		(b as Breakable).struck(at, J, vel.normalized())
+		if fl.has("smash") and (b as Breakable).masonry:
+			PartySmash.due(fl, b, at, J, vel.normalized())
+		else:
+			(b as Breakable).struck(at, J, vel.normalized())
+		crash.crash(f, fl, b, at, sp)
 		# (A body into a prop: the loudest thing of its moment, the prop's own break or blow on top of its own sound.)
 		var info_b: Dictionary = Breakable.KINDS.get((b as Breakable).kind, {})
 		var snd: Array = info_b.get("snd", [])
@@ -1580,16 +1701,19 @@ func _strike_wizards(f: Fighter, fl: Dictionary, vel: Vector3) -> void:
 ## skid[0] x the horizontal speed he landed with (along it, fading to nothing), so he slides on 0.5-1 m; a puff of the
 ## floor's dust where his trunk, his hips and his head strike. Not into a wall or a prop: only a landing on the floor
 ## (his trunk low, coming down).
-func _skid(f: Fighter, pv: Vector3) -> void:
+## `smash`: he ploughs (party.smash skid), and the floor shows it.
+func _skid(f: Fighter, pv: Vector3, smash := false) -> void:
 	var h := Vector3(pv.x, 0.0, pv.z)
 	if h.length() < 1.0 or pv.y > 0.5 or f.torso.global_position.y > 0.45 * f.S:
 		return
-	var sk: Array = Tuning.arr("knockback.skid")
+	var sk: Array = PartySmash.cfg().skid if smash else Tuning.arr("knockback.skid")
 	var dir := h.normalized()
 	var space := f.torso.get_world_3d().direct_space_state
 	var ray := PhysicsRayQueryParameters3D.create(f.torso.global_position, f.torso.global_position + dir * 0.6 * f.S, VoxelPart.LAYER_WORLD)
 	if not space.intersect_ray(ray).is_empty():
 		return   # (against a wall or a prop: he stops there)
+	if smash:
+		smashed.emit("floor", Vector3(f.torso.global_position.x, f.ground_level + 0.03, f.torso.global_position.z), dir, h.length())
 	skids.append({"f": f, "t": float(sk[1]), "T": float(sk[1]), "dir": dir, "v": h.length() * float(sk[0])})
 	for nm in ["torso", "thighL", "head"]:
 		var q: VoxelPart = f.by_name.get(nm)
@@ -1625,18 +1749,21 @@ func _skids(dt: float) -> void:
 func _land(f: Fighter, drop: float, pv: Vector3) -> void:
 	if not f.alive:
 		return
-	var J := Social.landing_blow(drop)
+	var J := Social.landing_blow(drop) * CrashWounds.floor_share(flights.get(f.get_instance_id(), {}))   # (the crash before it and this are one fall)
 	if f.has_meta(&"ord_drop_mass"):
 		var ballast: Variant = f.get_meta(&"ord_drop_mass")
 		if is_instance_valid(ballast):
 			J *= float(ballast.landing_factor(f,drop))
 	var dir: Vector3 = -pv.normalized() if pv.length_squared() > 1e-4 else Vector3.DOWN
-	for pk in [[f.torso, 1.0], [f.head, 0.45]]:
+	var kept := PartySmash.mark(f)
+	for pk in [[f.torso, 1.0], [f.head, HEAD_SHARE]]:
 		var part: VoxelPart = pk[0]
 		if part == null or not is_instance_valid(part) or part.severed or not f.alive:
 			continue
 		var point := Social.landing_point(part, dir)
 		f.apply_hit(part, {"impulse": J * float(pk[1]), "type": "blunt", "hardness": 0.6, "sharpness": 0.0, "point": point, "dir": dir, "nosever": true})
+	if flights.get(f.get_instance_id(), {}).has("smash"):
+		PartySmash.spare(f, kept)   # (on a back hollowed by earlier throws the floor cut his spine, and he lay there for good)
 	hits.append({"f": f, "what": null, "J": J})
 	Sfx.play("thud", f.torso.global_position, clampf(J / 40.0, 0.3, 1.0))   # (the landing)
 	impact.emit(f, null, J)

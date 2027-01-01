@@ -248,6 +248,8 @@ test_party_throw
 test_party_furniture
 test_party_rooms
 test_party_wreck
+test_crash_wounds
+test_party_smash
 test_grip_part
 test_hat_fall
 test_hat_gesture
@@ -1523,3 +1525,9 @@ test_default_hands
 test_prompt_beside
 test_landing_beat
 test_smash
+test_body_bell
+test_fun_gate
+test_party_rise
+test_map_things
+test_thing_boiler
+test_thing_boiler_land

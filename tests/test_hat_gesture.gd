@@ -49,6 +49,7 @@ func test_hat_and_no_hat() -> void:
 		t.check(near < 0.09, "the hand reaches the brim, or where it was")
 		t.check(g.side != w.wand_side() and w.f.hand_world(w.wand_side()).distance_to(wand) < 0.06, "the empty hand, the wand stays")
 		t.check(not hat_on or w.hat.tilt.length() < 0.001, "and it sits straight")
+		t.eq(g.pats, 0 if hat_on else 1, "one pat, on a bare head only")
 		t.eq(w.f.torso.hp, hp, "nothing gained")
 		t.check(not w.f.has_meta(g.META), "and nothing left behind")
 		await Kit.close(self, m)

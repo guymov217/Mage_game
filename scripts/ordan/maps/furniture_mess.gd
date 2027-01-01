@@ -8,6 +8,7 @@ extends Node3D
 ## Fish slide, fruit rolls and skulls do both: that is their matter, and it is what the feet meet afterwards.
 ## The pieces are physics from the first step (gravity, the floor, each other). The host's may strike ONE other prop they
 ## truly run into, once, and what that breaks starts nothing further. Pages, tea and sound are for the eye and ear only.
+const Smash := preload("res://scripts/duel/party_smash.gd")
 const DEBRIS := &"ord_furniture_debris"
 const GRAVITY := 9.8
 const RATE := 22050
@@ -32,6 +33,7 @@ var age := 0.0
 var bodies: Array = []           # {p, joint, v (last step's velocity), met}
 var chain := false               # may still strike another prop (the host's)
 var chained: Breakable = null    # what it struck (tests)
+var strikes := 1                 # so many of them (more after a smash: party.smash chains)
 var cues: Array = []             # what was seen and heard, [name, age] (tests and films)
 var pages: Pages = null
 var _own := -1
@@ -54,7 +56,15 @@ func setup(b: Breakable, kind: String) -> void:
 
 static func fling(J: float) -> float:
 	var r := Tuning.arr("party.furniture_fling")
-	return clampf(J * float(r[0]), float(r[1]), float(r[2]))
+	var slow := clampf(J * float(r[0]), float(r[1]), float(r[2]))
+	return lerpf(slow, float((Smash.cfg().fling as Array)[2]), force(J)) if Smash.on() else slow
+
+
+## How much of a smash this blow was (party.smash fling, N s): 0 up to what the hardest throw used to bring, 1 at a whole man's
+## at the hardest throw now. The blow is on the wire, so a guest's pieces fly as the host's do.
+static func force(J: float) -> float:
+	var r: Array = Smash.cfg().fling
+	return clampf((J - float(r[0])) / (float(r[1]) - float(r[0])), 0.0, 1.0) if Smash.on() else 0.0
 
 
 ## One joint has come off. `going`: with all the rest; else alone, off a piece that still stands.
@@ -67,6 +77,9 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 	var off := p.global_position - at
 	var lean := clampf(off.dot(side) * 1.6, -1.0, 1.0)
 	var s := fling(J)
+	var fast := force(J) if going else 0.0
+	if fast > 0.0:
+		strikes = maxi(strikes, roundi(lerpf(1.0, float(Smash.cfg().chains), fast)))
 	var r := rng.randf()
 	var kg: Dictionary = Tuning.value("party.furniture_kg")
 	p.mass = float(kg.get(joint, kg.get(joint.rstrip("0123456789ab"), 3.0)))
@@ -75,6 +88,7 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 	var v := h * s * 0.8 + side * lean * s * 0.35 + Vector3.UP * (1.2 + r)
 	var w := side * (2.0 + 3.0 * r) + Vector3.UP * lean * 2.0
 	var wait := 0.0
+	p.set_meta(&"smashed", fast)
 	if not going:
 		v = h * minf(s, 1.8) * 0.6 + Vector3.UP * 1.5
 		w = side * 5.0
@@ -155,6 +169,11 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 					v = h * s * (0.4 + 0.3 * r) + side * lean * 1.4 + Vector3.UP * (0.8 + 1.4 * r)
 				elif joint.begins_with("book") or joint == "orb":
 					v = h * s * (0.6 + 0.4 * r) + side * lean * 1.8 + Vector3.UP * (1.6 + 1.6 * r)
+	# A smash blows the light things up and the heavy ones along: nothing waits as long, and the rim of it opens wider.
+	if fast > 0.0:
+		wait *= 1.0 - 0.6 * fast
+		v += (side * lean * 1.6 + Vector3.UP * (1.5 if p.mass < 2.0 else 0.6)) * fast
+		w *= 1.0 + 0.8 * fast
 	if wait > 0.0:
 		p.linear_velocity = Vector3.ZERO
 		p.angular_velocity = Vector3.ZERO
@@ -306,7 +325,8 @@ func _watch(b: Dictionary) -> void:
 			var J := p.mass * into
 			if J < Tuning.f("party.furniture_chain_min_J"):
 				continue
-			chain = false
+			strikes -= 1
+			chain = strikes > 0
 			chained = other
 			other.set_meta(&"chain_struck", true)
 			cues.append(["chain " + b.joint, age])
