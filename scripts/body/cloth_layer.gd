@@ -629,7 +629,9 @@ func _ring(surf: ClothSurface, v: PackedInt32Array) -> int:
 			if L.pos[s].distance_squared_to(lps[i]) <= r * r:
 				keep.append(s)
 				break
-	return surf.open_all(keep)
+	var k := surf.open_all(keep)
+	surf.bleed_through(keep)
+	return k
 
 
 func _shatter(f: Fighter, surf: ClothSurface, o: Dictionary) -> int:

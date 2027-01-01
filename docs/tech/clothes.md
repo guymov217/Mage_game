@@ -58,7 +58,7 @@ bin (so "everything below t in bins a..b" is a contiguous slice, never a flood f
 - `st: Image` RGBA8, two texels per cell (width 512 = 256 cells a row), uploaded as `cloth_tex`:
   - texel 0, static (filled once from `cl`): class, region, t, and "over a plate" (rune robes).
   - texel 1, dynamic: R flags (bit0 gone, bit1 torn edge, bit2 burning edge, bit3 frozen stiff, bit4 in a flap,
-    bit5 linen shown under it), G char 0..255, B wet 0..255, A frost 0..255.
+    bit5 linen shown under it; bit1 on a linen cell: it frames a wound and is soaked with blood), G char 0..255, B wet 0..255, A frost 0..255.
 - `lin`: the linen under-layer (2.4), `flaps` (2.6), `fronts` (fire, 2.7).
 - `dirty: bool`: the image is uploaded once per frame at most (`ImageTexture.update`), whatever happened that frame.
 

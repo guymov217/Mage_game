@@ -546,6 +546,11 @@ void fragment() {
 			// The linen under the robe: pale, woven, lit as the cloth.
 			c = cloth_linen * (0.92 + 0.12 * seed);
 			c *= 0.965 + 0.07 * (0.5 + 0.5 * sin(fuv.x * 28.0) * sin(fuv.y * 28.0));
+			if ((cflags & 2) != 0) {
+				// Round a wound: soaked with his blood and torn, here and there a pale thread of it left (cloth_surface.bleed_through).
+				float thread = step(0.8, fract((fuv.x - fuv.y) * 2.0 + seed * 7.0));
+				c = mix(c * vec3(0.25, 0.045, 0.04) * (0.75 + 0.5 * seed2), c * vec3(0.42, 0.25, 0.22), thread * 0.7);
+			}
 			k = 1;
 		}
 		// Char: black, matte (a burnt patch, a scorch, dust at its lightest).
