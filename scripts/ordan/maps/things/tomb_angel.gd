@@ -6,11 +6,18 @@ extends "res://scripts/ordan/maps/map_thing.gd"
 ##   answers   out of the shadow, a dash, or a raised Ward; jump or a direction key gets him out of the hold; a strong spell
 ##             at the angel before it leaves its foot breaks it up there, and only rubble falls.
 const Art := preload("res://scripts/ordan/maps/things/grave_art.gd")
+const Goods := preload("res://scripts/ordan/maps/things/grave_goods.gd")
 const H := 1.36                        # the top of the lid
 const FACE := 1.07                     # a side's middle is so far from the middle
 const LOW := 8                         # `extra`: the side that burst (0-7), + LOW: the side was struck, not the statue
 const MAN := 16                        #          + MAN: somebody came in
 const UP_THERE := 32                   #          + UP_THERE x (1 + thirtieths of a second): it was broken up there
+const OTHER := 1024                    #          + OTHER: the wing that stays comes down on the other side (somebody lies on this one)
+const USED := 2048                     #          + USED x (0 never opened before, 1 and 2 by turns): GraveGoods.inside
+const PALM := 0.045                    # the middle of his hand lies so far off what it lies on
+const ELBOW := &"elbow"
+const HAND := &"hand"
+const WING_M := 1.9                    # nearer than this to the middle of the wing that stays nobody shall come to lie
 const SOLIDS := 15                     # tomb, statue, two wings, eight sides, what lies, the planted wing, the head
 
 
@@ -61,7 +68,7 @@ static func num(key: String) -> float:
 
 
 func build() -> void:
-	extra_most = float(UP_THERE * 64 + 31)
+	extra_most = float(USED * 3 - 1)
 	room = Vector3(3.0, 4.6, 3.0)
 	tail_s = 6.0
 	var home: Vector3 = (board.court.to_global(Vector3.ZERO) - global_position).slide(Vector3.UP)
@@ -77,6 +84,7 @@ func build() -> void:
 	add_shell(box(Vector3(0.44, 0.44, 0.44)), Transform3D.IDENTITY)
 	if drawn:
 		_draw_all()
+	Art.depth("head", Vector3.ZERO)      # (read now, not in the fight)
 	stand(true)
 
 
@@ -154,7 +162,7 @@ func by_man() -> bool:
 
 ## When it was broken on its foot, seconds; INF: it was not.
 func broken() -> float:
-	var n := int(extra) / UP_THERE
+	var n := int(extra) % OTHER / UP_THERE
 	return INF if n == 0 else (n - 1) / 30.0
 
 
@@ -225,8 +233,9 @@ func wing_at(age: float) -> Transform3D:
 	var from := figure_at(land_s())
 	var k := clampf((age - land_s()) / 0.42, 0.0, 1.0)
 	var d := fall()
-	var aside := d.cross(Vector3.UP)
-	var stand_ := Transform3D(Basis(d, -0.16) * Basis(Vector3.UP, atan2(d.x, d.z) + PI - 0.5), d * 3.9 + aside * 0.9 + Vector3.DOWN * 0.75)
+	var k_ := -1.0 if int(extra) & OTHER else 1.0
+	var aside := d.cross(Vector3.UP) * k_
+	var stand_ := Transform3D(Basis(d, -0.16 * k_) * Basis(Vector3.UP, atan2(d.x, d.z) + (PI - 0.5 if k_ > 0.0 else 0.5)), d * 3.9 + aside * 0.9 + Vector3.DOWN * 0.75)
 	var at := from.interpolate_with(stand_, smoothstep(0.0, 1.0, k))
 	at.origin.y += 1.1 * 4.0 * k * (1.0 - k) * 0.5
 	var after := maxf(0.0, age - land_s() - 0.42)
@@ -507,6 +516,7 @@ func armed(hit: Dictionary) -> void:
 		extra += LOW
 	if hit.has("f"):
 		extra += MAN
+	extra += USED * Goods.used(self)
 
 
 func took(f: Fighter, _hit: Dictionary) -> void:
@@ -578,6 +588,7 @@ func step(age: float, dt: float) -> void:
 	if age < minf(num("reach_s"), broken()) and _sum >= float(board.cfg().strong_J) and broken() == INF:
 		extra += UP_THERE * (1 + ceili(age * 30.0))
 	_grope(age, dt)
+	_off_the_stone(age)
 	_last = age
 
 
@@ -585,6 +596,8 @@ func step(age: float, dt: float) -> void:
 func _strike() -> void:
 	var on := (global_basis * fall()).normalized()
 	var mps: Array = Tuning.value("party.tomb_angel").fell_mps
+	var flat := (global_position * Vector3(1, 0, 1)).dot(on)
+	var lie := []      # where those are about to lie, or stand, over whom the wing could come down
 	for w: Wizard in board.court.wizards:
 		var f := w.f
 		if not f.alive or f.torso == null or board.held(f) or (by_man() and w.slot == seat):
@@ -597,12 +610,28 @@ func _strike() -> void:
 				worst = way_
 		if worst == Vector3.ZERO:
 			var d := (at - global_position).slide(Vector3.UP)
+			lie.append(at)
 			if d.length() < num("shake_m") and f.state == "stand":
 				board.push(f, d.normalized() * num("shake_mps"), global_position + Vector3.UP)
 			continue
-		var how: String = board.push(f, worst.normalized() * float(mps[0]) + on * 0.6 + Vector3.UP * float(mps[1]), at - on * 1.5 + Vector3.UP * 1.5, true)
-		if how == "fell" and HitQueue.current != null and is_instance_valid(HitQueue.current):
-			_crush(f)
+		# Aside, out from under the trunk; he who stands by its head straight on, before it. Never back under it, as the nearest way
+		# out of the marked ground may be.
+		var beyond := smoothstep(num("foot_m") + 1.65, num("foot_m") + 2.15, at.dot(on) - flat)
+		var aside := on.cross(Vector3.UP)
+		var off := (aside * (1.0 if (at - global_position).dot(aside) >= 0.0 else -1.0) * (1.0 - beyond) + on * beyond).normalized()
+		var how: String = board.push(f, off * float(mps[0]) + on * 0.6 + Vector3.UP * float(mps[1]), at - on * 1.5 + Vector3.UP * 1.5, true)
+		lie.append(at + off * (1.7 if how == "fell" else 0.0))
+		if how == "fell":
+			goods.unburden(f, 4.0)
+			if HitQueue.current != null and is_instance_valid(HitQueue.current):
+				_crush(f)
+	var gap := [INF, INF]
+	for k in 2:
+		var wing := global_position + on * 3.4 + on.cross(Vector3.UP) * (1.87 if k == 0 else -1.87)
+		for at: Vector3 in lie:
+			gap[k] = minf(gap[k], (at - wing).slide(Vector3.UP).length())
+	if gap[0] < WING_M and gap[1] > gap[0]:
+		extra += OTHER
 	var space := get_world_3d().direct_space_state
 	for a: Dictionary in danger(0.0):
 		var q := PhysicsShapeQueryParameters3D.new()
@@ -655,7 +684,7 @@ func _grope(age: float, dt: float) -> void:
 	# Up over the edge; about on the step, twice; then brow, nose and chin, a pat.
 	var over := global_transform * (out() * 1.05 + Vector3.UP * 0.86)
 	var step_ := global_transform * (out() * 1.26 + Vector3.UP.cross(out()) * (0.25 + 0.2 * sin(since * 17.0)) + Vector3.UP * (0.66 + 0.07 * cos(since * 34.0)))
-	var on_it := face * Vector3(0.05 * sin(since * 19.0), 0.09 * cos(since * 14.0) - 0.02, 0.30 + 0.04 * absf(sin(since * 24.0)))
+	var on_it := face * _skin(Vector3(0.05 * sin(since * 19.0), 0.09 * cos(since * 14.0) - 0.02, 0.24), PALM + 0.03 * absf(sin(since * 24.0)))
 	var there := land_s() + num("roll_s") - num("grope_s")
 	var goal := over.lerp(step_, smoothstep(0.12, 0.30, since)).lerp(on_it, smoothstep(there - 0.06, there + 0.10, since))
 	# (Round it, never through it: a hand that is still behind the face, or beside it, comes over the brow first.)
@@ -669,6 +698,8 @@ func _grope(age: float, dt: float) -> void:
 		var h: Dictionary = board.holds[id]
 		if not h.has("lay"):
 			h["lay"] = h.rel.duplicate()
+			for q: VoxelPart in [f.arm[side].upper, f.arm[side].fore]:
+				h.rel.erase(q)      # (this arm goes its own way now)
 		# (He comes to the hole with it.)
 		var more := (out() * 0.32 + Vector3.UP * 0.05) * smoothstep(0.0, 0.24, since)
 		for q: VoxelPart in h.rel:
@@ -677,15 +708,76 @@ func _grope(age: float, dt: float) -> void:
 	# Firmly: his own arm is slack while he lies there, and draws in as he rises. His trunk takes the counterpart, as long as he
 	# lies: he reaches, he is not dragged out by his hand.
 	f.slack_arms(0.06, 0.15, 0.04)      # (a whole arm would draw back to where its own muscles want it)
-	var spots := _arm_to(f, side, goal, face.basis.z * 0.30 + Vector3.UP * 0.22)      # (his elbow over the brow)
+	var bow := face.basis.z * 0.30 + Vector3.UP * 0.22      # (his elbow over the brow)
+	var spots := _arm_to(f, side, goal, bow)
+	for i in 3:      # (and so far out that no part of the forearm would lie in the stone)
+		if spots.is_empty() or since < there - 0.06:
+			break
+		var off := Vector3.ZERO
+		for k in 5:
+			var d := _into(face, (spots[ELBOW] as Vector3).lerp(spots[HAND], 0.2 + 0.2 * k))
+			if d.length() > off.length():
+				off = d
+		if off == Vector3.ZERO:
+			break
+		goal += off * 0.6
+		bow += off * 1.2
+		spots = _arm_to(f, side, goal, bow)
+	spots.erase(ELBOW)
+	spots.erase(HAND)
 	for q: VoxelPart in spots:
-		if laid_there and board.holds[id].rel.has(q):
-			board.holds[id].rel[q] = Transform3D((board.holds[id].rel[q] as Transform3D).basis, global_transform.affine_inverse() * (spots[q] as Vector3))
 		var pull := (((spots[q] as Vector3) - q.global_position) * 20.0).limit_length(5.0) - q.linear_velocity
 		var push := (pull * minf(1.0, dt * 100.0) + Vector3.UP * f.gravity * dt) * q.mass
 		q.apply_central_impulse(push)
 		if f.state == "down":
 			f.torso.apply_central_impulse(-push)
+
+
+## From `p` (the stone head's frame) straight away from its middle to `off` outside of its stone.
+static func _skin(p: Vector3, off: float) -> Vector3:
+	return p + p.normalized() * (Art.depth("head", p) + off)
+
+
+## How far a point of his arm has to go, in the world, to lie on the stone head at `face` with its skin; zero: it is clear of it.
+static func _into(face: Transform3D, at: Vector3) -> Vector3:
+	var p := face.affine_inverse() * at
+	if p.length() > 0.55:
+		return Vector3.ZERO
+	return face.basis * p.normalized() * Art.depth("head", p - p.normalized() * minf(PALM, p.length() * 0.5))
+
+
+## His forearms lie on the stone head, never in it, wherever he, or it, is just going: as a contact would do it, but without a solid
+## that could hold him down in there.
+func _off_the_stone(age: float) -> void:
+	if not low() or not by_man() or seat < 0 or age < land_s() or broken() < INF:
+		return
+	var f: Fighter = board._match.wizard(seat).f
+	var face := global_transform * head_at(age)
+	for side: String in ["L", "R"]:
+		var fore: VoxelPart = f.arm[side].fore
+		if not is_instance_valid(fore) or fore.severed or fore.missing or not fore.is_inside_tree() or fore.global_position.distance_to(face.origin) > 0.9:
+			continue
+		var s := PhysicsServer3D.body_get_direct_state(fore.get_rid())
+		var long := maxf(0.05, (f.hand_point - fore.ca).length())
+		var v := s.linear_velocity
+		var w := s.angular_velocity
+		var mid := fore.global_position
+		for k in 6:
+			var at := (fore.global_transform * fore.ca).lerp(f.hand_world(side), 0.1 + 0.19 * k)
+			var off := _into(face, at)
+			if off == Vector3.ZERO:
+				continue
+			var n := off.normalized()
+			var r := at - mid
+			var more := minf(off.length() * 25.0, 3.5) - (v + w.cross(r)).dot(n)
+			if more > 0.0:
+				# (A rod pushed at this point of it: it goes, and it turns.)
+				var turn := 12.0 / (long * long)
+				var push := n * more / (1.0 + turn * r.cross(n).length_squared())
+				v += push
+				w += r.cross(push) * turn
+		s.linear_velocity = v
+		s.angular_velocity = w
 
 
 ## The empty hand, if he has it: a wand would only poke about in that face.
@@ -710,7 +802,7 @@ static func _arm_to(f: Fighter, side: String, goal: Vector3, bow: Vector3) -> Di
 		el = goal + (el - goal).normalized() * l2
 		el = sh + (el - sh).normalized() * l1
 	var hand := el + (goal - el).normalized() * l2
-	return {up: sh.lerp(el, up.ca.length() / maxf(l1, 0.01)), fore: el.lerp(hand, fore.ca.length() / maxf(l2, 0.01))}
+	return {ELBOW: el, HAND: hand, up: sh.lerp(el, up.ca.length() / maxf(l1, 0.01)), fore: el.lerp(hand, fore.ca.length() / maxf(l2, 0.01))}
 
 
 func bite(at: Vector3, J: float, dir: Vector3) -> void:

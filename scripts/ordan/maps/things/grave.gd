@@ -7,6 +7,7 @@ const Art := preload("res://scripts/ordan/maps/things/grave_art.gd")
 const Goods := preload("res://scripts/ordan/maps/things/grave_goods.gd")
 const FOOT := 26                       # the lump that stays
 const BODY := 1                        # `extra`: a man came in, flying or at a dash (`seat` says who)
+const USED := 2                        #          + USED x (0 never opened before, 1 and 2 by turns): GraveGoods.inside
 var goods: Node3D
 var lumps: Array = []                  # (tests, films) the rubble of the last burst
 var _look := {}                        # "whole", "cells", "foot", "cracked"
@@ -39,7 +40,7 @@ func play_s() -> float:
 
 
 func armed(hit: Dictionary) -> void:
-	extra = float(BODY) if hit.has("f") else 0.0
+	extra = float((BODY if hit.has("f") else 0) + USED * Goods.used(self))
 
 
 ## He goes on through it: the stone takes its share of his way, no more. At a dash he goes down in it.

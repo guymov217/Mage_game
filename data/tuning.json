@@ -21621,7 +21621,7 @@
       "fan_rad": 0.18,
       "image_n": 3,
       "rise_mps": 2.82,
-      "turn_s": 0.73
+      "turn_s": 0.93
     },
     "impl": true,
     "doc": "The orb nudges the touched wizard. Its weightless double hangs inverted and lures seekers while the real wizard keeps moving."

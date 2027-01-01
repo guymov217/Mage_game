@@ -15,6 +15,7 @@ const SITS := {   # the tenant sits: bone -> [turn about x, about y, where its o
 	"armr": [Vector3(0.24, 1.42, 0), -0.5, Vector3(0.23, 0.61, -0.06)], "arml": [Vector3(-0.24, 1.42, 0), -0.75, Vector3(-0.23, 0.61, -0.06)],
 }
 const KG := {"skull": 1.6, "ribs": 2.6, "hips": 2.0}
+const LIE_OFF_M := 0.95        # rubble nearer than this to the middle of a man who lies or rises does not press on him (unburden)
 static var force := []        # tests and films: what is in the first, second, ... tomb of the map
 
 var board: Node3D
@@ -23,6 +24,7 @@ var dead := {}                # thing -> Wizard
 var bones := {}               # thing -> {bone: Bone}
 var _keeps: Array = []        # {thing, bone, f, slot, side, from, to, how, let}
 var _glances: Array = []      # (host) [the dead one, he who stands up beside him, the thing]
+var _eased: Array = []        # (host) [Fighter, until (s), {the lumps let through: true}]
 var _unmask: Array = []       # [Fighter of the dead, the one he lies on, until (the thing's age), thing, he is off him]
 
 
@@ -182,11 +184,18 @@ func wake() -> void:
 			n += 1
 
 
-## What is in it this time. (Where a tomb stands again in the open arena its tenant has been used: bones, or nothing.)
+## What is in it this time. (Where a tomb stands again in the open arena its tenant has been used: bones, or nothing.) By the
+## tomb's own row, never by what this machine has seen: a guest may have come after it was opened before.
 func inside(t: Node3D) -> int:
 	var kind: int = deal.get(t, EMPTY)
-	var before: int = t.get_meta(&"opened", 0)
+	var before: int = int(t.extra) / t.USED
 	return kind if before == 0 else posmod(kind + before, 2)
+
+
+## The host, as it is set off: for the tomb's `extra`, in units of its USED. 0: never opened before; then 1 and 2 by turns.
+static func used(t: Node3D) -> int:
+	var n: int = t.get_meta(&"opened", 0)
+	return 0 if n == 0 else 1 + (n - 1) % 2
 
 
 func _corpse(t: Node3D, n: int) -> Wizard:
@@ -306,6 +315,39 @@ func _bodies(id: int, on: bool) -> void:
 		b.collision_mask |= VoxelPart.LAYER_BODY
 
 
+## The host: he whom the stone felled lies under what it burst into. It has struck him; now none of the rubble about him presses
+## on him till he is on his feet, `most` seconds at the longest, and then not before he is clear of it.
+func unburden(f: Fighter, most: float) -> void:
+	_eased.append([f, most, {}])
+
+
+func _unburden(dt: float) -> void:
+	for i in range(_eased.size() - 1, -1, -1):
+		var e: Array = _eased[i]
+		e[1] -= dt
+		var f: Fighter = e[0] if is_instance_valid(e[0]) else null
+		var there := f != null and f.torso != null and f.is_inside_tree()
+		var lies: bool = there and f.alive and f.state in ["down", "rising"] and e[1] > 0.0
+		if lies:
+			for b: Variant in Breakable.pieces:
+				if is_instance_valid(b) and b is RigidBody3D and b.collision_mask & VoxelPart.LAYER_BODY != 0 and _near(b, f):
+					_bodies(b.get_instance_id(), false)
+					e[2][b.get_instance_id()] = true
+			continue
+		for id: int in e[2].keys():
+			var b := instance_from_id(id) as RigidBody3D
+			if b == null or not there or not _near(b, f) or e[1] < -3.0:
+				_bodies(id, true)
+				e[2].erase(id)
+		if e[2].is_empty():
+			_eased.remove_at(i)
+
+
+static func _near(b: Node3D, f: Fighter) -> bool:
+	return b.global_position.distance_squared_to(f.torso.global_position) < LIE_OFF_M * LIE_OFF_M \
+		or b.global_position.distance_squared_to((f.by_name["thighL"] as Node3D).global_position) < LIE_OFF_M * LIE_OFF_M
+
+
 ## (grave.gd) The dead man who stood among these lumps is clear of them now.
 func solid_to_the_dead(ids: Array) -> void:
 	for id: int in ids:
@@ -405,6 +447,7 @@ func _physics_process(dt: float) -> void:
 			_pass(u[0], u[1], false)
 		_unmask.remove_at(i)
 	if not board._replica:
+		_unburden(dt)
 		_glance()
 	for i in range(_keeps.size() - 1, -1, -1):
 		var k: Dictionary = _keeps[i]

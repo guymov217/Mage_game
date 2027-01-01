@@ -13,6 +13,7 @@ static var _meshes := {}
 static var _hulls := {}
 static var _lists := {}
 static var _mats := {}
+static var _full := {}
 
 
 static func part(id: String) -> Dictionary:
@@ -112,6 +113,32 @@ static func hull(id: String, n: int) -> ConvexPolygonShape3D:
 		shape.points = points
 		_hulls[key] = shape
 	return _hulls[key]
+
+
+## How far `p` (the part's own frame) has to go straight away from the part's middle to be out of its stone; 0: it is out of it.
+static func depth(id: String, p: Vector3) -> float:
+	if not _full.has(id):
+		var q := part(id)
+		var full := {}
+		var first := Vector3i((q.at / float(q.s)).round())
+		for i in int(q.n):
+			var at := first + Vector3i(q.i.decode_s16(i * 6), q.i.decode_s16(i * 6 + 2), q.i.decode_s16(i * 6 + 4))
+			for x in q.k[i]:
+				for y in q.k[i]:
+					for z in q.k[i]:
+						full[at + Vector3i(x, y, z)] = true
+		_full[id] = full
+	var in_: Dictionary = _full[id]
+	var s: float = _all[id].s
+	var way := p.normalized() if p.length() > 0.01 else Vector3.UP
+	var out := 0.0
+	for n in 60:
+		var d := n * s * 0.5
+		if d > out + 2.0 * s:
+			break
+		if in_.has(Vector3i(((p + way * d) / s).floor())):
+			out = d + s * 0.5
+	return out
 
 
 ## The same part in cells that can be bitten out, without the lumps `less`.
