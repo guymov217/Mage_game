@@ -31,12 +31,15 @@ One ordinary physical thing stands in each social map (Guy, 31 Dec 2026). The sh
 - **What sets it off.** A thrown body always, any part of him. A spell of 60 N s in one cast; a weaker one (12 and up) only loosens it, and a second then sets it
   off. A dash into its face; not past it.
 - **The limit.** From the first touch to standing 3.4 s at most. It is enforced, not only planned (`_in_time`): a rise that begins late or is knocked down again is
-  hurried (`rise_least_s`), in the last 0.4 s his back is straightened, and at the limit he is on his feet. Coming down from a thing's throw never cuts his spine (`_struck_down`), so only a lost leg or lost blood keeps him down. A hold ends by itself in time; jump or a fresh direction key ends it sooner (a key he was
+  hurried (`rise_least_s`), in the last 0.4 s his back is straightened, and at the limit he is on his feet. Coming down from a thing's throw never cuts his spine, nor does the next scratch there (`_struck_down`, `Fighter.cord_mark` and `cord_back`: what was torn then never counts), so only a lost leg or lost blood keeps him down. A hold ends by itself in time; jump or a fresh direction key ends it sooner (a key he was
   already holding does not count). `board.lost` is who is without control now: one loss at a time.
 - **The wire.** Seven numbers for each thing in every pose: kind, state, due, bearing, strength, seat, extra (0 to `extra_most`).
-- **The round's end.** What is still in the air when the round ends comes down; `aftermath(age, last, dt)` moves people out of its way: no blow, no fall.
+- **The round's end, and the match's.** The thing plays on to its end in "over" and in "match_over", on a guest too: the board counts on by itself (`_after`). Whoever is
+  still held is let go once (`let_go(f)`); `aftermath(age, last, dt)` moves people out of the way of what comes down: no blow, no fall.
 - **Open arena.** It stands again after `rearm_s` (60 s), when nobody and nothing is in its `room`. Every new round has a whole one.
-- **The arena's own pulses** are silent while it plays. A hanging sign that hung over its place is taken down before the match.
+- **The arena's own pulses** are silent while it plays. A hanging sign that hung over its place is taken down before the match, and those within
+  `signs_m` (6 m) hang edge-on to it: a narrow post, not a board, between it and who looks. The floor's jets within `jets_m` (3.6 m) sink to 0.16 m while it plays and beside
+  its ruin, and rinse as ever.
 
 ## Measured on the bare block (31 Dec, the aimed throw of `game/fun2-2026-12-30`; the harder throw is to be measured again after the join)
 
@@ -73,4 +76,4 @@ Water or ice before it goes: it only hops. After it is down, 120 N s of blows ta
 The dent is a wizard cut out as from dough (`boiler_view.gd` `_him`, a distance: hat, head, trunk, short arms and legs), turned 12 degrees at most, and stays
 copper: dark under its upper edges, bright on its lower ones. The crater of his own blow is left out, the dent is that. It is pressed in slices of 1100 voxels a
 frame, while he covers it. The moonbeam falls where the boiler will land, so its shadow is a black spot with a clear edge inside a lit one; it runs from 0.1 to 1.3 m.
-Checks: `test_thing_boiler`, `test_thing_boiler_land` (many landings, `LANDINGS=n`; a rise that starts again; the round's end). Film: `-- --probe film_boiler` (`STILLS=folder AT=ages` for single pictures).
+Checks: `test_thing_boiler`, `test_thing_boiler_land` (many landings, `LANDINGS=n`; a rise that starts again; the round's and the match's end). Film: `-- --probe film_boiler` (`STILLS=folder AT=ages` for single pictures, `HALL=4` in a hall of four).
