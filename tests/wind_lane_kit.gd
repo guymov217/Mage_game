@@ -276,6 +276,8 @@ func windy_beast(id: String, stray: bool) -> void:
 			# A room lands the wound first. A queued coat reads the receipt
 			# in its next physics step. Check the full list after that step,
 			# including any duplicate callbacks, independent of frame pacing.
+			# A reply that travels (a rolling heap) is still under way when something else has already cost him a cell.
+			await until(HZ, func(): return not applied.is_empty())
 			await Kit.steps(self, 4)
 			var detail := "%s target=%d bodies=%s marks=%s" % [id, target, applied, marks.keys()]
 			if is_instance_valid(beast):

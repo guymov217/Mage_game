@@ -2617,7 +2617,7 @@
  "Lay stone over a slippery patch to regain your footing.": [
   "scripts/duel/school_picker.gd"
  ],
- "Aim at the floor in front of a foe. The glove punches straight ahead.": [
+ "Aim at a foe. The ram sends them sliding along the floor.": [
   "scripts/duel/school_picker.gd"
  ],
  "Aim beside a foe. The fan pulls them in after a short delay.": [
@@ -2638,7 +2638,10 @@
  "Aim at the floor. Step on the springboard to jump.": [
   "scripts/duel/school_picker.gd"
  ],
- "Aim at the floor. The bellows push runners back.": [
+ "Aim at the floor. The steel disc throws stones and bodies back.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Aim between you and a foe. The steel disc throws back whatever hits it.": [
   "scripts/duel/school_picker.gd"
  ],
  "Ink rain! Ward or Air Burst.": [
@@ -3548,10 +3551,10 @@
  "You held too long. Release as soon as the flick ends.": [
   "scripts/ordan/book/spell_lab.gd"
  ],
- "Hit thin cover to knock back a foe hiding behind it.": [
+ "Hit cover to turn it into clear glass. Nobody can hide behind it.": [
   "scripts/duel/school_picker.gd"
  ],
- "Hit a foe on stone to pin a boot. Jump to break free.": [
+ "Hit a foe standing on stone. The stone boot sticks to the floor.": [
   "scripts/duel/school_picker.gd"
  ],
  "Hit the books with an Animation Bolt to pause the lesson.": [

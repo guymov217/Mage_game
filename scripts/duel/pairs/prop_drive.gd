@@ -160,18 +160,28 @@ func wall() -> void:
 	query.collision_mask = MASK | VoxelPart.LAYER_BODY
 	# A large body can overhang the floor below the reticle. Fit the
 	# near edge on the caster's side. Never jump a solid or a ledge.
+	# A thing standing on the line pushes it aside along its own length, still across the way he aimed.
 	var chosen := Vector3.INF
-	for step in 9:
-		var delta := float(cfg.wall_touch_m) * step / 8.0
-		var foot := spot if step == 0 else ground(spot - axis * delta + UP * 0.12)
-		if not foot.is_finite() or absf(foot.y - spot.y) > 0.18:
-			break
-		query.transform = Transform3D(Basis(UP, yaw), foot + height + UP * 0.045)
-		var overlap := get_world_3d().direct_space_state.intersect_shape(query, 32)
-		if overlap.is_empty():
-			chosen = foot
-			break
-		if overlap.any(func(hit: Dictionary): return not hit.collider is VoxelPart):
+	var across := axis.cross(UP)
+	for shift: float in [0.0] + Tuning.arr("combo.wall_aside_m"):
+		if absf(shift) > float(cfg.wall_half_m):
+			continue
+		var line := spot if shift == 0.0 else ground(spot + across * shift + UP * 0.12)
+		if not line.is_finite() or absf(line.y - spot.y) > 0.18 or not sees(spot + UP * size.y, line + UP * size.y):
+			continue
+		for step in 9:
+			var delta := float(cfg.wall_touch_m) * step / 8.0
+			var foot := line if step == 0 else ground(line - axis * delta + UP * 0.12)
+			if not foot.is_finite() or absf(foot.y - spot.y) > 0.18:
+				break
+			query.transform = Transform3D(Basis(UP, yaw), foot + height + UP * 0.045)
+			var overlap := get_world_3d().direct_space_state.intersect_shape(query, 32)
+			if overlap.is_empty():
+				chosen = foot
+				break
+			if overlap.any(func(hit: Dictionary): return not hit.collider is VoxelPart):
+				break
+		if chosen.is_finite():
 			break
 	if not chosen.is_finite():
 		note("occupied")

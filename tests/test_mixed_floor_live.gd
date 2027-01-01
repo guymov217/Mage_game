@@ -2,6 +2,7 @@ extends "res://tests/duel_a_kit.gd"
 ## A paid player stroke aimed short of the opponent. The mixed field reaches him
 ## only with its outer prong. Fire + Light instead raises a Flare here.
 const Kit := preload("res://tests/duel_c_kit.gd")
+const Takeover := preload("res://tests/lab_pair_kit.gd")
 const Example := preload("res://tests/test_school_contact.gd")
 const Rise := preload("res://scripts/spells/duel_raise.gd")
 const Field := preload("res://scripts/duel/school_floor.gd")
@@ -116,10 +117,17 @@ func _play(a: String,mode: String,b := "light") -> void:
 	await Kit.close(self,m)
 
 
+## Fire, then Beasts is the one mixed Raise the Lab's own floor still answers; every other order belongs to its pair.
 func test_live_mixed_prongs_hit_miss_and_respect_ward() -> void:
-	await _play("levitation","hit")
-	await _play("levitation","miss")
-	await _play("levitation","ward")
+	await _play("fire","miss","beasts")
+	await _play("fire","ward","beasts")
+
+
+func test_levitation_then_light_is_the_beacon() -> void:
+	var lab: Node = Takeover.with(self,t)
+	var lamp: Dictionary = await lab.owned("beacon","raise",func(told: Dictionary) -> bool: return told.has("pressure") and told.has("contact_flash"))
+	t.check(not lamp.is_empty() and lamp.hits==1,"one paid touch of the light")
+	lab.queue_free()
 
 
 func test_native_raise_branch_spends_only_its_payload() -> void:

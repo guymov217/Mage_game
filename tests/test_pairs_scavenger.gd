@@ -129,7 +129,8 @@ func test_stepper_loses_only_an_iron_core_and_gets_the_same_wand_back() -> void:
 
 
 func test_a_late_grab_cannot_duplicate_a_loaded_weapon() -> void:
-	var m := await duel({"wands":[0,2]})
+	# (A mantle has no power in an ordinary duel, duel.forms: it is drawn where a player may draw it, in the School Lab.)
+	var m := await lab_match(BOOK[ID], {"foe":"still", "wands":[0,2]})
 	await lane(m, 5.9, 5.0)
 	var wizard := m.wizard(1)
 	var f := wizard.f
@@ -139,7 +140,9 @@ func test_a_late_grab_cannot_duplicate_a_loaded_weapon() -> void:
 	var mask := w.collision_mask
 	var c := await cast_pair(m, BOOK[ID], "imbue", f.torso.global_position)
 	if windy_paid(c, ID, "imbue") and t.check(f.release(hand) == w, "the iron wand left its own hand"):
-		w.global_position = c.source.torso.global_position + Vector3.FORWARD * 1.12
+		# (Down the lane, which is clear: to his side a court column stands between him and the wand.)
+		var down: Vector3 = (f.torso.global_position - c.source.torso.global_position).slide(UP).normalized()
+		w.global_position = c.source.torso.global_position + down * 1.12
 		w.linear_velocity = Vector3.ZERO
 		w.angular_velocity = Vector3.ZERO
 		var loan := c.get_instance_id()

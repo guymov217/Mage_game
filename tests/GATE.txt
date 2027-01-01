@@ -1531,3 +1531,5 @@ test_party_rise
 test_map_things
 test_thing_boiler
 test_thing_boiler_land
+test_court_props_lane
+test_blade_same_cut

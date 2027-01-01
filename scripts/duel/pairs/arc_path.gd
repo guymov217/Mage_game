@@ -78,6 +78,14 @@ static func _exclude(c: Node, previous: Dictionary) -> Array[RID]:
 	return skip
 
 
+## How far off the man stands whom the wand points at, up to `reach`: the room's bronze and iron behind him never draw his arc away.
+static func _aimed_at(c: Node, a: Vector3, aim: Vector3, reach: float) -> float:
+	var q := PhysicsRayQueryParameters3D.create(a, a + aim.normalized() * reach, SolidPieces.mask(), _exclude(c, {}))
+	var h: Dictionary = c.get_world_3d().direct_space_state.intersect_ray(q)
+	var p := h.get("collider") as VoxelPart
+	return a.distance_to(h.position) if p != null and is_instance_valid(p.fighter) and c.home.can_hit(p.fighter) else reach
+
+
 ## Pick the nearest visible link. A material prop's own front face is valid.
 static func nearest(c: Node, options: Array, a: Vector3, limit: float, aim := Vector3.ZERO, previous := {}) -> Dictionary:
 	var best := {}
@@ -89,10 +97,11 @@ static func nearest(c: Node, options: Array, a: Vector3, limit: float, aim := Ve
 				if not chosen.is_empty():
 					options = [chosen]
 					break
+	var man := INF if aim.is_zero_approx() else _aimed_at(c, a, aim, limit)
 	for point: Dictionary in options:
 		var offset: Vector3 = point.at - a
 		var gap := offset.length()
-		if gap < 0.045 or gap > limit:
+		if gap < 0.045 or gap > limit or (gap > man and point.get("prop") != null):
 			continue
 		if not aim.is_zero_approx() and aim.angle_to(offset) > deg_to_rad(Tuning.f("lightning.seek_cone_deg")):
 			continue

@@ -24,6 +24,8 @@ func lab_match(symbols: Array, o := {}) -> DuelMatch:
 
 ## The hook of an Imbue points at the caster where he stands on this screen.
 var first_hand := 13                 # (which of the practised hands draws a Mantle)
+var hook_hand := -1                  # the hand whose sheet was sent last,
+var redraws := 0                     # and how often a Mantle has been drawn again: each time by the next hand, never by the same one
 
 
 class HookPen extends StrokeSynth:
@@ -86,7 +88,8 @@ func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23, fir
 	var cam: Camera3D = m.inputs[seat].cam
 	var st: Stroke
 	for hand in 16:
-		var hook := HookPen.new(first_hand + hand)
+		hook_hand = first_hand + hand
+		var hook := HookPen.new(hook_hand)
 		hook.body = cam.unproject_position(m.wizard(seat).f.torso.global_position)
 		st = hook.draw(how)
 		# (read where the live pen puts it: it begins on the crosshair, and the way to the body is measured from there)
@@ -94,7 +97,7 @@ func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23, fir
 		for i in st.points.size():
 			st.points[i] += shift
 		var read: RecognitionResult = m.casters[seat].recognizer.recognize(st, m.casters[seat].read_opts())
-		if read.ending == "imbue" and read.glyphs.map(func(g): return g.symbol) == symbols:
+		if read.ending == "imbue" and read.quality == RecognitionResult.Quality.CLEAN and read.glyphs.map(func(g): return g.symbol) == symbols:
 			if hand > 0:
 				print("imbue read on try ", hand + 1, " ", symbols)
 			break
@@ -169,12 +172,15 @@ func cast_pair(m: DuelMatch, symbols: Array, ending: String, at: Vector3, size :
 			await tap(m.court, ci.wand_hand())
 	await Kit.steps(self, 1)
 	var u := pairs_of(m)
-	if ending == "imbue" and symbols not in [["three_arcs","three_loops"],["claws","two_bars"], ["hourglass","plus"], ["horseshoe","two_bars"], ["two_bars","horseshoe"], ["infinity","eye"], ["heart","plus"], ["drop","plus"]] and first_hand < 20 and (u == null or not is_instance_valid(u.last) or u.last == before or u.last.spec.form != "imbue"):
+	if ending == "imbue" and symbols not in [["three_arcs","three_loops"],["claws","two_bars"], ["hourglass","plus"], ["horseshoe","two_bars"], ["two_bars","horseshoe"], ["infinity","eye"], ["heart","plus"], ["drop","plus"]] and redraws < 7 and (u == null or not is_instance_valid(u.last) or u.last == before or u.last.spec.form != "imbue"):
 		# The live pen samples the hook a little differently from the sheet it was practised on: he draws it again.
-		print("imbue drawn again after hand ", first_hand)
-		first_hand += 1
+		print("imbue drawn again after hand ", maxi(first_hand, hook_hand))
+		var was := first_hand
+		redraws += 1
+		first_hand = maxi(first_hand, hook_hand) + 1
 		var again := await cast_pair(m, symbols, ending, at, size, wait)
-		first_hand -= 1
+		redraws -= 1
+		first_hand = was
 		return again
 	return u.last if u != null and is_instance_valid(u.last) and u.last != before else null
 
@@ -188,7 +194,7 @@ func until(n: int, done_fn: Callable) -> bool:
 
 
 ## The rival draws, charges and fires at the player (a match with `pairs_both_seats`).
-func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> Node:
+func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "", size := 0.23) -> Node:
 	var ci: CasterInput = m.inputs[1]
 	var me := m.wizard(0).f
 	m.casters[1].pool.mana = Tuning.f("mana.max")
@@ -198,7 +204,7 @@ func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> No
 			m.casters[1].set_meta(gate, m.casters[0].get_meta(gate))
 	aim_at(m, me.torso.global_position, 1)
 	var before: CastEvent = m.casters[1].last_event
-	var st := pair_stroke(m, symbols, form, 0.23, 0, 1)
+	var st := pair_stroke(m, symbols, form, size, 0, 1)
 	ci.press(ci.wand_hand())
 	var i := 1
 	var fr := 0

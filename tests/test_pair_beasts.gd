@@ -2,6 +2,30 @@ extends "res://tests/pair_beast_kit.gd"
 ## The unique pairs in the campaign's creature rooms: a real room, its own creature with its own rules, the drawn spell.
 
 
+## What is loose in a creature room stands by its walls: benches, notice boards and lecterns, 7 m and more from both, no iron. A pair
+## that charges iron or drops a thing that stands by the foe is given one here, at the places its own suite gives it (clutter_kit,
+## test_pairs_live_conductor): without one it rightly says so and does nothing. Steered Prop wakes the room's own furniture.
+const LOOSE := ["iron_guard", "live_conductor", "prop_drop"]
+
+
+func _furnish(d: CreatureDirector, id: String) -> void:
+	var at := (d.active[0].pos() as Vector3).slide(UP)
+	var me := d.player()
+	var way := (me - at).slide(UP).normalized()
+	if id == "prop_drop":
+		for gap: float in [1.31, 2.63, 4.83]:
+			_thing(d, "wood", at + way * gap + way.cross(UP) * 1.12, Vector3(0.43, 0.62, 0.46), UP * 0.36)
+	else:
+		_thing(d, "iron", d.wizard.f.torso.global_position - way * 1.34 - way.cross(UP) * 0.19, Vector3(0.18, 0.21, 0.21), Vector3.ZERO)
+	await Kit.steps(self, 3)
+
+
+func _thing(d: CreatureDirector, matter: String, at: Vector3, size: Vector3, mid: Vector3) -> void:
+	var box := BoxShape3D.new()
+	box.size = size
+	Breakable.make(d.yard, "ac_low_wall", matter, at, 0.0, box, mid, [], {}, false, 0.31).has_chunk_model = false
+
+
 func answers(key: String, forms := ["bolt"], ids := BOOK.keys()) -> void:
 	for id: String in ids:
 		for form: String in forms:
@@ -19,6 +43,21 @@ func answers(key: String, forms := ["bolt"], ids := BOOK.keys()) -> void:
 			# subsequent paid crest, starting with a fresh cell baseline.
 			var tide := id=="washdown" and form=="bolt" and key in ["living_bell","moth_mother"]
 			var landed := []
+			if id == "steered_prop" and key == "living_bell":
+				# (A lectern that walks on the floor meets the bell once it is down. In some swings it dies by its clapper as the mount gives way: another room then.)
+				var down := false
+				for attempt in 4:
+					down = await preload("res://tests/test_pairs_washdown_height.gd").prepare(self, d, a, key, true)
+					if down:
+						break
+					await shut(d)
+					d = await room(key)
+					d.caster.draw_then_aim = true
+					a = d.active[0]
+					await Kit.steps(self, attempt)
+				if not t.check(down, "the bell is down before the lectern is called"):
+					await shut(d)
+					continue
 			if tide:
 				var prepared: bool = await preload("res://tests/test_pairs_washdown_height.gd").prepare(self,d,a,key,true)
 				if not t.check(prepared and is_instance_valid(a) and a.alive,"the live target comes into reach before the paid crest"):
@@ -27,6 +66,8 @@ func answers(key: String, forms := ["bolt"], ids := BOOK.keys()) -> void:
 				d.impact_landed.connect(func(h: HitEvent, victim: Creature, part: VoxelPart, answer: Dictionary, trial: int):
 					if victim==a and trial>0 and is_instance_valid(part):
 						landed.append({"trial":trial,"loss":answer.get("dmg",0.0),"dv":victim.last_knock.get("dv",0.0),"at":h.point}))
+			if id in LOOSE:
+				await _furnish(d, id)
 			var cells: int = a.visual.cell_count()
 			var start := a.pos()
 			var c := await cast_at(d, a, BOOK[id], form)
@@ -113,3 +154,24 @@ func test_the_room_keeps_its_own_spells_and_its_own_silence() -> void:
 	t.check(not pairs_in(d).live(), "a puzzle keeps the ordinary mixes")
 	d.set_physics_process(false)
 	await shut(d)
+
+
+## The nearest thing from where he starts is a lectern, taller than its walker: it stood on the lectern's own top, found no floor and
+## was gone before its first step (Steered Prop did nothing in any creature room, from there and from most places). From both ends of
+## the room, with nothing but the room's own furniture, what wakes reaches the creature.
+func test_the_rooms_own_furniture_walks_to_the_creature() -> void:
+	for row: Array in [["alchemy_toad", 0.0], ["lantern_eater", 0.0], ["open_tome", 0.0], ["alchemy_toad", 2.0], ["pot_heart", 2.0]]:
+		var d := await room(row[0])
+		d.caster.draw_then_aim = true
+		var a: Creature = d.active[0]
+		if float(row[1]) > 0.0:
+			var way := (a.pos() - d.player()).slide(UP)
+			d.wizard.f.teleport(d.wizard.f.torso.global_position.slide(UP) + way.normalized().cross(UP) * float(row[1]) + way * 0.25, true)
+			await Kit.steps(self, 20)
+		var cells: int = a.visual.cell_count()
+		var c := await cast_at(d, a, BOOK.steered_prop)
+		if t.check(c != null and not c.walkers.is_empty(), "%s: something of the room wakes" % row[0]):
+			var w: Node3D = c.walkers[0]
+			t.check(w.global_position.y < 1.0, "%s: it stands on the floor, %.2f m" % [row[0], w.global_position.y])
+			t.check(await until(4 * HZ, func(): return not is_instance_valid(a) or not a.alive or a.visual.cell_count() < cells), "%s, %.0f m aside: it walks there and takes matter off it" % row)
+		await shut(d)

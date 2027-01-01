@@ -211,12 +211,13 @@ func build(headless_: bool) -> void:
 	sound = SoundDirector.attach(self)
 
 
-## A bronze handbell by each approach and a pair in each side lane.
-## Keep the centre walkable. Add after the dressing to preserve every old prop ID.
+## Bronze handbells at the foot of the outer walls, the same for both sides (half a turn). They stood in the lanes at first:
+## a knee-high bell stopped bolts and took one paid Wall's place in seven. Here metal and sound spells still reach them and no
+## duellist casts over them (test_court_props_lane). Added after the dressing to preserve every old prop ID.
 func _duel_bells() -> void:
 	for sign_x: float in [-1.0, 1.0]:
-		for anchor: Vector3 in [Vector3(4.45, 0, 0.38), Vector3(2.05, 0, 2.45), Vector3(2.05, 0, -2.45)]:
-			var at := anchor * sign_x
+		for spot: Array in Tuning.arr("court.bells_at"):
+			var at := Vector3(float(spot[0]), 0, float(spot[1])) * sign_x
 			var tile := block_at(at, ["floor"])
 			if tile == null:
 				continue
@@ -229,14 +230,15 @@ func _duel_bells() -> void:
 			if not headless:
 				bell.visual = preload("res://scripts/ordan/maps/relic_models.gd").dress(bell, "bell")
 				bell.visual.scale = Vector3.ONE * 0.22
+				CourtyardDressing.off_the_key(bell)
 
 
-## One real lamp per approach. The light and the iron frame share one
+## One real lamp behind each approach, at the foot of the end wall. The light and the iron frame share one
 ## body, so taking or breaking either removes the same resource.
 func _court_lanterns() -> void:
+	var spot := Tuning.arr("court.lantern_at")
 	for side: float in [-1.0, 1.0]:
-		# Keep the open ring clear of the diagonal seven-seat start.
-		var at := (Vector3(5.14, 0, -1.18) if open_arena else Vector3(5.45, 0, -1.88)) * side
+		var at := Vector3(float(spot[0]), 0, float(spot[1])) * side
 		var tile := block_at(at, ["floor"])
 		if tile == null:
 			continue
@@ -248,6 +250,7 @@ func _court_lanterns() -> void:
 		tile.broke.connect(Breakable.Smash.crumble.bind(lamp).unbind(1), CONNECT_ONE_SHOT)
 		if not headless:
 			lamp.visual = preload("res://scripts/ordan/maps/relic_models.gd").dress(lamp, "court_lantern")
+			CourtyardDressing.off_the_key(lamp)
 
 
 ## The lake scales these directions to its radius. Keep the four-seat

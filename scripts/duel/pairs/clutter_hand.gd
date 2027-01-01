@@ -49,9 +49,11 @@ func _wake(a: Vector3,d: Vector3,only := 0,max_items := 0) -> bool:
 				stem = target_foot+UP*0.48
 	elif spec.form=="imbue":
 		stem = source.torso.global_position+d*0.58
-	var foot := ground(stem+UP*0.43,4.3)
-	if foot.is_finite():
-		stem.y = foot.y+0.47
+	# The floor below it, never its own top: the thing is gone once it walks. A lectern (1.12 m) stood its walker on thin air.
+	var from := stem+UP*(0.06 if stem.is_equal_approx(q.at) else 0.68)
+	var foot := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,stem-UP*3.87,MASK,ignore))
+	if not foot.is_empty() and foot.normal.y>0.5:
+		stem.y = foot.position.y+0.47
 	var spot := body.fit(self,stem,ignore)
 	if not spot.is_finite() or not Supply.take(self,q):
 		body.free()

@@ -1,6 +1,7 @@
 extends "res://tests/duel_a_kit.gd"
 const SpellMix := preload("res://scripts/spells/spell_mix.gd")
 const Kit := preload("res://tests/duel_c_kit.gd")
+const Takeover := preload("res://tests/lab_pair_kit.gd")
 const Trial := preload("res://scripts/duel/school_bolt.gd")
 const LAB := {"mode": "bot", "party": true, "school_lab": true, "probe": true, "clear_lane": true,
 	"round_s": 120.0, "final_test_at_s": 110.0, "school_symbols": ["omega", "Z"]}
@@ -201,41 +202,43 @@ func test_charge_distributes_once_and_illusion_cannot_refresh_itself() -> void:
 	await Kit.close(self, m)
 
 
-func test_drawing_pays_for_a_mixed_launch_and_moves_a_real_target() -> void:
+## A drawn pair flies as its own spell (Levitation, then Lightning: the Sprite). The Lab's mixed bolt still carries a single drawn
+## school and what no pair took (the tests above throw every mix through it).
+func test_drawing_pays_for_one_launch_and_moves_a_real_target() -> void:
+	var lab: Node = Takeover.with(self, t)
+	var ball: Dictionary = await lab.owned("sprite", "bolt", func(told: Dictionary) -> bool: return told.has("pressure"))
+	t.check(not ball.is_empty() and ball.hits > 0 and ball.side > 0.01, "the paid ball touches and moves him")
+	lab.queue_free()
 	var m := Kit.start(self, LAB)
 	t.check(await Kit.fight(self, m), "duel started")
 	var f := m.wizard(1).f
 	f.teleport(Vector3(6, 0, -1.5), true)
 	m.wizard(0).f.teleport(Vector3(6, 0, 3), true)
 	await Kit.steps(self, 48)
-	var lab: Trial = m.court.get_node("PartyMagic").lab
+	var trial: Trial = m.court.get_node("PartyMagic").lab
 	var cs: Caster = m.casters[0]
 	var seen := []
 	var touches := []
 	m.court.solid.contacted.connect(func(p: SolidPieces.Piece, info: Dictionary):
 		if info.get("fighter") == f and info.first and p.caster == m.wizard(0).f:
 			touches.append(info.at))
-	lab.reacted.connect(func(id, point, k): seen.append([id, k, point]))
+	trial.reacted.connect(func(id, point, k): seen.append([id, k, point]))
 	m.inputs[0].frame_clock = true
 	m.inputs[0].human = false
 	m.cams[0].frame_clock = true
-	await draw(m.court, stroke("omega", "bolt", 0.25, 0.08, 54, {"symbols": ["omega", "Z"], "comma_s": 0.6}))
-	if cs.charge == null and cs.last_event != null:
-		print("   LAB MISS ", cs.last_event.spec.subject," ",cs.last_event.spec.payload," ",cs.last_event.spec.form," ",cs.last_event.spec.quality)
-	if t.check(cs.charge != null, "prepared actual two-glyph charge"):
-		var before := cs.pool.mana
-		t.check(cs.fire({"point": f.torso.global_position}), "fire after aiming")
-		t.check(cs.pool.mana < before or cs.pool.mana < Tuning.f("mana.max"), "the cast was paid")
+	await draw(m.court, stroke("omega", "bolt", 0.25, 0.08, 54))
+	if t.check(cs.charge != null, "prepared a single levitation glyph"):
+		var before := cs.charge.ev.mana_before as float
+		t.check(cs.fire({"point": f.torso.global_position}) and cs.pool.mana < before, "aimed, fired and paid")
 		var y := f.torso.global_position.y
 		var peak := y
 		for i in 110:
 			await Kit.steps(self, 1)
 			peak = maxf(peak, f.torso.global_position.y)
 		print("   lab target rise ",peak - y," reactions ",seen)
-		t.check(seen.size() == 2 and seen[0][0] == "levitation" and seen[1][0] == "lightning", "first body, then contact")
+		t.check(seen.size() == 1 and seen[0][0] == "levitation", "one school, one reaction")
 		t.check(peak > y + 0.04 and peak < y + 1.6, "finite lift")
-		t.check(not touches.is_empty() and seen.size() == 2 and seen[0][2].distance_to(touches[0]) < 0.001
-			and seen[1][2].distance_to(touches[0]) < 0.001, "both reactions share the real skin contact")
+		t.check(not touches.is_empty() and seen.size() == 1 and seen[0][2].distance_to(touches[0]) < 0.001, "the reaction is at the real skin contact")
 	await Kit.close(self, m)
 
 

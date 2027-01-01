@@ -46,16 +46,20 @@ func beam() -> void:
 func wall() -> void:
 	# A lip of masonry beside the aimed lane can hide one post. Fit
 	# both wires to the clear span instead of paying for an empty cast.
-	for scale_: float in [1.0, 0.84, 0.68, 0.52, 0.36]:
-		var ends := row(2, float(cfg.wall_m) * scale_)
-		if ends.size() != 2:
-			continue
-		var high := UP * float(cfg.fence_h)
-		if not sees(ends[0] + high, ends[1] + high) or not sees(ends[0] + high * 0.35, ends[1] + high * 0.35):
-			continue
-		stakes = ends
-		_plant()
-		break
+	# A low bell on the aimed line itself blocks every width: then the
+	# fence stands just in front of it, still within its own reach.
+	for back: float in cfg.fence_back_m:
+		for scale_: float in [1.0, 0.84, 0.68, 0.52, 0.36]:
+			var ends := row(2, float(cfg.wall_m) * scale_).map(func(p: Vector3) -> Vector3: return p if back == 0.0 else ground(p - flat_aim() * back))
+			if ends.size() != 2 or not ends[0].is_finite() or not ends[1].is_finite():
+				continue
+			var high := UP * float(cfg.fence_h)
+			if not sees(ends[0] + high, ends[1] + high) or not sees(ends[0] + high * 0.35, ends[1] + high * 0.35):
+				continue
+			stakes = ends
+			_plant()
+			return
+	note("no_room")
 
 
 func raise() -> void:

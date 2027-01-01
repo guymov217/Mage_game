@@ -2,6 +2,7 @@ extends "res://tests/duel_a_kit.gd"
 ## A fresh six-metre lane per paid drawing. The floor target lies on
 ## the line from the wand to the defender. Only the camera is steered.
 const Kit := preload("res://tests/duel_c_kit.gd")
+const Takeover := preload("res://tests/lab_pair_kit.gd")
 const Route := preload("res://tests/spell_route.gd")
 const Guide := preload("res://tests/test_school_picker.gd")
 const Picker := preload("res://scripts/duel/school_picker.gd")
@@ -264,21 +265,25 @@ func _exchange(m: DuelMatch, row: Dictionary) -> void:
 		and a.piece.caster == ev.caster.f and not a.ward), "a distinct same-cast glove swept into the victim")
 
 
+## The turbine is the Lab's own (Air, then Metal). Metal, then Air is the Low Ram now (scripts/duel/pairs): test below.
 func _pair(mode: String) -> void:
-	for glove: bool in [true, false]:
-		if mode == "jump" and glove:
-			continue
-		var order := ["metal","air"] if glove else ["air","metal"]
-		var row := {"mode":mode, "glove":glove, "order":order}
-		var m := Kit.start(self, {"mode":"bot", "party":true, "school_lab":true, "probe":true,
-			"school_symbols":["horseshoe","spiral"], "clear_lane":true, "arena":"courtyard",
-			"foe":"dummy", "seed":7, "headless":true, "round_s":120.0, "final_test_at_s":110.0})
-		await _exchange(m, row)
-		await Kit.close(self, m)
-		print("ORDAN_WIND ", JSON.stringify(row))
+	var row := {"mode":mode, "glove":false, "order":["air","metal"]}
+	var m := Kit.start(self, {"mode":"bot", "party":true, "school_lab":true, "probe":true,
+		"school_symbols":["horseshoe","spiral"], "clear_lane":true, "arena":"courtyard",
+		"foe":"dummy", "seed":7, "headless":true, "round_s":120.0, "final_test_at_s":110.0})
+	await _exchange(m, row)
+	await Kit.close(self, m)
+	print("ORDAN_WIND ", JSON.stringify(row))
 
 
-func test_floor_punches_forward_or_pulls_inward() -> void:
+func test_metal_then_air_is_the_low_ram_and_never_a_machine() -> void:
+	var lab: Node = Takeover.with(self, t)
+	var ram: Dictionary = await lab.owned("low_ram", "bolt", func(told: Dictionary) -> bool: return told.has("lodged") and told.has("skid"), 5.4)
+	t.check(not ram.is_empty() and ram.side > 0.1, "the ram drives him along the floor")
+	lab.queue_free()
+
+
+func test_floor_pulls_inward() -> void:
 	await _pair("floor")
 
 
@@ -286,15 +291,15 @@ func test_body_hits_are_immediate_and_never_arm_a_machine() -> void:
 	await _pair("direct")
 
 
-func test_facing_ward_stops_either_machine() -> void:
+func test_facing_ward_stops_the_machine() -> void:
 	await _pair("ward")
 
 
-func test_cover_added_during_the_warning_stops_both() -> void:
+func test_cover_added_during_the_warning_stops_it() -> void:
 	await _pair("wall")
 
 
-func test_walk_off_the_line_or_out_of_the_radius() -> void:
+func test_walk_out_of_the_radius() -> void:
 	await _pair("move")
 
 

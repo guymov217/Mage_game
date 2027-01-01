@@ -333,8 +333,9 @@ func _wizard(w: Wizard, cut: Dictionary) -> bool:
 	var foot := landing - Vector3.UP * offset.y
 	var ground := _floor(foot)
 	var ceiling := Vector3.UP * (height + 0.075) * 0.5
-	if not ground.is_finite() or absf(ground.y - foot.y) > 0.09 or not _free(foot + ceiling - cut.normal * (along * 0.5), \
-			Vector3(width + 0.04, (height - 0.075) * 0.5, along * 1.5 + 0.08), Basis.looking_at(cut.normal), skip):
+	# Probe from the far doorway to the front of his stance. What stands behind that door (a court lantern) is not in his way.
+	if not ground.is_finite() or absf(ground.y - foot.y) > 0.09 or not _free(foot + ceiling - cut.normal * 0.05, \
+			Vector3(width + 0.04, (height - 0.075) * 0.5, along + 0.13), Basis.looking_at(cut.normal), skip):
 		_reject()
 		return false
 	var shift := landing - center

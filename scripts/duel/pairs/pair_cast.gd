@@ -78,6 +78,25 @@ func close_price(at: Vector3, r: float, event: String) -> void:
 	cue("orb_seat", p.global_position)
 
 
+## What a cast says when the place it was meant for is taken, and what it may have said before it found that out.
+const NO_PLACE := ["occupied", "no_room", "blocked_floor", "blocked_site", "crowded", "cramped", "tight"]
+const BEFORE := ["lifted", "breach"]
+
+
+## Paid for, and nothing came of it because its place was taken: its mana goes back (UniquePairs._left).
+func in_vain() -> bool:
+	if not struck.is_empty() or not blocked.is_empty():
+		return false
+	if told.is_empty():
+		return not retired and spec.form in ["wall", "rune", "raise"] and age < Tuning.f("combo.vain_s")
+	var none := false
+	for event: String in told:
+		none = none or event in NO_PLACE
+		if event not in NO_PLACE and event not in BEFORE:
+			return false
+	return none
+
+
 func retire() -> void: retired = true
 func over() -> bool: return true
 func step(_dt: float) -> void: pass

@@ -17,7 +17,7 @@ func test_opposing_wand() -> void:
 
 func test_facing_ward_blocks_the_other_seat() -> void:
 	var m := await plain({"book": wide()})
-	await lane(m, 6.0)
+	await lane(m, 6.0, 5.93)  # (clear of the bronze bells: an arc rightly bends to them)
 	var ci := m.court.caster
 	ci.press(1 - ci.wand_hand())
 	await Kit.steps(self, 20)
@@ -74,7 +74,7 @@ func test_a_dry_body_stops_the_path_even_with_a_conductor_in_reach() -> void:
 
 func test_a_wet_link_from_a_pool_is_never_brittle() -> void:
 	var m := await duel()
-	await lane(m, 6.1)
+	await lane(m, 6.1, 5.93)  # (clear of the bronze bells: an arc rightly bends to them)
 	var f := m.wizard(1).f
 	var pool := foot_of(f) + Vector3(-1.82, 0.0, 0.31)
 	m.casters[0].cast.connect(func(_ev: CastEvent):
@@ -84,7 +84,12 @@ func test_a_wet_link_from_a_pool_is_never_brittle() -> void:
 	if t.check(is_instance_valid(c) and c.ev.mana_after < c.ev.mana_before, "pool shot"):
 		var events: Dictionary = c.told
 		if t.check(await until(16, func(): return events.has("links")), "a real pool propagated the cold"):
-			t.check(events.get("surface") == "pool" and events.has("rime") and not events.has("brittle"), "the weaker jump cannot prime a fracture")
+			# (Read the path itself: past him the arc may still leap on to the gate's metal, and that surface is noted last.)
+			var water := pool + UP * 0.07
+			t.check(c.lines.size() > 1 and not c.lines[0].link and c.lines[0].at.distance_to(water) < 0.02
+				and c.lines[1].link and c.lines[1].from.distance_to(water) < 0.02
+				and c.lines[1].at.distance_to(f.torso.global_position) < 0.5, "the water itself, and nothing between, passed it to him")
+			t.check(events.has("rime") and not events.has("brittle"), "the weaker jump cannot prime a fracture")
 			var amount := float(c._given.get(f.get_instance_id(), INF))
 			t.check(amount > 0.0 and amount <= c.budget * Tuning.f("combo.chain_link_share"), "only link share allowed")
 	await Kit.close(self, m)

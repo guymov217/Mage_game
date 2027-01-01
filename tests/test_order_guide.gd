@@ -117,8 +117,8 @@ func test_spring_caption_follows_the_charged_order_and_draw_button() -> void:
 			var line := hud.caption_text()
 			var order := "%s   ›   %s" % [Loc.t(ev.spec.subject.capitalize()),Loc.t(ev.spec.payload.capitalize())]
 			t.eq(m.opts.school_symbols, ["S","omega"], "the picker never changed order")
-			t.check(ev.mana_before>ev.mana_after and ev.result.glyphs.size()==2 and tip.contains(Loc.t("Ground"))
-				and tip.contains(Loc.t("Push") if reverse else Loc.t("Levitation")),"paid ground instruction")
+			t.check(ev.mana_before>ev.mana_after and ev.result.glyphs.size()==2 and tip.contains(Loc.t("Aim between you and a foe. The steel disc throws back whatever hits it.")
+				if reverse else Loc.t("Levitation")),"paid instruction for this order")
 			t.check(hud.reduce_motion and hud.caption_kind=="guide" and hud.caption.visible
 				and line.begins_with(order) and line.contains(tip),"caption follows the paid drawing before shooting")
 			if reverse:

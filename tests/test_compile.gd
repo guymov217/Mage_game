@@ -18,3 +18,13 @@ func test_all_scripts_compile() -> void:
 		var s = load(p)
 		t.check(s != null and s.can_instantiate(), "%s compiles" % p)
 	t.check(list.size() > 10, "found the scripts")
+
+
+## A suite whose override no longer matches its parent never runs, and its name is all that is missed.
+func test_all_test_scripts_compile() -> void:
+	var list := []
+	_scan("res://tests", list)
+	for p in list:
+		var s = load(p)
+		t.check(s != null and s.can_instantiate(), "%s compiles" % p)
+	t.check(list.size() > 100, "found the suites")

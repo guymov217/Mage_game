@@ -42,7 +42,11 @@ func unfold(c: Node3D,at: Vector3,way: Vector3,life: float,target: int,tiny: boo
 	q.collision_mask = SOLID|VoxelPart.LAYER_BODY
 	var foot := Vector3.INF
 	var side := face.cross(UP)
-	for shift: Vector3 in [Vector3.ZERO,-face*0.54,side*0.57,-side*0.57,face*0.52,-face*0.86]:
+	var spots := [Vector3.ZERO,-face*0.54,side*0.57,-side*0.57,face*0.52,-face*0.86]
+	# (A beast already upon its wizard fills all of those: then beside them both, before a paid cast is given up.)
+	for far: float in Tuning.arr("combo.pet_aside_m"):
+		spots.append_array([side*far,-side*far,(side-face)*far*0.71,(-side-face)*far*0.71])
+	for shift: Vector3 in spots:
 		var a: Vector3 = c.ground(at+shift+UP*0.11)
 		if not a.is_finite() or absf(a.y-at.y)>0.49 or not c.sees(at+UP*0.32,a+UP*0.32):
 			continue

@@ -1,6 +1,7 @@
 extends "res://scripts/duel/pairs/transmute_cast.gd"
-## A spring is local. Hostile lifts need a landed receipt. A friendly
-## wizard only borrows the pad by starting a real jump on it.
+## A spring is local. Whoever steps onto the pad, on either side, is thrown three metres straight up and hangs at the top for a
+## moment (DESIGN, "Springboard"). A foe pays the bead's small blow first (his Ward stops both). A friend, the caster too, goes up
+## as he walks or jumps onto it; one who already stood where it opened is not thrown until he moves onto it himself.
 const Proof := preload("res://scripts/duel/pairs/pod_landing.gd")
 const Garden := preload("res://scripts/duel/pairs/sight_garden.gd")
 const LILAC := Color("ecd6ff")
@@ -58,7 +59,13 @@ func _open(q: Dictionary) -> void:
 
 func present(q: Dictionary) -> void:
 	q.end = age+Tuning.f("combo.springboard.life_s")
+	q["until"] = q.end
 	q["pressed"] = -2.0
+	q["sent"] = {}
+	q["stood"] = {}
+	for w: Wizard in court.wizards:
+		if is_instance_valid(w) and is_instance_valid(w.f) and is_instance_valid(w.f.torso) and friend(w.f) and flat_gap(w.f,q.at)<=float(q.r):
+			q.stood[w.f.get_instance_id()] = true
 	note("pad",q.at)
 
 
@@ -78,13 +85,21 @@ func refresh(q: Dictionary,_dt: float,read: bool) -> void:
 	if q.single!=0 or q.get("pinned",false):
 		return
 	for w: Wizard in court.wizards:
-		if not is_instance_valid(w) or not is_instance_valid(w.f) or not friend(w.f) or not _asks(w.f) or flat_gap(w.f,q.at)>float(q.r):
+		if not is_instance_valid(w) or not is_instance_valid(w.f) or not is_instance_valid(w.f.torso) or not friend(w.f):
 			continue
-		_launch(w.f,q,true)
+		if flat_gap(w.f,q.at)>float(q.r):
+			q.stood.erase(w.f.get_instance_id())
+		elif _asks(w.f) or _steps_on(w.f,q):
+			_launch(w.f,q,true)
 
 
 func _asks(f: Fighter) -> bool:
-	return f.alive and f.jump_t>0.72 and not used.has(f.get_instance_id()) and is_instance_valid(f.torso) and f.torso.linear_velocity.y>0.24
+	return f.alive and f.jump_t>0.72 and not flights.has(f.get_instance_id()) and is_instance_valid(f.torso) and f.torso.linear_velocity.y>0.24
+
+
+## His feet came onto the pad: walking, running, landing. (The wall is a curtain of spring, not a floor.)
+func _steps_on(f: Fighter,q: Dictionary) -> bool:
+	return spec.form!="wall" and f.alive and f.on_ground and f.state=="stand" and not q.stood.has(f.get_instance_id()) and not flights.has(f.get_instance_id())
 
 
 func blow(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,j: float,school: String,kind := "blunt",heat := 0.0) -> HitEvent:
@@ -141,7 +156,7 @@ func _under(f: Fighter,_p: VoxelPart,site: Dictionary) -> void:
 
 func _launch(f: Fighter,q: Dictionary,willing: bool) -> void:
 	var id := f.get_instance_id()
-	if used.has(id) or q.get("pinned",false) or not mobile(f) or f.holding!=null or RuneTrap.has_status(f,"rooted") or f.has_meta(&"floor_door_cast") or f.torso.freeze:
+	if (used.has(id) and not willing) or (q.get("sent",{}) as Dictionary).has(id) or q.get("pinned",false) or not mobile(f) or f.holding!=null or RuneTrap.has_status(f,"rooted") or f.has_meta(&"floor_door_cast") or f.torso.freeze:
 		return
 	var a := f.torso.global_position
 	if not _supported(q.at) or flat_gap(f,q.at)>float(q.r)+0.27 or a.y-q.at.y>2.32*f.S or not sees(q.at+UP*0.13,a):
@@ -154,7 +169,7 @@ func _launch(f: Fighter,q: Dictionary,willing: bool) -> void:
 		return
 	var span := float(cfg.lift_s)
 	if willing:
-		if not friend(f) or not _asks(f):
+		if not friend(f):
 			return
 		used[id] = true
 	else:
@@ -163,17 +178,30 @@ func _launch(f: Fighter,q: Dictionary,willing: bool) -> void:
 		span = control(f,span)
 		if span<=0.0:
 			return
-	var cap := minf(Tuning.f("combo.max_push"),float(home.room.limits().dv_mps))
-	var target := Tuning.f("combo.springboard.launch")*clampf(sqrt(spec.power*float(q.k)),0.56,1.0)
-	var speed := clampf(target-f.torso.linear_velocity.dot(axis),0.0,cap)*clampf(home.room.yields(f),0.0,1.0)
-	if speed<0.04:
-		return
-	_kick(f,axis*speed)
-	q.pressed = age
+	var strength := clampf(sqrt(spec.power*float(q.k)),0.56,1.0)*clampf(home.room.yields(f),0.0,1.0)
+	var speed := 0.0
 	if vertical:
+		# The height is the promise, not one shove: his legs, his weight and what he carries all pull at the start of it.
+		var rise := Tuning.f("combo.springboard.rise_m")*strength*strength
+		speed = sqrt(2.0*f.gravity*rise)
+		if speed<0.04:
+			return
+		var up := speed/f.gravity
 		if not f is Creature:
-			f.jump_t = maxf(f.jump_t,minf(span,0.25))
-		flights[id] = {"id":id,"f":f,"q":q,"born":age,"end":age+span,"willing":willing,"peak":-1.0,"top":a.y+float(cfg.max_m)}
+			f.jump_t = maxf(f.jump_t,up)
+		flights[id] = {"id":id,"f":f,"q":q,"born":age,"end":age+up*float(cfg.rise_slack)+float(cfg.apex_s),"willing":willing,"peak":-1.0,"top":a.y+rise}
+		# Straight up: most of his run stays on the pad, enough of it to carry him over a low cover.
+		_kick(f,-f.torso.linear_velocity.slide(UP)*(1.0-float(cfg.carry_k)))
+	else:
+		var cap := minf(Tuning.f("combo.max_push"),float(home.room.limits().dv_mps))
+		speed = clampf(Tuning.f("combo.springboard.launch")*strength-f.torso.linear_velocity.dot(axis),0.0,cap)
+		if speed<0.04:
+			return
+		_kick(f,axis*speed)
+	if q.has("sent"):
+		q.sent[id] = true
+	q.pressed = age
+	q["under"] = (a-q.at).slide(UP).limit_length(float(q.r)*0.86)
 	note("spring_jump" if willing else ("pad_up" if vertical else "wall_bank"),speed)
 	cue("bubble_out",a)
 
@@ -184,24 +212,49 @@ func _kick(f: Fighter,dv: Vector3) -> void:
 			p.apply_central_impulse(p.mass*dv)
 
 
+## He who used the pad of his own will comes down on his feet: the spring lets him down no faster than a jump of
+## his own would, and he holds himself as in one.
+func _let_down(q: Dictionary,dt: float) -> void:
+	var f: Fighter = q.f
+	if age>float(q.down) or not is_instance_valid(f) or not f.alive or not is_instance_valid(f.torso) or f.torso.freeze or f.on_ground:
+		flights.erase(q.id)
+		return
+	f.jump_t = maxf(f.jump_t,0.2)
+	var vy := f.torso.linear_velocity.y
+	if vy<-float(cfg.soft_mps):
+		_kick(f,UP*minf(-float(cfg.soft_mps)-vy,float(cfg.spring_mps2)*dt))
+
+
 func _float(q: Dictionary,dt: float) -> void:
 	var f: Fighter = q.f
+	if q.has("down"):
+		_let_down(q,dt)
+		return
 	if age>=float(q.end) or not is_instance_valid(f) or not f.alive or not is_instance_valid(f.torso) or f.torso.freeze or not mobile(f) or f.holding!=null or q.q.get("pinned",false) or RuneTrap.has_status(f,"rooted") or not _supported(q.q.at) or (friend(f) if q.willing else eligible(f))==false:
 		flights.erase(q.id)
 		return
 	var a := f.torso.global_position
-	if not sees(a,a+UP*0.48) or a.y>=float(q.top) or age-float(q.born)>0.11 and f.torso.linear_velocity.y< -1.2:
-		flights.erase(q.id)
+	var vy := f.torso.linear_velocity.y
+	if not sees(a,a+UP*0.48):
+		flights.erase(q.id)     # (a roof: he meets it with what he has)
 		return
 	if q.peak<0.0:
-		if age-float(q.born)<0.09 or f.torso.linear_velocity.y>float(cfg.apex_mps):
+		var want := sqrt(2.0*f.gravity*maxf(0.0,float(q.top)-a.y))
+		if want>float(cfg.apex_mps):
+			_kick(f,UP*clampf(want-vy,0.0,float(cfg.spring_mps2)*dt))
 			return
 		q.peak = age
 		note("apex",q.id)
 	if age-float(q.peak)>float(cfg.apex_s)*Tuning.f("combo.payload_share"):
-		flights.erase(q.id)
+		if q.willing:
+			q["down"] = age+1.6
+		else:
+			flights.erase(q.id)
 		return
-	_kick(f,UP*minf(0.36,f.gravity*dt))
+	if q.willing:
+		f.jump_t = maxf(f.jump_t,0.2)
+	# No weight for a moment: whatever pulls him, up or down, is taken off him.
+	_kick(f,UP*clampf(-vy,-float(cfg.spring_mps2)*dt,float(cfg.spring_mps2)*dt))
 
 
 func _remove(q: Dictionary) -> void:
@@ -279,8 +332,10 @@ func counter(at: Vector3,r: float) -> void:
 			springs.erase(id)
 
 
+## A pad unmade under him takes the flight with it. One that merely ran out has already thrown him.
 func closed(q: Dictionary) -> void:
-	q["pinned"] = true
+	if age<float(q.get("until",INF)):
+		q["pinned"] = true
 
 
 func extra() -> bool:
@@ -342,19 +397,22 @@ func details(out: Array) -> void:
 		var axis := flat_aim() if tall else UP
 		var x := axis.cross(UP) if tall else Vector3.RIGHT
 		var a: Vector3 = q.at+UP*(0.91 if tall else 0.081)
-		var k := clampf((age-float(q.get("pressed",-2.0)))/0.34,0.0,1.0)
-		var jump := sin(PI*k)*0.27 if not quiet else 0.0
+		# (The coil shoots out after the man it throws: its head leaves the middle and follows his boots up, then folds back.)
+		var k := clampf((age-float(q.get("pressed",-2.0)))/(0.34 if tall else float(cfg.coil_s)),0.0,1.0)
+		var jump := sin(PI*k)*(0.27 if tall else float(cfg.coil_m)) if not quiet else 0.0
+		var lean: Vector3 = q.get("under",Vector3.ZERO)*(minf(1.0,3.0*sin(PI*k)) if not quiet and not tall else 0.0)
 		var lift := 1.37 if spec.form=="raise" else 0.13+jump
-		for i in 38:
-			var u := i/37.0
+		var turns := 38 if tall else 96     # (on the floor a whole wire: scattered cubes did not read as a spring)
+		for i in turns:
+			var u := i/float(turns-1)
 			var d := x.rotated(axis,TAU*u*2.66-t*1.24)
-			var point := a+axis*lift*u+d*float(q.r)*(0.74-0.58*u)
-			out.append(VoxelShape.cube(point,0.137,STEEL if i%3 else NAVY,0.65))
+			var point := a+axis*lift*u+lean*u+d*float(q.r)*(0.74-0.58*u)
+			out.append(VoxelShape.cube(point,0.137,NAVY if (i%3==0 if tall else i%12<3) else STEEL,0.65))
 		for j in 6:
 			var d := x.rotated(axis,j*TAU/6.0)
 			Etch.line(out,a+d*float(q.r)*0.81,a+d*float(q.r),0.096,Etch.GOLD,0.92)
 			if not q.get("pinned",false):
-				var point := a+d*float(q.r)*0.41+axis*lift
+				var point := a+d*float(q.r)*0.41+axis*lift+lean
 				Etch.line(out,point,point+axis*0.24,0.077,LILAC,1.18)
 	for q: Dictionary in flights.values():
 		if is_instance_valid(q.f) and is_instance_valid(q.f.torso):

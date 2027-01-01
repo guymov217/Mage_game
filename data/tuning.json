@@ -738,6 +738,8 @@
   "court.trial_ambient_energy": {"value": 0.74, "impl": true, "doc": "מבחני האקדמיה: open practice lane, cool sky fill"},
   "court.trial_fill_energy": {"value": 0.72, "impl": true, "doc": "מבחני האקדמיה: warm light on the wizard and creatures"},
   "court.column_z_m": {"value": 3.5, "impl": true, "doc": "חצר הדו-קרבות: columns at (+-x, +-z)"},
+  "court.bells_at": {"value": [[9.72, 3.4], [6.5, 7.72], [6.5, -7.72]], "impl": true, "doc": "חצר הדו-קרבות: the bronze bells (x, z), each also half a turn round, at the foot of the outer walls: out of every lane"},
+  "court.lantern_at": {"value": [9.7, -3.4], "impl": true, "doc": "חצר הדו-קרבות: the iron lantern (x, z), also half a turn round, at the foot of the end wall behind each approach"},
   "court.low_wall_x_m": {"value": 3.5, "impl": true, "doc": "חצר הדו-קרבות: the two low walls at (+-x, 0), across the line between the spawns"},
   "court.fountain_r_m": {"value": 1.4, "impl": true, "doc": "חצר הדו-קרבות: the fountain basin's radius"},
   "court.water_y_m": {"value": 0.55, "impl": true, "doc": "חצר הדו-קרבות: the water's surface in the basin"},
@@ -3730,6 +3732,7 @@
       "nova_m": 3.56,
       "wall_m": 2.18,
       "fence_m": 0.8,
+      "fence_back_m": [0.0, 0.4, 0.8, 1.2],
       "fence_h": 1.11,
       "rod_m": 2.6,
       "rod_h": 2.32,
@@ -30300,15 +30303,42 @@
       "apex_s": 0.285,
       "apex_mps": 0.91,
       "max_m": 3.12,
+      "rise_slack": 1.35,
+      "spring_mps2": 190, "coil_m": 1.25, "coil_s": 0.62, "carry_k": 0.4, "soft_mps": 4.9,
       "lift_s": 0.612
     },
     "impl": true,
-    "doc": "Springboard. A floor lift has a short local apex. A whole surviving plate buys a single physical rebound. Friendly jumpers volunteer with the normal jump."
+    "doc": "Springboard. Whoever steps on a pad, either side, is driven up to combo.springboard.rise_m (never faster than spring_mps2 changes him) and hangs there for apex_s x combo.payload_share. carry_k of his run goes with him; a friend comes down no faster than soft_mps, a foe falls as he falls. A whole surviving plate buys a single physical rebound."
   },
   "combo.springboard.launch": {
     "value": 7.61,
     "impl": true,
-    "doc": "Target upward speed on a spring jump, clamped by the room and the speed already gained."
+    "doc": "Target speed off the spring wall, clamped by the room and the speed already gained."
+  },
+  "combo.springboard.rise_m": {
+    "value": 3.0,
+    "doc": "Springboard (data/interactions.json): whoever steps onto the pad, either side, is thrown this high straight up at normal size and power.",
+    "impl": true
+  },
+  "combo.pet_aside_m": {
+    "value": [0.95, 1.3],
+    "doc": "A paid summon with a body on every spot in front of its wizard comes up this far beside them, nearest first.",
+    "impl": true
+  },
+  "combo.wall_aside_m": {
+    "value": [0.45, -0.45, 0.9, -0.9, 1.35, -1.35],
+    "doc": "A paid wall whose line is taken stands aside along its own length, nearest first, never by more than half of it.",
+    "impl": true
+  },
+  "raise.aside_m": {
+    "value": [0.35, 0.7, 1.05],
+    "doc": "A paid Raise aimed at floor that something stands on comes up on the nearest free paving, this far away at most.",
+    "impl": true
+  },
+  "combo.vain_s": {
+    "value": 0.6,
+    "doc": "A floor spell that is gone this soon and never did anything found no place: its mana goes back.",
+    "impl": true
   },
   "combo.springboard.life_s": {
     "value": 2.47,
