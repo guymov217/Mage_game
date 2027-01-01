@@ -72,7 +72,7 @@ Numbers: `party.things` in `data/tuning.json`. Checks: `test_map_things`; `-- --
 
 | s after the touch | What happens |
 |---|---|
-| 0 | He is spread flat in the copper; the dent has his outline, turned the way he came. A spell makes a round one |
+| 0 | He is spread flat in the copper; the dent has his outline, turned the way he came. An arm that lies across his chest first swings out round its shoulder (`swing`); about one man of six still has a forearm folded back. A spell makes a round one |
 | 0.9 | He peels off by himself (a jump or a direction key: at once) |
 | 1.0 to 3.3 | The needle climbs into the red, rivets leave, each hole whistles, it trembles. It pushes off whoever is close as it goes |
 | 4.35 | Through the boarded vent of the roof. The hole stays, moonlight falls through it. Then nothing |
