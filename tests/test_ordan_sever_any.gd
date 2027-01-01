@@ -85,6 +85,7 @@ func _frame(f: Fighter, p: VoxelPart) -> Dictionary:
 
 
 ## Where along A the cut is made: a limb's middle; the wrist / the ankle (70% from the joint); the neck (the head's row 1).
+var _share := 0.7
 func _station(p: VoxelPart, slot: String, A: Vector3) -> float:
 	var vfs := p.vf * p.part_scale
 	var lps := p.local_positions()
@@ -96,7 +97,7 @@ func _station(p: VoxelPart, slot: String, A: Vector3) -> float:
 			hi = maxf(hi, (lps[i] as Vector3).dot(A))
 	if slot == "head":
 		return lo + vfs
-	return lo + (0.7 if slot in ["hand", "foot"] else 0.5) * (hi - lo)
+	return lo + (_share if slot in ["hand", "foot"] else 0.5) * (hi - lo)
 
 
 ## The blade's way (v) and edge line (e), local; the plane asked for has the normal e x v. "oblN": the way slants N degrees
@@ -779,3 +780,52 @@ func test_cut_faces_flesh_round_bones() -> void:
 		var flesh := int(kinds.get(9, 0))
 		t.check(bone > 0 and flesh >= 3 * bone and bone <= 16, "%s cut at layer %d: flesh round its bone (bone %d, flesh %d cells, %s)" % [pc[0], L, bone, flesh, str(kinds)])
 	await _close(c)
+
+
+## A hand and a foot cut anywhere from the wrist or the ankle to the middle of the palm or the heel, at a slant, in one place or
+## somewhere else by up to half a voxel each blow: it comes off in a few blows, as a hand or a foot. (Under end_min_share of the limb
+## it fell in chips, nothing was severed and the blows after found nothing to take: Fighter._takes_end. 34 of 112 such cuts.) The
+## tip alone, cut to nothing by the blade itself, is no piece: then nothing of the hand is left on him either (_end_gone).
+func test_a_hand_or_foot_comes_off_across_the_palm_and_the_heel() -> void:
+	var on_him := []
+	var whole := 0
+	var first := []
+	var n := 0
+	for sd in range(52010, 52024):
+		var c := await _open(sd)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = sd
+		var cases := []
+		for wi in 2:
+			for slot: String in ["hand", "foot"]:
+				for side: String in ["L", "R"]:
+					var ang: String = ["across", "obl15", "obl30", "up15", "up32", "behind", "front", "tilt20", "tilt35"][rng.randi() % 9]
+					_share = rng.randf_range(0.70, 0.85)
+					var s := _setup((c.wizards[wi] as Wizard).f, slot, side, ang)
+					s.tag = "%d %s%s %s %.2f" % [sd, slot, side, ang, _share]
+					s.jit = rng.randi() % 2 == 1
+					s.lp0 = s.lp
+					cases.append(s)
+		_share = 0.7
+		for r in MAXB:
+			for s: Dictionary in cases:
+				var p: VoxelPart = s.p
+				if p.severed:
+					continue
+				if s.jit:
+					s.lp = (s.lp0 as Vector3) + (s.A as Vector3) * rng.randf_range(-0.5, 0.5) * p.vf * p.part_scale
+				_strike(s)
+			await _steps(GAP)
+		for s: Dictionary in cases:
+			n += 1
+			if int(s.off) == 1:
+				first.append(s.tag)
+			if (s.p as VoxelPart).severed:
+				whole += 1
+			elif not (s.f as Fighter)._end_gone(s.p):
+				on_him.append("%s: %d of %d" % [s.tag, (s.p as VoxelPart).alive_count, (s.p as VoxelPart).fx.size()])
+		await _close(c)
+	print("SEVER_PALM %d of %d" % [whole, n])
+	t.check(first.is_empty(), "never on the first blow (%s)" % str(first))
+	t.check(on_him.is_empty(), "no hand or foot stays on him, cut through (%s)" % str(on_him))
+	t.check(whole >= n - 4, "they come off as a hand or a foot: %d of %d" % [whole, n])

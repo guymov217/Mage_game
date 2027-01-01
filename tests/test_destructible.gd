@@ -323,6 +323,55 @@ func test_a_mans_sword_takes_a_giants_limbs_and_head_off_blow_by_blow() -> void:
 		await get_tree().physics_frame
 	m.queue_free()
 
+## And at a slant, up to 40 degrees, from any side, one to four rows from the joint: a cut that leaves by the joint's own end left what
+## was beyond it a few voxels of that end, and it hung on by them under any number of blows (a third of such cuts: Fighter._limb_through).
+func test_creature_limbs_come_off_at_a_slant() -> void:
+	var m := Match.new()
+	add_child(m)
+	m.setup({"mode": "training", "training": {"enemy": "none"}, "headless": true, "seed": 5})
+	m.me.f.teleport(Vector3(12, 0, 12))
+	for sp in ["lion", "gorilla", "elephant", "bear", "mammoth"]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 77
+		var never := []
+		for rep in 5:
+			var e = m.spawn_beast({"beast": sp, "team": 1, "pos": Vector3(0, 0.1, 0), "yaw": 0.0, "harmless": true})
+			var f = e.f
+			for i in 6:
+				await get_tree().physics_frame
+			for part: VoxelPart in [f.by_name["legFR"], f.by_name["legBL"], f.by_name["legFL"], f.by_name["legBR"], f.head]:
+				if part.severed:
+					continue
+				var spot := _slant_spot(part, rng)
+				var n := _blows_to_sever(f, part, 24, spot)
+				if n < 2:
+					never.append("%s %.0f degrees, row %.1f: %d" % [part.part_name, spot[3], spot[4], n])
+			m.entities.erase(e); m.combat.fighters.erase(f); f.queue_free()
+			await get_tree().physics_frame
+		t.check(never.is_empty(), "the %s's legs and head come off in 2 to 24 blows at any slant (not: %s)" % [sp, str(never)])
+	m.queue_free()
+
+func _slant_spot(part: VoxelPart, rng: RandomNumberGenerator) -> Array:
+	var vfs: float = part.vf * part.part_scale
+	var ra: Array = part._root_axis()
+	var ax: int = ra[0]
+	var out := Vector3.ZERO
+	out[ax] = -1.0 if ra[1] else 1.0
+	var row := rng.randf_range(1.0, 4.0)
+	var ld := Vector3.ZERO
+	ld[(ax + 1) % 3] = 1.0
+	ld = ld.rotated(out, rng.randf() * TAU)
+	var la := ld.cross(out).normalized()
+	var tilt := rng.randf_range(-40.0, 40.0)
+	ld = ld.rotated(la, deg_to_rad(tilt)).normalized()
+	var mid := out * (-part.half_ext[ax] + row * vfs)
+	var first := INF
+	for i in part.fx.size():
+		var d: Vector3 = part.local_of(i) - mid
+		if (d - ld * d.dot(ld)).length() < vfs * 0.9:
+			first = minf(first, d.dot(ld))
+	return [mid + ld * ((first if first < INF else 0.0) - vfs * 0.5 - 0.01), ld, la, tilt, row]
+
 ## The same with the blows a quarter and a half of a voxel to either side along the limb: a cut's edges then lie on the middles of
 ## rows, or between them, and wherever they lie the limb comes off (with a row on the very edge of the slot counted as flesh
 ## still in it, the slot was never through: a gorilla's foreleg hung on by its sides under any number of blows).

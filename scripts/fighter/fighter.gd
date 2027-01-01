@@ -10379,6 +10379,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			var back := -V * S
 			var deep := depth + open
 			var side := _tie_side(part, n)
+			if not detached and part != torso:
+				_limb_plane = [lp, n, width]
 			if hit.get("seam_safe", false):
 				# A strap cutter never carries the depth of a previous wound forward.
 				deep = minf(depth, float(Tuning.arr("blades.cut_depth_cm")[0]) * 0.01)
@@ -10823,6 +10825,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		_sever_ok = false
 		_blow = {}
 		_nosever = {}
+		_limb_plane = []
 		if part != torso and part.integrity < SHED_BELOW:
 			shed_armor(part, hit.dir)
 		elif mangle and not detached:
@@ -10847,6 +10850,15 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			break_loose(part, res, hit.dir, detached)
 			_sever_ok = false
 		_blow = {}
+	# (Ordan) A limb the first stage cut right through, held on him (_hold_on), leaves the next blow in that slot nothing to take
+	# either: it comes off by that blow all the same.
+	elif part != torso and not detached and not sever_rules.is_empty() and stage_ok and not bool(hit.get("nosever", false)) and type == "edge" and not (part.loose_lumps().is_empty() and _limb_through(part).is_empty()):
+		_blow = {"J": float(hit.get("impulse", 0.0)), "type": type, "blast": hit.has("blast")}
+		_sever_ok = true
+		break_loose(part, res, hit.dir, detached)
+		_sever_ok = false
+		_blow = {}
+	_limb_plane = []
 	# One knock rings the head and may floor him, all it does at once (the blow, the crater, the
 	# brain shaken) together; it takes another before the first has cleared, or a skull already
 	# cracked, to leave him senseless (CONC_PER_BLOW).
@@ -11007,6 +11019,8 @@ func _shield_takes(hit: Dictionary) -> bool:
 static var saw_limit_on := true
 const SAW_HAND := 4.5        # a held edge drawn by a hand slower than this, m/s (the weapon's own weight against the man, Combat's `hand`), is a touch whatever the weapon weighs: the greatsword's tap (the owner: "I knock gently and his hand is cut off in three") is held to a slot as a gladius' is
 const SAW_FULL := 3.0        # the strength of a blow, as a multiple of the least that cuts (J * eff over 3 * big_c), at which its slot is no longer held short of the far side (and the strength under which a blow only notches a bone: SAW_NOTCH)
+const CUT_ACROSS := 0.6      # of a limb's cross-section: a slanted cut has to have taken this much of one before what is beyond it comes off though it touches the joint's end (_limb_through)
+const END_SPARE := 0.5      # of a hand's or a foot's voxels (_end_layers): a lump that leaves him less than this of it was the hand or the foot, however small the lump (_limb_end)
 const ROW_TIE := 0.0002     # m: a voxel whose middle lies on the very edge of a cut counts by which edge it is, never by rounding (a pose drifts by less)
 const SAW_THICK := 0.40     # of the limb's thickness along the blow a slot of a blow that only just cuts may reach: down to a forearm's bone (a light cut reaches it and notches it: test_organs); and
 const SAW_THICK_TO := 0.08  # this much more as its strength nears SAW_FULL times that: what is left across is over a third, and the limb does not hang by it
@@ -11376,6 +11390,12 @@ func break_loose(part: VoxelPart, res: Dictionary, dir: Vector3, detached := fal
 			var vox := part.remove_voxels(idx, false)
 			var piece = Chunk.spawn(part, vox, dir) if not part.freeze and idx.size() > 2 else null
 			res.removed.append({"part": part, "indices": idx, "voxels": vox, "chunk": piece != null})
+	# Cut clean through at a slant that leaves by the joint's own end: what is beyond the cut still had a few voxels of that end,
+	# and hung on by them under any number of blows. The blade went on into the flesh the limb is joined to: they hold nothing.
+	if cut_off == null and not detached:
+		var beyond := _limb_through(part)
+		if beyond.size() >= 0.4 * before or (not beyond.is_empty() and part.near_child_anchor(beyond)):
+			cut_off = _alive_of(part) if comes_off_whole(part) else beyond
 	if cut_off == null and not detached and part != torso and part.alive_count == 0:
 		cut_off = PackedInt32Array()
 	if cut_off == null and not detached and _torn_off(part):
@@ -11396,6 +11416,64 @@ func break_loose(part: VoxelPart, res: Dictionary, dir: Vector3, detached := fal
 		if not jr.is_empty():
 			res.removed.append(jr)
 			res.jaw_off = part
+
+## What of limb or head `part` lies beyond the last blade's cut (_limb_plane), once nothing alive is left in the cut from side to
+## side of it: all that the joint's end on HIS side of the cut does not reach. Empty: not through, or a cut more along the limb than
+## across it, or one that only took a corner of the joint's end. (A man's neck has its own: _neck_through.)
+var _limb_plane := []   # [lp, n, half width], part-local: set by apply_hit's edge while the blow is worked out
+func _limb_through(part: VoxelPart) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if _limb_plane.size() != 3 or part == torso or part.severed or part.def.get("ca") == null or (part == head and not sever_rules.is_empty()):
+		return out
+	var p0: Vector3 = _limb_plane[0]
+	var n: Vector3 = _limb_plane[1]
+	var w: float = float(_limb_plane[2]) - ROW_TIE
+	var ra: Array = part._root_axis()
+	var ax: int = ra[0]
+	if absf(n[ax]) < 0.5:
+		return out
+	var his := signf(n[ax]) * (1.0 if ra[1] else -1.0)
+	var lps := part.local_positions()
+	var al := part.alive
+	var gone := 0
+	for i in lps.size():
+		if absf((lps[i] - p0).dot(n)) < w:
+			if al[i]:
+				return out
+			gone += 1
+	var dim: int = [part.grid.x, part.grid.y, part.grid.z][ax]
+	if float(gone) < CUT_ACROSS * float(lps.size()) / maxf(1.0, float(dim)):
+		return out
+	var edge: int = dim - 1 if ra[1] else 0
+	var gy := part.grid.y
+	var gz := part.grid.z
+	var cells := part.cell_map()
+	var seen := PackedByteArray()
+	seen.resize(lps.size())
+	var todo := PackedInt32Array()
+	for i in lps.size():
+		var k: int = part.fx[i] if ax == 0 else (part.fy[i] if ax == 1 else part.fz[i])
+		if al[i] and absi(k - edge) <= 1 and signf((lps[i] - p0).dot(n)) == his:
+			seen[i] = 1
+			todo.append(i)
+	var at := 0
+	while at < todo.size():
+		var i := todo[at]
+		at += 1
+		for d: Vector3i in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
+			var x: int = part.fx[i] + d.x
+			var y: int = part.fy[i] + d.y
+			var z: int = part.fz[i] + d.z
+			if x < 0 or y < 0 or z < 0 or x >= part.grid.x or y >= gy or z >= gz:
+				continue
+			var j := cells[(x * gy + y) * gz + z] - 1
+			if j >= 0 and al[j] and seen[j] == 0:
+				seen[j] = 1
+				todo.append(j)
+	for i in lps.size():
+		if al[i] and seen[i] == 0:
+			out.append(i)
+	return out
 
 ## (Ordan) break_loose for a blow that must not sever: lumps that are not a limb's end still fall as pieces (a chip is not
 ## an arm), but what would have come off (a limb cut or beaten through, a half of the trunk, a part left joined to nothing)
@@ -11505,7 +11583,7 @@ func _neck_point(w: Vector3) -> Vector3:
 func _limb_end(part: VoxelPart, lump: PackedInt32Array) -> bool:
 	if sever_rules.is_empty() or part == torso or part == head or part.parent_part == null or part.def.get("ca") == null:
 		return false
-	if float(lump.size()) < float(sever_rules.get("end_min_share", 1.0)) * float(part.fx.size()):
+	if float(lump.size()) < float(sever_rules.get("end_min_share", 1.0)) * float(part.fx.size()) and not _takes_end(part, lump):
 		return false
 	var ra: Array = part._root_axis()
 	var ax: int = ra[0]
@@ -11580,6 +11658,26 @@ func _end_lost(p: VoxelPart, remove: Array) -> bool:
 		if not gone.has(i):
 			return false
 	return had
+
+## (Ordan) Whether `lump`, cut loose, is of the hand or foot of limb `p` and leaves him less than half of it (END_SPARE). Cut
+## through the palm or the heel it is a layer or two, under end_min_share: it fell as a chip, nothing was severed, and the blows
+## after it found nothing to take.
+func _takes_end(p: VoxelPart, lump: PackedInt32Array) -> bool:
+	var e := _end_layers(p)
+	if e.is_empty() or lump.size() < FLAP_MIN:
+		return false
+	var had := 0
+	var took := 0
+	var whole := 0
+	var al := p.alive
+	for i in al.size():
+		if _in_end(p, i, e):
+			whole += 1
+			had += al[i]
+	for i in lump:
+		if _in_end(p, i, e):
+			took += 1
+	return float(had - took) < END_SPARE * float(whole)
 
 ## (Ordan) Whether a cut at head-local `lp` with plane normal `n` (edge x way) goes across his neck wherever it landed on
 ## the head: its plane passes through the neck's core (the middle of the neck band, on the neck's line) and is tilted no
