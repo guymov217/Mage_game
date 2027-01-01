@@ -69,8 +69,9 @@ func test_only_the_social_hall_has_it() -> void:
 	t.check(m.court.things == null, "its switch takes it away")
 	Bells.gag("boiler", true)
 	await Kit.close(self, m)
-	for seats in range(2, 7):
-		m = _room({"players": seats})
+	for seats in range(2, 9):
+		m = _room({"players": seats, "open_arena": seats > 4})
+		t.eq(m.court.spawns.size(), seats, "as many seats as asked for")
 		var b := _b(m)
 		var far := {}
 		for s: Marker3D in m.court.spawns:

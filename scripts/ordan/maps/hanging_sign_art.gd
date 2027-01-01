@@ -2,6 +2,7 @@ extends Node3D
 ## Three cached opaque batches and a single small transient batch per sign.
 ## All animation is a sample from the referee clock, even after fast rejoin.
 const Model := preload("res://scripts/ordan/maps/relic_models.gd")
+var _anchor: Node3D
 var _face: Node3D
 var _rope: Node3D
 var _fx: MultiMeshInstance3D
@@ -11,7 +12,8 @@ var _n := 0
 
 
 func setup(theme: String, height: float) -> void:
-	Model.dress(self, "sign_anchor").position.y = height
+	_anchor = Model.dress(self, "sign_anchor")
+	hang_at(height)
 	_face = Model.dress(self, "sign_" + theme)
 	_rope = Model.dress(self, "sign_rope")
 	_fx = MultiMeshInstance3D.new()
@@ -33,6 +35,10 @@ func setup(theme: String, height: float) -> void:
 	_glow.light_color = Color("ff7638")
 	_glow.omni_range = 3.0
 	add_child(_glow)
+
+
+func hang_at(height: float) -> void:
+	_anchor.position.y = height
 
 
 func _bit(at: Vector3, dims: Vector3, color: String, tilt := 0.0) -> void:

@@ -78,7 +78,7 @@ static func place(c: Courtyard, opts: Dictionary) -> Node3D:
 func _put(kind: String, script: Script, foot: Vector3, number: int) -> void:
 	if court.relics != null:
 		court.relics.take_down(foot, 1.5)   # (a hanging sign where it stands: it goes before anybody has counted the signs)
-		court.relics.edge_on(foot, float(cfg().signs_m))   # (those around it hang edge-on to it: nobody has a board between him and it)
+		court.relics.make_way(foot, cfg().signs_m, float(cfg().signs_up_m))   # (those around it: out of the sight of it)
 	var t: Thing = script.new()
 	t.board = self
 	t.kind = kind

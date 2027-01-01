@@ -107,16 +107,18 @@ func take_down(at: Vector3, r: float) -> void:
 		signs[i].body.set_meta("hanging_sign", i)
 
 
-## Before anybody has counted them, too: the signs within `r` of a special thing hang edge-on to it.
-func edge_on(at: Vector3, r: float) -> void:
+## Before anybody has counted them, too: the signs within `reach`[1] of a special thing hang `up` higher, over the sight of it,
+## and those within `reach`[0] edge-on to it besides.
+func make_way(at: Vector3, reach: Array, up: float) -> void:
 	for board: Sign in signs:
 		var to := (at - board.home).slide(Vector3.UP)
-		if to.length() > r or to.length() < 0.1:
+		if to.length() > float(reach[1]) or to.length() < 0.1:
 			continue
 		for row: Array in layout:
 			if row[0] is String and row[0] == "sign" and (row[1] as Transform3D).is_equal_approx(board.transform):
-				board.turn_to(atan2(to.x, to.z) + PI * 0.5)
+				board.rehang(atan2(to.x, to.z) + PI * 0.5 if to.length() <= float(reach[0]) else board.yaw, up)
 				row[1] = board.transform
+				row.append(up)      # (a build that hangs them elsewhere is refused)
 				break
 
 

@@ -18,6 +18,7 @@ const COVER_S := 14.0
 const STRIDE := 6
 var home: Vector3
 var yaw: float
+var high := HEIGHT            # the middle of the board over the floor as it hangs
 var body: StaticBody3D
 var state := HUNG
 var since := 0.0
@@ -45,13 +46,18 @@ func setup(at: Vector3, angle: float, theme: String, drawn: bool, index: int) ->
 	if drawn:
 		_view = preload("res://scripts/ordan/maps/hanging_sign_art.gd").new()
 		add_child(_view)
-		_view.setup(theme, HEIGHT + ARM)
+		_view.setup(theme, high + ARM)
 	_place(0.0)
 
 
-func turn_to(angle: float) -> void:
+## Before the match: another way round, and `up` higher than the others.
+func rehang(angle: float, up: float) -> void:
 	yaw = angle
 	transform = Transform3D(Basis(Vector3.UP, yaw), home)
+	high = HEIGHT + up
+	if _view != null:
+		_view.hang_at(high + ARM)
+	_place(0.0)
 
 
 func _box(size: Vector3, centre: Vector3) -> CollisionShape3D:
@@ -65,7 +71,7 @@ func _box(size: Vector3, centre: Vector3) -> CollisionShape3D:
 
 
 func _pendulum(angle: float) -> Vector3:
-	return Vector3.UP * (HEIGHT + ARM) - Basis(Vector3.RIGHT, angle).y * ARM
+	return Vector3.UP * (high + ARM) - Basis(Vector3.RIGHT, angle).y * ARM
 
 
 func _swing(age: float) -> float:
@@ -230,7 +236,7 @@ func advance(m: DuelMatch) -> void:
 	var age := m.clock - since
 	if state == SPENT:
 		if m.opts.open_arena and age >= Tuning.f("relics.rearm_s"):
-			var q := _volume(Vector3.UP * (HEIGHT + CHAIN_M * 0.5), SIZE + Vector3.UP * CHAIN_M, WORLD | VoxelPart.LAYER_BODY)
+			var q := _volume(Vector3.UP * (high + CHAIN_M * 0.5), SIZE + Vector3.UP * CHAIN_M, WORLD | VoxelPart.LAYER_BODY)
 			if get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 				state = HUNG
 				since = m.clock
