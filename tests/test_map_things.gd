@@ -235,6 +235,38 @@ func test_one_loss_of_control_at_a_time() -> void:
 	await _close(m)
 
 
+## He lies across something and cannot get up by himself. At the limit he is set on his feet with his back still level: it comes up,
+## and he does not tip over again the same moment (that cost another three seconds).
+func test_set_on_his_feet_at_the_limit_he_stays_on_them() -> void:
+	var m := _room({"players": 2}, {"lasts": 1.0})
+	var th: Variant = m.court.things
+	var f := m.wizard(1).f
+	f.teleport(Vector3(-3.0, 0, 3.5), true)
+	m.wizard(0).f.teleport(Vector3(3.0, 0, 3.5), true)
+	await Kit.steps(self, 30)
+	t.eq(th.push(f, Vector3(3.0, 1.5, 0), Vector3.ZERO, true), "fell", "he is felled")
+	var since: float = th.now()
+	var fixed := false
+	while f.state != "stand" and th.now() - since < 5.0:
+		await Kit.steps(self, 1)
+		var gone: float = th.now() - since
+		if not fixed and gone < 3.0 and f.torso.global_basis.y.y < 0.3:
+			fixed = true
+		for q: VoxelPart in f.parts:
+			q.freeze = fixed and gone < 3.36
+		if fixed:
+			f.jolt_t = f.time                     # (somebody stumbles over him)
+	t.check(fixed and f.state == "stand" and f.torso.global_basis.y.y < 0.5, "he lay there till the limit: %s, %.2f upright" % [fixed, f.torso.global_basis.y.y])
+	t.check(th.now() - since < 3.42, "on his feet at the limit: %.2f s" % (th.now() - since))
+	var downs := 0
+	for tick in 240:
+		await Kit.steps(self, 1)
+		downs += int(f.state != "stand")
+	t.eq(downs, 0, "and he stays on them")
+	t.check(f.torso.global_basis.y.y > 0.85, "upright: %.2f" % f.torso.global_basis.y.y)
+	await _close(m)
+
+
 ## Coming down from a thing's throw, or under a thing's ruin, tears at his spine and never takes his legs: not then, and not at the
 ## next scratch there either. A rival's own cut takes them as ever.
 func test_his_landing_never_cuts_his_spine() -> void:

@@ -31,7 +31,7 @@ One ordinary physical thing stands in each social map (Guy, 31 Dec 2026). The sh
 - **What sets it off.** A thrown body always, any part of him. A spell of 60 N s in one cast; a weaker one (12 and up) only loosens it, and a second then sets it
   off. A dash into its face; not past it.
 - **The limit.** From the first touch to standing 3.4 s at most. It is enforced, not only planned (`_in_time`): a rise that begins late or is knocked down again is
-  hurried (`rise_least_s`), in the last 0.4 s his back is straightened, and at the limit he is on his feet. Coming down from a thing's throw never cuts his spine, nor does the next scratch there (`_struck_down`, `Fighter.cord_mark` and `cord_back`: what was torn then never counts, and a blade into that hole
+  hurried (`rise_least_s`), in the last 0.4 s his back is straightened, and at the limit he is on his feet and stays there, even if he lay across something (`_rightings`: he does not tip over for the time he lay; only a new blow fells him). Coming down from a thing's throw never cuts his spine, nor does the next scratch there (`_struck_down`, `Fighter.cord_mark` and `cord_back`: what was torn then never counts, and a blade into that hole
   weakens his legs to 0.6 at worst; a cut anywhere else takes them as ever), so only a lost leg or lost blood keeps him down. A hold ends by itself in time; jump or a fresh direction key ends it sooner (a key he was
   already holding does not count). `board.lost` is who is without control now: one loss at a time.
 - **The wire.** Seven numbers for each thing in every pose: kind, state, due, bearing, strength, seat, extra (0 to `extra_most`).
@@ -104,7 +104,7 @@ nobody on it. A dash sticks as well.
 All of it stands in one curve of 25 points (`spine(age)`); the shader bends the voxels along it, and `at(y, age)`, `top(age)` and `piece(i, age)` say where
 any height, the falling top and each round are, for host, guest and picture alike. A point in the world goes back to the upright stem by `cactus_view._straight`.
 Nobody stays in what fell off it (`_out_of_it`): from the landing on, in the fight, in its tail and after the bell, whoever has a part of him where a round comes to
-lie, or in the tub or the stump, goes out of it by the nearest free way, standing with a few steps of his own, lying along the floor (`out_m`, `out_mps`). A bell in the
+lie, or in the tub or the stump, goes out of it by the nearest free way, standing with a few steps of his own, lying along the floor (`out_m`, `out_mps`). On his way he passes what he is in (`_solid_to`). A bell in the
 last third of a second before the landing still sends aside who stands under it.
 Checks: `test_thing_cactus`, `test_thing_cactus_many` (throws and landings, `THROWS=n`, `LANDINGS=n`; the round's and the match's end), `test_thing_cactus_clear` (who stands where it falls:
 the bell just before the landing, a full room of six; `ENDS=n`, `FULL=n`, `FULL_SEED=`). Film: `-- --probe film_cactus`

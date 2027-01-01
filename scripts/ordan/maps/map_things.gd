@@ -42,7 +42,7 @@ var _apart: Array = []        # men let go inside the solid that held them: [f, 
 var _after := 0.0             # seconds since the round was decided (the match's own count starts again between "over" and "match_over")
 var _let_go := false          # whoever a thing still held then has been let go
 var _over_age := {}           # thing -> its age at the last step after the round's end
-var _righting := {}           # fighter id -> {f, s}: on his feet at the last moment, his back still coming up
+var _righting := {}           # fighter id -> {f, s, most}: on his feet at the last moment, his back still coming up
 var _marks := {}              # thing -> danger_mark.gd
 var _dashed := {}             # wizard id -> the dash that already struck
 
@@ -501,7 +501,7 @@ func _in_time(f: Fighter, gone: float, dt: float) -> void:
 			if left < 2.0 * dt or (f.rise_t >= 1.0 and f.torso.global_basis.y.angle_to(Vector3.UP) < 0.6):
 				f.rise_stall = 0.0
 				f.set_standing(true)
-				_righting[id] = {"f": f, "s": float(c.rise_right_s)}
+				_righting[id] = {"f": f, "s": float(c.rise_right_s), "most": float(c.rise_right_s) * 3.0}
 
 
 func _right(f: Fighter, hard: float, dt: float) -> void:
@@ -511,14 +511,19 @@ func _right(f: Fighter, hard: float, dt: float) -> void:
 	f.torso.apply_torque_impulse((turn * 64.0 - f.torso.angular_velocity.slide(Vector3.UP) * 16.0) * 4.0 * f.S * f.S * hard * dt)
 
 
-## Set on his feet while he still leant: his back is brought up all the way, so that he does not tip over again.
+## Set on his feet while he still leant, or lay across something: his back is brought up all the way, and while it comes up he
+## does not tip over for the time he has lain (only a new blow fells him).
 func _rightings(dt: float) -> void:
 	for id: int in _righting.keys():
 		var r: Dictionary = _righting[id]
 		r.s -= dt
+		r.most -= dt
+		if is_instance_valid(r.f) and (r.f as Fighter).torso != null and float(r.most) > 0.0 and (r.f as Fighter).torso.global_basis.y.angle_to(Vector3.UP) > 0.6:
+			r.s = maxf(float(r.s), float(cfg().rise_right_s))
 		if not is_instance_valid(r.f) or not (r.f as Fighter).alive or (r.f as Fighter).state != "stand" or float(r.s) <= 0.0:
 			_righting.erase(id)
 		else:
+			(r.f as Fighter).tilt_t = 0.0
 			_right(r.f, clampf(float(r.s) / float(cfg().rise_right_s), 0.0, 1.0), dt)
 
 
