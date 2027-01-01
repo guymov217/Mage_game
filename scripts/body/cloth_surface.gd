@@ -45,6 +45,10 @@ var lin_n := 0
 var lin_mm: MultiMesh = null
 var lin_mi: MultiMeshInstance3D = null
 var lin_dirty := false
+var lin_pack := {}                   # (bent at a break: the linen's cells past it as they lie unbent, FineBody._wound_pack's rows)
+var far_mi: MultiMeshInstance3D = null   # a broken limb: the drawing of the half past the break (FineBody.dangle_on), and its own copy of the state,
+var far_mat: ShaderMaterial = null       # for its cells are numbered apart (without it the robe torn off him hung on his broken shin again)
+var far_tex: ImageTexture = null
 var slot_i := 0                      # the part's index in his parts (15: the hat), for the ops and the hash
 var tick_phase := 0.0
 var events := 0
@@ -167,6 +171,81 @@ func upload() -> void:
 	data.resize(ROW * rows * 4)
 	img.set_data(ROW, rows, false, Image.FORMAT_RGBA8, data)
 	tex.update(img)
+	_upload_far()
+
+
+## The same state for the half of a broken limb that is drawn apart.
+func _upload_far() -> void:
+	var fine: Dictionary = p.fine if hat == null else {}
+	var to = fine.get("far_mi")
+	if to == null or not is_instance_valid(to):
+		far_mi = null
+		return
+	var slots: PackedInt32Array = fine.far_slot
+	var count: int = (fine.far_mm as MultiMesh).instance_count
+	var rows := maxi(1, (count + ROW - 1) / ROW)
+	var from := px.to_int32_array()
+	var out := PackedInt32Array()
+	out.resize(ROW * rows)
+	for s in mini(slots.size(), from.size()):
+		if slots[s] >= 0:
+			out[slots[s]] = from[s]
+	var im := Image.create_from_data(ROW, rows, false, Image.FORMAT_RGBA8, out.to_byte_array())
+	if to != far_mi:
+		far_mi = to
+		# (The plain material: a smooth skin's corners go by the cell's number too, FineSmooth.is_skin.)
+		far_mat = (FineHead.material() as ShaderMaterial).duplicate()
+		for k: String in ["cloth_on", "cloth_inside", "cloth_linen", "cloth_thread", "cloth_char", "cloth_frost", "cloth_ember", "cloth_ember_glow", "cloth_wet_dark", "cloth_linen_sink", "cloth_linen_size"]:
+			far_mat.set_shader_parameter(k, mat.get_shader_parameter(k))
+		far_tex = ImageTexture.create_from_image(im)
+		far_mat.set_shader_parameter("cloth_tex", far_tex)
+		far_mi.material_override = far_mat
+	else:
+		far_tex.update(im)
+
+
+## The limb is drawn bent at a break from now on, or straight again (FineBody.dangle_on, dangle_off).
+func bent(on: bool) -> void:
+	lin_pack = {}
+	dirty = true
+	if not on:
+		for j in lin:
+			_lin_write(j, lin[j])
+
+
+## The linen past the break goes round the bend with the leg in it (FineBody.lay, as the wound's cells: `g` the bend, `nc` the core or null).
+func lay_linen(g: Array, nc) -> void:
+	if lin_mm == null or lin.is_empty():
+		return
+	if lin_pack.is_empty():
+		var slots := PackedInt32Array()
+		var rows := PackedFloat32Array()
+		var pv := p._dangle_pivot()
+		var tip: Vector3 = p._across()[2]
+		for j: int in lin:
+			var lp := p.local_positions()[j]
+			if (lp - pv).dot(tip) <= 0.0:
+				continue
+			_lin_write(j, lin[j])
+			for k in 8:
+				var t := lin_mm.get_instance_transform(int(lin[j]) * 8 + k)
+				var bx := t.basis
+				slots.append(int(lin[j]) * 8 + k)
+				rows.append_array([bx.x.x, bx.y.x, bx.z.x, t.origin.x, bx.x.y, bx.y.y, bx.z.y, t.origin.y, bx.x.z, bx.y.z, bx.z.z, t.origin.z, lp.x, lp.y, lp.z])
+		lin_pack = {"slots": slots, "rows": rows}
+	var at: PackedInt32Array = lin_pack.slots
+	if at.is_empty():
+		return
+	var r: PackedFloat32Array = lin_pack.rows
+	if nc != null and nc.has_method("lay_cells"):
+		nc.lay_cells(lin_mm, r, at, g[0], g[2], g[1], g[6], g[7], g[5], g[3], g[4], p._bend_x)
+		return
+	var layers := {}
+	for q in at.size():
+		var o := q * 15
+		var lp := Vector3(r[o + 12], r[o + 13], r[o + 14])
+		lin_mm.set_instance_transform(at[q], p._bent(Transform3D(Basis(), lp), g, layers) * Transform3D(Basis(), -lp)
+			* Transform3D(Basis(Vector3(r[o], r[o + 4], r[o + 8]), Vector3(r[o + 1], r[o + 5], r[o + 9]), Vector3(r[o + 2], r[o + 6], r[o + 10])), Vector3(r[o + 3], r[o + 7], r[o + 11])))
 
 
 # ------------------------------------------------------------------------------------------------ state
@@ -331,6 +410,9 @@ func linen_sync() -> void:
 	for j in drawn:
 		if not lin.has(j):
 			_lin_on(j)
+	if fine.has("far_mm"):
+		lin_pack = {}
+		lay_linen(p._bend_geom(), Greedy.core())
 
 
 static func _has_skin(cd: int) -> bool:

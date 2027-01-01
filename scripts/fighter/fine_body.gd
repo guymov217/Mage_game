@@ -2452,6 +2452,8 @@ static func dangle_on(p: VoxelPart) -> void:
 	fine.ix = ix
 	fine.band_was = INF
 	fine.erase("wpack")   # (the wound's cells past this break: packed anew, _lay_wound)
+	if p.has_meta("cloth"):
+		p.get_meta("cloth").bent(true)
 
 ## Laid round the bend as the swing has it (VoxelPart._lay_bend): `g` the bend, `inv` the far
 ## piece's place undone, `nc` the C++ core (or null).
@@ -2483,6 +2485,8 @@ static func lay(p: VoxelPart, g: Array, inv: Transform3D, b: float, nc) -> void:
 			far.set_instance_transform(k, cxf[s] if sb >= b else inv * p._bent(cxf[s], g, layers))
 	fine.band_was = b
 	_lay_wound(p, g, nc)
+	if p.has_meta("cloth"):
+		p.get_meta("cloth").lay_linen(g, nc)
 
 ## The wound's cells past the break, bent with the limb: each set where the bend has its voxel
 ## (VoxelPart._bent), as _write_wound draws it. Only where they lie: written whole every frame the
@@ -2592,6 +2596,8 @@ static func dangle_off(p: VoxelPart) -> void:
 		fine.erase(k)
 	for i in fine.wound:
 		_write_wound(p, i)
+	if p.has_meta("cloth"):
+		p.get_meta("cloth").bent(false)
 
 # ---------- Armour on him ----------
 

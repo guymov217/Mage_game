@@ -4,7 +4,10 @@ extends "res://tests/pair_duel_kit.gd"
 ##   PAIR=gravity+space FORM=bolt SEED=7 ARENA=courtyard WALK=0.5 QUALITY=high   ME=x,z HIM=x,z
 ##   VIEW=side|wide|down|close|floor|roof|own    one take, "CUT in/out" are the frames ffmpeg keeps (with --write-movie)
 ##   STILLS=dir AT=0.1,0.5,.. EYES=side,wide,..   no film: the world stops at each time (s after the opening) and every eye takes a picture
+##   SINCE=landed  AT counts from the landing, and from 50 on from his getting up (50.5: half a second after)
 ##   ACT=leg: after the landing he gets up and walks on the leg he has left; the eye goes with him (VIEW=side|leg, FROM=pass: roll only from there)
+##   ROLL=walk WALKEYE=1.3,0.8,0.45,0.32,42     the film begins as he walks; where the eye stands then (out, before him, up, the height looked at, the angle)
+##   WITH={"land_crush_m":[0.03,0,0,0]}          other numbers of lab.freefall, to compare by
 ##   GO=1                                       on his feet again he walks on
 ##   DO=dash|ward|lift|arcane                    what the victim, or somebody, does about it
 var m: DuelMatch
@@ -28,6 +31,7 @@ var _eye_at := Vector3.INF
 var _lamp: OmniLight3D
 var _eye_to := Vector3.ZERO
 var now := 0.0
+var _up_at := INF
 
 
 func check(ok: bool, what := "") -> bool:
@@ -149,12 +153,14 @@ func _physics_process(dt: float) -> void:
 			landed = now
 		if opened < 0.0 and u.last.told.has("open"):
 			opened = now
-	if trace and opened >= 0.0 and int(now * 120.0) % 6 == 0 and now - opened < 3.5:
+	if landed >= 0.0 and f.state != "stand":
+		_up_at = now
+	if trace and opened >= 0.0 and int(now * 120.0) % 6 == 0 and now - opened < 7.5:
 		var low := INF
 		for p: VoxelPart in f.parts:
 			if not p.severed:
 				low = minf(low, p.global_position.y - p.half_ext.y)
-		print("TRACE t ", snappedf(now - opened, 0.01), " y ", snappedf(f.torso.global_position.y, 0.01), " low ", snappedf(low, 0.01), " vy ", snappedf(f.torso.linear_velocity.y, 0.1), " up ", snappedf(f.torso.global_transform.basis.y.y, 0.01), " ", f.state, " blood ", snappedf(f.blood, 0.1))
+		print("TRACE t ", snappedf(now - opened, 0.01), " y ", snappedf(f.torso.global_position.y, 0.01), " low ", snappedf(low, 0.01), " vy ", snappedf(f.torso.linear_velocity.y, 0.1), " up ", snappedf(f.torso.global_transform.basis.y.y, 0.01), " ", f.state, " ", f.lame, " air ", snappedf(f.air.k, 0.01) if f.air != null else 0.0, " hit ", f.on_ground, " blood ", snappedf(f.blood, 0.1))
 
 
 ## The side of his way on which nothing stands between him and the eye, for the next steps he takes.
@@ -204,6 +210,12 @@ func _leg_eye(dt: float) -> void:
 				_eye_at = Vector3.INF
 		from = flat + side * 3.3 * _flank + ahead * 0.9 + Vector3.UP * 0.95
 		to = flat + Vector3.UP * 0.88
+		var w := _env("WALKEYE", "").split_floats(",")
+		if w.size() == 5:
+			fast = 9.0
+			eyes.fov = w[4]
+			from = flat + side * w[0] * _flank + ahead * w[1] + Vector3.UP * w[2]
+			to = flat + ahead * 0.1 + Vector3.UP * w[3]
 	if not _eye_at.is_finite():
 		_eye_at = from
 		_eye_to = to
@@ -224,6 +236,8 @@ func _leg_eye(dt: float) -> void:
 
 
 ## QUAD=legl,legr,legf,legb: four eyes in one picture (to judge by, not to show): on the place where he lands, then with him.
+## brk, brf, brb, brn: round the leg that broke: from its own side, from before it, from behind it; the whole man from there. (Stills too.)
+const ROUND := {"brk": [1.7, 0.2, 0.5, 0.32, 44.0], "brf": [1.1, 1.3, 0.55, 0.32, 44.0], "brb": [1.1, -1.3, 0.6, 0.32, 44.0], "brn": [3.1, 0.9, 1.0, 0.85, 44.0], "brc": [1.1, 0.75, 0.4, 0.26, 36.0]}
 var _four := {}
 func _quad() -> void:
 	var names := _env("QUAD", "").split(",")
@@ -250,20 +264,22 @@ func _quad() -> void:
 		var q: Array = {"legr": [2.1, 0.3, 0.75, 0.4, 46.0], "legl": [-2.1, 0.3, 0.75, 0.4, 46.0], "legf": [0.9, 2.0, 1.1, 0.4, 46.0], "legb": [-1.3, 1.6, 0.7, 0.4, 46.0],
 			"farl": [-3.3, 0.9, 0.95, 0.88, 44.0]}.get(n, [])
 		if q.is_empty():
-			# (brk, brf, brb, brn: round the leg that broke, from its own side, from before it, from behind it; brn: the whole man from there.)
-			var out := watched.torso.global_basis.x.slide(Vector3.UP).normalized() * (-1.0 if String(seen.get("leg_broken", seen.get("landed_on", "shinR"))).ends_with("R") else 1.0)
-			if not _four.has("out") or watched.state == "stand":
-				_four["out"] = out
-			out = _four.out
-			var fwd := ahead
-			q = {"brk": [1.7, 0.2, 0.5, 0.32, 44.0], "brf": [1.1, 1.3, 0.55, 0.32, 44.0], "brb": [1.1, -1.3, 0.6, 0.32, 44.0], "brn": [3.1, 0.9, 1.0, 0.85, 44.0]}[n]
+			q = ROUND[n]
+			var out := _out()
 			(_four[n] as Camera3D).fov = q[4]
-			(_four[n] as Camera3D).global_position = base + out * float(q[0]) + fwd * float(q[1]) + Vector3.UP * float(q[2])
+			(_four[n] as Camera3D).global_position = base + out * float(q[0]) + ahead * float(q[1]) + Vector3.UP * float(q[2])
 			(_four[n] as Camera3D).look_at(base + Vector3.UP * float(q[3]))
 			continue
 		(_four[n] as Camera3D).fov = q[4]
 		(_four[n] as Camera3D).global_position = base + side * float(q[0]) + ahead * float(q[1]) + Vector3.UP * float(q[2])
 		(_four[n] as Camera3D).look_at(base + Vector3.UP * float(q[3]))
+
+
+## The side of the leg that broke, where the eyes stand: as he came down, and as he goes.
+func _out() -> Vector3:
+	if not _four.has("out") or watched.state == "stand":
+		_four["out"] = watched.torso.global_basis.x.slide(Vector3.UP).normalized() * (-1.0 if String(seen.get("leg_broken", seen.get("landed_on", "shinR"))).ends_with("R") else 1.0)
+	return _four.out
 
 
 func _process(_dt: float) -> void:
@@ -293,6 +309,14 @@ func _look(which: String) -> void:
 				(c as Camera3D).make_current()
 				return
 		p = [0.55, -2.7, 2.1, 1.1, 62.0]
+	if ROUND.has(which):
+		var q: Array = ROUND[which]
+		var at := watched.torso.global_position.slide(Vector3.UP)
+		eyes.fov = q[4]
+		eyes.global_position = at + _out() * float(q[0]) + ahead * float(q[1]) + Vector3.UP * float(q[2])
+		eyes.look_at(at + Vector3.UP * float(q[3]))
+		eyes.make_current()
+		return
 	var o := _env("EYE", "").split_floats(",")
 	if o.size() == 5:
 		p = Array(o)
@@ -303,9 +327,13 @@ func _look(which: String) -> void:
 
 
 func _duel() -> void:
+	var with := JSON.parse_string(_env("WITH", "{}")) as Dictionary
+	for k: String in with:
+		(Tuning.entry("lab.freefall").value as Dictionary)[k] = with[k]
 	Tuning.entry("party.first_s").value = 80.0     # (none of the room's own events in the picture)
 	m = await lab_match([], {"headless": false, "seed": int(_env("SEED", "7")), "school_lab": false, "party": true, "foe": "still", "book": wide(),
 		"probe": true, "first_matches": false, "arena": _env("ARENA", "courtyard"), "round_s": 90.0, "final_test_at_s": 89.0})
+	m.process_mode = Node.PROCESS_MODE_PAUSABLE     # (this probe goes on while the world stands still for a picture; the men must not push on in it: they were thrown 8 m up)
 	for l: Node in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		(l as CanvasLayer).visible = false
 
@@ -330,7 +358,9 @@ func _stills() -> void:
 	var mark := now
 	_look(names[0])                  # (the passage knows whose eye it is drawn for before the world stands still)
 	for want: float in _env("AT", "0.2").split_floats(","):
-		if want < 0.0:
+		if _env("SINCE", "") != "":
+			await until(1800, func(): return landed >= 0.0 and now - landed >= want if want < 50.0 else watched.state == "stand" and seen.has("landed") and now - float(_up_at) >= want - 50.0)
+		elif want < 0.0:
 			await until(400, func(): return now - mark >= 0.6 + want)
 		else:
 			await until(700, func(): return opened >= 0.0 and now - opened >= want)
@@ -377,13 +407,16 @@ func _run() -> void:
 	await _duel()
 	var z := float(_env("LANE", "-5.7"))
 	await _place(Vector3(-4.9, 0, z), Vector3(0.0, 0, z))
+	if _env("BARE", "") != "":
+		await _bare()
+		return
 	await _charge(_env("PAIR", "gravity+space"), _env("FORM", "bolt"))
 	_stand()
 	var walk := float(_env("WALK", "0"))
 	stick = Vector2(0, walk) if _env("STRAFE", "") == "" else Vector2(walk, 0)
 	if walk > 0.0:
 		await Kit.steps(self, 20)
-	if _env("STILLS", "") == "" and _env("FROM", "") == "":
+	if _env("STILLS", "") == "" and _env("FROM", "") == "" and _env("ROLL", "") == "":
 		_roll(true)
 	var aim := float(_env("AHEAD", "0"))
 	await _fire(func(): return m.wizard(1).f.torso.global_position.slide(Vector3.UP) + ahead * aim + Vector3.UP * 0.02)
@@ -406,6 +439,7 @@ func _run() -> void:
 			print("FILM up frame ", frame, " t ", snappedf(now - landed, 0.01))
 			await Kit.steps(self, 40)
 			walking = now
+			_roll(true)
 			stick = Vector2(0, 1)
 			await Kit.steps(self, int(float(_env("LIMP_S", "3.6")) * 120.0))
 			_roll(false)
@@ -415,6 +449,38 @@ func _run() -> void:
 		await Kit.steps(self, int(float(_env("LAST", "3.4")) * 120.0))
 	_roll(false)
 	print("FILM end frame ", frame, " ", watched.state, " alive ", watched.alive, " blood ", snappedf(watched.blood, 0.1), " notes ", seen)
+	get_tree().quit()
+
+
+## BARE=rip,snap,walk   STILLS=dir   no spell: his leg alone, as he stands. rip: the robe away from it, snap: broken, walk: on his way.
+func _bare() -> void:
+	const BrokenLeg := preload("res://scripts/fighter/broken_leg.gd")
+	_stand()
+	var does := _env("BARE", "").split(",")
+	var p: VoxelPart = watched.by_name.shinL
+	seen["leg_broken"] = "shinL"
+	if "snap" in does:
+		var c: Dictionary = Tuning.value("lab.freefall")
+		BrokenLeg.snap(watched, p, float(c.break_J), int(c.break_level), float(c.break_bend))
+		BrokenLeg.show(watched, p)
+	elif "rip" in does:
+		BrokenLeg._rip(watched, p)
+	await Kit.steps(self, 60)
+	watched.teleport(watched.torso.global_position.slide(Vector3.UP) + ahead * 1.3, true)
+	await Kit.steps(self, 90)
+	if "walk" in does:
+		stick = Vector2(0, 1)
+	for shot in 4 if "walk" in does else 1:
+		await Kit.steps(self, 60)
+		get_tree().paused = true
+		get_viewport().disable_3d = false
+		for n: String in _env("EYES", "brc,brk").split(","):
+			_look(n)
+			for i in 2:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%d_%s.png" % [_env("STILLS", ""), shot, n])
+		get_viewport().disable_3d = true
+		get_tree().paused = false
 	get_tree().quit()
 
 

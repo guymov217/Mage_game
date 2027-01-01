@@ -6,7 +6,30 @@ extends RefCounted
 ## and each time the good one leaves the floor he drops on that side and heaves himself on. As fast as the game lets him go on one leg.
 const UP := Vector3.UP
 const CRACK := "body.bone_crack"
+const STEP_MPS := 0.4            ## (he lifts his feet no slower than at this pace while he wants to go)
 static var seen := 0             ## (tests)
+
+
+## The shin breaks through (the host; then show): its lower half stands out to the side and a little forward, as no knee and no ankle bends a
+## leg, the same way every time. False when the bone did not go.
+static func snap(f: Fighter, p: VoxelPart, J: float, level: int, bend: float) -> bool:
+	# (In its own space, x his left.)
+	var side := String(p.part_name).right(1)
+	var ld := Vector3(0.95 if side == "L" else -0.95, 0.0, 0.35).normalized()
+	f._fracture(p, -ld * p.half_ext, J, {}, level, ld)
+	if not f.leg_broken(side):
+		return false
+	if not p.kink.is_empty() and float(p.kink[5]) < bend:
+		var at := Vector3.ZERO
+		at[int(p.kink[0])] = float(p.kink[1])
+		p.set_kink(at, bend, int(p.kink[4]))
+	return true
+
+
+## Where on that shin it goes through, on its outer side (in the world): where the flesh is opened too.
+static func spot(p: VoxelPart) -> Vector3:
+	var out := Vector3(0.95 if String(p.part_name).right(1) == "L" else -0.95, 0.0, 0.35).normalized()
+	return p.global_transform * (out * p.half_ext)
 
 
 static func show(f: Fighter, p: VoxelPart) -> void:
@@ -95,10 +118,9 @@ static func _on_it(f: Fighter) -> bool:
 
 ## 0..1: how far down on the broken side he is now.
 static func dip(f: Fighter) -> float:
-	if Vector2(f.v_smooth.x, f.v_smooth.z).length() < 0.2:
+	if not _on_it(f):
 		return 0.0
-	var u := fposmod(f.gait_phase / PI, 1.0)
-	return sin(PI * u) if _on_it(f) else 0.0
+	return sin(PI * fposmod(f.gait_phase / PI, 1.0)) * smoothstep(0.08, 0.25, Vector2(f.v_smooth.x, f.v_smooth.z).length())
 
 
 ## How much higher than a man crouched over one leg he rides (m): up on the good one, down at every step on the other.

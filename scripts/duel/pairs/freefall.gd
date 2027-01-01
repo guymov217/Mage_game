@@ -553,9 +553,14 @@ func _meet_the_floor(drop: Dictionary, low: Vector3) -> void:
 	var share: Array = cfg.land_share
 	var deep: Array = cfg.land_crush_m
 	var met := _who_lands(f, drop.tip)
+	# The whole of the fall at all its speed: the leg he came down on goes. (And the blow opens him where it goes, not at the sole: a shin with
+	# its boot bitten off showed nobody that it was bent.)
+	var first := met.filter(func(p): return String(p.part_name).begins_with("shin") or String(p.part_name).begins_with("thigh"))
+	var goes: VoxelPart = first[0] if drop.passes >= int(cfg.body_passes) and speed >= float(cfg.break_mps) and not first.is_empty() else null
 	for i in mini(met.size(), share.size()):
 		var p: VoxelPart = met[i]
-		var h := blow(f, p, _sole(p), UP, J * float(share[i]), "gravity")
+		var there := BrokenLeg.spot(p) if p == goes and BrokenLeg.may_break(f, String(p.part_name).right(1)) else _sole(p)
+		var h := blow(f, p, there, UP, J * float(share[i]), "gravity")
 		if h == null:
 			continue
 		# (The blow opens him; what breaks is said below, once, and a leg never comes off by this alone.)
@@ -564,10 +569,8 @@ func _meet_the_floor(drop: Dictionary, low: Vector3) -> void:
 		h.set_meta(&"school_trial", true)
 		h.set_meta(&"heavy", float(cfg.land_heavy))
 		eats(h, float(deep[i]) * sqrt(k * minf(spec.power, 1.0)))
-	# The whole of the fall at all its speed: the leg he came down on goes.
-	var first := met.filter(func(p): return String(p.part_name).begins_with("shin") or String(p.part_name).begins_with("thigh"))
-	if drop.passes >= int(cfg.body_passes) and speed >= float(cfg.break_mps) and not first.is_empty():
-		snapping.append({"f": f, "p": first[0], "at": age})
+	if goes != null:
+		snapping.append({"f": f, "p": goes, "at": age})
 		_blood(met, k, at)
 	# His boots stop. The rest of him does not know it yet, and folds down over them.
 	for body: RigidBody3D in Path.limbs(f):
@@ -601,10 +604,7 @@ func _snap() -> void:
 		if not BrokenLeg.may_break(f, side):
 			note("leg_held", side)
 			continue
-		# (Forward and a little out: the way no knee and no ankle bends a shin. In its own space, x his left: the same bend every time.)
-		var ld := Vector3(0.55 if side == "L" else -0.55, 0.0, 1.0).normalized()
-		f._fracture(p, -ld * p.half_ext, float(cfg.break_J), {}, int(cfg.break_level), ld)
-		if not f.leg_broken(side):
+		if not BrokenLeg.snap(f, p, float(cfg.break_J), int(cfg.break_level), float(cfg.break_bend)):
 			continue
 		note("leg_broken", String(p.part_name))
 		for q: Dictionary in folding:
