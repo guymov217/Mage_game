@@ -103,7 +103,7 @@ func test_disc_saw_spins_on_plate_then_drops_two_halves() -> void:
 	if _paid(c):
 		var marks: Dictionary = c.told
 		var budget: float = c.budget
-		if t.check(await until(HZ, func(): return marks.has("lodged")), "a real tile survived the first blow"):
+		if t.check(await until(HZ, func(): return marks.has("lodged")), "a real tile survived the first blow %s" % [marks]):
 			var d: Dictionary = c.discs.front()
 			var tile: Dictionary = d.tile
 			t.check(d.kg > 0.0 and d.kg <= Tuning.f("metal.lodge_mass") and not d.thick, "the lodged disc weighs down a single layer")
@@ -128,7 +128,7 @@ func test_disc_saw_lightning_disarms_and_earth_dulls() -> void:
 		var c := await cast_pair(m, BOOK.disc_saw, "bolt", f.torso.global_position)
 		if _paid(c):
 			var marks: Dictionary = c.told
-			if t.check(await until(HZ, func(): return marks.has("lodged")), "a lodged saw to counter"):
+			if t.check(await until(HZ, func(): return marks.has("lodged")), "a lodged saw to counter %s" % [marks]):
 				var d: Dictionary = c.discs.front()
 				pairs_of(m).touch(school, "blunt", d.at)
 				if school == "lightning":
@@ -157,21 +157,21 @@ func test_disc_saw_a_robe_takes_one_cut_without_a_sever_stage() -> void:
 	await Kit.close(self, m)
 
 
-func test_disc_saw_clockwork_walks_to_the_target() -> void:
+func test_disc_saw_a_fin_out_of_the_floor_goes_for_him() -> void:
 	var m := await lab_match(BOOK.disc_saw)
 	await lane(m, 6.5)
 	var f := m.wizard(1).f
 	var away := foot_of(f) - Vector3(2.55, 0.0, 0.39)
 	var c := await cast_pair(m, BOOK.disc_saw, "raise", away)
-	if _paid(c, "raise") and t.check(not c.crab.is_empty(), "the clockwork sat down on the floor"):
+	if _paid(c, "raise") and t.check(not c.crab.is_empty(), "a saw half out of the floor"):
 		var marks: Dictionary = c.told
 		var initial: Vector3 = c.crab.foot
 		await Kit.steps(self, HZ / 4)
-		if t.check(not c.crab.is_empty() and c.crab.stride > 0.31, "the legs gain ground"):
+		if t.check(not c.crab.is_empty() and c.crab.stride > 0.31, "it gains ground"):
 			t.check(foot_of(f).distance_to(c.crab.foot) < foot_of(f).distance_to(initial), "toward the wearer")
 			var art := []
 			c.paint(art)
-			t.check(art.size() > 142, "articulated legs and moving claws")
+			t.check(art.size() > 20 and not c.grooves.is_empty(), "a fin coming through the paving, with its slit behind it")
 		t.check(await until(2 * HZ, func(): return marks.has("bit") and marks.has("paid_off")), "contact after travel")
 	await Kit.close(self, m)
 
@@ -213,4 +213,62 @@ func test_disc_saw_backing_is_a_second_skin_not_an_adjacent_tile() -> void:
 		f._add_armor(f.torso, "lorica")
 		var backed := Track._line(f, tile, n, axis, cfg)
 		t.check(not backed.is_empty() and backed.thick and backed.row.size() == thin.row.size(), "a second layer protects the first and stays out of the cut")
+	await Kit.close(self, m)
+
+
+func test_disc_saw_goes_through_wood_and_on() -> void:
+	var m = await duel()
+	await lane(m, 7.0)
+	var own = foot_of(m.wizard(0).f)
+	var wood = preload("res://tests/wave1c_kit.gd").tall_thing(m.court, own.lerp(foot_of(m.wizard(1).f), 0.45), 0.5, "wood")
+	if t.check(wood != null, "a wooden thing"):
+		await Kit.steps(self, 8)
+		var what: String = wood.model
+		var c = await cast_pair(m, BOOK.disc_saw, "bolt", wood.global_position + UP * 0.5)
+		if _paid(c):
+			var marks: Dictionary = c.told
+			t.check(await until(HZ, func(): return marks.has("sawn")), "it saws it (%s %s)" % [what, marks])
+			if not c.rolls.is_empty():
+				var d: Dictionary = c.rolls[0]
+				var was: Vector3 = d.p.pos
+				t.check(d.p.vel.length() < 9.6, "the cut costs it pace (%.1f)" % d.p.vel.length())
+				await Kit.steps(self, HZ / 6)
+				t.check(d.p.pos.distance_to(was) > 0.4 or d.lie >= 0.0, "and it goes on")
+				t.check(await until(4 * HZ, func(): return d.lie >= 0.0), "it falls on its side")
+			t.check(not is_instance_valid(wood) or wood.broken or wood._alive_count() < wood._chunks.size(), "its foot is gone")
+	await Kit.close(self, m)
+
+
+func test_disc_saw_is_jumped_and_stone_stops_it() -> void:
+	var m = await duel()
+	await lane(m, 6.4)
+	var f = m.wizard(1).f
+	var hits = _observe(m, f)
+	var c = await cast_pair(m, BOOK.disc_saw, "bolt", f.torso.global_position)
+	if _paid(c):
+		var marks: Dictionary = c.told
+		await until(HZ, func(): return not c.rolls.is_empty() and (c.rolls[0].p.pos as Vector3).distance_to(foot_of(f)) < 3.4)
+		f.jump_t = 0.9
+		for i in HZ / 3:
+			for p: VoxelPart in f.parts:
+				if is_instance_valid(p) and i < HZ / 6:
+					p.linear_velocity.y = maxf(p.linear_velocity.y, 3.4)
+			await get_tree().physics_frame
+		t.check(hits.is_empty(), "a leap carries him over it %s %s torso %.2f" % [hits, marks, f.torso.global_position.y])
+		t.check(await until(3 * HZ, func(): return marks.has("cover") or marks.has("lay")), "a stone wall or its own pace ends it")
+	await Kit.close(self, m)
+
+
+func test_disc_saw_ray_is_one_saw_on_an_arm() -> void:
+	var m = await duel()
+	await lane(m, 5.0)
+	var f = m.wizard(1).f
+	var c = await cast_pair(m, BOOK.disc_saw, "beam", f.torso.global_position - UP * 0.5)
+	if _paid(c, "beam"):
+		var marks: Dictionary = c.told
+		t.check(await until(HZ, func(): return not c.arm.is_empty() and marks.has("paid_off")), "it reaches him")
+		t.check(c.thrown.is_empty(), "nothing is thrown")
+		await Kit.steps(self, 2 * HZ)
+		t.check(c.arm.is_empty(), "after a second and a half it drops")
+	m.court.caster.unpress(m.court.caster.wand_hand())
 	await Kit.close(self, m)

@@ -3277,22 +3277,30 @@
     ],
     "bot": [
       {
-        "form": "bolt",
-        "when": [
-          "still",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Saw a gap in the plate while the wearer is planted."
-      },
-      {
         "form": "nova",
         "when": [
           "close",
           "runs",
           "no_ward"
         ],
-        "why": "Cut into a runner’s greaves."
+        "why": "Saws at shin height all round, he cannot run through them."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "wood",
+          "no_ward"
+        ],
+        "why": "He stands behind wood: take the wood away and his shins with it."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "He stands on the floor and does not move: the disc runs there."
       },
       {
         "form": "rune",
@@ -3301,7 +3309,7 @@
           "on_floor",
           "near"
         ],
-        "why": "Leave a buried blade across the next step."
+        "why": "Leave a buried saw across his next step."
       }
     ]
   },

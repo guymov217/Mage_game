@@ -1,6 +1,7 @@
 extends "res://scripts/duel/pairs/pair_forms.gd"
-## Metal → Blades. A toothed iron disc seeks a real plate, weighs it
-## down and saws a narrow gap. Flesh receives just the initial blow.
+## Metal → Blades. A toothed iron disc comes down on the floor and rolls: through the table, the bench, the post, and the shins
+## behind them (saw_roll.gd). It seeks a real plate, climbs to it and saws a narrow gap. Flesh receives just the one cut.
+const Roll := preload("res://scripts/duel/pairs/saw_roll.gd")
 const Iron := preload("res://scripts/duel/pairs/iron_sense.gd")
 const Field := preload("res://scripts/duel/pairs/iron_field.gd")
 const Joint := preload("res://scripts/duel/pairs/weld_joint.gd")
@@ -13,9 +14,14 @@ var crab := {}
 var rail := {}
 var shards := []
 var loads := {}
+var rolls := []                    # (saw_roll.gd)
+var grooves := []                  # [at, along, born]: the slit it leaves in the floor
+var arm := {}                      # the Ray's: a saw on a long arm
+var sawn_n := 0
+var gnaws := false
 var _orders := []
-var _ports := {}
 var _reply := {}
+var _bite := -1.0                   # a blow on iron is under way: the teeth wait for its end
 var _next := 0.0
 var _scan := -1.0
 var _metal := []
@@ -32,25 +38,24 @@ func release_look() -> Dictionary:
 
 
 func busy() -> bool:
-	return not discs.is_empty() or not _orders.is_empty() or not _reply.is_empty() or not rack.is_empty() or not crab.is_empty() or not shards.is_empty()
-
-
-func _send(at: Vector3, way: Vector3, k: float, reach: float, plate: VoxelPart = null) -> void:
-	var p := throw_body("metal", k * budget, _arrive.bind(k), Art.flight.bind(float(cfg.disc_m)), at, way, float(cfg.strike_mps))
-	if p == null:
-		return
-	p.g = 0.0
-	p.can_sever = false
-	p.hits = p.bounces + 1
-	# SpellPhysics scales the Ward minimum for fractional projectiles.
-	if spec.form in ["burst", "beam"]:
-		p.set_meta(&"ice_orbit_share", k)
-	_ports[p.id] = {"at": at, "end": reach, "plate": plate}
+	return age < _bite or not rolls.is_empty() or not arm.is_empty() or not discs.is_empty() or not _orders.is_empty() or not _reply.is_empty() or not rack.is_empty() or not crab.is_empty() or not shards.is_empty()
 
 
 func bolt() -> void:
-	_send(ev.tip, ev.aim_dir, float(cfg.bolt_k), INF)
+	_metal = _plates()
+	Roll.send(self, ev.tip, ev.aim_dir, float(cfg.bolt_k), float(cfg.roll_m), float(cfg.disc_m), float(cfg.roll_mps))
+	cue("release_blades", ev.tip)
 	cue("brand_out", ev.tip)
+
+
+func groove(at: Vector3, along: Vector3) -> void:
+	grooves.append([at, along, age])
+	if grooves.size() > 220:
+		grooves.pop_front()
+
+
+func sparks(at: Vector3, out: Vector3, n: int, mps: float) -> void:
+	splash(at, out, n, mps, 0.036, [Art.GOLD, Color("ff8a2e"), Art.TIP], 2.4)
 
 
 func _plates() -> Array:
@@ -77,14 +82,14 @@ func burst() -> void:
 		for row_: Dictionary in plates:
 			var offset: Vector3 = row_.at - ev.tip
 			var angle := way.angle_to(offset)
-			if angle > deg_to_rad(float(cfg.fan_deg)) * 2.0 or offset.length() > float(cfg.burst_m) or not sees(ev.tip, row_.at):
+			if angle > deg_to_rad(float(cfg.fan_deg)) * 2.0 or offset.length() > float(cfg.burst_m) + 0.6 or not sees(ev.tip, row_.at):
 				continue
 			if angle < score:
 				score = angle
 				choice = row_
 		if not choice.is_empty():
 			plates.erase(choice)
-		_send(ev.tip, way, float(cfg.fan_k), float(cfg.burst_m), choice.get("p"))
+		Roll.send(self, ev.tip, way, float(cfg.fan_k), float(cfg.burst_m), float(cfg.fan_m), float(cfg.roll_mps), choice.get("p"))
 	cue("release_blades", ev.tip)
 
 
@@ -93,16 +98,57 @@ func beam() -> void:
 	cue("charge_hum_rise", ev.tip)
 
 
+## The Ray's saw stays at the end of the arm and goes where the wand goes.
 func _stream(dt: float) -> void:
 	rail = stream(dt)
-	if rail.is_empty() or age < _next:
+	if rail.is_empty() or held > float(cfg.arm_hold_s):
+		held = -1.0
+		if not arm.is_empty():
+			var d := Roll.send(self, arm.at, arm.way, 0.0, 0.0, float(cfg.disc_m), 0.1)
+			d.spin = arm.spin
+			_drop_node(arm)
+			arm.clear()
+		rail.clear()
+		return
+	var to: Vector3 = rail.to
+	var under := ground(to, 3.0)
+	if under.is_finite() and to.y - under.y < float(cfg.disc_m):
+		to.y = under.y + float(cfg.disc_m)
+	if arm.is_empty():
+		arm = {"at": rail.from, "way": flat_aim(), "spin": 0.0, "sawn": [], "lean": 0.0}
+	var was: Vector3 = arm.at
+	arm.at = was.move_toward(to, float(cfg.arm_mps) * dt)
+	arm.spin += 34.0 * dt
+	var way := (rail.dir as Vector3).slide(UP).normalized()
+	if not way.is_zero_approx():
+		arm.way = way
+	var hit: Dictionary = rail.hit
+	if not hit.is_empty() and (arm.at as Vector3).distance_to(hit.at) < float(cfg.disc_m) + 0.12:
+		var b := hit.get("body", hit.get("collider")) as Breakable
+		if b != null and not b.masonry and b.kind not in Roll.HARD and b not in arm.sawn:
+			arm.sawn.append(b)
+			Roll.through(self, b, hit.at, arm.way, float(cfg.disc_m) * 2.0)
+	if age < _next:
 		return
 	_next = age + float(cfg.beat_s)
-	_send(rail.from, rail.dir, float(cfg.beam_k), float(cfg.beam_m))
-	cue("stone_whistle", rail.from)
+	sparks(arm.at - UP * float(cfg.disc_m) * 0.8, UP - (arm.way as Vector3), 4, 4.0)
+	cue("stone_whistle", arm.at)
+	for f: Fighter in others():
+		var p := brushes(f, arm.at, float(cfg.disc_m) + 0.16)
+		if p != null:
+			var plate := Iron.armour(f)
+			if plate != null and plate.global_position.distance_to(arm.at) < 0.7:
+				p = plate
+			_contact(f, p, skin_at(f, arm.at), arm.way, float(cfg.beam_k), false)
+
+
+func _drop_node(d: Dictionary) -> void:
+	if d.has("node") and is_instance_valid(d.node):
+		d.node.queue_free()
 
 
 func nova() -> void:
+	_metal = _plates()
 	var start := feet_point() + UP * float(cfg.shin_m)
 	var reach := float(cfg.nova_m)
 	var n := int(cfg.nova_n)
@@ -117,34 +163,49 @@ func nova() -> void:
 		guided[key] = d
 	for i in n:
 		var d: Vector3 = guided.get(i, flat_aim().rotated(UP, i * TAU / n))
-		_send(start + d * 0.36, d, float(cfg.bolt_k), reach)
+		Roll.send(self, start + d.slide(UP).normalized() * 0.5, d, float(cfg.bolt_k), reach, float(cfg.fan_m), float(cfg.roll_mps) * 0.8)
+	cue("release_blades", start)
 	cue("brand_rack", start)
 
 
 func wall() -> void:
 	lasting = true
+	var r := float(cfg.disc_m)
 	for a: Vector3 in row(int(cfg.wall_n), float(cfg.wall_m)):
-		if sees(a + UP * 0.14, a + UP * float(cfg.wall_high_m)):
-			rack.append({"foot": a, "at": a + UP * float(cfg.wall_high_m) * 0.51, "blunt": false})
+		if sees(a + UP * 0.14, a + UP * 0.7):
+			rack.append({"foot": a, "at": a + UP * r, "blunt": false, "way": flat_aim(), "spin": rack.size() * 0.7, "lean": 0.0})
 	if not rack.is_empty():
 		cue("brand_rack", rack[0].at)
+		cue("release_blades", rack[rack.size() - 1].at)
 
 
 func _rack() -> void:
 	if age > minf(spec.duration_s, float(cfg.wall_s)):
+		for b: Dictionary in rack:
+			var d := Roll.send(self, b.at, b.way, 0.0, 0.0, float(cfg.disc_m), 0.1)
+			d.spin = b.spin
+			_drop_node(b)
 		rack.clear()
 		return
 	if age < float(cfg.arm_s):
 		return
+	if age >= _next:
+		_next = age + 0.16
+		var one: Dictionary = rack[int(age * 9.0) % rack.size()]
+		sparks((one.foot as Vector3) + UP * 0.04, UP - flat_aim(), 3, 3.2)
 	for b: Dictionary in rack.duplicate():
 		for item: Array in near(b.at, float(cfg.wall_reach_m)):
 			var f: Fighter = item[0]
 			if struck.has(f.get_instance_id()) or blocked.has(f.get_instance_id()):
 				continue
-			var p: VoxelPart = item[2]
+			var p := brushes(f, b.at, float(cfg.disc_m) + 0.2)
+			if p == null:
+				continue
 			var way: Vector3 = b.at.direction_to(p.global_position)
 			_contact(f, p, p.global_position, way, float(cfg.bolt_k), b.blunt)
 			if struck.has(f.get_instance_id()):
+				sparks(b.at, UP, 12, 4.4)
+				_drop_node(b)
 				rack.erase(b)
 				break
 
@@ -157,18 +218,27 @@ func rune() -> void:
 		cue("rune_carve", spot)
 
 
+## A saw as tall as a man's waist, half of it out of the floor, coming through the paving like a fin.
 func raise() -> void:
 	var a := spot_ahead()
 	if a.is_finite():
-		crab = {"foot": a, "dir": flat_aim(), "stride": 0.0, "blunt": false}
+		crab = {"foot": a, "at": a, "way": flat_aim(), "dir": flat_aim(), "stride": 0.0, "blunt": false, "spin": 0.0, "lean": 0.0, "sawn": [], "trail": a}
 		lasting = true
 		cue("brand_clang", a)
+		cue("stone_burst", a)
+		sparks(a, UP, 16, 4.6)
 
 
 func _crawl(dt: float) -> void:
 	if age >= float(cfg.crab_s):
+		_drop_node(crab)
 		crab.clear()
 		return
+	crab.spin += 26.0 * dt
+	if age >= _next:
+		_next = age + 0.12
+		sparks((crab.foot as Vector3) + (crab.dir as Vector3) * float(cfg.fin_m) * 0.8 + UP * 0.04, UP * 0.9 - (crab.dir as Vector3), 4, 4.2)
+		cue("stone_whistle", crab.foot)
 	var foot: Vector3 = crab.foot
 	var a := foot + UP * float(cfg.shin_m)
 	var chosen: Fighter = null
@@ -196,12 +266,21 @@ func _crawl(dt: float) -> void:
 	if d.length() <= float(cfg.crab_m) and age >= float(cfg.arm_s):
 		_contact(chosen, mark, mark.global_position, (crab.dir + UP * 0.19).normalized(), float(cfg.bolt_k), crab.blunt)
 		note("bit", foot)
+		sparks(foot + UP * 0.5, UP - (crab.dir as Vector3), 18, 5.0)
+		_drop_node(crab)
 		crab.clear()
 		return
+	var thing := Roll.ahead(self, {"sawn": crab.sawn, "r": float(cfg.fin_m)}, foot + UP * 0.3, crab.dir, float(cfg.fin_m) + 0.1)
+	if not thing.is_empty() and thing.collider is Breakable and not thing.collider.masonry and thing.collider.kind not in Roll.HARD and not crab.blunt:
+		crab.sawn.append(thing.collider)
+		Roll.through(self, thing.collider, thing.position, crab.dir, float(cfg.fin_m))
 	var next := ground(foot + (crab.dir as Vector3) * minf(d.length(), float(cfg.crab_mps) * dt))
 	if next.is_finite() and absf(next.y - foot.y) < float(cfg.shin_m) and sees(a, next + UP * float(cfg.shin_m)):
 		crab.stride += foot.distance_to(next)
 		crab.foot = next
+		if (crab.trail as Vector3).distance_to(next) > 0.09:
+			crab.trail = next
+			groove(next, crab.dir)
 
 
 func imbue() -> void:
@@ -230,56 +309,15 @@ func _counter() -> void:
 
 
 func _guide(dt: float) -> void:
-	if _ports.is_empty():
+	if rolls.is_empty():
 		return
 	if age >= _scan:
 		_scan = age + float(cfg.scan_s)
 		_metal = _plates()
-		for site: Dictionary in Iron.targets(self):
-			if site.get("caster") == source:
-				continue
-			if not site.has("f") or site.f is Creature or site.get("grit", false):
-				_metal.append(site)
-	var fields := Field.active(self)
-	for p: SolidPieces.Piece in thrown:
-		if not _ports.has(p.id):
-			continue
-		var data: Dictionary = _ports[p.id]
-		if p.ward_hit:
-			note("ward")
-			_ports.erase(p.id)
-			continue
-		if not p.in_flight():
-			_ports.erase(p.id)
-			continue
-		if p.pos.distance_to(data.at) > float(data.end):
-			_ports.erase(p.id)
-			p.state = SolidPieces.GONE
-			continue
-		if Field.field(self, p, fields, dt) or p.has_meta(&"blunted"):
-			continue
-		var focus := _metal
-		if is_instance_valid(data.plate) and not data.plate.severed and not data.plate.missing:
-			focus = [{"at": data.plate.global_position}]
-		var degree := float(cfg.spread_deg) if spec.form == "burst" else float(cfg.steer_deg)
-		if Iron.steer(self, p, focus, dt, degree) and not told.has("bent"):
-			note("bent", p.pos)
-
-
-func _arrive(p: SolidPieces.Piece, hit: Dictionary, k: float) -> void:
-	if retired or not hit.get("first", false) or hit.get("curtain", false):
-		return
-	_ports.erase(p.id)
-	p.state = SolidPieces.GONE
-	if p.ward_hit or hit.get("ward", false):
-		note("ward")
-		return
-	if hit.get("fighter") != null:
-		_contact(hit.fighter, hit.part, hit.at, hit.dir, k, p.has_meta(&"blunted") or p.has_meta(&"lightning_bent"))
-	else:
-		splash(hit.at, hit.normal, 8, 2.5, 0.049, [Art.STEEL, Art.GOLD], 1.1)
-		cue("brand_clang", hit.at)
-		note("cover", hit.at)
+	for d: Dictionary in rolls.duplicate():
+		if not Roll.step(self, d, dt) or d.p.state == SolidPieces.GONE or d.has("gone"):
+			_drop_node(d)
+			rolls.erase(d)
 
 
 func _contact(f: Fighter, p: VoxelPart, at: Vector3, dir: Vector3, k: float, blunt: bool) -> void:
@@ -287,6 +325,7 @@ func _contact(f: Fighter, p: VoxelPart, at: Vector3, dir: Vector3, k: float, blu
 		return
 	if DuelDodge.passing(f) or (not f is Creature and friend(f)):
 		return
+	gnaws = false
 	var first := not struck.has(f.get_instance_id())
 	if not first and spec.form not in ["burst", "beam"]:
 		return
@@ -320,12 +359,28 @@ func _contact(f: Fighter, p: VoxelPart, at: Vector3, dir: Vector3, k: float, blu
 		h.set_meta(&"grinder", cast_id)
 		h.set_meta(&"saw_point", p.to_local(at))
 		note("plated", p)
+		gnaws = true
+		_bite = age + 0.25
 	if first:
 		var d := way.slide(UP).normalized()
 		var push := float(cfg.recoil_mps) * sqrt(clampf(spec.power, 0.57, 1.05))
 		pay_off(f, flat_aim() if d.is_zero_approx() else d, push, Art.flash(), "metal")
+		if not f is Creature and String(p.part_name).begins_with("shin"):
+			_trip(f, flat_aim() if d.is_zero_approx() else d)
 		cue("brand_clang" if heavy else "impact_blades_body", at)
 	splash(h.point, -way, 9, 2.47, 0.046, [Art.STEEL, Art.GOLD], 1.17)
+
+
+## His feet are taken back from under him and he pitches forward over the disc, arms first. He keeps his footing: no control.
+func _trip(f: Fighter, d: Vector3) -> void:
+	for part: VoxelPart in f.parts:
+		if not is_instance_valid(part) or part.missing or part.severed or part.freeze:
+			continue
+		var name_ := String(part.part_name)
+		if name_.begins_with("shin"):
+			part.apply_central_impulse(part.mass * (d * float(cfg.trip_mps[0]) + UP * 0.8))
+		elif part == f.torso or part == f.head or name_.begins_with("forearm"):
+			part.apply_central_impulse(part.mass * -d * float(cfg.trip_mps[1]))
 
 
 func _landed(h: HitEvent, f: Fighter, p: VoxelPart, result: Dictionary) -> void:
@@ -354,10 +409,9 @@ func split(at: Vector3, normal: Vector3, axis: Vector3, v: Vector3, count: int) 
 
 
 func caught_magnet(p: SolidPieces.Piece, at: Vector3) -> void:
-	if p not in thrown or not p.in_flight():
+	if not rolls.any(func(d): return d.p == p) or not p.in_flight():
 		return
 	p.state = SolidPieces.GONE
-	_ports.erase(p.id)
 	splash(at, UP, 10, 2.36, 0.052, [Art.STEEL, Art.ICE], 1.24)
 	note("intercept", at)
 
@@ -366,7 +420,7 @@ func iron_sites(list: Array, ignore: Fighter) -> void:
 	for d: Dictionary in discs:
 		if d.f != ignore and Joint.intact(d.tile):
 			list.append({"at": d.at, "f": d.f})
-	for b: Dictionary in rack:
+	for b: Dictionary in rack + rolls.map(func(d): return {"at": d.p.pos}):
 		list.append({"at": b.at, "caster": source})
 
 
@@ -376,10 +430,13 @@ func spark(at: Vector3, r: float) -> void:
 		if is_instance_valid(o.p) and o.p.to_global(o.local).distance_to(at) <= r:
 			_orders.erase(o)
 			note("loose", o.p.to_global(o.local))
-	for p: SolidPieces.Piece in thrown:
-		if p.in_flight() and not p.has_meta(&"lightning_bent") and p.pos.distance_to(at) <= r + p.radius:
+	for d: Dictionary in rolls:
+		var p: SolidPieces.Piece = d.p
+		if float(d.lie) < 0.0 and not p.has_meta(&"lightning_bent") and p.pos.distance_to(at) <= r + p.radius:
 			p.vel = p.vel.rotated(UP, float(cfg.deflect_rad))
+			d.way = p.vel.normalized()
 			p.set_meta(&"lightning_bent", true)
+			sparks(p.pos, UP, 12, 4.0)
 			note("deflected", p.pos)
 	for d: Dictionary in discs.duplicate():
 		if (d.at as Vector3).distance_to(at) <= r:
@@ -388,9 +445,11 @@ func spark(at: Vector3, r: float) -> void:
 			note("knocked", d.at)
 	for b: Dictionary in rack.duplicate():
 		if (b.at as Vector3).distance_to(at) <= r:
+			_drop_node(b)
 			rack.erase(b)
 			note("knocked", b.at)
 	if not crab.is_empty() and near_flat(crab.foot, at, r):
+		_drop_node(crab)
 		crab.clear()
 		note("knocked", at)
 	if not trap.is_empty() and near_flat(trap.at, at, r):
@@ -401,10 +460,10 @@ func spark(at: Vector3, r: float) -> void:
 func felt(school: String, at: Vector3, r: float, _energy: float, _away: Vector3) -> void:
 	if school != "earth":
 		return
-	for p: SolidPieces.Piece in thrown:
-		if p.in_flight() and p.pos.distance_to(at) <= r + p.radius:
-			p.set_meta(&"blunted", true)
-			note("dull", p.pos)
+	for d: Dictionary in rolls:
+		if (d.p.pos as Vector3).distance_to(at) <= r + float(d.r):
+			d["blunt"] = true
+			note("dull", d.p.pos)
 	for d: Dictionary in discs:
 		if (d.at as Vector3).distance_to(at) <= r:
 			d.done = true
@@ -438,8 +497,14 @@ func work(dt: float) -> void:
 	if f != null:
 		var p := leg(f)
 		var a: Vector3 = trap.at
-		if p != null and sees(a + UP * 0.11, p.global_position):
+		if p != null and sees(a + UP * 0.47, p.global_position):   # (it stands waist high: over a bell, a stool)
 			_contact(f, p, p.global_position, (flat_aim() + UP * 0.31).normalized(), float(cfg.bolt_k), trap.blunt)
+			var d := Roll.send(self, a + UP * 0.1, flat_aim(), float(cfg.bolt_k), float(cfg.rune_roll_m), float(cfg.disc_m), float(cfg.roll_mps))
+			d.met[f.get_instance_id()] = true
+			d["blunt"] = trap.blunt
+			sparks(a, UP, 18, 5.0)
+			cue("stone_burst", a)
+			cue("release_blades", a)
 		trap.clear()
 	_guide(dt)
 	for o: Dictionary in _orders:
@@ -457,6 +522,9 @@ func hazard(at: Vector3) -> Vector3:
 	for b: Dictionary in rack:
 		if near_flat(b.foot, at, float(cfg.wall_reach_m)):
 			return b.foot
+	for d: Dictionary in rolls:
+		if float(d.lie) < 0.0 and near_flat(d.p.pos + (d.way as Vector3) * 1.6, at, 1.5):
+			return d.p.pos
 	if not crab.is_empty() and near_flat(crab.foot, at, float(cfg.crab_m) + float(cfg.travel_m)):
 		return crab.foot
 	return Vector3.INF
@@ -466,7 +534,10 @@ func retire() -> void:
 	super()
 	held = -1.0
 	coat = 0.0
-	_ports.clear()
+	for d: Dictionary in rolls + rack + [arm, crab]:
+		_drop_node(d)
+	rolls.clear()
+	arm.clear()
 	_orders.clear()
 	_reply.clear()
 	crab.clear()
@@ -476,6 +547,8 @@ func retire() -> void:
 
 
 func paint(out: Array) -> void:
+	for d: Dictionary in rolls:
+		Roll.look(self, d)
 	Art.paint(self, out)
 
 
