@@ -1,6 +1,7 @@
 extends Node
 ## Pictures of a special thing from every seat's own camera (main.gd -- --probe shots_boiler_seats). Not in the gate.
 ## HALL=seats (five and more: the open arena, as in the game) STILLS=folder AT=ages after the touch, s (negative: before it). BETWEEN=1: from halfway between each seat and the next too.
+## NEAR=m: those between stand so far from it, not as far as the seats.
 ## LOW=1: the signs as high as all the others (what they hid before party.things signs_up_m).
 const Sight := preload("res://tests/sign_sight_kit.gd")
 var m: DuelMatch
@@ -65,8 +66,13 @@ func _run() -> void:
 			var stand: Vector3 = seats[q]
 			if k >= seats.size():
 				stand = b.position + (stand - b.position).rotated(Vector3.UP, PI / seats.size())
+				if OS.get_environment("NEAR") != "":
+					stand = b.position + (stand - b.position).normalized() * float(OS.get_environment("NEAR"))
 			var spot: Vector3 = b.to_global(b.pot(m.court.things.age_of(b)).origin) + Vector3.UP * 1.5
 			cam.global_transform = Sight.eyes(m.cams[q], stand, spot)
+			var pivot := Vector3(stand.x, Tuning.f("camera.pivot_h_m"), stand.z)
+			m.cams[q].arm_k = m.cams[q].clear_k(pivot, cam.global_position)   # (furniture behind him pulls it in, as in play)
+			cam.global_position = m.cams[q]._eye(pivot, cam.global_position)
 			cam.cull_mask = m.cams[q].cull_mask
 			cam.current = true
 			for i in 2:

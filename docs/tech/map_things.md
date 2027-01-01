@@ -38,9 +38,11 @@ One ordinary physical thing stands in each social map (Guy, 31 Dec 2026). The sh
 - **The round's end, and the match's.** The thing plays on to its end in "over" and in "match_over", on a guest too: the board counts on by itself (`_after`). Whoever is
   still held is let go once (`let_go(f)`); `aftermath(age, last, dt)` moves people out of the way of what comes down: no blow, no fall.
 - **Open arena.** It stands again after `rearm_s` (60 s), when nobody and nothing is in its `room`. Every new round has a whole one.
-- **The arena's own pulses** are silent while it plays. A hanging sign that hung over its place is taken down before the match, and those within
-  7.5 m (`signs_m`: all but the far one of the two-seat hall) hang `signs_up_m` (2.2 m) higher than elsewhere; within 6 m edge-on to it besides (the open arena's, at 7.1 m, face it: edge-on they would fall on its vats and walls). They hang halfway between the seats: from a seat nothing of it is ever hidden, and who stands
-  between two seats sees it under the sign, from its foot to its chimney; only higher up does a rising thing pass behind the board there. They drop and give cover as ever. The floor's jets within `jets_m` (3.6 m) sink to 0.16 m while it plays and beside
+- **The arena's own pulses** are silent while it plays. A hanging sign that hung over its place is taken down before the match. Those within
+  7.5 m (`signs_m`; all but the far one of the two-seat hall) hang `signs_up_m` (2.2 m) higher than elsewhere; those within 6 m edge-on to it
+  besides (the open arena's, at 7.1 m, face it: edge-on they would fall on its vats and walls). They hang halfway between the seats: from a
+  seat nothing of it is ever hidden, and who stands between two seats sees it under the sign, from its foot to its chimney; only higher up
+  does a rising thing pass behind the sign there. They drop and give cover as ever. The floor's jets within `jets_m` (3.6 m) sink to 0.16 m while it plays and beside
   its ruin, and rinse as ever.
 
 ## Measured on the bare block (31 Dec, the aimed throw of `game/fun2-2026-12-30`; the harder throw is to be measured again after the join)
