@@ -75,7 +75,7 @@ static func _rip(f: Fighter, p: VoxelPart) -> void:
 			bt.append(roundi(255.0 * (float(c.from) + float(c.rag) * float(hash([b, side]) & 255) / 255.0 + 0.2 * pow(off / float(c.wide), 3.0))))
 			rags[b / 4] = bt
 	for k: int in rags:
-		ClothLayer.current._op(f, surf, "drop", {"fam": "skirt", "r": ClothLayout.R_HEM, "bt": rags[k], "burn": false})
+		ClothLayer.current._op(f, surf, "drop", {"fam": "skirt", "r": ClothLayout.R_HEM, "bt": rags[k], "burn": false, "scrap": roundi(255.0 * float(c.scrap))})
 
 
 ## His legs that are broken now, "L", "R" (a brace does not mend a bone: it only lets him walk on it).

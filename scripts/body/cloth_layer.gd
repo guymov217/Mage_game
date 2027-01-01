@@ -586,7 +586,16 @@ func _drop(f: Fighter, o: Dictionary) -> int:
 		k += surf.open_all(close, false)
 		if cells.is_empty():
 			continue
-		var bodies := _piece_cells(surf, cells)
+		# (`scrap`, 0..255 of the skirt's hang: only so much of it below the cut flies as a piece, the rest goes in the dust.)
+		var fly := top if o.has("scrap") else cells
+		if o.has("scrap"):
+			fly = PackedInt32Array()
+			for s in cells:
+				for q in bt.size() / 2:
+					if bt[q * 2] == ClothLayout.bin(surf.lay.cl[s]) and ClothLayout.tq(surf.lay.cl[s]) < bt[q * 2 + 1] + int(o.scrap):
+						fly.append(s)
+						break
+		var bodies := _piece_cells(surf, fly)
 		k += surf.open_all(cells, false)
 		surf.rim(top)
 		_spawn_piece(f, surf, bodies, "burn" if bool(o.get("burn", false)) else "cloth")

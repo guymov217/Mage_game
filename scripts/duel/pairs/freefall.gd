@@ -853,6 +853,19 @@ func _lie_on_him(dt: float) -> void:
 				q.hat.airy = q.airy
 			spat.erase(q)
 			continue
+		if q.has("met"):
+			# (It has knocked on him. It does not stay standing on his back like a chimney: it goes over and rolls off beside him.)
+			q.met += dt
+			if q.met > float(cfg.hat_rolls_s) and not q.get("rolled", false):
+				q["rolled"] = true
+				var aside := f.torso.global_position.direction_to(n.global_position).slide(UP)
+				var along := f.torso.global_transform.basis.y.slide(UP).normalized()
+				aside = aside - along * aside.dot(along)
+				aside = aside.normalized() if aside.length() > 0.05 else along.cross(UP)
+				n.sleeping = false
+				n.linear_velocity = aside * 1.5 + UP * 1.3
+				n.angular_velocity = UP.cross(aside) * 7.0
+			continue
 		var v := n.linear_velocity
 		var off := f.head.global_position - n.global_transform * (n.get_meta(&"middle", Vector3.ZERO) as Vector3)
 		if v.y < -1.0 and off.y < -0.05:
@@ -862,6 +875,7 @@ func _lie_on_him(dt: float) -> void:
 			n.angular_velocity = n.angular_velocity.lerp(n.global_transform.basis.y.cross(UP) * 8.0, minf(1.0, dt * 10.0))
 		elif not told.has("hat_on_him") and v.y > -1.0 and absf(off.y) < 0.6 and off.slide(UP).length() < 0.6:
 			note("hat_on_him")
+			q["met"] = 0.0
 
 
 func _snap_later(hole: Node3D, seconds: float) -> void:

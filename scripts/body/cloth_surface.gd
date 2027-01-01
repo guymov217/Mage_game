@@ -144,8 +144,8 @@ func _inside_colour(robe: Color) -> Color:
 	return Color(robe.r * inside_k, robe.g * inside_k, robe.b * inside_k)
 
 
-## The linen under the robe here: his shirt (the build's shirt slot) on the trunk and arms, the trousers (the shirt
-## this much darker, cloth.trouser_k) on the legs.
+## The linen under the robe here: his shirt (the build's shirt slot) on the trunk and arms, the trousers (cloth.trouser_rgb)
+## on the legs.
 func linen_colour() -> Color:
 	var c := Color(0.73, 0.7, 0.64)
 	if hat == null:
@@ -155,7 +155,8 @@ func linen_colour() -> Color:
 			c = Color(float(e[0]), float(e[1]), float(e[2]))
 		var nm := String(p.part_name)
 		if nm.begins_with("thigh") or nm.begins_with("shin"):
-			c = c.darkened(1.0 - Tuning.f("cloth.trouser_k"))
+			var t: Array = Tuning.value("cloth.trouser_rgb")
+			c = Color(float(t[0]), float(t[1]), float(t[2]))
 	return c
 
 

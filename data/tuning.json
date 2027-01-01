@@ -1362,7 +1362,7 @@
   "cloth.felt_k": {"value": 1.2, "impl": true, "doc": "הגוף והבגדים: the hat's felt this much"},
   "cloth.loose_reveal_k": {"value": 1.6, "impl": true, "doc": "הגוף והבגדים: under cut-off loose cloth the limb is drawn in its linen this far round each voxel the cloth hung over (in voxels)"},
   "cloth.linen_slots": {"value": 96, "impl": true, "doc": "הגוף והבגדים: the linen drawing's first room under cut-off cloth (voxels; it grows)"},
-  "cloth.trouser_k": {"value": 0.82, "impl": true, "doc": "הגוף והבגדים: the trousers are the shirt's linen this bright"},
+  "cloth.trouser_rgb": {"value": [0.34, 0.25, 0.18], "impl": true, "doc": "הגוף והבגדים: the trousers under the robe, brown wool (sRGB): pale linen on a thin shin read as bare bones"},
   "cloth.linen_sink": {"value": 0.3, "impl": true, "doc": "הגוף והבגדים: the linen showing through a cut in tight cloth is drawn this much of a cell sunk under the robe's edge"},
   "cloth.linen_size": {"value": 0.86, "impl": true, "doc": "הגוף והבגדים: and this much smaller"},
   "cloth.thread_light": {"value": 0.35, "impl": true, "doc": "הגוף והבגדים: a torn edge's frayed threads: the robe this much toward white (cloth edges, never a wound's red)"},
@@ -3176,16 +3176,17 @@
       "break_J": 90.0,
       "break_bend": 1.15,
       "break_level": 3,
-      "break_robe": {"ahead": 0.5, "wide": 3.2, "from": 0.45, "rag": 0.14},
+      "break_robe": {"ahead": 0.5, "wide": 1.7, "from": 0.45, "rag": 0.14, "scrap": 0.16},
       "other_leg_min": 0.62,
       "crack_db": 7.0,
       "keep_wait_s": 0.4,
       "land_bleed": 1.2,
       "fold_s": 0.45,
-      "hat_on_s": 2.6
+      "hat_on_s": 2.6,
+      "hat_rolls_s": 0.3
     },
     "impl": true,
-    "doc": "Freefall. A fixed crack, then one torn hole with two mouths, heights_m apart (the first that fits). A man falls through it body_passes times (area forms body_passes_area) from fall_start_mps at fall_g up to fall_cap_mps, one speed kept at every mouth; the slabs then shut and the whole budget of the blow is shared between what he lands on (land_share, land_crush_m). After all of body_passes and at break_mps or faster the leg he lands on breaks (break_level, by break_J, bent by break_bend rad; the robe comes away on that side, break_robe: round him, from how far down, the crack at crack_db), once: not if one is broken already nor if the other (other_leg_min) could not carry him; he bleeds by land_bleed. For fold_s his limbs give under him; his hat may lie on him for hat_on_s. A beast goes round pass_limit times at cap_mps and shots as often. Who ran in faster than tip_mps comes down on his shoulder. On the first pass only a sideways dash clears the lip. A raised Ward holds the floor shut when it opens under him (it pays defense.ward_area_cost). A lift (soft_k), a closed exit, a low roof or control immunity leave the mild landing (crush_m, recoil_mps)."
+    "doc": "Freefall. A fixed crack, then one torn hole with two mouths, heights_m apart (the first that fits). A man falls through it body_passes times (area forms body_passes_area) from fall_start_mps at fall_g up to fall_cap_mps, one speed kept at every mouth; the slabs then shut and the whole budget of the blow is shared between what he lands on (land_share, land_crush_m). After all of body_passes and at break_mps or faster the leg he lands on breaks (break_level, by break_J, bent by break_bend rad; the robe comes away on that side, break_robe: round him, from how far down, how much of it flies as scraps, the crack at crack_db), once: not if one is broken already nor if the other (other_leg_min) could not carry him; he bleeds by land_bleed. For fold_s his limbs give under him; his hat may lie on him, goes over after hat_rolls_s and is loose of him after hat_on_s. A beast goes round pass_limit times at cap_mps and shots as often. Who ran in faster than tip_mps comes down on his shoulder. On the first pass only a sideways dash clears the lip. A raised Ward holds the floor shut when it opens under him (it pays defense.ward_area_cost). A lift (soft_k), a closed exit, a low roof or control immunity leave the mild landing (crush_m, recoil_mps)."
   },
   "combo.space_exit_telegraph_s": {
     "value": 0.4,
