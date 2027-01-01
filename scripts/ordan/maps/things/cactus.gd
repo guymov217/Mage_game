@@ -727,9 +727,11 @@ func _out_of_it(age: float, dt: float) -> void:
 		var f := w.f
 		var id := f.get_instance_id()
 		if f.torso == null or not f.alive or board.held(f) or (f.torso.global_position - global_position).slide(Vector3.UP).length() > num("fall_to_m") + 1.0:
+			if _out.has(id) and _out[id][2]:
+				_solid_to(f, true)
 			_out.erase(id)
 			continue
-		var row: Array = _out.get(id, [Vector3.INF, (w.slot * 3) % 8])
+		var row: Array = _out.get(id, [Vector3.INF, (w.slot * 3) % 8, false])
 		row[1] -= 1
 		if int(row[1]) < 0:
 			row[1] = 8
@@ -737,9 +739,15 @@ func _out_of_it(age: float, dt: float) -> void:
 				row[0] = Vector3.INF
 			else:
 				row[0] = _way_out(f, row[0])
+				if row[0] != Vector3.INF:
+					row[2] = true
+					_solid_to(f, false)
 				if row[0] != Vector3.INF and f.state == "stand":
 					var go := ((row[0] as Vector3) - f.torso.global_position).slide(Vector3.UP)
 					f.reel(go.normalized() * clampf(go.length() * 5.0, num("out_mps") * 0.5, num("out_mps")), 0.2)
+			if row[2] and row[0] == Vector3.INF:
+				row[2] = false
+				_solid_to(f, true)
 		_out[id] = row
 		if row[0] == Vector3.INF or f.state == "stand":
 			continue
@@ -747,6 +755,17 @@ func _out_of_it(age: float, dt: float) -> void:
 		for q: VoxelPart in f.parts:
 			if is_instance_valid(q) and not q.severed:
 				q.apply_central_impulse(way_ * maxf(0.0, num("out_mps") - q.linear_velocity.dot(way_)) * minf(1.0, dt * 12.0) * q.mass)
+
+
+## On his way out he passes what he is in, or he is pushed against it and bows over it for good; solid to him again once he is
+## clear of it (the board looks after that).
+func _solid_to(f: Fighter, on: bool) -> void:
+	for b: Variant in shells:
+		if is_instance_valid(b):
+			if on:
+				board._apart.append([f, b])
+			else:
+				board._through(f, b, true)
 
 
 ## The nearest place where none of him, as he stands or lies now, is in any of it and no wall is in between; `was`: where he goes
