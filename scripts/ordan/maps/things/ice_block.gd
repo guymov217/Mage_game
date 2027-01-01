@@ -572,6 +572,15 @@ func _caught(f: Fighter, share := 0.5) -> int:
 	return -1
 
 
+## Nothing of it stands within half a metre of his middle.
+func _room_about(f: Fighter) -> bool:
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = drum(0.5, 1.0)
+	ask.transform = Transform3D(Basis.IDENTITY, Vector3(f.torso.global_position.x, global_position.y + 0.6, f.torso.global_position.z))
+	ask.collision_mask = VoxelPart.LAYER_WORLD
+	return get_world_3d().direct_space_state.intersect_shape(ask, 16).all(func(h: Dictionary) -> bool: return not h.collider in shells)
+
+
 ## He passes through `b`, and is moved along `out` (`least` s long, while it is still rising), then to the nearest free place in a
 ## lane, until he is clear of all of it.
 func _let_through(f: Fighter, out: Vector3, b: Breakable, least := 0.5) -> void:
@@ -584,7 +593,7 @@ func _let_through(f: Fighter, out: Vector3, b: Breakable, least := 0.5) -> void:
 			u.until = maxf(u.until, board.age_of(self) + least)
 			return
 	board.log_.append({"what": "in_ice", "slot": f.slot, "t": board._match.clock, "shell": shells.find(b), "how": f.state})
-	_under.append({"f": f, "out": out, "until": board.age_of(self) + least, "spot": null, "late": 0.0, "set": false, "clear": 0, "tried": [], "thru": [b]})
+	_under.append({"f": f, "out": out, "until": board.age_of(self) + least, "spot": null, "late": 0.0, "set": false, "out_of_it": false, "clear": 0, "tried": [], "thru": [b]})
 	board._through(f, b, true)
 
 
@@ -601,9 +610,10 @@ func _clear_under(dt: float) -> void:
 			# (Free is he whom nothing of it touches any more, or who has come to rest on the free spot and only brushes it: let go
 			# half in the ice, or with an arm still on its way, he would be pushed back into it.)
 			var there: bool = float(u.late) > num("free_s") * 0.5 and (u.set or u.spot != null and ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).length() < 0.3)
-			# (And for a while on end: a foot he still has in the air comes down in it again.)
+			# (And for a while on end, and who is on his feet with room for a step: a foot he still has in the air comes down in it again.)
 			if ask:
-				u.clear = int(u.clear) + 1 if _caught(f, 0.6 if there else 0.95) < 0 else 0
+				u.out_of_it = _caught(f, 0.6 if there else 0.95) < 0
+				u.clear = int(u.clear) + 1 if u.out_of_it and (there or f.state == "down" or _room_about(f)) else 0
 			if int(u.clear) >= 5 and (not u.set or float(u.late) > 0.2):
 				board.log_.append({"what": "out_of_ice", "slot": f.slot, "t": board._match.clock, "late": u.late, "how": f.state})
 				_solid_again(u)
@@ -619,7 +629,7 @@ func _clear_under(dt: float) -> void:
 			out = ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).limit_length(0.3) / 0.3
 			# (Who stands braces himself against any push: he is moved as firmly as that needs; and wedged fast, he is set there.)
 			u.late += dt
-			if float(u.late) > num("free_s") and int(u.clear) == 0:
+			if float(u.late) > num("free_s") * (1.5 if u.out_of_it else 1.0) and int(u.clear) == 0:
 				board.log_.append({"what": "set_free", "slot": f.slot, "t": board._match.clock, "far": ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).length(), "again": u.set})
 				f.teleport((u.spot as Vector3) * Vector3(1, 0, 1) + Vector3.UP * global_position.y, f.state == "stand")
 				# (Wedged there too: the next nearest.)
