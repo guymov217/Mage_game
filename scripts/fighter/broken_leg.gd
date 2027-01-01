@@ -19,7 +19,7 @@ static func show(f: Fighter, p: VoxelPart) -> void:
 	if not ex.is_empty():
 		out = (p.global_basis * (ex[1] as Vector3)).normalized()
 		at = p.global_transform * (ex[0] as Vector3) + out * minf(p.half_ext.x, p.half_ext.z)
-	_rip(f, p, out)
+	_rip(f, p)
 	if SoundDirector.current != null and is_instance_valid(SoundDirector.current):
 		SoundDirector.current.play(CRACK, at, "", float(Tuning.value("lab.freefall").crack_db))
 	var fx := Fx.current
@@ -30,14 +30,24 @@ static func show(f: Fighter, p: VoxelPart) -> void:
 	fx.blood_at(at + out * 0.22, 0.5)
 
 
-## The robe and the hose give along the whole shin on the side where the bone comes out: the bend is there to be seen, now and for as long
-## as he drags it.
-static func _rip(f: Fighter, p: VoxelPart, out: Vector3) -> void:
-	var r := float(Tuning.value("lab.freefall").break_cloth_m)
-	var down := -p.global_basis.y.normalized()
-	for k: float in [-0.75, 0.0, 0.75]:
-		var at := p.global_position + down * p.half_ext.y * k
-		ClothLayer.sweep(f, at + out * 0.4, at + out * 0.02, r, "pierce")
+## The robe comes away on that side from the knee down, in rags: the bend is there to be seen, now and for as long as he drags it. (The
+## skirt is one cloth round him, ClothLayout: its bins go round him from behind his right, x his left, z ahead.)
+static func _rip(f: Fighter, p: VoxelPart) -> void:
+	if not ClothLayer.on() or f is Creature:
+		return
+	var side := String(p.part_name).right(1)
+	var surf := ClothLayer.surface(f.by_name["thigh" + side])
+	if surf == null:
+		return
+	var c: Dictionary = Tuning.value("lab.freefall").break_robe
+	var mid := atan2(float(c.ahead), 1.0 if side == "L" else -1.0)
+	var bt := PackedInt32Array()
+	for b in ClothLayout.BINS:
+		var off := absf(angle_difference((b + 0.5) / float(ClothLayout.BINS) * TAU - PI, mid))
+		if off < float(c.wide):
+			bt.append(b)
+			bt.append(roundi(255.0 * (float(c.from) + float(c.rag) * float(hash([b, side]) & 255) / 255.0 + 0.2 * pow(off / float(c.wide), 3.0))))
+	ClothLayer.current._op(f, surf, "drop", {"fam": "skirt", "r": ClothLayout.R_HEM, "bt": bt, "burn": false})
 
 
 ## His legs that are broken now, "L", "R" (a brace does not mend a bone: it only lets him walk on it).

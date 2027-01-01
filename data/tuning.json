@@ -3175,7 +3175,7 @@
       "break_mps": 14.0,
       "break_J": 90.0,
       "break_level": 3,
-      "break_cloth_m": 0.15,
+      "break_robe": {"ahead": 0.5, "wide": 1.5, "from": 0.52, "rag": 0.14},
       "other_leg_min": 0.62,
       "crack_db": 7.0,
       "keep_wait_s": 0.4,
@@ -3184,7 +3184,7 @@
       "hat_on_s": 2.6
     },
     "impl": true,
-    "doc": "Freefall. A fixed crack, then one torn hole with two mouths, heights_m apart (the first that fits). A man falls through it body_passes times (area forms body_passes_area) from fall_start_mps at fall_g up to fall_cap_mps, one speed kept at every mouth; the slabs then shut and the whole budget of the blow is shared between what he lands on (land_share, land_crush_m). After all of body_passes and at break_mps or faster the leg he lands on breaks (break_level, by break_J; the robe is torn there break_cloth_m wide, the crack at crack_db), once: not if one is broken already nor if the other (other_leg_min) could not carry him; he bleeds by land_bleed. For fold_s his limbs give under him; his hat may lie on him for hat_on_s. A beast goes round pass_limit times at cap_mps and shots as often. Who ran in faster than tip_mps comes down on his shoulder. On the first pass only a sideways dash clears the lip. A raised Ward holds the floor shut when it opens under him (it pays defense.ward_area_cost). A lift (soft_k), a closed exit, a low roof or control immunity leave the mild landing (crush_m, recoil_mps)."
+    "doc": "Freefall. A fixed crack, then one torn hole with two mouths, heights_m apart (the first that fits). A man falls through it body_passes times (area forms body_passes_area) from fall_start_mps at fall_g up to fall_cap_mps, one speed kept at every mouth; the slabs then shut and the whole budget of the blow is shared between what he lands on (land_share, land_crush_m). After all of body_passes and at break_mps or faster the leg he lands on breaks (break_level, by break_J; the robe comes away on that side, break_robe: round him, from how far down, the crack at crack_db), once: not if one is broken already nor if the other (other_leg_min) could not carry him; he bleeds by land_bleed. For fold_s his limbs give under him; his hat may lie on him for hat_on_s. A beast goes round pass_limit times at cap_mps and shots as often. Who ran in faster than tip_mps comes down on his shoulder. On the first pass only a sideways dash clears the lip. A raised Ward holds the floor shut when it opens under him (it pays defense.ward_area_cost). A lift (soft_k), a closed exit, a low roof or control immunity leave the mild landing (crush_m, recoil_mps)."
   },
   "combo.space_exit_telegraph_s": {
     "value": 0.4,

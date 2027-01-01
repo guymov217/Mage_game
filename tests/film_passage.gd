@@ -25,6 +25,7 @@ var landed := -1.0
 var walking := -1.0
 var _flank := float(_env("FLANK", "0"))
 var _eye_at := Vector3.INF
+var _lamp: OmniLight3D
 var _eye_to := Vector3.ZERO
 var now := 0.0
 
@@ -189,7 +190,7 @@ func _leg_eye(dt: float) -> void:
 		to = spot + ahead * 0.05 + Vector3.UP * 0.42
 	elif landed < 0.0 or (watched.state == "down" and now - landed < 1.6):
 		eyes.fov = 50.0
-		from = spot + side * 4.1 + ahead * 0.7 + Vector3.UP * 1.45
+		from = spot + side * 4.1 * (1.0 if _flank == 0.0 else _flank) + ahead * 0.7 + Vector3.UP * 1.45
 		to = spot + Vector3.UP * 1.72
 	else:
 		fast = 2.6
@@ -208,6 +209,15 @@ func _leg_eye(dt: float) -> void:
 	eyes.global_position = _eye_at
 	eyes.look_at(_eye_to)
 	eyes.make_current()
+	# (A little light on him, from the eye's side: the court is dark.)
+	if _lamp == null:
+		_lamp = OmniLight3D.new()
+		_lamp.light_color = Color(1.0, 0.86, 0.7)
+		_lamp.light_energy = float(_env("LAMP", "1.1"))
+		_lamp.omni_range = 7.0
+		_lamp.shadow_enabled = false
+		add_child(_lamp)
+	_lamp.global_position = _eye_at.lerp(_eye_to, 0.3) + Vector3.UP * 1.3
 
 
 ## QUAD=legl,legr,legf,legb: four eyes in one picture (to judge by, not to show): on the place where he lands, then with him.

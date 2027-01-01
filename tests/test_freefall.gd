@@ -96,16 +96,16 @@ func _drops(m: DuelMatch, form := "bolt") -> Dictionary:
 
 
 func test_the_whole_fall_breaks_one_leg_and_he_limps_on_it() -> void:
+	var m0 := await duel({"seed": 3})
+	await lane(m0, 5.4)
+	var pace := await _pace(m0, 1.5)
+	await Kit.close(self, m0)
 	for seed_: int in [3, 11, 28, 45]:
 		var form: String = {28: "beam", 45: "rune"}.get(seed_, "bolt")
 		var m := await duel({"seed": seed_, "round_s": 200.0, "final_test_at_s": 190.0})
 		await lane(m, 5.4)
 		var f := m.wizard(1).f
 		var what := "%s, seed %d" % [form, seed_]
-		var spot := f.torso.global_position
-		var pace := await _pace(m, 1.5)
-		f.teleport(spot, true)
-		await Kit.steps(self, 60)
 		var told := await _drops(m, form)
 		if told.is_empty():
 			await Kit.close(self, m)
@@ -161,8 +161,8 @@ func test_a_soft_landing_breaks_nothing() -> void:
 		var m := await duel({"seed": 9})
 		await lane(m, 5.4)
 		var f := m.wizard(1).f
-		var c := await cast_pair(m, BOOK.freefall, "burst" if how == "short" else "bolt", f.torso.global_position)
-		if _paid(c, "burst" if how == "short" else "bolt"):
+		var c := await cast_pair(m, BOOK.freefall, "wall" if how == "short" else "bolt", f.torso.global_position)
+		if _paid(c, "wall" if how == "short" else "bolt"):
 			var told: Dictionary = c.told
 			if how == "lift":
 				pairs_of(m).touch("levitation", "push", told.marker)
