@@ -41,13 +41,17 @@ static func _rip(f: Fighter, p: VoxelPart) -> void:
 		return
 	var c: Dictionary = Tuning.value("lab.freefall").break_robe
 	var mid := atan2(float(c.ahead), 1.0 if side == "L" else -1.0)
-	var bt := PackedInt32Array()
+	# (In rags a few bins wide: ClothLayer draws a piece of no more than so many cells and thins out a larger one.)
+	var rags := {}
 	for b in ClothLayout.BINS:
 		var off := absf(angle_difference((b + 0.5) / float(ClothLayout.BINS) * TAU - PI, mid))
 		if off < float(c.wide):
+			var bt: PackedInt32Array = rags.get_or_add(b / 3, PackedInt32Array())
 			bt.append(b)
 			bt.append(roundi(255.0 * (float(c.from) + float(c.rag) * float(hash([b, side]) & 255) / 255.0 + 0.2 * pow(off / float(c.wide), 3.0))))
-	ClothLayer.current._op(f, surf, "drop", {"fam": "skirt", "r": ClothLayout.R_HEM, "bt": bt, "burn": false})
+			rags[b / 3] = bt
+	for k: int in rags:
+		ClothLayer.current._op(f, surf, "drop", {"fam": "skirt", "r": ClothLayout.R_HEM, "bt": rags[k], "burn": false})
 
 
 ## His legs that are broken now, "L", "R" (a brace does not mend a bone: it only lets him walk on it).

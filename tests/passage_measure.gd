@@ -117,7 +117,7 @@ func _one(id: String, case_: String, s: int) -> void:
 	# How he goes with that leg: two seconds forward, as fast as he can.
 	if f.alive and f.state == "stand" and _env("GAIT", "") != "":
 		var from := f.torso.global_position
-		m.inputs[1].move_axis = Vector2(0, -1)
+		m.inputs[1].move_axis = Vector2(0, 1)
 		for i in 32:
 			_soles(f)
 			await Kit.steps(self, 2 * HZ / 32)
@@ -151,12 +151,12 @@ func _soles(f: Fighter) -> void:
 	for n: String in ["shinL", "shinR"]:
 		var p: VoxelPart = f.by_name[n]
 		var at := p.local_positions()
-		var y := INF
+		var y := Vector3.INF
 		for i in at.size():
-			if p.alive[i]:
-				y = minf(y, (p.global_transform * at[i]).y)
-		low[n] = snappedf(y - f.ground_level, 0.01)
-	print("GAIT trunk ", snappedf(f.torso.global_position.y - f.ground_level, 0.01), " over ", snappedf((f.torso.global_basis.x).y, 0.01), " soles ", low, " lame ", f.lame)
+			if p.alive[i] and (p.global_transform * at[i]).y < y.y:
+				y = p.global_transform * at[i]
+		low[n] = [snappedf(y.y - p.vf * p.part_scale * 0.5 - f._ground_under(y, f.ground_level), 0.01), snappedf((p.global_transform * Vector3(0, -4 * Fighter.V * f.S, 0)).y - f._ground_under(y, f.ground_level), 0.01)]
+	print("GAIT ", f.state, " v ", snappedf(Vector2(f.v_smooth.x, f.v_smooth.z).length(), 0.01), " dip ", snappedf(load("res://scripts/fighter/broken_leg.gd").dip(f), 0.1), " trunk ", snappedf(f.torso.global_position.y - f.ground_level, 0.01), " over ", snappedf((f.torso.global_basis.x).y, 0.01), " soles ", low, " lame ", f.lame)
 
 
 func _lowest(f: Fighter) -> String:
