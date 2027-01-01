@@ -126,6 +126,10 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
 - BOTH BOOKS LOOK LIKE THE GAME (Guy, 1 Jan 2027, on the first pictures of a realistic leather book: "both the book the player holds in battle and
   the book he opens must fit the character and the look of the game"): one voxel book, in the hand and large on the screen: matte cells, stepped
   edges, painted light, rich but never photographic leather, metal or parchment. Letters stay a readable font. The same holds for every new screen.
+  THE BOOKS SPEAK THE GAME'S OWN MAGIC (Guy, 1 Jan 2027, on the crisp symbols: "the symbols are completely clear, but the style does not
+  fit the style of the game at all; run several rounds of improvements with agents who criticise your work"): the clarity is approved and
+  stays; flat coloured lines with red dots and red arrows on beige are rejected. Magic in Ordan is light in the dark (the wand's trail, the
+  floor sigils, the title). No look of a book is final before independent critics for fit, reading and craft have passed it in rounds.
   THE SYMBOLS IN THEM ARE CRISP (Guy, 1 Jan 2027: "the drawings in the book are too blurred, it is not so clear what one has to draw"): a symbol is
   treated like a letter, a smooth, thick, dark line on a calm ground, big, never stepped or soft; the line's parts (first symbol, second, ending) are
   told apart by colour, one start dot, one arrow at the end, and a light shows the order. Whoever sees it can copy it at once.
