@@ -19,7 +19,7 @@ const PLOP := 1.2
 const STICK_Y := 1.42                              # the middle of a man who hangs on it
 const GIRTH := 0.42
 const LINKS := 24                                  # the stem's curve is laid in so many pieces
-const ARMS := [[0.74, 2.02, 2.84], [-0.78, 1.55, 2.48]]      # across, its elbow's height, its tip's
+const ARMS := [[0.74, 2.10, 2.92], [-0.78, 1.70, 2.58]]      # across, its elbow's height, its tip's
 ## The rounds it breaks into: [foot, tip] up the stem.
 const ROUNDS := [[PLOP, CUT], [CUT, 2.27], [2.27, 2.69], [2.69, 3.10], [3.10, H]]
 ## Where the parts of a man go who hugs it, by his own left and right: round the stem (degrees), up from his middle, out from the bark.
@@ -34,6 +34,7 @@ var _spines := {}                                  # age -> the stem's curve the
 var _spine_key := Vector4.INF
 var _last := -1.0                                  # (host) the age of the step before
 var _gone := {}                                    # (host) debris that stands: shell -> true
+var _spared := {}             # whom it has just struck -> [his spine as it was, so many steps more]
 var _flying := {}                                  # (host) him it sent home: {f, t, spin, met}
 var _clear: Array = []                             # (host) who is being moved out from under it: [f, way]
 
@@ -46,6 +47,7 @@ func build() -> void:
 	extra_most = float(PRICKED * 256 - 1)
 	room = Vector3(1.5, 2.4, 1.5)
 	tail_s = 6.0
+	marks = false                                  # (only the ground its top comes down on is marked, by the view: that it will spring back one sees)
 	add_shell(drum(0.55, 0.6), Transform3D(Basis.IDENTITY, Vector3(0, 0.3, 0)), "clay")
 	for part: Array in [[0.6, PLOP], [PLOP, 2.2], [2.2, H - 0.05]]:
 		add_shell(drum(GIRTH, part[1] - part[0]), Transform3D(Basis.IDENTITY, Vector3(0, (part[0] + part[1]) * 0.5, 0)), "wood")
@@ -59,9 +61,9 @@ func build() -> void:
 		view.setup(self)
 
 
-## Its arms, seen broadside from the longer side of the house.
+## Its arms: across the line from seat to seat, so that they are seen from there, and nobody thrown from there flies into one.
 static func turned() -> Basis:
-	return Basis(Vector3.UP, 0.38)
+	return Basis(Vector3.UP, PI * 0.5)
 
 
 # ----------------------------------------------------------------------------------------------------- its row, read
@@ -272,8 +274,8 @@ func piece(i: int, age: float) -> Transform3D:
 	if i == 2:
 		# This one is a wheel: it rolls off on its edge, slower and slower, and lies down as a coin does.
 		var r := 0.38
-		var far := 1.25
-		var roll := 1.15
+		var far := 0.85
+		var roll := 1.0
 		var u := clampf(t / roll, 0.0, 1.0)
 		var gone := far * (1.0 - pow(1.0 - u, 2.2))
 		var tip := clampf((t - roll * 0.72) / 0.62, 0.0, 1.0)
@@ -286,8 +288,8 @@ func piece(i: int, age: float) -> Transform3D:
 			start.origin + _spot(0.16 * tip, 0, gone) * Vector3(1, 0, 1) + Vector3.UP * (r * cos(a) + h * 0.5 * sin(a) - start.origin.y)) * _about(mid)
 	var ends := {
 		1: Transform3D(Basis(Vector3.UP, 0.7), _spot(1.28, 0.21, -0.42)),
-		3: Transform3D(Basis(Vector3.UP, 0.75) * Basis(across, PI * 0.5) * Basis(Vector3.UP, 0.4), _spot(2.06, 0.36, -0.62)),
-		4: Transform3D(Basis(Vector3.UP, -0.45) * Basis(across, PI * 0.52) * Basis(Vector3.UP, 1.7), _spot(2.62, 0.34, 0.22)),
+		3: Transform3D(Basis(Vector3.UP, 0.75) * Basis(across, PI * 0.5) * Basis(Vector3.UP, 0.4), _spot(1.86, 0.36, -0.62)),
+		4: Transform3D(Basis(Vector3.UP, -0.45) * Basis(across, PI * 0.52) * Basis(Vector3.UP, 1.7), _spot(2.36, 0.34, 0.2)),
 		5: Transform3D(Basis(Vector3.UP, -1.1) * Basis(across, PI * 0.5), _spot(0.72, 0.19, 0.86)),
 	}
 	var end: Transform3D = ends[i]
@@ -429,7 +431,11 @@ func took(f: Fighter, _hit: Dictionary) -> void:
 		return
 	var rel: Dictionary = board.holds[f.get_instance_id()].rel
 	var out := -way()
-	var across := Vector3.UP.cross(out)                                   # (round the stem, to the right of who looks out of it)
+	# (Where one of its arms is he sticks beside it, not in it.)
+	for arm: Array in ARMS:
+		var off := (turned() * Vector3(arm[0], 0, 0)).signed_angle_to(out, Vector3.UP)
+		if absf(off) < 0.75:
+			out = out.rotated(Vector3.UP, (0.75 if off >= 0.0 else -0.75) - off)
 	var face := 1.0 if by_back() else -1.0
 	var v := 1.0 if f.torso.global_basis.y.y > -0.55 else -1.0        # (head down only if he really came so)
 	var mid := clampf(Knockback.com(f).y - f.ground_level + 0.1, 1.2, 1.5) - STICK_Y
@@ -455,6 +461,7 @@ func took(f: Fighter, _hit: Dictionary) -> void:
 func _stab(f: Fighter, n: int, J: float) -> void:
 	if HitQueue.current == null or not is_instance_valid(HitQueue.current) or not f.alive:
 		return
+	_spare(f)
 	var names := ["torso", "upperArmR", "thighL", "forearmL", "thighR", "upperArmL"]
 	for i in mini(n, names.size()):
 		var q: VoxelPart = f.by_name.get(names[i])
@@ -473,11 +480,33 @@ func _stab(f: Fighter, n: int, J: float) -> void:
 		HitQueue.current.push(ev, f, q, J, ev.point)
 
 
+## Its own blows never take his legs: what they tore of his spine in the next steps does not count (Fighter.cord_back).
+func _spare(f: Fighter) -> void:
+	if not _spared.has(f):
+		_spared[f] = [f.cord_mark(), 0]
+	_spared[f][1] = 8
+
+
+func _keep_spines() -> void:
+	for f: Variant in _spared.keys():
+		if not is_instance_valid(f) or not (f as Fighter).alive or (f as Fighter).torso == null:
+			_spared.erase(f)
+			continue
+		var was: Vector3 = _spared[f][0]
+		if f.cord_mark() != was:
+			f.cord_back(was)
+			_spared[f][0] = f.cord_mark()
+		_spared[f][1] -= 1
+		if _spared[f][1] <= 0:
+			_spared.erase(f)
+
+
 func _past(at_s: float, age: float) -> bool:
 	return age >= at_s and _last < at_s
 
 
 func step(age: float, dt: float) -> void:
+	_keep_spines()
 	for h: Dictionary in board.holds.values():
 		if h.thing == self:
 			_stuck(h, age, dt)
@@ -627,6 +656,7 @@ func _land() -> void:
 func _strike(f: Fighter) -> void:
 	if HitQueue.current == null or not is_instance_valid(HitQueue.current):
 		return
+	_spare(f)
 	var q: VoxelPart = f.by_name.get("upperArmL")
 	if q == null or not is_instance_valid(q) or q.severed:
 		q = f.torso
@@ -679,6 +709,7 @@ func let_go(f: Fighter) -> void:
 
 ## The round is over and the top still comes down: whoever is under it is moved aside, and that is all.
 func aftermath(age: float, last: float, dt: float) -> void:
+	_keep_spines()
 	if not burnt() and last < num("land_s") and age >= num("land_s") - 0.35 and last < num("land_s") - 0.35:
 		for w: Wizard in board.court.wizards:
 			if w.f.torso == null or w.f.untouchable:

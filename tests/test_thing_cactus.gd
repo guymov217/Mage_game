@@ -49,13 +49,13 @@ static func hurl(holder: Node, m: DuelMatch, who := 1, by := 0, turn := 0.6, far
 	Knockback._throw(m.court.knock, m.wizard(who).f, dir * mps + Vector3.UP * 1.2, {"P": 0.0, "dv": mps, "tier": Knockback.DOWN, "dir": dir, "at": m.wizard(who).f.torso.global_position,
 		"blast": false, "tk": true, "school": "telekinesis", "thrower": by})
 	for tick in 160:
-		if cactus(m).state == Things.ACTIVE:
+		if cactus(m).state == Cactus.ACTIVE:
 			break
 		await Kit.steps(holder, 1)
 
 
 static func until(holder: Node, m: DuelMatch, age: float) -> void:
-	while cactus(m).state == Things.ACTIVE and m.court.things.age_of(cactus(m)) < age:
+	while cactus(m).state == Cactus.ACTIVE and m.court.things.age_of(cactus(m)) < age:
 		await Kit.steps(holder, 1)
 
 
@@ -83,7 +83,7 @@ func test_only_the_social_greenhouse_has_it() -> void:
 		t.check(far.size() == 1, "%d seats, each as far from it: %s" % [seats, far.keys()])
 		# (Where its rounds come to lie, whatever way it falls, stands nothing that was built there.)
 		var hit := {}
-		b.state = Things.SPENT
+		b.state = Cactus.SPENT
 		for k in 16:
 			b.blow = Vector3(sin(TAU * k / 16.0), 0, cos(TAU * k / 16.0)) * 6.0
 			b.extra = 7.0
@@ -98,8 +98,8 @@ func test_only_the_social_greenhouse_has_it() -> void:
 				q.exclude = own
 				for r: Dictionary in m.court.get_world_3d().direct_space_state.intersect_shape(q, 4):
 					if r.collider is Breakable:
-						hit["%s %.1f %.1f" % [r.collider.name, r.collider.position.x - b.position.x, r.collider.position.z - b.position.z]] = true
-		b.state = Things.READY
+						hit["round %d, %.1f m out: %s %.1f %.1f" % [i, q.transform.origin.slide(Vector3.UP).length(), r.collider.get_script().get_global_name() if r.collider.get_script() != null else r.collider.name, r.collider.position.x - b.position.x, r.collider.position.z - b.position.z]] = true
+		b.state = Cactus.READY
 		b.blow = Vector3.ZERO
 		b.extra = 0.0
 		t.check(hit.is_empty(), "%d seats: free ground all round where it comes down: %s" % [seats, hit.keys()])
@@ -111,7 +111,7 @@ func test_he_sticks_leans_and_comes_home() -> void:
 	var b := cactus(m)
 	var th: Variant = m.court.things
 	await hurl(self, m)
-	if not t.check(b.state == Things.ACTIVE, "thrown into it"):
+	if not t.check(b.state == Cactus.ACTIVE, "thrown into it"):
 		await Kit.close(self, m)
 		return
 	var f := m.wizard(1).f
@@ -143,10 +143,10 @@ func test_he_sticks_leans_and_comes_home() -> void:
 	t.check(th.spans.size() >= 2 and th.spans.all(func(s): return s.s <= 3.41), "both were up again within the limit")
 	await until(self, m, 4.7)
 	t.eq(b.wearer(), 1, "the flower is his")
-	while b.state == Things.ACTIVE:
+	while b.state == Cactus.ACTIVE:
 		await Kit.steps(self, 1)
 	await Kit.steps(self, 60)
-	t.check(b.state == Things.SPENT and b.shells[6].standing() and b.shells[7].standing(), "its rounds lie there and are solid")
+	t.check(b.state == Cactus.SPENT and b.shells[6].standing() and b.shells[7].standing(), "its rounds lie there and are solid")
 	t.check(m.court.wizards.all(func(w): return w.f.alive and w.f.state == "stand" and w.f.can_stand()), "all alive, on their feet")
 	print("   blood %.1f to %.1f, cord %s" % [blood, f.blood, f.cord_mark()])
 	var d := 0
@@ -162,8 +162,8 @@ func test_every_side_seat_and_speed() -> void:
 		var m := room(self)
 		await hurl(self, m, row[1], row[0], row[2], row[3], row[4])
 		var b := cactus(m)
-		t.check(b.state == Things.ACTIVE and b.seat == row[1], "%s: off" % [row])
-		if b.state == Things.ACTIVE:
+		t.check(b.state == Cactus.ACTIVE and b.seat == row[1], "%s: off" % [row])
+		if b.state == Cactus.ACTIVE:
 			t.check(b.lean_deg() >= 46.0 and b.lean_deg() <= 66.0 and b.home_way().angle_to(-b.way()) < 0.38, "it leans %.0f degrees" % b.lean_deg())
 			await until(self, m, 3.0)
 			while not m.court.things.lost.is_empty():
@@ -216,9 +216,9 @@ func test_the_answers() -> void:
 	# Fire: no needles, nobody thrown.
 	var m := room(self)
 	var b := cactus(m)
-	t.check(b.spelled("fire", 2, b.position + Vector3(0.4, 1.2, 0), 3.0) and b.state == Things.ACTIVE and b.burnt(), "fire sets its needles off")
+	t.check(b.spelled("fire", 2, b.position + Vector3(0.4, 1.2, 0), 3.0) and b.state == Cactus.ACTIVE and b.burnt(), "fire sets its needles off")
 	t.check(b.danger(0.5).is_empty(), "and it is no danger to anybody")
-	while b.state == Things.ACTIVE:
+	while b.state == Cactus.ACTIVE:
 		await Kit.steps(self, 1)
 	t.check(b.at(Cactus.H, 9.0).origin.y < 2.6 and m.court.things.spans.is_empty(), "it hangs its head: the tip at %.1f m" % b.at(Cactus.H, 9.0).origin.y)
 	t.check(not b.spelled("fire", 2, b.position, 3.0), "once")
@@ -229,17 +229,17 @@ func test_a_spell_and_a_dash() -> void:
 	var m := room(self)
 	var b := cactus(m)
 	off(b, Vector3(0.42, 0, 0), 26.0)
-	t.check(b.state == Things.LOOSE, "one bolt: it stands crooked")
+	t.check(b.state == Cactus.LOOSE, "one bolt: it stands crooked")
 	await Kit.steps(self, 60)
 	off(b, Vector3(0.42, 0, 0), 26.0)
-	t.check(b.state == Things.ACTIVE and not b.pricked(0) and not b.pricked(1) and m.court.things.holds.is_empty() and b.way().x < -0.9, "the second bends it over with nobody on it")
+	t.check(b.state == Cactus.ACTIVE and not b.pricked(0) and not b.pricked(1) and m.court.things.holds.is_empty() and b.way().x < -0.9, "the second bends it over with nobody on it")
 	m.wizard(2).f.teleport(b.position + b.way() * 1.7 + Vector3(0, 0, 0.1), true)
 	m.wizard(3).f.teleport(b.position + b.way() * 4.2, true)
-	while b.state == Things.ACTIVE and m.court.things.age_of(b) < 2.3:
+	while b.state == Cactus.ACTIVE and m.court.things.age_of(b) < 2.3:
 		await Kit.steps(self, 1)
 	t.check(m.wizard(2).f.state == "down" and b.pricked(2), "who ran behind it gets the top: %s" % m.wizard(2).f.state)
 	t.check(m.wizard(3).f.state == "stand", "who stood clear of it does not")
-	while b.state == Things.ACTIVE or not m.court.things.lost.is_empty():
+	while b.state == Cactus.ACTIVE or not m.court.things.lost.is_empty():
 		await Kit.steps(self, 1)
 	t.check(m.court.things.spans.all(func(s): return s.s <= 3.41), "%s" % [m.court.things.spans])
 	await Kit.close(self, m)
@@ -250,8 +250,8 @@ func test_a_spell_and_a_dash() -> void:
 	await Kit.steps(self, 60)
 	DuelDodge.of(m.wizard(1)).dodge(Vector3.LEFT)
 	await Kit.steps(self, 40)
-	t.check(b.state == Things.ACTIVE and b.seat == 1 and b.pricked(1), "a clumsy dash sticks too")
-	while b.state == Things.ACTIVE or not m.court.things.lost.is_empty():
+	t.check(b.state == Cactus.ACTIVE and b.seat == 1 and b.pricked(1), "a clumsy dash sticks too")
+	while b.state == Cactus.ACTIVE or not m.court.things.lost.is_empty():
 		await Kit.steps(self, 1)
 	t.check(m.court.things.spans.all(func(s): return s.s <= 3.41), "%s" % [m.court.things.spans])
 	await Kit.close(self, m)
@@ -274,7 +274,7 @@ func test_a_guest_sees_the_same_and_a_new_round_has_a_new_one() -> void:
 	var ages := [0.3, 0.9, 1.3, 1.8, 2.6, 4.2, 5.5]
 	var m := room(self)
 	await hurl(self, m)
-	t.check(cactus(m).state == Things.ACTIVE, "off")
+	t.check(cactus(m).state == Cactus.ACTIVE, "off")
 	for age: float in ages:
 		var b := cactus(m)
 		while m.court.things.age_of(b) < age:
@@ -304,11 +304,11 @@ func test_a_guest_sees_the_same_and_a_new_round_has_a_new_one() -> void:
 	var b := cactus(m)
 	var id := b.get_instance_id()
 	off(b, Vector3(0, 0, 0.42))
-	while b.state == Things.ACTIVE:
+	while b.state == Cactus.ACTIVE:
 		await Kit.steps(self, 1)
 	m.court.rules.time_up()
 	t.check(await Kit.wait_round(self, m, 2, 900), "the next round")
-	t.check(cactus(m).get_instance_id() != id and cactus(m).state == Things.READY and cactus(m).shells[3].standing() and not cactus(m).shells[7].standing(), "a whole one stands there")
+	t.check(cactus(m).get_instance_id() != id and cactus(m).state == Cactus.READY and cactus(m).shells[3].standing() and not cactus(m).shells[7].standing(), "a whole one stands there")
 	await Kit.close(self, m)
 
 
@@ -351,7 +351,7 @@ func test_its_look_goes_through_the_whole_play() -> void:
 	t.check(view.parts.slice(1).all(func(p): return p.flesh.visible), "the rounds are open and full")
 	off(b, Vector3(0.42, 0, 0), 30.0)
 	t.check(view.parts[0].skin.gone.size() > 0, "a blow still bites into the stump")
-	m.court.things._stage(b, Things.READY, 0.0)
+	m.court.things._stage(b, Cactus.READY, 0.0)
 	t.check(view._worn.is_empty() and view.parts[0].skin.gone.is_empty() and not view.parts[2].flesh.visible, "whole again")
 	b.spelled("fire", 2, b.position, 3.0)
 	for tick in 120 * 3:

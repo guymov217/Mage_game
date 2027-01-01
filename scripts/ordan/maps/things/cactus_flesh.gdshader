@@ -11,6 +11,7 @@ uniform float from = 0.55;
 uniform float tip = 3.5;
 uniform float singe = 0.0;          // burnt black from its foot up to this height
 uniform float rim = 0.13;
+uniform float thin = 0.0;           // how much of it is left out (the flower on one's own head)
 varying vec3 cell;
 varying float own;
 varying float wet;
@@ -43,6 +44,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (thin > 0.0 && fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) < thin) {
+		discard;
+	}
 	vec3 a = abs(cell);
 	float mid = max(min(a.x, a.y), min(max(a.x, a.y), a.z));
 	float edge = smoothstep(0.78, 0.97, mid);

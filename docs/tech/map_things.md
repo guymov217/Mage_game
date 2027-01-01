@@ -81,3 +81,27 @@ The dent is a wizard cut out as from dough (`boiler_view.gd` `_him`, a distance:
 copper: dark under its upper edges, bright on its lower ones. The crater of his own blow is left out, the dent is that. It is pressed in slices of 1100 voxels a
 frame, while he covers it. The moonbeam falls where the boiler will land, so its shadow is a black spot with a clear edge inside a lit one; it runs from 0.1 to 1.3 m.
 Checks: `test_thing_boiler`, `test_thing_boiler_land` (many landings, `LANDINGS=n`; a rise that starts again; the round's and the match's end). Film: `-- --probe film_boiler` (`STILLS=folder AT=ages` for single pictures, `HALL=4` in a hall of four).
+
+## The old cactus (greenhouse)
+
+`scripts/ordan/maps/things/cactus.gd` (rules), `cactus_view.gd` and `cactus_flesh.gdshader` (look), numbers `party.cactus`, sounds `world.cactus_*`
+(`tools/build_cactus_sounds.py`).
+
+| s after the touch | What happens |
+|---|---|
+| 0 | He sticks to it, chest or back first as he came. Some of its needles are his now |
+| to 0.52 | The two lean back together, 46 to 66 degrees by his speed, the tub on one edge |
+| to 0.98 | Nothing moves. A jump or a direction key frees him until here; it then swings empty |
+| 1.07 | It lets him go: home along the way he came, bent by 21 degrees at most towards the one who threw him. He flies stiff, face first. Who he meets goes down with him and has her needles too. A step aside or a Ward is her answer |
+| 1.44 | It whips back and breaks at 1.85 m |
+| 2.06 | The top is down, up to 2.9 m out along his flight (marked on the floor): four rounds and an arm; it fells who stands there. One round rolls off as a wheel |
+| 3.05 | The last round of the stump slides off |
+| 4.6 | The red flower, which has been sinking all the while, sits on a head: his if he is near, or else who is right under it. It drops when he falls |
+
+Fire before that: its needles go up like matches, it hangs its head, nobody is thrown and nobody will stick to it again. A spell of 60 N s bends and breaks it with
+nobody on it. A dash sticks as well.
+`extra` carries the side he is sent to, back or chest, burnt, the flower's head and who has needles (see the constants in `cactus.gd`).
+All of it stands in one curve of 25 points (`spine(age)`); the shader bends the voxels along it, and `at(y, age)`, `top(age)` and `piece(i, age)` say where
+any height, the falling top and each round are, for host, guest and picture alike. A point in the world goes back to the upright stem by `cactus_view._straight`.
+Checks: `test_thing_cactus`, `test_thing_cactus_many` (throws and landings, `THROWS=n`; the round's and the match's end). Film: `-- --probe film_cactus`
+(`STILLS=folder AT=ages`, `VIEWS`, `HAND=1` thrown by hand).

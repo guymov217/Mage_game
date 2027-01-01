@@ -5,6 +5,7 @@ extends Node3D
 ## thing's age and row, so a guest who comes in the middle sees the same; only the flower on a head and the needles in a robe go
 ## on by themselves. Drawn only: nobody meets any of it.
 const Cells := preload("res://scripts/ordan/maps/thing_cells.gd")
+const Mark := preload("res://scripts/ordan/maps/danger_mark.gd")
 const FLESH := preload("res://scripts/ordan/maps/things/cactus_flesh.gdshader")
 const Rules := preload("res://scripts/ordan/maps/things/cactus.gd")
 const GREEN := Color("4f9a48")
@@ -36,6 +37,7 @@ var shard: Node3D
 var flower: Node3D
 var _tub_mat: ShaderMaterial
 var _plain: ShaderMaterial
+var _bloom: ShaderMaterial
 var _bits: Array = []
 var _bit_mesh: MultiMesh
 var _wet: Array = []                     # what lies on the floor: [when, transform, colour]
@@ -47,6 +49,7 @@ var _ashes := -1.0
 var _worn := {}                          # seat -> {id, nodes}
 var _fallen := {}                        # the flower has dropped off a head: {t, at}
 var _light: OmniLight3D
+var _mark: MultiMeshInstance3D           # the ground its top comes down on
 
 
 func setup(t: Node3D) -> void:
@@ -77,12 +80,15 @@ func setup(t: Node3D) -> void:
 		parts.append({"node": node, "mat": mat, "skin": skin, "flesh": flesh, "needles": needles, "rows": _stock.needles[i]})
 	_make_tub()
 	flower = _node(self)
-	flower.add_child(_blocks(bloom_rows(), _plain))
+	_bloom = _mat()
+	flower.add_child(_blocks(bloom_rows(), _bloom))
 	_light = OmniLight3D.new()
 	_light.light_color = Color("ff9440")
 	_light.omni_range = 4.5
 	_light.visible = false
 	add_child(_light)
+	_mark = Mark.new()
+	add_child(_mark)
 	draw(0.0)
 
 
@@ -403,6 +409,7 @@ func look(state: int, old: int) -> void:
 		for w: Dictionary in _worn.values():
 			_pluck(w)
 		_worn.clear()
+		_bloom.set_shader_parameter("thin", 0.0)
 		for m: String in ["BitView", "WetView"]:
 			if has_node(m):
 				get_node(m).free()
@@ -581,6 +588,9 @@ func draw(age: float) -> void:
 				for i in 5:
 					Knockback._puff((c[2] as Vector3) * Vector3(1, 0, 1) + Vector3(cos(i * 1.26), 0, sin(i * 1.26)) * 0.6 + Vector3.UP * 0.05)
 	_age = age
+	_mark.visible = on and not burnt and age < float(thing.num("land_s"))
+	if _mark.visible:
+		_mark.lay([thing.danger(age)[-1]])
 	if on and not burnt and thing.pricked(thing.seat) and not _bare:
 		_strip()
 	var base: Transform3D = thing.base(age)
@@ -731,8 +741,8 @@ static func _pluck(w: Dictionary) -> void:
 func _needle(f: Fighter, first: bool) -> Array:
 	var out := []
 	var face := -1.0 if first and thing.by_back() else 1.0
-	var many := {"torso": 11, "upperArmL": 3, "upperArmR": 3, "forearmL": 3, "forearmR": 3, "thighL": 5, "thighR": 5, "shinL": 2, "shinR": 2, "head": 3} if first \
-		else {"torso": 9, "upperArmL": 2, "upperArmR": 2, "forearmL": 1, "forearmR": 1, "thighL": 3, "thighR": 3, "head": 1}
+	var many := {"torso": 16, "upperArmL": 5, "upperArmR": 5, "forearmL": 4, "forearmR": 4, "thighL": 7, "thighR": 7, "shinL": 2, "shinR": 2, "head": 3} if first \
+		else {"torso": 12, "upperArmL": 3, "upperArmR": 3, "forearmL": 2, "forearmR": 2, "thighL": 4, "thighR": 4, "head": 1}
 	for nm: String in many:
 		var q: VoxelPart = f.by_name.get(nm)
 		if q == null or not is_instance_valid(q) or q.severed or q.missing:
@@ -750,12 +760,14 @@ func _needle(f: Fighter, first: bool) -> Array:
 				y = [-0.02, -0.32, 0.20][i] * h.y
 				d = Vector3([0.05, 0.5, -0.5][i], [0.12, -0.15, 0.2][i], face).normalized()
 				z = h.z * [1.02, 0.86, 0.84][i]
+			elif nm.begins_with("forearm"):
+				y = h.y * (0.1 + 0.75 * _r(k, 2))                    # (in the sleeve, not in the hand that comes out of it)
 			elif nm.begins_with("thigh"):
 				z += 0.05                                       # (the robe's skirt hangs off him)
 			var root := Vector3(x, y, z * face)
 			var long := 0.10 + 0.06 * _r(k, 5) if nm != "head" else 0.085
-			rows.append([_bar(root - d * 0.05, root + d * long, 0.0135), _wetted(SPINE.darkened(0.12 * _r(k, 6)), 0.2), 0.05])
-			rows.append([Transform3D(Basis.from_scale(Vector3.ONE * 0.022), root + d * 0.005), _wetted(Color("7a1a1a"), 0.8), 0.0])     # (where it went in)
+			rows.append([_bar(root - d * 0.05, root + d * long, 0.0085), _wetted(SPINE.darkened(0.12 * _r(k, 6)), 0.2), 0.05])
+			rows.append([Transform3D(Basis.from_scale(Vector3.ONE * 0.017), root + d * 0.005), _wetted(Color("7a1a1a"), 0.8), 0.0])     # (where it went in)
 		var hold := Node3D.new()
 		hold.top_level = true
 		hold.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -775,9 +787,17 @@ func _wearer() -> Wizard:
 	return null
 
 
+## On the wearer's own screen: there it becomes a shimmer, so that whoever he aims at is seen through it.
+func _mine() -> bool:
+	var w := _wearer()
+	var cams: Array = thing.board._match.cams
+	return _fallen.is_empty() and w != null and w.slot < cams.size() and is_instance_valid(cams[w.slot]) and get_viewport().get_camera_3d() == cams[w.slot]
+
+
 ## It comes down on a head as a leaf does, sits, and is never noticed.
 func _wear(dt: float) -> void:
 	var age: float = thing.board.age_of(thing)
+	_bloom.set_shader_parameter("thin", 0.86 * smoothstep(0.5, 1.0, age - float(thing.num("flower_s"))) if _mine() else 0.0)
 	var own: Transform3D = (thing as Node3D).global_transform * (thing.flower(age) as Transform3D)
 	if not _fallen.is_empty():
 		_fallen.t += dt

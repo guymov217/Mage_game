@@ -7,8 +7,8 @@ extends Node
 ## VIEWS="x,y,z,x,y,z,fov;..." (eye and spot from its foot): each of them from these besides the film's own camera.
 const Bells := preload("res://tests/bell_throw_kit.gd")
 const START_S := 5.0
-var FROM := 0.18 + float(OS.get_environment("TURN"))         # where he flies from, round it (rad)
-var HER := Vector3(0.75, 0, 4.1).rotated(Vector3.UP, float(OS.get_environment("TURN")))
+var FROM := -PI * 0.5 + 0.10 + float(OS.get_environment("TURN"))         # where he flies from, round it (rad)
+var HER := Vector3(-4.1, 0, 0.75).rotated(Vector3.UP, float(OS.get_environment("TURN")))
 
 var stills := OS.get_environment("STILLS")
 var _due := Array(OS.get_environment("AT").split_floats(",", false))
@@ -76,7 +76,7 @@ func _run() -> void:
 	m.clock = START_S - 1.2
 	_say("signs %s, seats %s" % [m.court.relics.signs.map(func(s): return s.home - b.position), m.court.spawns.map(func(s): return s.position - b.position)])
 	_place(0, HER, Vector3.ZERO)                                    # she throws
-	_place(1, _round(FROM, 2.5), HER)                              # him
+	_place(1, _round(FROM, 2.5), Vector3.ZERO)                     # him: he has come to look at it
 	m.court.knock.pushed.connect(func(f: Fighter, i: Dictionary):
 		if i.get("grip", false):
 			_grip_at = minf(_grip_at, m.clock)
