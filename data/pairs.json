@@ -22829,7 +22829,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Catch a rush and leave a target behind."
+        "why": "Print the rush at arm's length: the next shot throws it back."
       },
       {
         "form": "wall",
@@ -22839,7 +22839,7 @@
           "on_floor",
           "no_ward"
         ],
-        "why": "Put the thread across a runner's path."
+        "why": "Make the runner leave his doll behind him."
       },
       {
         "form": "beam",
@@ -22848,7 +22848,7 @@
           "still",
           "no_ward"
         ],
-        "why": "Pin a standing pose with the first jet."
+        "why": "Touch once, then draw him in by his doll."
       },
       {
         "form": "bolt",
@@ -22856,7 +22856,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Leave a puppet for a follow-up shot."
+        "why": "A doll does not dodge: shoot it next."
       }
     ]
   },

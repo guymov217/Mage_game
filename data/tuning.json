@@ -21864,20 +21864,32 @@
       "raise_m": 2.15,
       "rune_m": 1.67,
       "nova_m": 4.14,
-      "post_s": 3.98,
+      "post_s": 6.0,
       "scan_s": 0.046,
       "reply_m": 2.85,
       "beat_s": 0.14,
-      "coat_s": 2.83,
-      "fan_deg": 8.1
+      "coat_s": 9.0,
+      "fan_deg": 8.1,
+      "doll_k": 0.6,
+      "burst_doll_s": 3.0,
+      "crowd_doll_s": 4.0,
+      "shove_s": 0.5,
+      "shove_gap_s": 2.0,
+      "shove_mps": [
+        2.5,
+        6.0
+      ],
+      "shove_from": 3.0,
+      "shove_span": 10.0,
+      "shove_up": 0.3
     },
     "impl": true,
-    "doc": "Blood leaves a motionless copy. Shoot its frozen limb to cut the same limb on the moving foe."
+    "doc": "Blood leaves a doll of him, doll_k his size, in his pose. A shot that strikes it cuts the same limb at a share and pushes him whole: shove_mps from the lightest to the heaviest shot (momentum shove_from to shove_from + shove_span, N s), the way it flew, one control of shove_s, shove_gap_s apart."
   },
   "combo.poppet.s": {
-    "value": 5.62,
+    "value": 6.0,
     "impl": true,
-    "doc": "Witness lifetime before payload scaling."
+    "doc": "The doll's life where one is made (Bolt, Ray, Rune, Raise, Imbue)."
   },
   "combo.poppet.share": {
     "value": 0.41,
@@ -32926,5 +32938,10 @@
     "value": 1.46,
     "impl": true,
     "doc": "Largest legal body scale after feeding on real props, subject to headroom."
+  },
+  "combo.true_push.max_mps": {
+    "value": 9.0,
+    "impl": true,
+    "doc": "scripts/duel/pairs/true_push.gd: the fastest any pair that names its own speed may move a man, m/s (the others keep combo.max_push and the room's dv_mps)."
   }
 }
