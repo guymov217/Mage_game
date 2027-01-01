@@ -1,9 +1,9 @@
 extends RefCounted
-## Which pages the book in the empty hand holds: the one place that chooses them (a later loadout would feed this). Read
-## when the book is got ready, never per frame.
-##   1. Spells he has really cast, those he gave a name of his own first, then the latest.
-##   2. Blank pages left over: the symbols he has been taught, each as a plain Bolt, the last taught first.
-##   3. A book with nothing in it at all: the four symbols of the first lessons.
+## Which pages the book in the empty hand holds: the one place that chooses them. Read when the book is got ready, never per frame.
+##   1. The spells that have a ribbon in the academy's book (Grimoire.ribbons), in the ribbons' order.
+##   2. Pages left over: spells he has really cast, those he gave a name of his own first, then the latest.
+##   3. Still left over: the symbols he has been taught, each as a plain Bolt, the last taught first.
+##   4. A book with nothing in it at all: the four symbols of the first lessons.
 ## Otherwise never a symbol he was not taught, and never one this room has banned or this caster cannot read.
 const Book := preload("res://scripts/ordan/book/grimoire.gd")
 const Taught := preload("res://scripts/ordan/hub/story_glyphs.gd")
@@ -17,7 +17,14 @@ static func pages(caster: Caster) -> Array:
 		return []
 	var page_of := func(row: Dictionary) -> Dictionary:
 		return _card(caster, String(row.subject), String(row.payload), String(row.form), _title(row), row.inverse)
-	var out := Book.handy(page_of, LIMIT)
+	var out := []
+	var tied := Book.ribboned()
+	for row: Dictionary in tied:
+		var card: Dictionary = page_of.call(row)
+		if not card.is_empty():          # (this room has banned it, or this caster cannot read it: the next one moves up)
+			out.append(card)
+	var keys := tied.map(func(row: Dictionary) -> String: return row.key)
+	out.append_array(Book.handy(func(row: Dictionary) -> Dictionary: return {} if row.key in keys else page_of.call(row), LIMIT - out.size()))
 	if out.size() == LIMIT:
 		return out
 	var known := _shown(Taught.known())

@@ -4,6 +4,8 @@ extends RefCounted
 ## Store JSON values only and translate the name when the page is opened.
 
 const SAVE_KEY := "grimoire"
+const RIBBON_KEY := "grimoire_ribbons"
+const RIBBONS := 4
 const MAX_TRACE := 96
 const MAX_ALIAS := 32
 const STATES := ["seen", "tried", "known"]
@@ -179,11 +181,54 @@ static func handy(take: Callable, most: int) -> Array:
 			var alias: Variant = source.get("alias")
 			if named != (alias is String and alias != "" and _text(alias, MAX_ALIAS) != "") or _key(source) != source.key:
 				continue
-			var got: Variant = take.call({"key": source.key, "subject": source.subject, "payload": source.get("payload", ""), "form": source.form,
-				"state": "known", "alias": _text(alias, MAX_ALIAS) if named else "", "inverse": is_same(source.get("inverse"), true)})
+			var got: Variant = take.call(_short(source))
 			if got is Dictionary and not got.is_empty():
 				out.append(got)
 	return out
+
+
+# ------------------------------------------------------------------------------------------------ four ribbons
+
+## The spells he wants in his hand in battle: their keys, in the order of the ribbons. Read anew from the save and never trusted: a
+## key that is no discovery of his (any more) has no ribbon, no spell has two, there are never more than four. A save from before
+## the ribbons has none.
+static func ribbons() -> Array:
+	return _ribbons_of(Save.get_value(RIBBON_KEY, []))
+
+
+static func _ribbons_of(keys: Variant) -> Array:
+	var out := []
+	if not keys is Array or keys.is_empty():
+		return out
+	var rows := _saved()
+	for key: Variant in keys:
+		if out.size() == RIBBONS:
+			break
+		if not key is String or key in out:
+			continue
+		var i := _find(rows, key)
+		if i >= 0 and rows[i].state == "known":
+			out.append(key)
+	return out
+
+
+## The same discoveries as rows, as handy() gives them.
+static func ribboned() -> Array:
+	var rows := _saved()
+	return ribbons().map(func(key: String) -> Dictionary: return _short(rows[_find(rows, key)]))
+
+
+## All of them at once, as the open book has them now; what may not have a ribbon is left out. Returns what was kept.
+static func set_ribbons(keys: Array) -> Array:
+	var kept := _ribbons_of(keys)
+	Save.set_value(RIBBON_KEY, kept.duplicate())
+	return kept
+
+
+## What a page in his hand needs of a saved row.
+static func _short(source: Dictionary) -> Dictionary:
+	return {"key": source.key, "subject": source.subject, "payload": source.get("payload", ""), "form": source.form,
+		"state": "known", "alias": _text(source.get("alias"), MAX_ALIAS), "inverse": is_same(source.get("inverse"), true)}
 
 
 static func _find(rows: Array, key: String) -> int:
