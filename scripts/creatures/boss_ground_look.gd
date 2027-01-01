@@ -124,6 +124,30 @@ static func _scatter(h: Dictionary, rng: RandomNumberGenerator) -> Array:
 	return out
 
 
+## The camera and the wizard, on the floor in the shape's own frame: [from, to]. [] where nobody looks.
+static func _sight(v: VoxelShape) -> Array:
+	var d = v.get_parent().get("d")
+	if not is_instance_valid(d) or not is_instance_valid(d.yard.magister):
+		return []
+	var to_own := v.global_transform.affine_inverse()
+	var own := func(p: Vector3) -> Vector2:
+		var q := to_own*p
+		return Vector2(q.x,q.z)
+	return [own.call(d.yard.magister.global_position),own.call(d.player())]
+
+
+## What would rise between the camera and the wizard stays low there (0.2 of its height, whole a step beside that line): the
+## danger is seen, and so is he.
+static func _low(sight: Array, at: Vector3) -> float:
+	if sight.is_empty():
+		return 1.0
+	var p := Vector2(at.x,at.z)
+	var to: Vector2 = sight[1]
+	var back: Vector2 = sight[0]+(sight[0]-to).normalized()*0.6
+	to += (back-to).limit_length(0.45)
+	return lerpf(0.2,1.0,smoothstep(0.45,1.0,p.distance_to(Geometry2D.get_closest_point_to_segment(p,back,to))))
+
+
 static func paint(h: Dictionary) -> void:
 	var v: VoxelShape = h.art
 	if not is_instance_valid(v):
@@ -158,6 +182,7 @@ static func paint(h: Dictionary) -> void:
 	# Dull while there is time, bright only when it is about to strike: of several dangers the next one stands out, and the
 	# bare floor between them stays the calmest thing in the hall.
 	var hot := 0.18+0.67*p*p if h.phase == "tell" else 0.5*(1.0-sink)
+	var sight := _sight(v)
 	for i in h.grains.size():
 		var g: Array = h.grains[i]
 		var at := Vector3(g[0],0.0,-float(g[1])) if strip else Vector3(sin(float(g[0]))*float(g[1]),0.0,-cos(float(g[0]))*float(g[1]))
@@ -171,7 +196,7 @@ static func paint(h: Dictionary) -> void:
 		var grow := 1.0-0.65*sink
 		out.append([at+Vector3.UP*(0.035-0.08*sink),size*(1.15+0.5*float(g[3]))*open*grow,(s.crack as Color).lerp(tip,hot if rim else 0.1*p),
 			warn if rim else 0.0,0.0 if rim else 1.0])
-		var tall := float(s.high)*(0.55+0.75*float(g[3]))*(1.0+0.45*fed)
+		var tall := float(s.high)*(0.55+0.75*float(g[3]))*(1.0+0.45*fed)*_low(sight,at)
 		var shake := 0.05*p*sin(age*34.0+i*2.1) if h.phase == "tell" else 0.0
 		var y := tall*up
 		if y > 0.04 and i%2 == 0 or rim and y > 0.1:
@@ -187,7 +212,7 @@ static func paint(h: Dictionary) -> void:
 			var peak := (0.10+0.42*p)*(0.7+0.6*float(g[3]))*(1.0+0.9*fed)
 			out.append([at+Vector3(shake,peak*0.4,0.0),size*0.62,c,0.0,1.0])
 			out.append([at+Vector3(shake*1.6,peak,0.0),size*0.46,(c as Color).lerp(tip,0.35+0.65*p*p),0.5+2.4*p*p,0.0])
-		if spray >= 0.0 and spray < 0.75 and i%2 == 1:
+		if spray >= 0.0 and spray < 0.75 and i%2 == 1 and _low(sight,at) > 0.9:
 			var fly := Vector3(cos(i*1.7)*1.3,3.0+2.4*float(g[4]),sin(i*1.7)*1.3)*spray+Vector3.DOWN*4.9*spray*spray
 			if fly.y > -0.05:
 				out.append([at+fly,size*0.62*(1.0-spray*0.8),s.spray,0.5,0.0 if i%4 == 1 else 1.0])
