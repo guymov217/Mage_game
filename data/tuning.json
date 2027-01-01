@@ -6814,10 +6814,11 @@
       "hold_mps2": 26,
       "beam_least_s": 0.3,
       "shut_s": 0.3,
-      "stone_J": 46
+      "stone_J": 46,
+      "through_mps": 1.5
     },
     "impl": true,
-    "doc": "scripts/duel/pairs/wall_wrestler.gd. throws: for each ending how long the ribs hold him before the hand throws (s; a dash frees him meanwhile), how fast he is thrown (m/s) and at what (the wall; back the way he came; outward; where the ray looks; along the arrow). near_m: a wall nearer than this is a second choice; flight_s: how long the throw is followed; launch_mps: its lift; open_mps: with nothing upright near; hold_mps2: how firmly the ribs keep him; beam_least_s; shut_s: how fast the ribs close (picture); stone_J: the blow the wall takes where he struck it."
+    "doc": "scripts/duel/pairs/wall_wrestler.gd. throws: for each ending how long the ribs hold him before the hand throws (s; a dash frees him meanwhile), how fast he is thrown (m/s) and at what (the wall; back the way he came; outward; where the ray looks; along the arrow). near_m: a wall nearer than this is a second choice (a piece of furniture: nearer than half of it); flight_s: how long the throw is followed; launch_mps: its lift; open_mps: with nothing upright near; hold_mps2: how firmly the ribs keep him; beam_least_s; shut_s: how fast the ribs close (picture); stone_J: the blow the wall takes where he struck it; through_mps: from this speed on no piece of furniture stops them."
   },
   "combo.bone_carrier.carry_s": {
     "value": 1.4,

@@ -201,7 +201,8 @@ func test_he_goes_through_the_cabinet() -> void:
 	if t.check(is_instance_valid(c), "paid spear"):
 		var events: Dictionary = c.told
 		if t.check(await until(3 * HZ, func(): return events.has("crash") or events.has("miss")), "he meets something"):
-			t.check(events.has("crash") and (not is_instance_valid(study) or study.broken), "the cabinet breaks, and he with it: %s" % [events.keys()])
+			t.check(events.has("crash") and (not is_instance_valid(study) or study.broken), "the cabinet breaks, and he with it: %s at %s, struck %s" % [events.keys(), f.torso.global_position,
+				Knockback.current.hits.filter(func(h): return h.has("furniture")).map(func(h): return [h.speed, h.J, h.broken])])
 	await Kit.close(self, m)
 
 

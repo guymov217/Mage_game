@@ -3,6 +3,7 @@ extends "res://scripts/duel/pairs/bone_hurl.gd"
 ## furniture that stands there, which breaks where he strikes it, as he does. While the ribs are shutting (0.45 s) he can
 ## still dash out of them, or a friend can pull him out. What is broken lets them through; the bones stay behind.
 const Push := preload("res://scripts/duel/pairs/true_push.gd")
+const Furniture := preload("res://scripts/duel/party_throw.gd")
 const HandArt := preload("res://scripts/duel/pairs/hand.gd")
 const Bones := preload("res://scripts/duel/pairs/rib_walker_art.gd")
 const Skull := preload("res://scripts/duel/pairs/risen_skull.gd")
@@ -151,7 +152,10 @@ func _wall_for(f: Fighter) -> Dictionary:
 			if hit.is_empty() or absf(hit.normal.y) > 0.32:
 				continue
 			var dist := a.distance_to(hit.position)
-			var score := absf(wrapf(turn, -PI, PI)) / PI + (0.0 if dist >= near_ else 2.0 + (near_ - dist) * 0.3) + drop * 0.2
+			# (a piece of furniture needs no run-up: he goes through it, and on)
+			var shelf := SolidPieces.breakable_of(hit.collider)
+			var room_ := near_ * (0.5 if is_instance_valid(shelf) and shelf.is_in_group(Furniture.FURNITURE) else 1.0)
+			var score := absf(wrapf(turn, -PI, PI)) / PI + (0.0 if dist >= room_ else 2.0 + (near_ - dist) * 0.3) + drop * 0.2
 			if score < best:
 				best = score
 				found = {"at": hit.position, "way": dir, "collider": hit.collider, "far": dist}
@@ -231,8 +235,8 @@ func _flight(c: Dictionary) -> void:
 			continue               # (the flagstone he was thrown off is not what he is thrown at)
 		var normal: Vector3 = h.get("normal", -(c.way as Vector3))
 		var speed := float(h.get("speed", (c.way as Vector3).length() * float(cfg.throws[spec.form][1])))
-		_crash(c, f, part, at, stone, normal, speed)
 		var thing := SolidPieces.breakable_of(met) if met != null else null
+		_crash(c, f, part, at, stone, normal, speed, thing if h.has("furniture") else null)
 		if h.get("broken", false) or met == null or (is_instance_valid(thing) and thing.broken):
 			c.from = Knockback.current.hits.size()      # (a shelf lets them through: they go on to what is behind it)
 			c.hits = int(c.hits) + 1
@@ -243,7 +247,7 @@ func _flight(c: Dictionary) -> void:
 		return
 
 
-func _crash(c: Dictionary, f: Fighter, part: VoxelPart, at: Vector3, stone: Vector3, normal: Vector3, speed: float) -> void:
+func _crash(c: Dictionary, f: Fighter, part: VoxelPart, at: Vector3, stone: Vector3, normal: Vector3, speed: float, shelf: Breakable = null) -> void:
 	var share := clampf(speed / float(cfg.throws[spec.form][1]), 0.3, 1.0)
 	if not c.get("bitten", false):
 		c.bitten = true
@@ -256,6 +260,11 @@ func _crash(c: Dictionary, f: Fighter, part: VoxelPart, at: Vector3, stone: Vect
 		note("crash_point", at)
 		note("crash", stone)
 		_scatter(stone + normal * 0.18, normal)
+	# What is made of boards never stops two bodies thrown this hard, even where he met it with a shoulder only.
+	if is_instance_valid(shelf) and not shelf.broken and speed >= float(cfg.through_mps):
+		shelf.struck(stone, maxf(float(cfg.stone_J) * share, sqrt(shelf.hp / Breakable.DAMAGE_K) + 1.0), (c.way as Vector3).normalized())
+		if shelf.broken:
+			Furniture.carry_on(f, (c.way as Vector3).normalized() * speed, normal)      # (and on through it, with what he had left)
 	# The wall is broken where he struck it, not beside it.
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(stone + normal * 0.25, stone - normal * 0.25, VoxelPart.LAYER_WORLD))
 	if not hit.is_empty():
