@@ -243,7 +243,16 @@ func step(dt: float) -> void:
 		return
 	next.y = move_toward(global_position.y,float(floor_hit.position.y)+0.42+0.047*absf(sin(stride)),dt*4.0)
 	var before := global_position
-	move_and_collide(next-before)
+	# It feels its way along what it meets, and over what is lower than it. Head on it stood against a column's corner, or sat on
+	# the alarm bell with its feet pushed into it, until it gave up.
+	var bump := move_and_collide(next-before)
+	for again in 2:
+		if bump==null:
+			break
+		var on := bump.get_remainder().slide(bump.get_normal())
+		if on.length()<0.0005:
+			break
+		bump = move_and_collide(on)
 	var step_m := before.distance_to(global_position)
 	stride += step_m*6.31
 	jammed = jammed+dt if step_m<0.006 else 0.0
