@@ -4,6 +4,7 @@ extends "res://tests/pot_input.gd"
 ## pot_input.gd draws nearly like a plotter and aims at the exact centre of the mark. This one draws like StrokeSynth's typical player
 ## (noise 1), of any size, turns at a hand's speed, aims beside the mark, sees everything a fifth of a second late, reads
 ## the words before he acts on them, and steps off a glowing floor only when he has seen it, late, and not every time.
+##   WALK_READ=1      (for a film) he walks on after the arrow while he reads; the tables are without it
 ##   POLICY=hints     does what the strip, its Tab page, the arrow and the gold ring say, and nothing else
 ##   POLICY=strict    the same, and never steps off a danger either
 ##   POLICY=notab     never opens the Tab page: he waits until the strip itself names the spell
@@ -260,10 +261,17 @@ func _reads(text: String) -> void:
 	if not read.has(text):
 		read[text] = true
 		secs = 0.3+TrialGuide.words(text)/3.6
-	for i in ceili(secs*Engine.physics_ticks_per_second):
+	var until := secs*Engine.physics_ticks_per_second
+	for i in ceili(until):
 		if stopped:
 			return
+		var strip := _hud() if OS.get_environment("WALK_READ") == "1" else {}   # (the film: he reads on his way, not standing)
+		if not strip.get("move",Vector2.ZERO).is_zero_approx() and i%12 == 0:
+			var cam: Node3D = view.d.yard.magister
+			_keys_to(view.d,cam.flat_right()*strip.move.x-cam.flat_forward()*strip.move.y)
 		await get_tree().physics_frame
+	if OS.get_environment("WALK_READ") == "1" and legs_until <= 0.0:
+		_move(Vector2.ZERO)
 
 
 func _play(d: CreatureDirector) -> void:

@@ -293,8 +293,9 @@ static func _long_free(a: Creature, at: Vector3, far: float, key: Array) -> bool
 	if key[2] or far >= float(cfg().way.far_m) or not _clear(a,at,float(cfg().way.room_m)):
 		m.free = {}
 		return false
-	if was.get("key") != key or a.age < float(was.at):
-		m.free = {"key":key,"at":a.age}
+	var what := int(key[1])   # (the jar, the thorns over its heart and the heart hang in one place: one clock for the three)
+	if was.get("key") != what or a.age < float(was.at):
+		m.free = {"key":what,"at":a.age}
 		return false
 	return a.age-float(was.at) >= float(cfg().way.give_s)
 

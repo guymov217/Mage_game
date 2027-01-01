@@ -17,6 +17,7 @@ static var _data := {}
 var d
 var a: Creature
 var list: Array[Dictionary] = []
+var _landed := 0          # blows that have met his trunk (each lands beside the last: _spot)
 var lumps                    # what his blows knocked out of him (boss_lump.gd; the first ground of a fight steps it)
 var _wedged := false               # part of him is in the bound of the hall (_off_the_wall)
 var last_blow := -INF        # when the ground last hit him (the mercy after a blow)
@@ -458,4 +459,24 @@ func blow(h: Dictionary, p: Vector3) -> bool:
 		d.strike_at(from,String(h.school),j*float(h.ward_k)/float(d._balance.enemy_impulse))
 		if not d.warded():
 			j *= float(cfg("rules").ward_through)
-	return d.strike_at(from,String(h.school),j/float(d._balance.enemy_impulse),"",null,{},Vector3.ZERO,null,0,float(h.shove))
+	var spot := _spot(from,way)
+	return d.strike_at(spot.get("from",from),String(h.school),j/float(d._balance.enemy_impulse),"",null,spot,Vector3.ZERO,null,0,float(h.shove))
+
+
+## Where on his trunk this blow lands. Blows that all met its very middle bored one hole clean through him (the floor strikes him
+## again and again, from in front and from behind): each lands beside the last one. {} where nothing of the trunk is met there.
+func _spot(from: Vector3, way: Vector3) -> Dictionary:
+	var spots: Array = cfg("rules").spots_m
+	var off: Array = spots[_landed%spots.size()]
+	_landed += 1
+	var start := from+way.cross(Vector3.UP).normalized()*float(off[0])+Vector3.UP*float(off[1])
+	var skip: Array[RID] = []
+	for i in 12:
+		var hit: Dictionary = d.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start,start+way*2.0,VoxelPart.LAYER_BODY,skip))
+		if hit.is_empty():
+			break
+		if hit.collider is VoxelPart and hit.collider.fighter == d.wizard.f and d._host_of(hit.collider,int(hit.get("shape",-1))) == d.wizard.f.torso:
+			hit.from = start
+			return hit
+		skip.append(hit.rid)
+	return {}

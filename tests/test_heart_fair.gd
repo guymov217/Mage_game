@@ -295,3 +295,34 @@ func test_the_lane_he_is_told_to_leave() -> void:
 	Ground.of(a).clear()
 	t.check(not Green.in_lane(a),"and it is gone")
 	await _close(d)
+
+
+## The floor strikes him many times, from in front and from behind, and never bores a hole clean through him: each blow takes its
+## voxels beside the last.
+func test_blows_never_bore_through_him() -> void:
+	var d := await _tree()
+	var g = Ground.of(d.active[0])
+	var trunk: VoxelPart = d.wizard.f.torso
+	var lane: Dictionary = Ground.cfg("pot_heart").lane
+	for k in 6:
+		_calm(d)
+		_look(d,d.clue.focus())
+		await _steps(0.2)
+		var p := d.player()
+		var to: Vector3 = d.yard.magister.flat_forward()*(1.0 if k%2 == 0 else -1.0)
+		var h: Dictionary = g.open(lane,{"at":Vector3(p.x,0.0,p.z)+to*4.0,"dir":-to,"wait":0.0})
+		g.clear()
+		g.blow(h,p)
+		await _steps(2.0)
+		trunk.hp = 100.0
+	var all := {}
+	var left := {}
+	for i in trunk.alive.size():
+		var c := Vector2i(trunk.fx[i],trunk.fy[i])
+		all[c] = int(all.get(c,0))+1
+		left[c] = int(left.get(c,0))+int(trunk.alive[i] == 1)
+	var gone := trunk.alive.count(0)
+	var through := all.keys().filter(func(c: Vector2i) -> bool: return all[c] >= 4 and left[c] == 0)
+	t.check(gone > 30,"each blow takes voxels where it lands (%d)" % gone)
+	t.eq(through.size(),0,"places where one could look clean through him")
+	await _close(d)
