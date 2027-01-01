@@ -1525,3 +1525,4 @@ test_thing_boiler
 test_thing_boiler_land
 test_thing_cactus
 test_thing_cactus_many
+test_thing_cactus_clear

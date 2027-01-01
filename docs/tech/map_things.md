@@ -36,7 +36,7 @@ One ordinary physical thing stands in each social map (Guy, 31 Dec 2026). The sh
   already holding does not count). `board.lost` is who is without control now: one loss at a time.
 - **The wire.** Seven numbers for each thing in every pose: kind, state, due, bearing, strength, seat, extra (0 to `extra_most`).
 - **The round's end, and the match's.** The thing plays on to its end in "over" and in "match_over", on a guest too: the board counts on by itself (`_after`). Whoever is
-  still held is let go once (`let_go(f)`); `aftermath(age, last, dt)` moves people out of the way of what comes down: no blow, no fall.
+  still held is let go once (`let_go(f)`); `aftermath(age, last, dt)` moves people out of the way of what comes down: no blow, no fall. `settle(age, dt)` runs in the fight for the tail after it is over.
 - **Open arena.** It stands again after `rearm_s` (60 s), when nobody and nothing is in its `room`. Every new round has a whole one.
 - **The arena's own pulses** are silent while it plays. A hanging sign that hung over its place is taken down before the match. Those within
   7.5 m (`signs_m`; all but the far one of the two-seat hall) hang `signs_up_m` (2.2 m) higher than elsewhere; those within 6 m edge-on to it
@@ -103,5 +103,9 @@ nobody on it. A dash sticks as well.
 `extra` carries the side he is sent to, back or chest, burnt, the flower's head and who has needles (see the constants in `cactus.gd`).
 All of it stands in one curve of 25 points (`spine(age)`); the shader bends the voxels along it, and `at(y, age)`, `top(age)` and `piece(i, age)` say where
 any height, the falling top and each round are, for host, guest and picture alike. A point in the world goes back to the upright stem by `cactus_view._straight`.
-Checks: `test_thing_cactus`, `test_thing_cactus_many` (throws and landings, `THROWS=n`, `LANDINGS=n`; the round's and the match's end). Film: `-- --probe film_cactus`
+Nobody stays in what fell off it (`_out_of_it`): from the landing on, in the fight, in its tail and after the bell, whoever has a part of him where a round comes to
+lie, or in the tub or the stump, goes out of it by the nearest free way, standing with a few steps of his own, lying along the floor (`out_m`, `out_mps`). A bell in the
+last third of a second before the landing still sends aside who stands under it.
+Checks: `test_thing_cactus`, `test_thing_cactus_many` (throws and landings, `THROWS=n`, `LANDINGS=n`; the round's and the match's end), `test_thing_cactus_clear` (who stands where it falls:
+the bell just before the landing, a full room of six; `ENDS=n`, `FULL=n`, `FULL_SEED=`). Film: `-- --probe film_cactus`
 (`STILLS=folder AT=ages`, `VIEWS`, `HAND=1` thrown by hand).
