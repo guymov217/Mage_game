@@ -166,7 +166,7 @@ func test_he_rides_one_whole_turn_with_a_chair_outside_him() -> void:
 	var m := await duel({"arena":"bell_market"})       # (open paving: room beside him)
 	await lane(m,5.81,0.0)
 	var f := m.wizard(1).f
-	var chair := Stuff.thing(m,foot_of(f)+Vector3(1.5,0,1.3))
+	var chair := Stuff.thing(m,foot_of(f)+Vector3(-0.9,0,1.6))
 	await Kit.steps(self,4)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
