@@ -188,6 +188,7 @@ func test_hub_book_links_to_lab_and_l_starts_the_first_lesson() -> void:
 	if not t.check(s.ui.book != null and get_tree().paused, "B opens the book in the academy"):
 		await _done(s)
 		return
+	(s.ui.book.find_child("Title", true, false) as Button).pressed.emit()          # (pressing its name writes a new one)
 	var edit := s.ui.book.find_child("PersonalName", true, false) as LineEdit
 	if not t.check(edit != null, "a known cast can be renamed"):
 		await _done(s)
@@ -196,7 +197,7 @@ func test_hub_book_links_to_lab_and_l_starts_the_first_lesson() -> void:
 	await _key(KEY_B)
 	t.check(s.ui.book != null and edit.has_focus(), "letters belong to the editor")
 	edit.text = "Brass ember"
-	t.check(_press_book_button(s.ui.book, "Rename"), "rename via the real page")
+	edit.text_submitted.emit(edit.text)
 	await get_tree().process_frame
 	t.eq(Book.title(Book.entries()[0]), "Brass ember", "renamed entry persists")
 	t.check(_press_book_button(s.ui.book, "Enter the lab"), "a discovery links to free practice")

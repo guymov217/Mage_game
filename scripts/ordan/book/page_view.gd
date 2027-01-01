@@ -3,9 +3,16 @@ extends "res://scripts/ordan/book/ribbon_view.gd"
 ## paper, and everything else is told to the stage (book_stage.gd) as a list of things to be cut from cells: signs, boards, tabs,
 ## ribbons. The words, the rows, the buttons and their rules are those of book_view.gd and ribbon_view.gd.
 const Paint := preload("res://scripts/ordan/book/book_paint.gd")
+const Cloth := preload("res://scripts/ordan/book/spell_cloth.gd")
 const HEAD := 76.0                                 # (the tabs stand out over the page's head)
 const PAPER_INK := Color("2a1620")
 const QUIET := Color("4a2018")
+const LIST_Y := 132                                # the calm list: its first row and how far the rows stand apart
+const LIST_H := 107
+const SMALL_CELL := 0.00076                        # metres
+const UNIT := 0.00056                              # (book_stage.gd, U)
+const BIG := Rect2(806, 158, 549, 335)             # the open spell's cloth: 246 x 150 cells
+const PAIR_W := 150.0
 signal filled
 var solids: Array[Dictionary] = []                 # {kind, rect, node?, ..}: see book_stage.gd
 var flats: Array[Rect2] = []                       # parts of the sheet that are painted straight on the paper
@@ -30,10 +37,18 @@ func _fit() -> void:
 
 
 func _head() -> void:
-	if with_ribbons:
-		super()
-	else:
-		_plain_head()
+	if primer:
+		_label(Loc.t("Choose a glyph to study its stroke."), 74, 98, 568, 32, 22, TEAL)
+
+
+static func cells(size_: Vector2, cell: float) -> Vector2i:
+	return Vector2i((size_ * UNIT / cell).round())
+
+
+static func cloths(row: Dictionary) -> Array:
+	if row.trace.size() < 2:          # (only seen, never caught: a bare cloth)
+		return []
+	return Paint.cloths(row.subject, row.get("payload", ""), row.get("form", ""), row.get("inverse") == true)
 
 
 func _clear() -> void:
@@ -100,8 +115,8 @@ func _fit_text(l: Label, line: String) -> void:          # (two short lines rath
 	l.add_theme_constant_override("line_spacing", -3)
 
 
-func _said(row: Dictionary) -> String:          # (where it was seen first says nothing to a reader)
-	return Book.effect(row)
+func _said(row: Dictionary) -> String:
+	return Book.sentence(row)
 
 
 # ------------------------------------------------------------------------------------------------ what can be pressed
@@ -147,32 +162,39 @@ func _tab(slot: int, line: String, action: Callable) -> Button:
 # ------------------------------------------------------------------------------------------------ signs
 
 func _small_line(row: Dictionary, where: Rect2) -> void:
-	_solid("sign", where.grow_individual(-3, -2, 3, 0), {"parts": _parts(row), "subject": row.subject, "payload": row.get("payload", ""), "small": true, "end": not primer, "raised": row == rows[active]})
+	_solid("sign", where, {"cloths": cloths(row), "small": true, "raised": row == rows[active]})
 
 
 func _big_line(row: Dictionary) -> void:
-	_field = Rect2(796, 142 if _field.position.y < 170 else 166, 572, 0)
-	_field.size.y = (372 if not primer and not Book.observations(row).is_empty() else (408 if Scrolls.copied(row.subject) else 466)) - _field.position.y
-	_solid("sign", _field, {"parts": _parts(row), "subject": row.subject, "payload": row.get("payload", ""), "small": false, "end": not primer})
+	_field = BIG
+	_solid("sign", _field, {"cloths": cloths(row), "small": false})
 
 
-## The spell's words, each on a small board of what its part of the emblem is made of: cream on the school's cloth, the second school's
-## paint, and for the ending a brass signpost.
+## The spell's words, each on a small board over the cloth it belongs to, and the ending on a brass signpost beside its sign's.
 func _told_apart(row: Dictionary, where: Rect2, px: int) -> void:
-	var tone := Paint.tones(row.payload)
+	var all := cloths(row)
+	var seam := 0.0
+	if all.size() > 1:
+		seam = Cloth.prepare(all, "page", -1, cells(_field.size, 0.00125), {"cell": 0.00125}).seam * 0.00125 / UNIT
 	var words := [[Loc.t(String(row.subject).capitalize()), Paint.cloth(row.subject), "cloth"]]
 	if row.payload != "":
-		words.append([Loc.t(String(row.payload).capitalize()), tone.second, "tag"])
-	words.append([EndingHelp.form_name(row.form), tone.ending, "post"])
+		words.append([Loc.t(String(row.payload).capitalize()), Paint.cloth(row.payload), "cloth"])
+	words.append([EndingHelp.form_name(row.form), Paint.ARROW, "post"])
+	var rooms := [Rect2(where.position, Vector2(seam, where.size.y))] if all.size() > 1 else []
+	rooms.append(Rect2(where.position.x + seam, where.position.y, where.size.x - seam, where.size.y))
+	_boards_over(rooms[0], words.slice(0, 1) if rooms.size() > 1 else words, px)
+	if rooms.size() > 1:
+		_boards_over(rooms[1], words.slice(1), px)
+
+
+func _boards_over(where: Rect2, words: Array, px: int) -> void:
 	var face := HubFonts.face(true)
-	px = mini(px, 25)
 	var gap := 12.0
-	var pads := 26.0 * words.size() + 18.0 + gap * (words.size() - 1)
+	var pads := 26.0 * words.size() + gap * (words.size() - 1) + (18.0 if words[-1][2] == "post" else 0.0)
 	var wide := func(size_: int) -> float:
 		return pads + words.reduce(func(sum: float, w: Array) -> float: return sum + face.get_string_size(w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x, 0.0)
-	while px > 15 and wide.call(px) > where.size.x:
+	while px > 14 and wide.call(px) > where.size.x:
 		px -= 1
-	where.position.y -= 5.0
 	var x: float = where.get_center().x - wide.call(px) * 0.5
 	for w: Array in words:
 		var n := face.get_string_size(w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 26.0
@@ -193,46 +215,163 @@ func _dress_edge() -> void:
 func _select(index: int) -> void:
 	if asking != "" and rows[clampi(index, 0, rows.size() - 1)].get("key") != asking:
 		asking = ""
-	_plain_select(index)
-	if primer or not with_ribbons:
-		return
+	_renaming = false
+	_medal = -1
+	_show_seal = false
+	active = clampi(index, 0, rows.size() - 1)
+	_open_page()
+
+
+## The calm page: on the left five spells, on the right one: its name, its words, its cloth and one sentence. Nothing else.
+func _open_page() -> void:
+	_clear()
+	var row: Dictionary = rows[active]
+	var first := floori(float(active) / PAGE) * PAGE
+	_tab(0, Loc.t("Ink scrolls"), _open_scrolls)
+	_award_button(_select.bind(active))
+	if Exam.graduated():
+		_tab(2, Loc.t("Academy seal"), _seal_page)
+	_label(Loc.t("The Spellbook") if school == "" else Loc.t(school.capitalize()), 74, 42, 568, 62, 44, INK, true)
+	_head()
+	for i in range(first, mini(first + PAGE, rows.size())):
+		var r: Dictionary = rows[i]
+		var y := LIST_Y + (i - first) * LIST_H
+		var b := _button("", 62, y, 590, LIST_H - 7, _select.bind(i), false, i == active)
+		b.name = "Row" + str(i)
+		_small_line(r, Rect2(82, y + 6, PAIR_W, LIST_H - 19))
+		var said := ""
+		if not primer and (r.anew != "" or r.state != "known"):
+			said = Loc.t("New glyph") if r.anew != "" else Loc.t(STATE[r.state])
+		var x := 82 + int(PAIR_W) + 20
+		_label(Loc.t(String(r.subject).capitalize()) if primer else Book.title(r), x, y + 11, 640 - x - (118 if said != "" else 0), 43, 29, INK, false, false)
+		_label(Loc.t("Practice glyph") if primer else _formula(r), x, y + 54, 640 - x, 30, 21, TEAL, false, false)
+		if said != "":
+			_label(said, 526, y + 14, 114, 33, 20, RUST, false)
+	if not primer:
+		_button(Loc.t("All schools") if school != "" else Loc.t("Filter by school"), 74, 695, 206, 46, _filter)
+	if rows.size() > PAGE:
+		if first > 0:
+			_button(Loc.t("Previous"), 294, 695, 118, 46, _select.bind(first - PAGE))
+		_label(page_count(), 416, 695, 92, 46, 23, RUST)
+		if first + PAGE < rows.size():
+			_button(Loc.t("Next"), 512, 695, 130, 46, _select.bind(first + PAGE))
+	_field = BIG
+	_heading(row)
+	if primer:
+		_label(_primer_start(), 793, 110, 574, 38, 25, RUST)
+	else:
+		_told_apart(row, Rect2(_field.position.x, 113, _field.size.x, 36), 24)
+	_big_line(row)
+	if primer:
+		_label(_primer_cue(row), 804, 510, 552, 100, 23, INK, false, true, true)
+		_label(Loc.t("Every spell can be cast before it appears here."), 795, 618, 570, 58, 22, TEAL, false, true, true)
+	else:
+		_details(row)
+	_button(Loc.t("Close the book") + "   [B]", 790, 693, 260, 50, closed.emit)
+	if in_course:
+		_button(Loc.t("Resume"), 1071, 693, 295, 50, closed.emit, true)
+	else:
+		_button(Loc.t("First lesson") if primer else Loc.t("Enter the lab"), 1071, 693, 295, 50, practice.emit.bind(primer), true)
+	if not primer and with_ribbons:
+		_hang_ribbons(row)
+
+
+## (the red dot of the old page is a brass nail here; the sentence that names it waits for its sixteen languages)
+func _primer_start() -> String:
+	return Loc.t("Practice glyph")
+
+
+func _hang_ribbons(row: Dictionary) -> void:
 	for i in LIMIT:
 		var key: String = favourites[i] if i < favourites.size() else ""
 		var r := _of(key) if key != "" else {}
-		_solid("ribbon", Rect2(0, ROW_Y + i * ROW_H, 60, ROW_H - 9), {"signs": signs(r) if not r.is_empty() else [], "out": key != "" and rows[active].get("key") == key})
-	if rows[active].state != "known":
+		_solid("ribbon", Rect2(0, LIST_Y + i * LIST_H, 60, LIST_H - 7), {"cloths": cloths(r) if not r.is_empty() else [], "out": key != "" and row.get("key") == key})
+	if row.state != "known":
 		return
-	var inside: bool = rows[active].key in favourites
-	var line: String = says.no if asking != "" else (says.out if inside else says["in"])
+	var line: String = says.no if asking != "" else (says.out if row.key in favourites else says["in"])
 	var b := _button(line, 1150, -66, 204, 62, _toggle)
 	b.name = "RibbonButton"
-	solids[-1].merge({"kind": "tab", "dye": Paint.cloth(rows[active].subject).to_html(false), "tail": true, "rect": Rect2(1150, -66, 222, 62)}, true)
+	solids[-1].merge({"kind": "tab", "dye": Paint.cloth(row.subject).to_html(false), "tail": true, "rect": Rect2(1150, -66, 222, 62)}, true)
 
 
-## (book_view.gd's own _select: ribbon_view.gd hangs its flat ribbons round it)
-func _plain_select(index: int) -> void:
-	var was := says
-	_flat_ribbons = false
-	super._select(index)
-	says = was
+# ------------------------------------------------------------------------------------------------ a name of one's own
+
+var _renaming := false
+
+
+## The spell's name, over the whole leaf in one line. Whoever presses it writes his own.
+func _heading(row: Dictionary) -> void:
+	var line := Loc.t(String(row.subject).capitalize()) if primer else Book.title(row)
+	if primer or row.state != "known":
+		_label(line, 788, 42, 584, 62, 44, INK, true)
+		return
+	if not _renaming:
+		var b := _button(line, 788, 42, 584, 62, _write_name)
+		b.name = "Title"
+		solids[-1].kind = "title"
+		_letters(b, PAPER_INK)
+		var px := 44
+		while px > 18 and HubFonts.face(true).get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 560:
+			px -= 1
+		b.add_theme_font_size_override("font_size", px)
+		return
+	edit = LineEdit.new()
+	edit.name = "PersonalName"
+	edit.text = row.alias
+	edit.placeholder_text = Loc.t("Your name for this spell")
+	edit.max_length = Book.MAX_ALIAS
+	edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for k in ["normal", "focus"]:
+		edit.add_theme_stylebox_override(k, StyleBoxEmpty.new())
+	edit.add_theme_font_override("font", HubFonts.face(true))
+	edit.add_theme_font_size_override("font_size", 32)
+	edit.add_theme_color_override("font_color", PAPER_INK)
+	edit.add_theme_color_override("font_placeholder_color", Color(QUIET, 0.9))
+	edit.add_theme_color_override("caret_color", RUST)
+	_place(edit, 838, 46, 484, 54)
+	_solid("write", Rect2(edit.position, edit.size))
+	edit.text_submitted.connect(_rename)
+	edit.grab_focus.call_deferred()
+
+
+func _write_name() -> void:
+	_renaming = true
+	_open_page()
+
+
+func _rename(typed := "") -> void:
+	_renaming = false
+	super(typed)
+	if edit != null and is_instance_valid(edit) and edit.visible:          # (not a name: he is still writing)
+		_renaming = true
 
 
 func _details(row: Dictionary) -> void:
-	if asking == "" or row.key != asking:
-		super(row)
-		if edit != null:
-			edit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-			edit.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-			edit.add_theme_font_override("font", HubFonts.face(true))
-			edit.add_theme_color_override("font_color", PAPER_INK)
-			edit.add_theme_color_override("font_placeholder_color", Color(QUIET, 0.9))
-			_solid("write", Rect2(edit.position, edit.size))
+	if asking != "" and row.key == asking:
+		_label(says.full, 792, 500, 576, 38, 25, QUIET)
+		for i in LIMIT:
+			var r := _of(favourites[i])
+			var x := 795 + 144 * i
+			var b := _button(" ", x, 542, 138, 134, _swap.bind(i))
+			b.name = "Out%d" % i
+			solids[-1].merge({"kind": "loose", "cloths": cloths(r)}, true)
+			_label(Book.title(r), x + 1, 617, 136, 54, 21, INK, false, true, true)
 		return
-	_label(says.full, 792, 480, 576, 38, 25, QUIET)
-	for i in LIMIT:
-		var r := _of(favourites[i])
-		var x := 795 + 144 * i
-		var b := _button(" ", x, 524, 138, 128, _swap.bind(i))
-		b.name = "Out%d" % i
-		solids[-1].merge({"kind": "loose", "signs": signs(r)}, true)
-		_label(Book.title(r), x + 1, 599, 136, 52, 21, INK, false, true, true)
+	var line := ""
+	if row.anew != "":
+		line = Loc.t("This school's glyph is drawn anew. The old one is no longer read.")
+	elif row.state == "seen":
+		line = Loc.t("Seen across the court. Try the drawing yourself.")
+	elif row.state == "tried":
+		line = Loc.t("Try again. A successful cast reveals the name and effect.")
+	else:
+		line = _said(row)
+	var notes := Book.observations(row)
+	var copied := Scrolls.copied(row.subject)
+	if line != "":
+		_label(line, 812, 508, 536, 84, 26, PAPER_INK, false, true, true)
+	if not notes.is_empty():
+		_note = _label(Loc.t(NOTES[notes[0]]), 812, 598 if line != "" else 520, 536, 74, 24, RUST, false, true, true)
+		_note.name = "Observation"
+	elif copied:
+		_label(Loc.t("Copied from a rival") + "    ·    " + Loc.t(String(row.subject).capitalize()), 793, 628, 574, 36, 22, RUST)

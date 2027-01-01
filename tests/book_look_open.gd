@@ -1,5 +1,6 @@
 extends "res://tests/book_look.gd"
-## The open spellbook on the academy's lectern (book_stage.gd): pictures.   -- --probe book_look_open [open] [symbols] [words] [fifth] [hall] [session] [laying] [press]
+## The open spellbook on the academy's lectern (book_stage.gd): pictures.   -- --probe book_look_open [open] [twelve] [words] [fifth] [hall] [session] [standing] [press]
+## twelve: the twelve hard pairs, each photographed on its own page; standing: four moments of the signs standing up.
 const Stage := preload("res://scripts/ordan/book/book_stage.gd")
 const Pages := preload("res://scripts/ordan/book/page_view.gd")
 var hub: AcademyHub
@@ -28,12 +29,9 @@ func _run() -> void:
 			page_of(keys[3])
 			await shot("open_" + code, 14)
 		Loc.apply("en")
-	if a.has("symbols"):
-		await show_book([], View.SAYS)
-		_twelve()
-		stage._still = true
-		stage.eye.global_transform = stage.look(1.0, 0.0)
-		await shot("symbols", 10)
+	if a.has("twelve"):
+		await _twelve()
+		_fill()
 	if a.has("fifth"):
 		await show_book(keys, View.SAYS)
 		page_of(keys[1])
@@ -55,15 +53,19 @@ func _run() -> void:
 			await shot("session_%d" % int(at_lectern), 30)
 			view.queue_free()
 			await get_tree().process_frame
-	if a.has("laying"):          # (the emblem lays itself: three moments)
-		await show_book([keys[0], keys[1]], View.SAYS)
-		page_of(keys[3])
+	if a.has("standing"):
+		await show_book(keys, View.SAYS)
+		page_of(keys[1])
 		await get_tree().process_frame
-		for i in 3:
-			for n in 10:
-				stage._run.clock = stage._run.times[i][1] - 0.15
-				await get_tree().process_frame
-			await shot("laying_%d" % i, 1)
+		await get_tree().process_frame
+		var out := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+		for i in 4:
+			stage._big.begin()
+			stage._big.tick([0.0, 0.13, 0.27, 0.40][i])
+			stage.set_process(false)
+			out.blit_rect(await _leaf(), Rect2i(0, 0, 960, 540), Vector2i(960 * (i % 2), 540 * (i / 2)))
+		stage.set_process(true)
+		out.save_png(OS.get_environment("SHOT_DIR").path_join("standing_up.png"))
 	if a.has("press"):          # (a real mouse on the solid book: the board "Next", the second row, the closing board)
 		await show_book([keys[0], keys[1]], View.SAYS)
 		print("PRESS boards ", view.sheet.find_children("*", "Button", true, false).map(func(b: Node) -> String: return "%s %s" % [(b as Button).text, (b as Button).get_rect()]))
@@ -77,10 +79,11 @@ func _run() -> void:
 					break
 			print("PRESS %s: %s -> %s" % [what, was, str(view.active) if is_instance_valid(view) else "gone"])
 	if a.has("open"):
-		await show_book([keys[0], keys[1]], View.SAYS)
-		page_of(keys[3])
+		await show_book(keys, View.SAYS)
+		page_of(keys[1])
 		await get_tree().process_frame
-		stage._run.clock = 99.0
+		await get_tree().process_frame
+		stage._big.lie()
 		await shot("open", 12)
 	get_tree().quit()
 
@@ -113,17 +116,43 @@ func show_book(four: Array, says: Dictionary) -> void:
 	await get_tree().process_frame
 
 
-## Both leaves full of signs.
+const HARD := [["earth", "fire", "wall"], ["air", "blood", "bolt"], ["air", "shadow", "wall"], ["ice", "psychic", "beam"], ["lightning", "light", "raise"],
+	["fire", "time", "wall"], ["water", "earth", "rune"], ["psychic", "arcane", "bolt"], ["gravity", "necromancy", "raise"], ["fire", "blades", "imbue"],
+	["beasts", "nature", "raise"], ["sound", "chaos", "orbit"]]
+
+
+## The open spell's part of the picture, as it stands on the page.
+func _leaf(margin := Vector2(30, 52), to := Vector2i(960, 540)) -> Image:
+	for i in 3:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var im := get_viewport().get_texture().get_image()
+	im.convert(Image.FORMAT_RGB8)
+	var f := Pages.BIG.grow_individual(margin.x, margin.y, margin.x, 20)
+	var box := Rect2()
+	for p: Vector2 in [f.position, Vector2(f.end.x, f.position.y), f.end, Vector2(f.position.x, f.end.y)]:
+		var q := stage.eye.unproject_position(stage.book.right.to_global(Stage.spot(p, 1))) * (float(im.get_height()) / stage.eye.get_viewport().get_visible_rect().size.y)
+		box = Rect2(q, Vector2.ZERO) if box == Rect2() else box.expand(q)
+	var high := maxf(box.size.y, box.size.x * to.y / to.x)
+	box = Rect2(box.get_center() - Vector2(high * to.x / to.y, high) * 0.5, Vector2(high * to.x / to.y, high))
+	var part := im.get_region(Rect2i(box))
+	part.resize(to.x, to.y, Image.INTERPOLATE_LANCZOS)
+	return part
+
+
 func _twelve() -> void:
-	view._clear()
-	for i in TWELVE.size():
-		var e: Array = TWELVE[i]
-		var row := {"subject": e[0], "payload": e[1], "form": e[2], "trace": [Vector2.ZERO, Vector2.ONE]}
-		var x := (52 if i % 4 < 2 else 774) + 308 * (i % 2)
-		var y := 36 + 240 * floori(i / 4.0)
-		view._field = Rect2(x, y, 300, 180)
-		view._solid("sign", view._field, {"parts": view._parts(row), "subject": e[0], "payload": e[1], "small": false, "end": true, "pen": 5.6, "edge": 6.0, "moves": false})
-		view._told_apart(row, Rect2(x + 4, y + 190, 292, 34), 24)
+	Save.set_value(Book.SAVE_KEY, [])
+	for i in HARD.size():
+		Book.record({"subject": HARD[i][0], "payload": HARD[i][1], "form": HARD[i][2], "outcome": "known", "trace": trace(HARD[i][0], HARD[i][1], HARD[i][2], i), "surface": "stone", "effect": ""})
+	await show_book([], View.SAYS)
+	var out := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	for i in HARD.size():
+		page_of(Book.key_for(HARD[i][0], HARD[i][1], HARD[i][2]))
+		await get_tree().process_frame
+		await get_tree().process_frame
+		stage._big.lie()
+		out.blit_rect(await _leaf(Vector2(14, 50), Vector2i(480, 360)), Rect2i(0, 0, 480, 360), Vector2i(480 * (i % 4), 360 * (i / 4)))
+	out.save_png(OS.get_environment("SHOT_DIR").path_join("twelve.png"))
 
 
 func _click(at: Vector2) -> void:

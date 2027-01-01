@@ -3697,5 +3697,8 @@
  ],
  "This school's glyph is drawn anew. The old one is no longer read.": [
   "scripts/ordan/book/book_view.gd"
+ ],
+ "Come near, and a molten boulder rolls at you.": [
+  "scripts/ordan/book/grimoire.gd"
  ]
 }

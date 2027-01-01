@@ -331,13 +331,46 @@ static func effect(row: Dictionary) -> String:
 			"pulse_step": return Loc.t("A surge of water crackles with lightning.")
 	if row.subject == "levitation" and row.get("payload") == "water" and row.form == "imbue":
 		return Loc.t("Your water coat slows the first shot. It can still hit you.")
+	var own := _own_line(row)
+	if own != "":
+		return Loc.t(own) if Loc.code() == "en" or Loc.t(own) != own else ""
+	# (the matrix tells what the BOLT of a pair does: another ending must not be told its story)
 	var pair := Grammar.matrix_entry(row.subject, row.get("payload", ""))
-	if not pair.is_empty():
+	if not pair.is_empty() and row.form == "bolt":
 		var summary := String(pair.get("result", ""))
 		var stop := summary.find(". ")
 		if not summary.is_empty():
 			return Loc.t(summary.left(stop + 1) if stop >= 0 else summary)
 	return Loc.t(String(Grammar.school(row.subject).get("damage", "")).capitalize())
+
+
+## What a pair does with an ending other than the Bolt, one short sentence each, read off the spell as it is built.
+const ENDING_LINES := {
+	"earth+fire wall": "Come near, and a molten boulder rolls at you."}
+
+
+static func _own_line(row: Dictionary) -> String:
+	return ENDING_LINES.get("%s+%s %s" % [row.subject, row.get("payload", ""), row.form], "")
+
+
+## The one sentence for the open page: true for the ending it shows, in the reader's language, or nothing at all.
+static func sentence(row: Dictionary) -> String:
+	var line := effect(row)
+	if line.length() < 18 or not (line.ends_with(".") or line.ends_with("!") or line.ends_with("。")):
+		if not (Loc.code() in ["ja", "zh_CN", "zh_TW", "th"] and line.length() >= 8):          # (one word is no sentence)
+			return ""
+	if Loc.code() != "en":          # (what has no translation is not shown in English)
+		var was := row.duplicate()
+		if line == _english(was):
+			return ""
+	return line
+
+
+static func _english(row: Dictionary) -> String:
+	var pair := Grammar.matrix_entry(row.subject, row.get("payload", ""))
+	var summary := String(pair.get("result", "")) if not pair.is_empty() else ""
+	var stop := summary.find(". ")
+	return summary.left(stop + 1) if stop >= 0 else summary
 
 
 ## A shared grammar name (e.g. Steam Lance) is not enough to tell the
