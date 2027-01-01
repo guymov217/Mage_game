@@ -8,7 +8,7 @@ const Room := preload("res://tests/friends_kit.gd")
 const NOTES := {"march": "Animation twice: the furniture gets up", "doors": "Space: in by one door, out by the other",
 	"boots": "Alchemy rune: boots of glass", "moths": "Beasts twice: moths eat a slow drawing",
 	"field": "Levitation twice: a field without weight", "crush": "Gravity twice: everything falls to one point", "cage": "Necromancy twice: a cage of ribs",
-	"geyser": "Water raised: a geyser under his boots", "pillar": "Ice raised: a pillar under his boots"}
+	"geyser": "Water raised: a geyser under his boots", "pillar": "Ice raised: a pillar under his boots", "wind": "Air raised: the wind carries him"}
 var lens: Camera3D
 var note: Label
 var frame := 0
@@ -187,7 +187,7 @@ func _march() -> void:
 	_stand(m, 0, foe, prey)
 	await Kit.steps(self, 90)
 	var f := m.wizard(1).f
-	_shot(prey + Vector3(-0.9, 1.6, -4.2), prey + Vector3(0.4, 0.9, 0), 54.0, [f, f, set_[0], set_[1]], 0.7)
+	_shot(prey + Vector3(-0.4, 1.5, -3.2), prey + Vector3(0.6, 0.9, 0), 62.0, [f, f, set_[0], set_[1]], 0.7)
 	var home := Room.home(m)
 	_roll(true)
 	await Kit.steps(self, 12)
@@ -210,7 +210,7 @@ func _march() -> void:
 			_walk(m, 1, f.torso.global_position + Vector3(-1, 0, 0.1), mid)
 		if i == 400:
 			_stop(m, 1)
-		cam_at = Vector3(f.torso.global_position.x - 0.5, 1.6, mid.z - 4.0)
+		cam_at = Vector3(f.torso.global_position.x - 0.4, 1.5, mid.z - 2.9)
 		await Kit.steps(self, 1)
 		if f.state == "down":
 			print("FILM march down at ", i)
@@ -234,10 +234,10 @@ func _stall() -> void:
 	await Kit.steps(self, 90)
 	var f := m.wizard(1).f
 	var home := Room.home(m)
-	_shot(at + side * 4.0 - front * 0.6 + Vector3.UP * 1.3, at - front * 1.2 + Vector3.UP * 1.0, 58.0, [f, f, stall], 0.7)
+	_shot(at + side * 3.6 - front * 0.9 + Vector3.UP * 1.1, at - front * 1.3 + Vector3.UP * 1.05, 58.0, [f, f, stall], 0.7)
 	_roll(true)
 	await Kit.steps(self, 12)
-	var ev := await Room.cast(self, m, 0, ["animation"], "bolt", stall.global_position + front * 0.5 - side * 0.5 + Vector3.UP * 0.9)
+	var ev := await Room.cast(self, m, 0, ["animation"], "bolt", stall.global_position + front * 0.36 - side * 0.3 + Vector3.UP * 0.5)      # (the cloth of its front)
 	print("FILM stall cast ", ev != null)
 	var again := Room.stroke(m, 1, ["fire"], "bolt", {"size": 0.4, "speed": 0.5})
 	if again != null:
@@ -254,7 +254,7 @@ func _stall() -> void:
 			_walk(m, 1, f.torso.global_position + front, stall.global_position)
 		if i == 420:
 			_stop(m, 1)
-		cam_at = f.torso.global_position.slide(Vector3.UP) + side * 3.9 - front * 0.8 + Vector3.UP * 1.3
+		cam_at = f.torso.global_position.slide(Vector3.UP) + side * 3.3 - front * 0.9 + Vector3.UP * 1.1
 		await Kit.steps(self, 1)
 		if f.state == "down":
 			print("FILM stall down at ", frame)
@@ -427,6 +427,10 @@ func _geyser() -> void:
 
 func _pillar() -> void:
 	await _double("pillar", "ice", false, 360, "raise")
+
+
+func _wind() -> void:
+	await _double("wind", "air", false, 420, "raise")
 
 
 ## He takes his time over a large drawing; the moths come for the light of it.

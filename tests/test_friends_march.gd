@@ -55,26 +55,33 @@ func test_it_walks_leans_leaps_and_fells_him() -> void:
 			var voxels := _voxels(f)
 			t.check(row.foe == f, "after the nearest foe of its waker (%d)" % row.foe.slot)
 			var leapt := -1.0
+			var kept := true
 			for i in 1200:
 				if phases.is_empty() or phases[-1] != row.phase:
 					phases.append(row.phase)
-					if row.phase == "lean" and leant < 0.0:
-						leant = m.clock
+					if row.phase == "lean":
 						line = row.way
-					if row.phase == "leap" and leapt < 0.0:
-						leapt = m.clock
+						leant = m.clock if leant < 0.0 else leant
+					if row.phase == "leap":
+						kept = kept and (row.way as Vector3).is_equal_approx(line)
+						leapt = m.clock if leapt < 0.0 else leapt
 				await Kit.steps(self, 1)
 				if not ends.is_empty():
 					break
 			print("MARCH phases=%s wake to lean %.2f s, lean to leap %.2f s, walked %.2f m, ends=%s" % [phases, leant - woke, leapt - leant, start.distance_to(row.foot), ends])
 			t.check(leant - woke > 0.9 and leapt - leant > 0.35, "he is warned twice")
-			t.check((row.way as Vector3).is_equal_approx(line), "the line of the leap does not follow him")
+			t.check(kept and (row.way as Vector3).is_equal_approx(line), "the line of the leap does not follow him")
 			t.eq(ends, ["hit"], "it meets him")
 			await Kit.steps(self, 6)
-			t.check(f.state == "down" and b.broken and f.alive, "he is down and it is a wreck")
+			t.check(f.state == "down" and _wreck(b) and f.alive, "he is down and it is a wreck")
 			await Kit.steps(self, 20)
 			t.check(_voxels(f) < voxels, "it cost him voxels (%d of %d)" % [voxels - _voxels(f), voxels])
 	await Kit.close(self, m)
+
+
+## Broken, or already swept away.
+func _wreck(b: Variant) -> bool:
+	return not is_instance_valid(b) or b.broken
 
 
 func _voxels(f: Fighter) -> int:
@@ -112,8 +119,8 @@ func test_a_step_aside_a_ward_and_a_shot_answer_it() -> void:
 					break
 			print("MARCH answer=%s ends=%s state=%s" % [answer, ends, f.state])
 			match answer:
-				"step": t.check(ends.is_empty() and f.state == "stand" and not b.broken, "a step aside: it lands beside him")
-				"ward": t.check(ends == ["ward"] and f.state == "stand" and b.broken, "a Ward: it breaks on it and he stands")
+				"step": t.check(ends.is_empty() and f.state == "stand" and not _wreck(b), "a step aside: it lands beside him")
+				"ward": t.check(ends == ["ward"] and f.state == "stand" and _wreck(b), "a Ward: it breaks on it and he stands")
 				"shot": t.check(ends == ["broken"] and f.state == "stand", "one good stone breaks it")
 		await Kit.close(self, m)
 

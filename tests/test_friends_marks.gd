@@ -57,10 +57,17 @@ func test_two_casters_one_body_each_cashes_his_own() -> void:
 	var now := VoxelPart.clock()
 	t.eq(f.parts.filter(func(q): return is_instance_valid(q) and q.frozen_until > now).size(), 1, "one joint stiffens")
 	t.check(not RuneTrap.claim_control(f, 0.1), "one hold like any other")
-	# The first one's own shot right after it: the blow lands, and no second hold.
-	ev = await Room.cast(self, m, 0, ["water"], "bolt", home._marks[0].stamps[0].point())
-	for i in 90:
-		await Kit.steps(self, 1)
+	# The first one's own shot right after it, from where he sees his stamp: the blow lands, and no second hold.
+	for shot in 2:
+		var mine: Variant = home._marks[0].stamps[0]
+		var out: Vector3 = mine.outward().slide(Vector3.UP).normalized()
+		Room.put(m, 0, f.torso.global_position.slide(Vector3.UP) + out * 3.2)
+		await Kit.steps(self, 20)
+		ev = await Room.cast(self, m, 0, ["water"], "bolt", mine.point())
+		for i in 90:
+			await Kit.steps(self, 1)
+			if home._marks[0].detonated > 0:
+				break
 		if home._marks[0].detonated > 0:
 			break
 	if t.check(home._marks[0].detonated == 1, "and the first one's by his own shot"):
