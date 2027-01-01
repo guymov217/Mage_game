@@ -81,9 +81,11 @@ Numbers: `party.things` in `data/tuning.json`. Checks: `test_map_things`; `-- --
   down on brow, nose and chin; from behind or beside it goes round before the face first.
 - **On the stone, never in it** (`_off_the_stone`): while the head rolls, his forearms are pushed out of the place where it will lie;
   from when his hand is before the face, the head is a solid for his forearms alone (`ARMS_ONLY`, one hull). A solid for all of
-  him could hold him down in there. 26 throws from all sides, eleven points from elbow to hand against the head's real cells: 23
-  never in it, three skimmed it with up to three points for 0.14 to 0.18 s as it rolled in. His hand came within 0.26 m of the
-  nose each time, within 0.14 m in 22 of them; where his arm is too short it lies on the brow or the cheek.
+  him could hold him down in there. 31 throws from all sides, eleven points from elbow to hand against the head's real cells: 30
+  never in it, one for two steps. In the suite's throws one more has the head roll in upon his elbow. The middle of his hand
+  came within 0.24 m of the nose each time, within 0.14 m in 24 of them; where his arm is too short it lies on brow or cheek.
+- **His arm is turned as well as drawn** to where it should be, and he is carried farther to the hole when his shoulder is too far from
+  the face (`far`): with a push at the middles alone the forearm lagged and the hand hung beside the stone.
 - **Whom it strikes** (`_strike`) is thrown out from under the trunk, and he who stands by its head before it, never back under it; the
   wing that stays comes down on the side where nobody is about to lie (`OTHER` in `extra`); the rubble about him is let through
   him till he stands and is clear of it (`GraveGoods.unburden`). 36 men struck 2.9 to 4.3 m out: up after 2.27 to 2.91 s.

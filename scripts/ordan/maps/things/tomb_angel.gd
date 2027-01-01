@@ -710,8 +710,13 @@ func _grope(age: float, dt: float) -> void:
 			h["lay"] = h.rel.duplicate()
 			for q: VoxelPart in [f.arm[side].upper, f.arm[side].fore]:
 				h.rel.erase(q)      # (this arm goes its own way now)
-		# (He comes to the hole with it.)
-		var more := (out() * 0.32 + Vector3.UP * 0.05) * smoothstep(0.0, 0.24, since)
+		# (He comes to the hole with it, and farther if his arm would be too short.)
+		var up: VoxelPart = f.arm[side].upper
+		if up.parent_part != null:
+			var short := (up.parent_part.global_transform * up.pa).distance_to(nose()) - 0.58
+			h["far"] = clampf(float(h.get("far", 0.0)) + short * dt * 8.0, 0.0, 0.22)
+		var to := (global_transform.affine_inverse() * nose() - out() * 0.74).slide(Vector3.UP).normalized()
+		var more := (out() * 0.32 + Vector3.UP * 0.05) * smoothstep(0.0, 0.24, since) + to * float(h.get("far", 0.0))
 		for q: VoxelPart in h.rel:
 			var laid: Transform3D = h.lay[q]
 			h.rel[q] = Transform3D(laid.basis, laid.origin + more)
@@ -735,9 +740,20 @@ func _grope(age: float, dt: float) -> void:
 		if (spots[HAND] as Vector3).distance_to(goal) > 0.03:
 			goal += off
 		spots = _arm_to(f, side, goal, bow)
+	var lines := {}      # part -> [its near end, its far end, in its own frame; the way it is to point]
+	if not spots.is_empty():
+		var upper: VoxelPart = f.arm[side].upper
+		var fore: VoxelPart = f.arm[side].fore
+		lines = {upper: [upper.ca, fore.pa, (spots[ELBOW] as Vector3) - upper.parent_part.global_transform * upper.pa], fore: [fore.ca, f.hand_point, (spots[HAND] as Vector3) - (spots[ELBOW] as Vector3)]}
 	spots.erase(ELBOW)
 	spots.erase(HAND)
 	for q: VoxelPart in spots:
+		# (Turned as well as drawn there: about its own length it is left alone.)
+		var line: Vector3 = (q.global_basis * ((lines[q][1] as Vector3) - (lines[q][0] as Vector3))).normalized()
+		var want: Vector3 = (lines[q][2] as Vector3).normalized()
+		var axis := line.cross(want)
+		var turn := axis.normalized() * minf(line.angle_to(want) * 20.0, 14.0) if axis.length() > 0.001 else Vector3.ZERO
+		q.angular_velocity += (turn - q.angular_velocity.slide(line)) * minf(1.0, dt * 60.0)
 		var pull := (((spots[q] as Vector3) - q.global_position) * 20.0).limit_length(5.0) - q.linear_velocity
 		var push := (pull * minf(1.0, dt * 100.0) + Vector3.UP * f.gravity * dt) * q.mass
 		q.apply_central_impulse(push)
@@ -765,7 +781,7 @@ func _off_the_stone(age: float) -> void:
 	if not low() or not by_man() or seat < 0 or age < land_s() or broken() < INF:
 		return
 	var f: Fighter = board._match.wizard(seat).f
-	var feels := age >= land_s() + num("roll_s") and f.state in ["down", "rising"] and (_cheek.collision_layer != 0 or _before_it(f))
+	var feels := age >= land_s() + num("roll_s") and f.state in ["down", "rising"] and (_cheek.collision_layer != 0 or _before_it(f, age > land_s() + num("roll_s") + 0.15))
 	if (_cheek.collision_layer != 0) != feels:
 		_cheek.transform = head_rest()
 		_cheek.collision_layer = ARMS_ONLY if feels else 0
@@ -797,7 +813,7 @@ func _off_the_stone(age: float) -> void:
 			if rolls:
 				n = (n + (faces[0] as Transform3D).basis.z * 0.8).normalized()      # (to where its face will look: up and aside)
 			var r := at - mid
-			var more := minf(off.length() * 25.0, 3.5) - (v + w.cross(r)).dot(n)
+			var more := minf(off.length() * 40.0, 5.0) - (v + w.cross(r)).dot(n)
 			if more > 0.0:
 				# (A rod pushed at this point of it: it goes, and it turns.)
 				var turn := 12.0 / (long * long)
@@ -808,17 +824,20 @@ func _off_the_stone(age: float) -> void:
 		s.angular_velocity = w
 
 
-## Whether his hand is before the stone face, and nothing of that forearm in the stone.
-func _before_it(f: Fighter) -> bool:
+## Whether his hand is before the stone face, and no more of that forearm in the stone than the solid itself pushes out.
+## `late`: wherever his hand is, if some of the forearm is still in the stone.
+func _before_it(f: Fighter, late: bool) -> bool:
 	var fore: VoxelPart = f.arm[_hand].fore
 	if not is_instance_valid(fore) or fore.severed or fore.missing:
 		return false
 	var in_ := (global_transform * head_rest()).affine_inverse()
 	var hand := in_ * f.hand_world(_hand)
+	var deep := 0.0
 	for k in 6:
-		if Art.depth("head", (in_ * (fore.global_transform * fore.ca)).lerp(hand, 0.2 * k)) > 0.0:
-			return false
-	return hand.z > 0.28 and absf(hand.x) < 0.26 and absf(hand.y) < 0.28
+		deep = maxf(deep, Art.depth("head", (in_ * (fore.global_transform * fore.ca)).lerp(hand, 0.2 * k)))
+	if deep > 0.08:
+		return false
+	return late and deep > 0.0 or hand.z > 0.28 and absf(hand.x) < 0.26 and absf(hand.y) < 0.28
 
 
 ## The empty hand, if he has it: a wand would only poke about in that face.
