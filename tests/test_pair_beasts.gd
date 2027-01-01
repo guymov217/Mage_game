@@ -2,9 +2,43 @@ extends "res://tests/pair_beast_kit.gd"
 ## The unique pairs in the campaign's creature rooms: a real room, its own creature with its own rules, the drawn spell.
 
 
+## The creature rooms are bare. A pair that wakes, lifts or charges a loose thing is given one here, at the places its own suite
+## gives it (clutter_kit, test_pairs_live_conductor, test_pairs_steered_prop): without one it rightly says so and does nothing.
+const IRON := ["iron_guard", "live_conductor"]
+var _id := ""
+
+
+func room(key: String) -> CreatureDirector:
+	var d := await super(key)
+	var at := d.active[0].pos() as Vector3
+	var way := (d.player() - at).slide(UP).normalized()
+	if _id == "prop_drop":
+		for gap: float in [1.31, 2.63, 4.83]:
+			_thing(d, "wood", at + way * gap + way.cross(UP) * 1.12, Vector3(0.43, 0.62, 0.46), UP * 0.36)
+	elif _id == "steered_prop":
+		# (It walks there by itself: one bench before the wizard, on the open side, and no nearer litter for the hand to take.)
+		const Stock := preload("res://scripts/duel/pairs/prop_stock.gd")
+		for i in 120:
+			var item := Stock.nearest(d.yard, d.player().slide(UP) + UP, false)
+			if item.is_empty() or float(item.d) > 6.0 or not Stock.take(item):
+				break
+		_thing(d, "wood", d.player().slide(UP) - way * 0.85 - way.cross(UP) * 0.64, Vector3(0.43, 0.62, 0.46), UP * 0.36)
+	elif _id in IRON:
+		_thing(d, "iron", d.wizard.f.torso.global_position - way * 1.34 - way.cross(UP) * 0.19, Vector3(0.18, 0.21, 0.21), Vector3.ZERO)
+	await Kit.steps(self, 3)
+	return d
+
+
+func _thing(d: CreatureDirector, matter: String, at: Vector3, size: Vector3, mid: Vector3) -> void:
+	var box := BoxShape3D.new()
+	box.size = size
+	Breakable.make(d.yard, "ac_low_wall", matter, at, 0.0, box, mid, [], {}, false, 0.31).has_chunk_model = false
+
+
 func answers(key: String, forms := ["bolt"], ids := BOOK.keys()) -> void:
 	for id: String in ids:
 		for form: String in forms:
+			_id = id
 			var d: CreatureDirector
 			if id=="washdown" and form=="bolt" and key=="moth_mother":
 				d=await preload("res://tests/test_pairs_washdown_height.gd").mother_hall(self)
