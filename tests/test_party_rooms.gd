@@ -138,6 +138,7 @@ func test_through_the_fish_and_the_fish_slides() -> void:
 func test_the_table_before_a_beacon_and_then_the_beacon() -> void:
 	var m := await _room({"arena": "lake", "players": 4})
 	var post: Breakable = m.court.columns.filter(func(c): return c.position.x > 0.0 and c.position.z > 0.0)[0]
+	var stood_at := post.position.slide(Vector3.UP)
 	# The two of them face to face, as they are when a man is thrown that way.
 	m.wizard(0).f.teleport(Vector3(8.6, 0, 7.0))
 	for i in 2:
@@ -145,9 +146,10 @@ func test_the_table_before_a_beacon_and_then_the_beacon() -> void:
 		m.wizard(i).face_yaw = yaw
 		m.cams[i].yaw = yaw
 	var row := await _through(m, "party_tea", Vector3(6.9, 0, 5.7), "", "cup")
-	var bumps := m.court.knock.hits.filter(func(h): return h.get("what") == post)
-	print("   beacon ", bumps.map(func(h): return [h.get("slam", false), snappedf(h.get("speed", 0.0), 0.01), snappedf(h.J, 0.1)]))
-	t.check(bumps.any(func(h): return h.get("slam", false)), "he goes through the table into the stone behind it, and comes back off it")
+	# (The smash may break the beacon, and then it is gone: found by where it stood.)
+	var bumps := m.court.knock.hits.filter(func(h): return (h.at as Vector3).slide(Vector3.UP).distance_to(stood_at) < 1.3 and (h.get("slam", false) or h.get("speed", 0.0) > 3.0))
+	print("   beacon ", stood_at, " there ", is_instance_valid(post), " ", bumps.map(func(h): return [h.get("slam", false), h.get("broken", false), snappedf(h.get("speed", 0.0), 0.01), snappedf(h.J, 0.1), (h.at as Vector3).snappedf(0.01)]))
+	t.check(bumps.any(func(h): return h.get("slam", false) or h.get("broken", false)), "he goes through the table into the stone behind it, and comes back off it or breaks it")
 	await Kit.close(self, m)
 
 

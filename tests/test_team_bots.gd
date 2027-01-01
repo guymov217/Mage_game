@@ -8,7 +8,7 @@ var t
 class Screens extends BotEyes:
 	var hidden := []
 
-	func visible(_cam: MagisterCam, p: Vector3) -> bool:
+	func visible(_cam: MagisterCam, p: Vector3, _rival: Fighter = null) -> bool:
 		return p not in hidden
 
 

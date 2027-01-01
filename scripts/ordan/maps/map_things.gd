@@ -678,7 +678,7 @@ func _carry(dt: float) -> void:
 		var spin := turn.get_axis() * turn.get_angle() / dt if turn.get_angle() > 1.0e-6 else Vector3.ZERO
 		for q: Variant in h.rel:
 			if not is_instance_valid(q) or q.severed or (h.get("led", {}) as Dictionary).has(q):
-				continue
+				continue                                   # (led: the thing itself moves that part just now)
 			var part: VoxelPart = q
 			var spot: Vector3 = (h.rel[q] as Transform3D).origin
 			var core := part == f.torso or String(part.part_name).begins_with("thigh")
