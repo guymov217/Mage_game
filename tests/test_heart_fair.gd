@@ -231,3 +231,67 @@ func test_the_roots_drink_from_who_stands_still() -> void:
 		else:
 			t.check(js.all(func(j: float) -> bool: return is_equal_approx(j,js[0])),"the Master's tree never drinks: %s" % [js])
 		await _close(d)
+
+
+## It has turned its heart from him: he is led round to it, but never on past a shot that has stayed free for give_s, however far
+## round from the heart he still is.
+func test_he_is_not_led_on_past_a_free_shot() -> void:
+	var d := await _tree()
+	var a := d.active[0]
+	var m := a.memory
+	var Acts := d.Boss.Green.Acts
+	var way: Dictionary = Acts.cfg().way
+	d.Boss.Green._lift(a,0)
+	m.turns = 1
+	var beside := 0
+	for i in 16:
+		var p: Vector3 = Vector3(m.crown.x,0.0,m.crown.z)+Vector3.FORWARD.rotated(UP_,TAU*i/16.0)*6.4
+		if maxf(absf(p.x),absf(p.z)) > 9.0:
+			continue
+		m.guard_at = INF
+		m.thirst_until = a.age+30.0
+		await _go(d,p)
+		m.sight = {}
+		m.free = {}
+		_calm(d)
+		var clear := 0
+		var walk := 0
+		var last := false
+		for k in 170:
+			await get_tree().physics_frame
+			_calm(d)
+			var at: Vector3 = a.part_target("heart")
+			clear += int(Acts.line(a,d.hand(),at,float(way.fist_m),float(way.room_m)).open)
+			last = not (d.clue.step.via as Array).is_empty()
+			walk += int(last)
+		if clear == 170:
+			var round_ := not Acts._before(a,a.part_target("heart"))
+			beside += int(round_)
+			t.check(not last and walk < 145,"from %s the shot stays free%s: led on for %.2f s only" % [p.snappedf(0.1)," beside the trunk" if round_ else "",walk/120.0])
+	t.check(beside > 0,"places from which it is free though the heart is far round from him: %d" % beside)
+	await _close(d)
+
+
+## "Leave the glowing lane" is on the page only while one glows under him and will strike there.
+func test_the_lane_he_is_told_to_leave() -> void:
+	var d := await _tree()
+	var a := d.active[0]
+	var m := a.memory
+	var Green := d.Boss.Green
+	_calm(d)
+	await _go(d,Vector3(m.crown.x,0.0,m.crown.z)+Vector3.RIGHT*-6.0)
+	_calm(d)
+	t.check(not Green.in_lane(a),"no lane, no word of one")
+	m.line = Vector3.LEFT
+	m.phase_move = "root_heave"
+	t.check(Green.in_lane(a),"the heave comes his way")
+	m.line = Vector3.RIGHT
+	t.check(not Green.in_lane(a),"it goes the other way")
+	m.phase_move = ""
+	var lane: Dictionary = Ground.cfg("pot_heart").lane
+	var from := Vector3(m.crown.x,0.0,m.crown.z)
+	Ground.of(a).open(lane,{"at":from,"dir":Vector3.LEFT,"wait":0.0})
+	t.check(Green.in_lane(a),"a lane of the floor lies under him")
+	Ground.of(a).clear()
+	t.check(not Green.in_lane(a),"and it is gone")
+	await _close(d)

@@ -265,7 +265,8 @@ static func _meets(a: Creature, hit: Dictionary) -> bool:
 ## A shot that would graze the trunk is not promised: the words come only when it has room_m to spare on every side, because the
 ## tree leans while the spell flies. Once it has turned its heart away he is led on until he has it
 ## well before him (clear_deg), not told to strike at the first gap beside the trunk and to walk on again a moment later; and as
-## long as it is turning, what has closed stays closed. Once they have come they hold as long as a shot can still pass. From
+## long as it is turning, what has closed stays closed. Once they have come they hold as long as a shot can still pass.
+## (He is never led on past a shot that stays free: _long_free.) From
 ## farther than far_m nothing is promised: half a second later, when the spell arrives, the jar is somewhere else.
 static func open_line(a: Creature, at: Vector3) -> bool:
 	var m := a.memory
@@ -273,6 +274,7 @@ static func open_line(a: Creature, at: Vector3) -> bool:
 	var s: Dictionary = m.get("sight",{})
 	var kept: bool = s.get("key") == key and s.open or a.age-float(m.get("there",-INF)) < 0.5
 	var far := Ground._flat(a.director.player()).distance_to(Ground._flat(at))
+	kept = kept or _long_free(a,at,far,key)
 	var now: bool = far < float(cfg().way.far_m)+(1.5 if kept else 0.0) and _clear(a,at,0.0 if kept else float(cfg().way.room_m)) and (kept or int(m.get("turns",0)) == 0 or m.stage == 0 or _before(a,at))
 	if key[2] and s.get("key") == key and not s.open:
 		now = false
@@ -281,6 +283,20 @@ static func open_line(a: Creature, at: Vector3) -> bool:
 	elif s.open and key[2] or a.age-float(s.at) >= float(cfg().way.lose_s if s.open else cfg().way.gain_s):
 		m.sight = {"key":key,"open":now,"at":a.age}
 	return m.sight.open
+
+
+## He is led on to a better place only as long as he needs it: a shot that has had its full room for give_s without a break is a
+## shot, though the heart is still half round the trunk from him. Not while the tree is turning it away.
+static func _long_free(a: Creature, at: Vector3, far: float, key: Array) -> bool:
+	var m := a.memory
+	var was: Dictionary = m.get("free",{})
+	if key[2] or far >= float(cfg().way.far_m) or not _clear(a,at,float(cfg().way.room_m)):
+		m.free = {}
+		return false
+	if was.get("key") != key or a.age < float(was.at):
+		m.free = {"key":key,"at":a.age}
+		return false
+	return a.age-float(was.at) >= float(cfg().way.give_s)
 
 
 static func _before(a: Creature, at: Vector3) -> bool:
