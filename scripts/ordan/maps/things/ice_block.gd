@@ -612,10 +612,16 @@ func _clear_under(dt: float) -> void:
 				u.late = 0.0
 				u.spot = null
 				continue
+		# (Out of a hole first: its edge holds his boots.)
+		var low := u.spot != null and ["shinL", "shinR"].any(func(n: String) -> bool:
+			var shin: VoxelPart = f.by_name[n]
+			return is_instance_valid(shin) and not shin.severed and shin.to_global(Vector3.DOWN * shin.half_ext.y).y < global_position.y - 0.02)
 		var firm := 50.0 if f.state == "stand" and float(u.late) > 0.0 else 14.0
 		for q: VoxelPart in f.parts:
 			if is_instance_valid(q) and not q.severed:
 				q.apply_central_impulse(out * maxf(0.0, 2.4 - q.linear_velocity.dot(out)) * minf(1.0, dt * firm) * q.mass)
+				if low:
+					q.apply_central_impulse(Vector3.UP * maxf(0.0, 1.5 - q.linear_velocity.y) * minf(1.0, dt * 50.0) * q.mass)
 
 
 func _solid_again(u: Dictionary) -> void:
@@ -679,7 +685,9 @@ func _sweep(age: float) -> void:
 func _physics_process(dt: float) -> void:
 	if state in [ACTIVE, SPENT] and not held_up():
 		_sweep(board.age_of(self))
-	if state == SPENT and not _under.is_empty() and not board._replica:
+	if state == SPENT and not board._replica:
+		if board.age_of(self) < num("end_s") + 1.5:
+			_free_people(board.age_of(self))
 		_clear_under(dt)
 
 

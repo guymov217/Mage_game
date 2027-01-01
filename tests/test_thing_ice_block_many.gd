@@ -120,7 +120,10 @@ func test_many_throws() -> void:
 					if m.clock - float(th.lost[id].t0) > 3.41 and not [seats, i] in late:
 						late.append([seats, i])
 						print("   late: %s %s" % [[seats, i], th.lost[id]])
-			await Kit.steps(self, 60)
+			for tick in 20:                               # (0.5 s at least, 1.7 s at most: who is caught is out by then)
+				await Kit.steps(self, 60 if tick == 0 else 8)
+				if b._under.is_empty():
+					break
 			freed += th.log_.filter(func(e): return e.what == "set_free").size()
 			all.append_array(th.spans.map(func(r): return float(r.s)))
 			for s in seats:
@@ -201,7 +204,10 @@ func test_slabs_rise_under_people() -> void:
 					elif was.get(s, 0.0) > 0.0 and m.clock - float(was[s]) < 0.7 and f.state != "stand":
 						tipped += 1
 						was.erase(s)
-			await Kit.steps(self, 60)
+			for tick in 20:                               # (0.5 s at least, 1.7 s at most: who is caught is out by then)
+				await Kit.steps(self, 60 if tick == 0 else 8)
+				if b._under.is_empty():
+					break
 			freed += th.log_.filter(func(e): return e.what == "set_free").size()
 			all.append_array(th.spans.map(func(r): return float(r.s)))
 			for s in seats:

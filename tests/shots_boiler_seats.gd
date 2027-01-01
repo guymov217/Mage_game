@@ -35,16 +35,17 @@ func _run() -> void:
 	cam.fov = Tuning.f("camera.fov_deg")
 	b = m.court.things.things[0]
 	m.court.get_node("PartyRules").set_physics_process(false)
-	if OS.get_environment("LOW") != "":
+	if OS.get_environment("LOW") != "" and m.court.relics != null:
 		for s: Node3D in m.court.relics.signs:
 			s.rehang(s.yaw, 0.0)
 	for i in 60:
 		await get_tree().physics_frame
 	var seats: Array = m.court.spawns.map(func(s: Marker3D) -> Vector3: return s.position)
-	print("SIGHT hall %d: seats %s; signs %s" % [hall, seats, m.court.relics.signs.map(func(s): return s.home)])
-	for k in seats.size():
+	var signs: bool = m.court.relics != null                 # (the lake has none)
+	print("SIGHT hall %d: seats %s; signs %s" % [hall, seats, m.court.relics.signs.map(func(s): return s.home) if signs else []])
+	for k in seats.size() if signs else 0:
 		print("SIGHT hall %d seat %d %s" % [hall, k, Sight.hidden(m, b, seats[k], m.cams[k])])
-	if OS.get_environment("BETWEEN") != "":
+	if OS.get_environment("BETWEEN") != "" and signs:
 		for deg in range(0, 360, 5):
 			var at: Vector3 = b.position + (seats[0] - b.position).rotated(Vector3.UP, deg_to_rad(deg))
 			print("SIGHT hall %d round %d %s" % [hall, deg, Sight.hidden(m, b, at, m.cams[0])])

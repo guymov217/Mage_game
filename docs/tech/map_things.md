@@ -106,6 +106,10 @@ sounds `world.iceblock_*` (`tools/build_ice_block_sounds.py`). The lake's side o
 - **`extra`**: where the star is (24 places), +32 ice holds it, +64 x a bit for each broken slab; once the block is down the first five bits say where the last piece goes (lane x 4 + how far).
 - **Holes.** They are cut in the floor's plates as solids (strips of a quarter of a plate) on every machine at the same age, and drawn by `lake_sheet.gdshader` from one picture of
   1/32 m, laid once. `LakeIce` soaks boots in them as in its own. A late guest needs nothing but the row.
+- **Who is caught** in something of it that has just become solid (reaching into the inner half of a part of him) passes through it and is led to the nearest free place in a
+  lane, out of a hole first; after 0.8 s he is set down there. No fall it causes breaks a spine or a pelvis (`MapThings._struck_down`; the throw's own blow against the
+  block is the throw's).
+- **The middle.** With three seats and more it stands between the seats, so the straight shot across the middle meets it (and sets it off); every seat's own lane beside it is free.
 - **The lantern** stands on the ice UNDER the block, not behind it as in the design: so its light goes up through the ice for every seat, and the fall puts it out.
 
 Checks: `test_thing_ice_block`, `test_thing_ice_block_many` (`THROWS=n LANDINGS=n SEATS=n`). Film: `-- --probe film_ice_block` (`STILLS=folder AT=ages`, `VIEWS`, `HALL`).

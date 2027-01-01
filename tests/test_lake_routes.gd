@@ -4,11 +4,14 @@ extends "res://tests/duel_a_kit.gd"
 ## No teleports or scripted positions. Party pulses stay enabled in free-for-all.
 
 const Kit := preload("res://tests/duel_c_kit.gd")
+const Bells := preload("res://tests/bell_throw_kit.gd")   # (gag: the lake by itself here; its hanging block, which stands in the middle on purpose, has test_thing_ice_block)
 
 
 func _start_party(count: int) -> DuelMatch:
+	Bells.gag("ice_block", false)
 	var m := Kit.start(self, {"mode": "net", "arena": "lake", "party": true, "players": count, "teams": count == 6,
 		"dedicated": true, "seed": 707, "round_s": 45.0, "final_test_at_s": 30.0})
+	Bells.gag("ice_block", true)
 	t.eq(m.court.wizards.size(), count, "full lake party")
 	await Kit.steps(self, 65)
 	for ci: CasterInput in m.inputs:
@@ -116,8 +119,10 @@ func test_open_lake_has_eight_clear_lanes_and_dry_return_points() -> void:
 			var next: Vector3 = lake.spawns[(i + 1) % count].position
 			t.check(start.distance_to(next) >= Tuning.f("open.return_m"), "adjacent launch points are spaced")
 		lake.free()
+	Bells.gag("ice_block", false)
 	var m := Kit.start(self, {"mode": "net", "arena": "lake", "party": true, "players": 8,
 		"open_arena": true, "dedicated": true, "seed": 707})
+	Bells.gag("ice_block", true)
 	await Kit.steps(self, 40)
 	var room: Variant = m.court
 	if not t.check(m.opts.players == 8, "eight players admitted"):
