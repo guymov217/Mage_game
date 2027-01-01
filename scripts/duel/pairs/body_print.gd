@@ -3,6 +3,7 @@ extends RefCounted
 ## holes. For pairs that make a likeness of him in another matter (ice, blood, stone). Read at once, sorted over a few frames.
 ## A cell: Vector3i in a grid of `cell` metres, in his own frame (feet at the origin, facing -Z) -> his colour there.
 const UP := Vector3.UP
+const GLOW := 1.15                    # (the bones carry their own light: they are seen through what stands round them)
 var cell := 0.05
 var cells := {}
 var bones := []                       # [a, b, thick, kind] in the same frame; kind: bone | skull | ribs
@@ -42,18 +43,25 @@ func _read(f: Fighter) -> void:
 		ready = true
 		return
 	var total := 0
+	# His own hat belongs to him even when it has just been knocked off: nobody would know him without it.
+	var hat: WizardHat = f.get_parent().get_node_or_null("Hat") as WizardHat if is_instance_valid(f.get_parent()) else null
+	var felt: MultiMeshInstance3D = hat.mi if hat != null and is_instance_valid(hat.mi) else null
+	if felt != null and is_instance_valid(f.head) and not f.head.severed and not f.head.missing:
+		_todo.append([felt.multimesh.buffer, 20, frame * f.head.global_transform, felt.multimesh.instance_count, 1])
+		total += felt.multimesh.instance_count
 	for part: VoxelPart in f.parts:
 		if not is_instance_valid(part) or part.severed or part.missing:
 			continue
 		for child in part.get_children():
 			var mm := child as MultiMeshInstance3D
-			if mm == null or not mm.is_visible_in_tree() or mm.multimesh == null or mm.multimesh.instance_count == 0 or not mm.multimesh.use_colors:
+			# (layers 0: the coarse tiles under his hat and his wand, kept for the blows and never drawn)
+			if mm == null or mm == felt or mm.layers == 0 or not mm.is_visible_in_tree() or mm.multimesh == null or mm.multimesh.instance_count == 0 or not mm.multimesh.use_colors:
 				continue
 			var n := mm.multimesh.visible_instance_count
 			n = mm.multimesh.instance_count if n < 0 else n
 			total += n
 			_todo.append([mm.multimesh.buffer, 16 + (4 if mm.multimesh.use_custom_data else 0), frame * mm.global_transform, n, 1])
-	var step := maxi(1, ceili(total / 14000.0))
+	var step := maxi(1, ceili(total / 30000.0))
 	for t: Array in _todo:
 		t[4] = step
 
@@ -126,28 +134,28 @@ func bone_cubes(k: float, tint: Color, dark: Color) -> Array:
 		match b[3]:
 			"skull":
 				var mid := a.lerp(c, 0.5)
-				out.append(VoxelShape.cube(mid + UP * 0.03 * k, 0.15 * k, tint, 0.12))
-				out.append(VoxelShape.cube(mid - UP * 0.055 * k + Vector3.FORWARD * 0.03 * k, 0.10 * k, tint, 0.12))
+				out.append(VoxelShape.cube(mid + UP * 0.03 * k, 0.15 * k, tint, GLOW))
+				out.append(VoxelShape.cube(mid - UP * 0.055 * k + Vector3.FORWARD * 0.03 * k, 0.10 * k, tint, GLOW))
 				for s: float in [-1.0, 1.0]:
 					out.append(VoxelShape.cube(mid + Vector3(s * 0.038, 0.03, -0.062) * k, 0.042 * k, dark, 0.0))
 					out.append(VoxelShape.cube(mid + Vector3(s * 0.022, -0.085, -0.072) * k, 0.022 * k, dark, 0.0))
 			"ribs":
 				var n := 9
 				for i in n:
-					out.append(VoxelShape.cube(a.lerp(c, i / float(n - 1)) + Vector3.BACK * 0.05 * k, 0.045 * k, tint, 0.1))
+					out.append(VoxelShape.cube(a.lerp(c, i / float(n - 1)) + Vector3.BACK * 0.05 * k, 0.045 * k, tint, GLOW))
 				for i in 5:
 					var y := a.lerp(c, 0.42 + 0.12 * i)
 					var w := (0.115 + 0.02 * sin(i * 0.9)) * k
 					for j in range(-5, 6):
 						var t := j / 5.0 * 2.5
-						out.append(VoxelShape.cube(y + Vector3(sin(t) * w, -0.02 * absf(t) * k * 0.6, -cos(t) * w * 0.72 - 0.01 * k), 0.026 * k, tint, 0.1))
+						out.append(VoxelShape.cube(y + Vector3(sin(t) * w, -0.02 * absf(t) * k * 0.6, -cos(t) * w * 0.72 - 0.01 * k), 0.026 * k, tint, GLOW))
 				for s: float in [-1.0, 1.0]:
 					for j in 5:
-						out.append(VoxelShape.cube(c + Vector3(s * (0.03 + 0.035 * j), -0.02 - 0.005 * j, -0.03) * k, 0.032 * k, tint, 0.1))
-						out.append(VoxelShape.cube(a + Vector3(s * (0.02 + 0.022 * j), 0.012 * j, 0.01) * k, 0.045 * k, tint, 0.1))
+						out.append(VoxelShape.cube(c + Vector3(s * (0.03 + 0.035 * j), -0.02 - 0.005 * j, -0.03) * k, 0.032 * k, tint, GLOW))
+						out.append(VoxelShape.cube(a + Vector3(s * (0.02 + 0.022 * j), 0.012 * j, 0.01) * k, 0.045 * k, tint, GLOW))
 			_:
 				var n := maxi(2, ceili(a.distance_to(c) / (m * 0.9)))
 				for i in n + 1:
 					var end := i == 0 or i == n
-					out.append(VoxelShape.cube(a.lerp(c, float(i) / n), m * (1.5 if end else 1.0), tint, 0.1))
+					out.append(VoxelShape.cube(a.lerp(c, float(i) / n), m * (1.5 if end else 1.0), tint, GLOW))
 	return out

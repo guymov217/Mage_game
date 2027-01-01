@@ -199,7 +199,7 @@ func scene_frozen_dead() -> void:
 	var foe := m.wizard(1).f
 	await load_spell(g)
 	await frames(30)
-	look(Vector3(X + 3.0, 0.85, -0.75), Vector3(X, 1.25, -1.35), 56.0)
+	look(Vector3(X + 3.5, 0.8, -0.7), Vector3(X, 1.3, -1.35), 58.0)
 	roll(true)
 	await secs(0.4)
 	var c := await fire(foe.torso.global_position)
@@ -209,12 +209,12 @@ func scene_frozen_dead() -> void:
 	await secs(0.5)
 	await snap("stands")
 	await until_(func() -> bool: return c == null or c.told.has("tipping"), 2.5)
-	await secs(0.36)
+	await secs(0.25)
 	await snap("leans")
 	await until_(func() -> bool: return c == null or c.told.has("pin") or c.told.has("dodged"), 1.0)
-	await secs(0.1)
+	await secs(0.14)
 	await snap("falls")
-	await secs(0.45)
+	await secs(0.4)
 	await snap("pinned")
 	await until_(func() -> bool: return not is_instance_valid(c) or c.statues.is_empty(), 1.5)
 	await secs(0.3)
@@ -270,10 +270,15 @@ func scene_pure_edge() -> void:
 	prop("study", Vector3(X + 0.1, 0, -0.7), PI * 0.5)
 	await load_spell(g)
 	await frames(30)
-	look(Vector3(X + 4.3, 1.3, -1.1), Vector3(X, 1.05, -1.1), 50.0)
+	look(Vector3(X + 4.4, 1.3, -1.5), Vector3(X, 1.05, -1.5), 58.0)
 	roll(true)
 	await secs(0.4)
-	var c := await fire(Vector3(X + 0.15, 1.3, -3.2))
+	# (a level line: it is aimed at the front of the first thing, at the height of his own wand)
+	aim_at(m, Vector3(X + 0.2, 1.35, 1.15))
+	await frames(12)
+	var high: float = m.wizard(0).tip().y - 0.02
+	var c := await fire(Vector3(X + 0.2, high, 1.15))
+	var facts: Dictionary = c.told if c != null else {}
 	await until_(func() -> bool: return c == null or c.told.has("standing"), 1.5)
 	await secs(0.5)
 	await snap("whole")
@@ -284,8 +289,7 @@ func scene_pure_edge() -> void:
 	await snap("off")
 	await secs(1.0)
 	await snap("lies")
-	if is_instance_valid(c):
-		print("TOLD ", c.told)
+	print("TOLD ", high, facts)
 	await secs(0.6)
 	roll(false)
 
@@ -326,13 +330,26 @@ func scene_even_current() -> void:
 						if score > float(best.n):
 							best = {"n": score, "d": d, "at": at, "way": way}
 	print("WAY ", best)
-	if best.has("d"):
-		foe.teleport(Vector3(best.at.x, 0, best.at.z), true)
+	var corner: Vector3 = best.way[0].b if best.has("d") else Vector3(X - 1.9, 1.2, 1.9)
+	# (his wand moves as he turns: the way is read again from where it is when he aims at the first corner)
+	aim_at(m, corner)
+	await frames(20)
+	corner.y = m.wizard(0).tip().y
+	aim_at(m, corner)
+	await frames(6)
+	from = m.wizard(0).tip()
+	var way_: Array = Bank.route(probe, from, (corner - from).normalized(), 4, 26.0)
+	if way_.size() > 2:
+		var leg: Dictionary = way_[2]
+		var on_: Vector3 = (leg.a as Vector3).lerp(leg.b, clampf((leg.a.z + 2.7) / maxf(0.01, leg.a.z - leg.b.z), 0.1, 0.9))
+		foe.teleport(Vector3(on_.x, 0, on_.z), true)
 		await frames(20)
-	look(Vector3(X + 4.5, 2.8, -4.9), Vector3(X - 0.3, 0.95, -0.9), 60.0)
+	print("LEGS ", way_.map(func(l): return [l.a, l.b]), " he ", foe.torso.global_position)
+	var to := Vector3(X - 0.1, 0.95, -0.3)
+	look(free_eye([Vector3(X + 1.5, 2.5, -5.3), Vector3(X - 1.3, 2.5, -5.3), Vector3(X + 1.7, 2.5, -6.0), Vector3(X - 1.6, 2.5, -6.0), Vector3(X + 0.9, 2.7, -5.0)], [to, foe.torso.global_position, Vector3(X - 1.8, 1.2, 1.9), Vector3(X + 1.8, 1.2, -0.7)]), to, 60.0)
 	roll(true)
 	await secs(0.4)
-	var c := await fire(from + best.get("d", Vector3.FORWARD) * 12.0)
+	var c := await fire(corner)
 	await secs(0.12)
 	await snap("thread")
 	await until_(func() -> bool: return c == null or c.told.has("burned_at"), 1.0)
@@ -400,10 +417,10 @@ func scene_fish() -> void:
 	await snap("again")
 	await until_(func() -> bool: return c == null or c.told.has("fell"), 2.0)
 	var f0 := foe.torso.global_position
-	look(Vector3(X - 2.3, 1.1, 0.3), Vector3(X, 0.7, -1.2), 62.0)
-	await secs(0.65)
+	look(Vector3(X - 2.1, 0.95, 0.1), Vector3(X - 0.1, 0.72, -1.3), 60.0)
+	await secs(0.55)
 	await snap("floor")
-	await secs(0.35)
+	await secs(0.3)
 	await snap("away")
 	if is_instance_valid(c):
 		print("TOLD ", c.told)
@@ -441,6 +458,21 @@ func scene_poppet() -> void:
 		print("TOLD ", c.told)
 	await secs(1.3)
 	roll(false)
+
+
+## The first of these places from which all of it is seen, with nothing in the way.
+func free_eye(places: Array, to: Array) -> Vector3:
+	for at: Vector3 in places:
+		var open := true
+		for p: Vector3 in to:
+			var ray := PhysicsRayQueryParameters3D.create(p, at, VoxelPart.LAYER_WORLD)
+			if not lens.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				open = false
+		if open:
+			print("EYE ", at)
+			return at
+	print("FILM note no free eye")
+	return places[0]
 
 
 func until_(done_fn: Callable, s: float) -> bool:

@@ -267,7 +267,7 @@ func _break(e: Dictionary, why: String, way := Vector3.ZERO) -> void:
 	cue("steam_hiss" if why == "melted" else "ice_crack", body.global_position)
 	if why not in ["melted", "rest"]:
 		cue("stone_burst", body.global_position)
-	var lies: bool = float(e.tilt) > 1.2
+	var lies: bool = float(e.tilt) > 0.9
 	if is_instance_valid(e.look):
 		e.look.shatter((e.way as Vector3) if way.is_zero_approx() else way.slide(UP).normalized(), 0.5 if why in ["melted", "rest", "thawed"] else (1.5 if lies else 2.4))
 		e.look = null
@@ -384,9 +384,12 @@ func _fall_on(e: Dictionary, hit: Dictionary) -> void:
 			if dash != null and dash.input != null:
 				pinned["pen"] = dash.input
 				dash.input.dodge_pressed.connect(_wriggle)
+			# It takes him down with it: his feet stay, his head goes the furthest.
+			var foot := body.global_position.y
 			for p_: VoxelPart in f.parts:
 				if is_instance_valid(p_) and not p_.severed and not p_.missing and not p_.freeze:
-					p_.apply_central_impulse((e.way as Vector3) * 1.1 * float(home.room.yields(f)) * p_.mass)
+					var high := clampf((p_.global_position.y - foot) / 1.6, 0.0, 1.0)
+					p_.apply_central_impulse(((e.way as Vector3) * float(cfg.slam_mps) + Vector3.DOWN * float(cfg.slam_mps) * 0.9) * high * float(home.room.yields(f)) * p_.mass)
 			note("pin", f)
 
 
@@ -462,9 +465,22 @@ func _topple(e: Dictionary, _dt: float) -> void:
 		cue("ice_crack", body.global_position)
 		cue("impact_ice_body", hit.at)
 	e.fall_u = maxf(float(e.fall_u), u)
-	e.tilt = _tilt(float(e.fall_u)) * (0.94 if pinned.get("body") == body else 1.0)
+	e.tilt = _tilt(float(e.fall_u)) if pinned.get("body") != body else maxf(float(e.tilt), minf(_tilt(float(e.fall_u)), _lies_on(e, pinned.f)))
 	if u >= 1.0 and age >= float(e.down_at) + (_pin_s if pinned.get("body") == body else 0.12):
 		_break(e, "thawed" if pinned.get("body") == body else "burst")
+
+
+## How far over it can go while he is under it: it lies on him, not in him.
+func _lies_on(e: Dictionary, f: Fighter) -> float:
+	var root := _root(e, 1.0)
+	var most := PI * 0.5
+	for p: VoxelPart in f.parts:
+		if not is_instance_valid(p) or p.severed or p.missing or not (p == f.head or p == f.torso or String(p.part_name).begins_with("thigh")):
+			continue
+		var d := (p.global_position - root).dot(e.way)
+		if d > 0.3 and d < float(e.body.tall):
+			most = minf(most, PI * 0.5 - atan2(maxf(0.0, p.global_position.y + p.half_ext.x + float(e.body.wide) * 0.35 - root.y), d))
+	return most
 
 
 func _stand_or_glide(e: Dictionary, dt: float) -> void:

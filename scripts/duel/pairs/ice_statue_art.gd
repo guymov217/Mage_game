@@ -4,10 +4,10 @@ extends Node3D
 const Clear := preload("res://scripts/duel/pairs/clear_matter.gd")
 const Print := preload("res://scripts/duel/pairs/body_print.gd")
 const UP := Vector3.UP
-const ICE := Color("8fd6ff")
-const DEEP := Color("2c86c8")
+const ICE := Color("4aa8ee")
+const DEEP := Color("1a5aa6")
 const CRACK := Color("f4fcff")
-const BONE := Color("f3ead2")
+const BONE := Color("ffdf9c")
 const DARK := Color("0f2436")
 const LAST_S := 1.7
 var print_: RefCounted
@@ -54,16 +54,16 @@ func _dress() -> void:
 		var own: Color = print_.cells[key]
 		var dark := 1.0 - own.get_luminance()
 		var c := ICE.lerp(own.lerp(DEEP, 0.45), 0.42)
-		var depth := 0.30 + 0.28 * dark
-		var light := 0.75
+		var depth := 0.10 + 0.20 * dark
+		var light := 0.3
 		# white cracks run through the whole block, across everything he wears
 		var a := absf(fposmod(p.x * 1.1 + p.y * 1.7 + p.z * 0.6 + 0.16 * sin(p.y * 9.0), 0.74) - 0.37)
 		var b := absf(fposmod(p.x * -1.9 + p.y * 0.8 + p.z * 1.3 + 0.12 * sin(p.x * 13.0), 1.05) - 0.52)
 		if a < s * 0.42 or b < s * 0.36:
 			c = CRACK
-			depth = 0.72
+			depth = 0.6
 			light = 1.1
-		elif not print_.cells.has(key + Vector3i.UP) and _rnd(key, 1) > 0.45:
+		elif not print_.cells.has(key + Vector3i.UP) and _rnd(key, 1) > 0.86:
 			c = CRACK                     # rime on every upper face
 			depth = 0.6
 		_cells.append([p, s * 1.04, c, depth, light])
@@ -159,13 +159,13 @@ func _fall_bones(t: float, fade: float) -> void:
 			half.y *= 0.15
 		var m := clampf(float(b[2]) * 0.42, 0.024, 0.045) * k * fade
 		if b[3] == "skull":
-			out.append(VoxelShape.cube(at + UP * 0.05, 0.16 * k * fade, BONE, 0.1))
+			out.append(VoxelShape.cube(at + UP * 0.05, 0.16 * k * fade, BONE, Print.GLOW))
 			for j: float in [-1.0, 1.0]:
 				out.append(VoxelShape.cube(at + UP * 0.06 + turn * Vector3(j * 0.042, 0.02, -0.07) * k, 0.045 * k * fade, DARK, 0.0))
 			continue
 		var n := 5
 		for j in n:
 			var u := j / float(n - 1) * 2.0 - 1.0
-			out.append(VoxelShape.cube(at + half * u, m * (1.6 if absf(u) > 0.9 else 1.1), BONE, 0.1))
+			out.append(VoxelShape.cube(at + half * u, m * (1.6 if absf(u) > 0.9 else 1.1), BONE, Print.GLOW))
 	bone.global_transform = Transform3D.IDENTITY
 	bone.set_cubes(out)

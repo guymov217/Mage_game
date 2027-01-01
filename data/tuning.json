@@ -6561,7 +6561,8 @@
       "small_mps": 5.5,
       "ram_mps": 5.0,
       "ram_m": 2.0,
-      "beam_go_m": 10.0
+      "beam_go_m": 10.0,
+      "slam_mps": 3.4
     },
     "impl": true,
     "doc": "The foe himself in ice, a head taller (tall_m), a skeleton inside; a fallen body or a severed limb within stock_m is used instead. Heading fixed once risen; tilt_s is the lean he can walk out of. shatter_J: the blunt blow that breaks it. ram: the Ray's statue takes him along ram_m like a post. guard: the Imbue's stands behind its owner."
