@@ -9,12 +9,13 @@ var _page := -1
 
 func _init() -> void:
 	super()
-	back_m = 0.052
+	back_m = 0.078
 	for n: VisualInstance3D in find_children("*", "VisualInstance3D", true, false):
 		if n != _grip:
 			n.layers = 0
 	add_child(model)
 	model.position.y = -LOW
+	model.scale = Vector3.ONE / zoom          # (the hand measures in its own sketch's units)
 
 
 func set_cards(rows: Array, page: int) -> void:

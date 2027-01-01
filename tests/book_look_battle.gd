@@ -29,7 +29,6 @@ func _run() -> void:
 			["close_c", fwd * 1.3 + left * 0.45 - Vector3.UP * 0.20, Vector3.ZERO], ["close_d", -fwd * 1.5 + left * 0.35 + Vector3.UP * 0.12, left * 0.10 - Vector3.UP * 0.06]]:
 		var mid := book.global_position - Vector3.UP * 0.14
 		eye.look_at_from_position(mid + v[1], mid + v[2])
-		book.model._clock = 0.9
 		await _shot(v[0], 2)
 	eye.queue_free()
 	(panel.get_parent() as CanvasLayer).visible = true
@@ -42,6 +41,5 @@ func _run() -> void:
 	await _pen(ci, pair_stroke(m, ["M"], "bolt", 0.23, 0, 1))
 	aim_at(m, m.wizard(0).f.torso.global_position, 1)
 	await frames(20)
-	book.model._clock = 0.9
 	await _shot("battle", 4)
 	get_tree().quit()
