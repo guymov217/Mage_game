@@ -12339,6 +12339,8 @@ var organs_hit: Array = []  # the organs the blow being dealt with reached (appl
 var heart_t := -1.0       # seconds left to live once the heart is torn (-1: whole)
 var cord_legs := 1.0      # how much the spinal cord still carries to the legs, 0..1
 var cord_arms := 1.0      # and to the arms (cut above the shoulder blades)
+var cord_torn := PackedInt32Array()   # the voxels of his spine torn out, in order (cord_mark)
+var cord_spared := {}     # those of them that never count (cord_back)
 
 func _count_organs() -> void:
 	organ_total = {}
@@ -12456,7 +12458,27 @@ func _organ_lost(part: VoxelPart, indices: Array) -> void:
 		concussion = minf(1.0, concussion + 2.0 * float(lost[Anatomy.BRAIN]) / maxf(1.0, float(organ_total.get(Anatomy.BRAIN, 1))))
 		_brain_changed()
 	if lost.has(Anatomy.SPINE):
+		if part == torso:
+			for i in indices:
+				if part.organ[i] == Anatomy.SPINE:
+					cord_torn.append(i)
 		_read_cord()
+
+## (Ordan) The spinal cord as it is now, for cord_back: what it carries to the legs and to the arms, and how many voxels of his
+## spine are torn out.
+func cord_mark() -> Vector3:
+	return Vector3(cord_legs, cord_arms, cord_torn.size())
+
+## What tore his spine since `mark` was a wound that may not take his legs (coming down from a special thing's throw, a falling
+## ruin): the cord carries what it did, and the next wound in the same hole does not take them either.
+func cord_back(mark: Vector3) -> void:
+	# (All that is gone by now and was not told before: a strip of his back that still hangs on him is out of it, and told only as it drops.)
+	var before := cord_torn.slice(0, int(mark.z))
+	for i in torso.organ.size():
+		if torso.organ[i] == Anatomy.SPINE and not torso.alive[i] and not before.has(i):
+			cord_spared[i] = true
+	cord_legs = mark.x
+	cord_arms = mark.y
 
 ## Where the spinal cord is cut through: a level of the spine (its 2 x 2 voxels) with 3 of 4
 ## gone severs it there. Below the shoulder blades it takes the legs; above them the arms
@@ -12464,12 +12486,18 @@ func _organ_lost(part: VoxelPart, indices: Array) -> void:
 func _read_cord() -> void:
 	var levels := {}
 	for i in torso.organ.size():
-		if torso.organ[i] == Anatomy.SPINE and not torso.alive[i]:
+		if torso.organ[i] == Anatomy.SPINE and not torso.alive[i] and not cord_spared.has(i):
 			levels[torso.fy[i]] = int(levels.get(torso.fy[i], 0)) + 1
+	# (Ordan) A blade that meets the hole a spared blow left goes on from its floor, right through the spine beside it: there it
+	# weakens what is below, as two voxels gone do, and never takes it (cord_back).
+	var open := {}
+	for i in cord_spared:
+		for y in [-1, 0, 1]:
+			open[torso.fy[i] + y] = true
 	var legs := 1.0
 	var arms := 1.0
 	for y in levels:
-		var gone: int = levels[y]
+		var gone: int = mini(levels[y], 2) if open.has(y) else levels[y]
 		if gone >= 3:
 			legs = 0.0
 			if y >= 16:

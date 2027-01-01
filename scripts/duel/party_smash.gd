@@ -41,6 +41,38 @@ static func most() -> float:
 	return float((cfg().throw_mps as Array)[3])
 
 
+## The Telekinesis Bolt that holds him to throw him (or a late piece of it) is this blow: for him who is thrown, Bolt and throw are
+## one spell, and no throw leaves a man unable to stand or without a part (SpellHits.apply; party.smash grip_spares).
+static func grips(ev: HitEvent, f: Fighter) -> bool:
+	var k := Knockback.current
+	if ev.school != "telekinesis" or not is_instance_valid(k) or k.grips.is_empty() or not on() or not bool(cfg().grip_spares):
+		return false
+	return k.grips.any(func(g: Dictionary) -> bool: return is_same(g.f, f) and int(g.get("thrower", -1)) == ev.caster_id)
+
+
+## Before a blow of a throw (the Bolt that grips, the crash, the floor, what falls on him) and after it: it hurts as ever, but his spine
+## carries what it did (Fighter.cord_mark, cord_back: for good, not only until the next scratch there), and his pelvis breaks only
+## while his legs are good enough to carry him with it broken.
+static func mark(f: Fighter) -> Array:
+	return [f.cord_mark(), f.pelvis_f]
+
+
+static func spare(f: Fighter, kept: Array) -> void:
+	f.cord_back(kept[0])
+	if f.pelvis_f < float(kept[1]) and (f.leg_func("L") + f.leg_func("R")) * 0.5 < float(cfg().pelvis_least):
+		f.pelvis_f = kept[1]
+
+
+## A leg (either part of it) that is bad already, a broken pelvis counted in, takes no more from a throw: no number of them leaves him
+## unable to stand. `either`: nor does a good one while the other is bad (a Bolt may break the bone).
+static func spent(f: Fighter, part: VoxelPart, either := false) -> bool:
+	var nm := String(part.part_name)
+	if not (nm.begins_with("shin") or nm.begins_with("thigh")):
+		return false
+	var least := float(Tuning.value("knockback.crash").legs_least)
+	return f.leg_func(nm.right(1)) < least or either and minf(f.leg_func("L"), f.leg_func("R")) < least
+
+
 # ------------------------------------------------------------------------------------------------ the snap
 
 ## The last moment of the hang: all of him drawn back against `way`, as an arm goes back before it throws.
@@ -90,6 +122,33 @@ static func _read_in(model: String) -> bool:
 	var file := ResourceLoader.load_threaded_get(path)
 	Breakable.template(model)
 	return file != null
+
+
+## A hall of blocks keeps the pieces of two thousand of them in a dozen files, and the first break of a block of each stood the game
+## still for 30 to 60 ms (a block over his head that came down after him, one beside his way: `_ahead` cannot know them all). They are
+## read while the two still bow: one after another, each on a thread, its blocks sorted out in a step of its own.
+static func read_ahead(court: Node) -> void:
+	var files := {}
+	for b: Breakable in Breakable.all:
+		if b.masonry and b.model.contains(":") and court.is_ancestor_of(b) and not VoxelArt.has_read(b.model + "_chunks"):
+			files[VoxelArt.path_of(b.model + "_chunks")] = b.model
+	if on() and not files.is_empty():
+		var r := Reader.new()
+		r.name = "PiecesReader"
+		r.left = files.values()
+		court.add_child(r)
+
+
+class Reader extends Node:
+	const Smash := preload("res://scripts/duel/party_smash.gd")
+	var left := []
+
+	func _physics_process(_dt: float) -> void:
+		if left.is_empty():
+			queue_free()
+			return
+		if Smash._read_in(left[0]) or not Smash._asked.has(VoxelArt.path_of(String(left[0]) + "_chunks")):   # (read, or not to be read at all)
+			left.pop_front()
 
 
 ## The models that stand where he will fly, thrown at `v`: those nearest to the line of his flight, the first he meets before the others.
@@ -396,7 +455,7 @@ static func under(ev: HitEvent, f: Fighter, part: VoxelPart, J: float) -> float:
 	ev.can_sever = false
 	ev.set_meta("bone_safe", true)
 	ev.set_meta(&"wreck", true)   # (nor does it take his legs through the cord: SpellHits.apply)
-	if part.function() < float(crash.legs_least) and (String(part.part_name).begins_with("shin") or String(part.part_name).begins_with("thigh")):
+	if spent(f, part):
 		return 0.0
 	var bill := maxf(float(fl.get("budget", 0.0)), CrashWounds.full_bill(float(cfg().charge_mps)))
 	fl.budget = bill
@@ -464,13 +523,20 @@ static func _floor_at(space: PhysicsDirectSpaceState3D, at: Vector3, skip: Array
 ## about him no longer holds his body (his legs are past it already as he rises), until he has walked clear of it.
 static func _past(f: Fighter) -> void:
 	var lot := []
+	var known: Dictionary = f.get_meta(&"past", {})   # the pieces that do not hold him now, by their numbers
+	f.set_meta(&"past", known)
 	for p: Variant in Breakable.pieces:
-		if is_instance_valid(p) and p is CollisionObject3D and (p as Node3D).is_inside_tree() and (p.has_meta("heap_n") or (p as Node3D).global_position.distance_to(f.torso.global_position) < 2.2):
+		if is_instance_valid(p) and p is CollisionObject3D and not known.has(p.get_instance_id()) and (p as Node3D).is_inside_tree() and (p.has_meta("heap_n") or (p as Node3D).global_position.distance_to(f.torso.global_position) < 2.2):
 			lot.append(p)
 	for q: VoxelPart in f.parts:
 		if is_instance_valid(q) and not q.severed and not q.missing:
 			for p: CollisionObject3D in lot:
 				q.add_collision_exception_with(p)
+	for p: CollisionObject3D in lot:
+		known[p.get_instance_id()] = true
+		var gone := _meets.bind(f.get_instance_id(), p.get_instance_id())
+		if not p.tree_exiting.is_connected(gone):
+			p.tree_exiting.connect(gone)   # (gone, it may not stay in his parts' lists: they grew all round, and the engine complained of each)
 	_let(f.get_instance_id(), lot.map(func(p: Object) -> int: return p.get_instance_id()), f.torso.global_position, f.get_tree())
 
 
@@ -481,11 +547,23 @@ static func _arms_free(f: Fighter) -> Array:
 	for a: VoxelPart in f.parts:
 		if not is_instance_valid(a) or a.severed or a.missing or not ("Arm" in String(a.part_name) or "forearm" in String(a.part_name)):
 			continue
+		var had := a.get_collision_exceptions()
 		for b: VoxelPart in f.parts:
-			if b != a and is_instance_valid(b) and not b.severed and not b.missing and not b in a.get_collision_exceptions():
+			if b != a and is_instance_valid(b) and not b.severed and not b.missing and not b in had:
 				a.add_collision_exception_with(b)
 				pairs.append([a, b])
 	return pairs
+
+
+## The piece `id` holds him again, or is no more.
+static func _meets(who: int, id: int) -> void:
+	var f := instance_from_id(who) as Fighter
+	var p := instance_from_id(id) as CollisionObject3D
+	if f == null or p == null or not (f.get_meta(&"past", {}) as Dictionary).erase(id):
+		return
+	for q: Variant in f.parts:
+		if is_instance_valid(q):
+			(q as VoxelPart).remove_collision_exception_with(p)
 
 
 ## (By their numbers: the round may end and take him and the pieces with it before the timer does.)
@@ -497,12 +575,8 @@ static func _let(who: int, lot: Array, from: Vector3, tree: SceneTree) -> void:
 		if f.alive and f.torso.global_position.distance_to(from) < 1.6:
 			_let(who, lot, from, f.get_tree())
 			return
-		for q: VoxelPart in f.parts:
-			if is_instance_valid(q):
-				for id: int in lot:
-					var p := instance_from_id(id) as CollisionObject3D
-					if p != null:
-						q.remove_collision_exception_with(p))
+		for id: int in lot:
+			_meets(who, id))
 
 
 ## He has struck standing stone: for an instant he stays on it, then he comes off it and goes down along it.

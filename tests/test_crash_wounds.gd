@@ -2,6 +2,7 @@ extends "res://tests/party_furniture_kit.gd"
 ## WHO CRASHES THROUGH A THING IS HURT WHERE HE HIT IT (CrashWounds). The throws are the game's own: a Telekinesis Bolt, an
 ## aim packet in the grip, the flight. Nothing in a throw test sets a contact, a speed or a wound.
 const Crash := preload("res://scripts/spells/crash_wounds.gd")
+const PartySmash := preload("res://scripts/duel/party_smash.gd")
 
 var _seen := []        # [part, the spot on it (its own frame)]: every real contact with something solid but the floor
 var _who: Fighter = null
@@ -169,6 +170,72 @@ func test_no_crash_cuts_his_cord() -> void:
 		cord += int(not f.torso.alive[i] and f.torso.organ[i] == Anatomy.SPINE)
 	print("   ", cord, " voxels of the cord gone, legs by the cord ", snappedf(f.cord_legs, 0.01))
 	t.check(cord > 0 and f.cord_legs == 1.0 and f.cord_arms == 1.0, "deep in his back and belly, and he has his legs")
+	await Kit.close(self, m)
+
+
+## A broken pelvis halves what his legs carry: with it broken a throw takes nothing more from them, and with bad legs no throw breaks it.
+func test_a_broken_pelvis_counts() -> void:
+	var m := await _room()
+	var f := m.wizard(1).f
+	var knock: Knockback = m.court.knock
+	var legs := func() -> void:
+		for i in 12:
+			for nm: String in ["shinL", "shinR", "thighL", "thighR"]:
+				var p: VoxelPart = f.by_name[nm]
+				knock.crash._wound(f, p, {"speed": 10.0, "kind": "metal", "thing": 1, "at": Vector3(0, 0, p.half_ext.z), "n": Vector3.FORWARD}, {"budget": 200.0, "smash": {}})
+	var kept := PartySmash.mark(f)
+	f.pelvis_f = 0.5
+	PartySmash.spare(f, kept)
+	t.eq(f.pelvis_f, 0.5, "on sound legs it breaks")
+	legs.call()
+	print("   legs with a broken pelvis ", snappedf(f.leg_func("L"), 0.01), " ", snappedf(f.leg_func("R"), 0.01))
+	t.check(f.can_stand(), "and they carry him after twelve more crashes")
+	f.pelvis_f = 1.0
+	legs.call()
+	kept = PartySmash.mark(f)
+	f.pelvis_f = 0.5
+	PartySmash.spare(f, kept)
+	print("   bad legs ", snappedf(f.leg_func("L"), 0.01), " ", snappedf(f.leg_func("R"), 0.01), " pelvis ", f.pelvis_f)
+	t.check(f.pelvis_f == 1.0 and f.can_stand(), "on bad ones it holds, and he stands")
+	await Kit.close(self, m)
+
+
+static func _cord_gone(f: Fighter) -> int:
+	var n := 0
+	for i in f.torso.alive.size():
+		n += int(not f.torso.alive[i] and f.torso.organ[i] == Anatomy.SPINE)
+	return n
+
+
+## Thrown again and again: on a back that earlier throws have hollowed the floor reaches his spine. He keeps his legs, at the next
+## nick there too. A blow that is no throw's still takes them.
+func test_the_floor_after_many_throws_leaves_him_his_legs() -> void:
+	var m := await _room()
+	var f := m.wizard(1).f
+	var knock: Knockback = m.court.knock
+	knock.crash._wound(f, f.torso, {"speed": 10.0, "kind": "metal", "thing": 0, "at": Vector3(0, 0.0, 0.1), "n": Vector3(0, 0, -1.0)}, {"budget": 200.0, "smash": {}})
+	var before := _cord_gone(f)
+	var hp := Vector2(f.torso.hp, f.head.hp)
+	knock.flights[f.get_instance_id()] = {"f": f, "smash": {}}   # (an aimed throw's: every other landing is as it was)
+	for i in 12:
+		var back := f.torso.global_basis.z * (1.0 if i % 2 == 0 else -1.0)
+		knock._land(f, 9.0, (back + f.torso.global_basis.y * (0.2 * (i % 5) - 0.4)) * 9.0)
+		f.torso.hp = hp.x
+		f.head.hp = hp.y
+		if _cord_gone(f) >= before + 8:
+			break
+	knock.flights.erase(f.get_instance_id())
+	var after := _cord_gone(f)
+	f._read_cord()
+	print("   voxels of the cord gone: ", before, " by the crashes, ", after, " after the floor; legs by the cord ", f.cord_legs, " alive ", f.alive, " stands ", f.can_stand())
+	t.check(after > before, "the floor reached it")
+	t.check(f.alive and f.cord_legs == 1.0 and f.cord_arms == 1.0 and f.can_stand(), "and he has his legs, at the next wound there as well")
+	var left := []
+	for i in f.torso.alive.size():
+		if f.torso.alive[i] and f.torso.organ[i] == Anatomy.SPINE:
+			left.append(i)
+	f.torso.remove_voxels(left)
+	t.check(f.cord_legs == 0.0, "what no throw did cuts it as ever")
 	await Kit.close(self, m)
 
 

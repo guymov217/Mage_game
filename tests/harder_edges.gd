@@ -1,7 +1,7 @@
 extends "res://tests/harder_probe.gd"
 ## Not a suite. The throws that are hard on a man: slim stonework, the corners and edges of a map, the open arena, three throws in a row,
 ## a room with a bot. His own measures: every part against everything solid, when he stands and when he is upright, his legs, the time of
-## the main thread. LIST=arena:mode:seed,... (mode thin, edge, open, again, bot)   J=110.4   SMASH=0
+## the main thread. LIST=arena:mode:seed,... (mode thin, edge, open, again, series: ten throws of one man, bot)   J=110.4   SMASH=0
 var cpu_last := 0
 var cpu_worst := 0
 var cpu_on := false
@@ -74,11 +74,18 @@ func _go(arena: String, sd: int, mode: String) -> void:
 	await Kit.steps(self, 50)
 	var s00 := _count(f)
 	row.sound = snappedf(s00.vital, 0.1)
-	for go in (3 if mode == "again" else 1):
+	for go in (3 if mode == "again" else int(_env("THROWS", "10")) if mode == "series" else 1):
 		await _hurl(m, f, knock, way, row.duplicate(), sd, go, rng)
 		if not f.alive: break
 		await Kit.steps(self, 120)
+		for k in 900:   # (nobody is gripped again so soon)
+			if mode != "series" or float(knock.grip_guard.get(f.get_instance_id(), -1.0)) <= knock.clock and not Knockback.guarded(f): break
+			await Kit.steps(self, 1)
 		way = -way if go == 0 else way.rotated(Vector3.UP, 1.3)
+		if mode == "series":   # (not at a wall he stands against: where he has room to fly)
+			for k in 12:
+				way = Vector3.FORWARD.rotated(Vector3.UP, rng.randf_range(-PI, PI))
+				if w.inside(f.torso.global_position + way * 2.5, 0.3): break
 	await Kit.close(self, m)
 
 func _slim(b: Breakable) -> bool:
@@ -180,6 +187,9 @@ func _hurl(m: DuelMatch, f: Fighter, knock: Knockback, way: Vector3, row: Dictio
 	var hh := knock.hits.slice(h0).filter(func(h): return h.get("f") == f and (h.get("slam", false) or h.get("prop", false)))
 	row.legs = [snappedf(f.leg_func("L"), 0.01), snappedf(f.leg_func("R"), 0.01)]
 	row.can = f.can_stand()
+	row.cord = [snappedf(f.cord_legs, 0.01), snappedf(f.cord_arms, 0.01)]
+	row.spine = range(f.torso.alive.size()).filter(func(i): return f.torso.organ[i] == Anatomy.SPINE and not f.torso.alive[i]).size()
+	row.exc = f.parts.map(func(p): return p.get_collision_exceptions().size() if is_instance_valid(p) else 0).reduce(func(a, b): return a + b, 0)
 	row.wounds = knock.crash.log.map(func(w): return [w.part, w.kind, snappedf(w.speed, 0.1), snappedf(w.J, 0.1), w.took])
 	row.merge({"mps": snappedf(fast, 0.01), "n": hh.size(), "helpless": row.first_stand, "falls": falls, "cross": cr, "parted": parted, "deep": deep, "out": out, "low": snappedf(low, 0.01),
 		"through": cr.keys().filter(func(k): return String(k).begins_with("torso") or String(k).begins_with("head")).size(), "inside": _inside(f), "hp": snappedf(s0.hp - s2.hp, 0.1), "vital": snappedf(s0.vital - s2.vital, 0.1),

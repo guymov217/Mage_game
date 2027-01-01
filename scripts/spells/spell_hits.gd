@@ -15,6 +15,7 @@ extends RefCounted
 ## blows go through HitQueue (at most one Fighter.apply_hit per fighter per physics step).
 
 ## A HitEvent's kind as Wrecksmith's blow type.
+const PartySmash := preload("res://scripts/duel/party_smash.gd")
 const TYPE_OF := {"stab": "point", "cut": "edge", "blunt": "blunt", "push": "blunt", "burn": "blunt"}
 
 
@@ -305,6 +306,12 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		# The local academy trial already combined and capped both movement stages.
 		if not ev.has_meta(&"school_trial"):
 			Knockback.on_hit(ev, f, part, push_J, h.point, way)
+	# (The Bolt that has just gripped him to throw him is one move with the throw: it takes nothing off him and not his legs.)
+	var gripping := PartySmash.grips(ev, f)
+	if gripping:
+		h["nosever"] = true
+		if PartySmash.spent(f, part, true):
+			h.impulse = 0.0
 	# This edge forms inside the cloth. Keep the normal hit, team scale, bleed,
 	# attribution and skin chips. It must stay below even the fighter's nick
 	# threshold so only the single surface layer in HitChips can open.
@@ -342,11 +349,10 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		Chunk.style = style.duplicate()
 		if ev.get_meta(&"pair","")=="metal+arcane" and ev.has_meta(&"ord_plate_bore"):
 			h[&"ord_plate_ticket"] = ev
-		var cord := Vector2(f.cord_legs, f.cord_arms)
+		var kept := PartySmash.mark(f)
 		res = f.apply_hit(part, h)
-		if ev.get_meta(&"wreck", false):
-			f.cord_legs = cord.x
-			f.cord_arms = cord.y
+		if gripping or ev.get_meta(&"wreck", false):
+			PartySmash.spare(f, kept)
 		if h.has(&"ord_plate_ticket"):
 			h.erase(&"ord_plate_ticket")
 		Chunk.style = {}

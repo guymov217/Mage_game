@@ -166,7 +166,7 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 	var over := maxf(0.0, float(e.speed) - maxf(float(m.skin_mps), float(had.get(part, 0.0))))
 	had[part] = float(e.speed)
 	var k := weight(f, part)
-	if part.function() < float(cfg.legs_least) and (String(part.part_name).begins_with("shin") or String(part.part_name).begins_with("thigh")):
+	if PartySmash.spent(f, part) if fl.has("smash") else part.function() < float(cfg.legs_least) and (String(part.part_name).begins_with("shin") or String(part.part_name).begins_with("thigh")):
 		over = 0.0   # (a leg already this bad is only torn cloth: no number of throws leaves him lying for good)
 	var J := float(m.J_per_mps) * over * k
 	var purse := float(fl.budget) * float(cfg.crash_share)
@@ -182,15 +182,18 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 	var h := {"impulse": J, "type": "blunt", "hardness": float(m.hardness), "sharpness": 0.0, "point": at, "dir": dir, "axis": dir,
 		"nosever": true, "bone_safe": true, "tear": minf(20.0, (float(m.tear_cells[0]) + float(m.tear_cells[1]) * maxf(0.0, float(e.speed) - float(cfg.tear_mps)) * paid) * bigger.y),
 		"chip": {"school": "", "kind": "crash", "shape": m.shape, "vox": mini(roundi(float(m.vox_per_mps) * over * maxf(k, float(cfg.limb_vox_least)) * paid * bigger.x), roundi(float(cfg.part_share) * bigger.z * part.fx.size()))}}
-	var cord := Vector2(f.cord_legs, f.cord_arms)
+	var kept := PartySmash.mark(f)
 	HitChips.before(f, part, h)
 	var robed := ClothLayer.whole_at(part, h)
 	var res := f.apply_hit(part, h)
 	if over <= 0.0 or (robed and ClothLayer.took_whole(part, h, res)):
 		h.chip.through = 0.0   # (the robe took it)
 	HitChips.after(f, part, h, res)
-	f.cord_legs = cord.x   # (however deep in his back: a throw into a thing never takes his legs from him for good)
-	f.cord_arms = cord.y
+	if fl.has("smash"):   # (however deep in his back: a throw into a thing never takes his legs from him for good)
+		PartySmash.spare(f, kept)
+	else:
+		f.cord_legs = kept[0].x
+		f.cord_arms = kept[0].y
 	# (A smash's wound is large: the robe over it opens 1/60 s later, not in the step that opened the flesh.)
 	var entry := {}
 	if fl.has("smash") and f.is_inside_tree():

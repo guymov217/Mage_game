@@ -1051,11 +1051,16 @@ the old way through every line of `Knockback`.
   No hitstop. FeelService keeps the player's motion setting.
 
 - **What falls on him** (`under`: FallingBlock, FallingShaft) is on the same bill, breaks no bone and spares a leg that is bad already.
+- **However often he is thrown** (`mark`, `spare`, `spent`, `grips`): the Bolt that grips, the crash, the floor after it, what falls on
+  him and a man he is thrown against are one move. None of it cuts a spinal cord (`Fighter.cord_mark`, `cord_back`: the voxels of the
+  spine it tears out never count, so the next scratch there does not cut it either), the gripping Bolt takes no part off
+  (`grip_spares`), a leg that is bad takes no more, a broken pelvis counted in, and the pelvis breaks only on legs that still carry him
+  then (`pelvis_least`). Five to seven full throws in a row may kill. Ranked, exams and the campaign have no such throw: as before.
 - **Up** (`up`): followed until he stands straight. Past `lie_s` he is helped up and turned upright; what he leans on lets him a step
   away; pieces of the wreck, and his own arms against his own body, do not meet him until then (`_past`, `_arms_free`, `done`).
 - **The ward** (`fence`): no part of him goes into it further than its own skin.
 - **The step's cost.** `warm`: while he hangs, the models on the line of his flight are read and their pieces' shapes worked out,
-  `WARM_US` a step; the room's own benches and urns when it is furnished. A smash's wounds come every fourth step, the robe two steps later.
+  `WARM_US` a step; the room's own benches and urns when it is furnished; a hall's files of block pieces on a thread while the two bow (`read_ahead`). A smash's wounds come every fourth step, the robe two steps later.
 - **Light.** Pieces keep the whole's render layers (`Breakable.lit_layers`), else the wizards' key light turns them white; flying chips:
   `DustFx.grit`.
 
