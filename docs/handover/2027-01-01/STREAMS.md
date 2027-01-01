@@ -25,7 +25,7 @@ Paths such as `out/...`, "the scratchpad" and "the old machine" are on the cloud
 
 ## harder-crash (a telekinetic throw smashes harder into things)
 
-Branch `game/harder-crash-2026-12-31`. Head: 1d12011a
+Branch `game/harder-crash-2026-12-31`. Head: 1d12011a. **MERGED into integration/2026-12-30-cc as cac8c6c9 (evening of 1 January); see join2. Do not merge it again.**
 
 **Goal.** Guy: throw them even harder into things. In social rooms an aimed Telekinesis throw breaks what the man hits and wounds him where he hit it, but never takes his legs or spine, and he stands within 3.4 s of the grip.
 
@@ -71,7 +71,7 @@ Branch `game/harder-crash-2026-12-31`. Head: 1d12011a
 
 ## base-red (old failures of the handover base repaired)
 
-Branch `game/base-red-2026-12-31`. Head: 374a6d60
+Branch `game/base-red-2026-12-31`. Head: 374a6d60. **MERGED into integration/2026-12-30-cc as 5068d51d (evening of 1 January); see join2. Do not merge it again.**
 
 **Goal.** Repair the tests that were already red in the 30 December handover, in the game code where the game was wrong.
 
@@ -115,7 +115,7 @@ Branch `game/base-red-2026-12-31`. Head: 374a6d60
 
 ## freefall-leg (portal as a real hole, body alive in the air, Freefall breaks one leg)
 
-Branch `game/freefall-leg-2026-12-31`. Head: cbd8e831
+Branch `game/freefall-leg-2026-12-31`. Head: cbd8e831. **MERGED into integration/2026-12-30-cc as c84e8919 (evening of 1 January); see join2. Do not merge it again.**
 
 **Goal.** Guy: the portal must look more impressive and it must hurt; yes, let it break a leg. A whole Freefall breaks exactly one leg and he limps afterwards.
 
@@ -162,7 +162,7 @@ Branch `game/freefall-leg-2026-12-31`. Head: cbd8e831
 
 ## map-graveyard (stone angel and breakable tombs)
 
-Branch `game/map-graveyard-2026-12-31`. Head: c1e9ea7a
+Branch `game/map-graveyard-2026-12-31`. Head: c1e9ea7a. **MERGED into integration/2026-12-30-cc as cbc12094 (evening of 1 January); see join2. Do not merge it again.**
 
 **Goal.** The graveyard's special thing: a stone angel falls when a man is thrown into its tomb. Other tombs break open and hold a skeleton, a dead wizard, or nothing. Social rooms only.
 
@@ -204,7 +204,7 @@ Branch `game/map-graveyard-2026-12-31`. Head: c1e9ea7a
 
 ## heart-proof (tree boss beatable by its hints; wounds never hollow)
 
-Branch `game/heart-proof-2026-12-30`. Head: 5126daea
+Branch `game/heart-proof-2026-12-30`. Head: 5126daea. **MERGED into integration/2026-12-30-cc as 8307ab7c (evening of 1 January); see join2. Do not merge it again.**
 
 **Goal.** The tree boss 'Heart of the Pot' can be won by following its hints, and its words can be read in time. No wound in any wizard may look hollow.
 
@@ -252,45 +252,53 @@ Branch `game/heart-proof-2026-12-30`. Head: 5126daea
 
 ## join2
 
-Branch `integration/2026-12-30-cc`. Head: 3d04bc38
+Branch `integration/2026-12-30-cc`. Head of the game code: 89ce8304 (a0c30f27 changes one test, later commits only documents). Not pushed by the worker.
 
-**Goal.** Second part of the join: bring the five finished branches into integration/2026-12-30-cc, prove them together, then the unfinished branches one by one as they are completed. Only after a full gate may main move.
+**Goal.** Second part of the join: the five finished branches brought into integration/2026-12-30-cc and proven together, then the unfinished branches one by one as they are completed. Only after a full gate may main move.
 
 ### Done and measured
 
-- Part one is done at 3d04bc38: bell, hat and boot jokes, harder crash up to e9da5b2c, special things with the copper boiler, gallery probe. DuelArenas.VERSION is 16, tests/GATE.min is 12694.
-- Part two: NOTHING is merged. The worker stopped at once on the usage limit.
-- The conflicts below were found by trial only: git merge-tree for each branch against 3d04bc38, and a chained trial in the given order, file by file with git merge-file. The chained trial kept both sides of each conflict to go on. Nothing was run.
-- Containment: harder-crash is in heave and bots-throw. portal and air-body are in freefall-leg. map-things (faa80eb4) is in the integration branch, map-ice, map-cactus, spellbook and favourites-sketch. 3d04bc38 is in spellbook and favourites-sketch. None of the five finished branches contains another.
+- Merged, each as its own commit: harder-crash cac8c6c9, base-red 5068d51d, freefall-leg c84e8919, map-graveyard cbc12094, heart-proof 8307ab7c, and the three late commits of fun4-boot-hat 85e3af48 (the palm flat on the bald crown). DuelArenas.VERSION is 17, tests/GATE.min 12725.
+- Mended after the merges, because the join broke it:
+- 64f3aeee: the merge left PartySmash with two `mark` and two `spare`; the crash branch's pair stays (it covers the pelvis).
+- 340330e5: ClothLayer._ring opens the wound once; `ring_cells` only names the cells. The recipe that stood here ('the last line is return surf.open_wound(keep)') was wrong: `ring_cells` must return the list.
+- 4dedd808: the engine's list of collision exceptions keeps a pair it is given twice twice, and takes one out at a time. Several pieces now put limbs aside (PartyRise, PartySmash, AirBody, Fighter), so after a wreck 32 pairs stayed behind and his legs went on passing each other. `_legs_apart` and `_limbs_pass` now give each pair once and take back what they gave.
+- 4ccc26e7: a broken, bent limb keeps the flesh behind its wound (it was hidden while the limb was bent). Seen in pictures from eight sides before a magenta wall, with and without it: without it the wall shows through the shin, with it the leg is full. In four of the eight views his robe covers the break.
+- f2158417: the loose finger cell of the bony left arm (map-graveyard) is joined; only the part 'forel' of grave_things.json changed.
+- One full offline match on each of the seven social maps (fun_census, 2 seats, tier 3, 3 rounds, seed 11), on the code of 4ccc26e7: all seven ended, 21 rounds, no script error, no 'Lambda capture' line.
+- The harder throw into the special things, 12 tries each (tests/thing_throws.gd), on the code of 4ccc26e7: boiler 12 of 12 set off, stone angel 10 of 12, tombs 10 of 12 (the other four got no grip). 0 died, 0 parts lost, 0 spines weakened. From the set-off until he stands 1.84 to 3.05 s.
+- 89ce8304 (tested afterwards, so its title 'not tested' no longer holds): a telekinetic throw takes no leg that is bad already, also not by coming down from it (`Knockback.thrown_hard`, used in Fighter._land_hard). Before it one series of 16 (library, seed 211) ended with a leg of 0.03 and a man who never stood again; the same series after it: both legs 0.5, he stands. Found here, not known to be caused by the join.
+- Tests brought up to the joined game in the same commit: thing_grave throws a whole man at each tomb (one man through all four bled to death at the fourth with the harder crash) and asks 7 instead of 8 of 9 hands within 0.1 m (32 throws measured: 28 within 0.1 m, farthest 0.15 m); thing_boiler_land knocks him down again at 80 % instead of 95 % of the rise (he stands at 85 % now); grip_part measures the plain throw's lying with party.smash off (the harder throw has its own time, checked in party_smash).
+- Three throws in a row, 16 series (tests harder_edges, serA and serB): 46 throws, 2 without a grip. Nobody left without legs (least leg 0.42), 0 parts lost, 0 spines torn, 0 'Lambda capture' lines, 0 script errors. Standing 2.76 to 3.16 s after the grip, one 3.72 s (graveyard seed 204, second throw, into a tomb: see the limit below).
+- He who is thrown against his thrower: alchemy_lab, 2 seats, seed 7: 2.92 s and 2.71 s. In 24 such throws (alchemy_lab and courtyard) 5 had somebody over 3.4 s, the longest 5.83 s (code of 4ccc26e7). harder-crash alone, same script: 4 of 24, one of them 6.4 s, in two the thrower was not up when the script stopped. So it is old, not mended.
 
 ### Half done, or found and not mended
 
-- CLAUDE.md, docs/handover/00_START.md and docs/handover/2027-01-01/ had uncommitted changes in the integration worktree when this was written: the handover itself, being prepared by the lead.
+- **The 3.4 s with a special thing.** docs/tech/map_things.md and `MapThings._in_time` count from the first TOUCH of the thing; CLAUDE.md and the lead's note of 1 January 18:35 say from the GRIP. About 1.1 s lie between them, so from the grip it is 2.8 to 4.18 s, mostly 3.8 to 4.1 s. Older than this join and not changed: counting from the grip would shorten what the boiler, the angel and the tombs do with him, and ice and cactus are built on the same board. The place to change is `MapThings._lose` (its `t0`).
+- Two men who lie in each other after a throw against the thrower can need more than 3.4 s (numbers above).
+- One series of 16 (library, seed 202) ended in death by bleeding at the THIRD throw: the second throw left him with 58 of 100 blood where others keep 82 to 91, the third killed him. Which wound bleeds was not looked into (an artery is likely). The ruling says only a long row may kill. harder-crash alone had the same sudden loss in 4 of 13 logged series, but from the fourth throw on.
+- After a hard throw into the boiler about one man in six (4 of 23) had a forearm folded back: measured before this join, not measured again.
 
 ### Seen passing
 
-- Reported on fb5d497a (3d04bc38 adds one documentation line): 116 passed, 0 failed in one run of thing_boiler, thing_boiler_land, map_things, fun_gate, ordan_column_topple, body_bell, party_wreck, party_smash, party_furniture, landing, ordan_knockback, arena_ui, duel_pose, compile
-- Reported on 45445df0: crash_wounds, duel_bot, party_rise, party_rooms, party_throw, team_bots green
+- On 89ce8304: compile, crash_wounds, party_smash, party_rise, party_throw, party_furniture, party_spring (3 tests of it were red before the join), party_crab, party_dance, party_group, party_pose, party_return, party_roster, party_rules, party_slide, landing, landing_beat, air_body, ordan_knockback, freefall, grip_part, thing_grave, thing_boiler, thing_boiler_land, map_party, bell_market, pair_bot, duel_full_replay, ordered_ground, order_guide, mixed_floor_live, pairs_scavenger, pairs_shiver, pairs_usurp, pairs_mirror_spring, pairs_sniper_shatter, hat_wick, pairs_furniture_door, pairs_last_crash, pairs_through_the_hat, and the pure suites: 536 tests, 0 failed (the two red ones of fb5d497a are cured).
+- On the commits just before it (4dedd808 to 4ccc26e7; what changed since is `Knockback.thrown_hard` and three tests): duel_bot, team_bots, duel_match (its red test of part one is green), duel_world, duel_pose, duel_injuries, fun_gate, party_rooms, party_wreck, party_slam_wire, rise_pinned, body_bell, map_things, passage, fine_body, all cloth_* suites, heart_fair, living_bosses, greenheart, hints, campaign_quiet, organs, inner_flesh, wounded, fractures, native, open_arena, college_arenas, arena_ui, ordan_column_topple, ordan_sever_any, ordan_bisect, ordan_wizard_inside, ordan_spell_never_hollow, limb_floor, flaps, weak_cuts, blade_cuts, blade_forms, blade_same_cut, destructible, breakable, court_breaks, lib_breaks, court_props_lane, blast_landing, anvil_hollow, smash, hat_fall, glass_cut, spring_pair, spring_paid, school_bolt, school_contact, school_floor, school_picker, wind_machine, tether_air, paper_birds, hanging_signs, no_self_playback, and the pairs limp_fall, shell_game, steered_prop, junk_heap, wicker, red_springs, iron_march, light_puppet, live_conductor, cinder_chair, freight_gate, dead_cut, springboard, false_wounds, wound_draw.
+- On a0c30f27: ordan_no_wrecksmith (red since the social furniture came in, on 046b4069 too: its list of Ordan's own kits did not know `party_` and `grave_`; both are made by tools/gen_furniture_art.py and tools/gen_grave_art.py).
+- On 64f3aeee: hat_gesture, ordan_spell_hits.
 
 ### Failing, or never run
 
-- FAIL on fb5d497a: 2 of 536 pure tests (rust and pyrite; flat_slap). base-red should cure both
-- FAIL in the earlier run of part one, not run again: test_party_spring (3 tests), test_party_shaving (2), test_lifeline.test_a_hauled_foe_stops_at_a_flower_bed (these six equally red on 046b4069), test_duel_match.test_the_same_seed_gives_the_same_round_log
-- Not run: the full gate on the joined tree; anything with two of the five branches together
+- FAIL, and red before the join too (equally on 046b4069): test_party_shaving (2 tests: fresh_wood_catches_the_caster_once_and_a_guest_only_draws_the_warning, only_the_first_wizard_on_the_strip_rides_it), test_lifeline.test_a_hauled_foe_stops_at_a_flower_bed ("he is dragged at the bed"; the test then waits on a freed cast and prints 194 'Lambda capture' lines of its own).
+- test_passage passes but prints one 'Lambda capture at index 1' line, from the test's own wait (tests/pair_kit.gd until); it did so on freefall-leg alone.
+- Nothing is known to be red because of the join.
+- Not finished: test_pair_beasts ran into my limit of 900 s with no failure up to there (alchemy_toad). Give it more time.
+- Not run: the full gate; suites that no merged branch touches; the three-in-a-row throws of a boiler, angel or tomb; a network match by hand.
 
 ### Next steps, in order
 
-- 0. Check that every branch named here is on GitHub before you start. At the time of writing none of the game/...-2026-12-3x and -2027-01-01 branches was on origin, and origin/integration/2026-12-30-cc was still at 046b4069 (60 commits behind).
-- 1. Merge game/harder-crash-2026-12-31 (1d12011a). scripts/duel/party_smash.gd: keep the CrashWounds preload AND KINDS with "metal": ["wood", "stone", "metal", "ward", "floor", "snap"]; take the crash branch's mark / spare / up / under / _arms_free, keep the 'metal' case from ours. scripts/spells/crash_wounds.gd: only a comment (1/120 s or 1/60 s); keep the one that fits the code. scripts/spells/knockback.gd: call PartySmash.up(f, fl, dt) and keep our following lines that add PartyRise to risers; keep crash.crash and slammed.emit. scripts/spells/spell_hits.gd: take 'if gripping or ev.get_meta(&"wreck", false):'. tests/GATE.min: 12702.
-- 2. Merge game/base-red-2026-12-31 (374a6d60). Only tests/GATE.txt: keep both lists. tests/GATE.min stays 12702.
-- 3. Merge game/freefall-leg-2026-12-31 (cbd8e831). data/vfx.json, key vfx.sound.cues (one long line): keep all cues; base-red added flat_slap, this branch added ten passage_* and freefall_* cues. tests/pair_wave_kit.gd, clear_rune: one list with both additions (afterglow_decoy, sniper_shatter, plate_pass and freefall, shell_game). tests/GATE.min: 12716.
-- 4. Merge game/map-graveyard-2026-12-31 (c1e9ea7a). data/tuning.json: keep our party.things and party.boiler, take party.fun with the added "grave": true, add party.graves and party.tomb_angel. docs/tech/map_things.md: keep both sections. scripts/ordan/maps/arena_relics.gd: keep both functions, make_way and take_props. tests/GATE.txt: keep both. GATE.min does not conflict and stays 12716.
-- 5. Merge game/heart-proof-2026-12-30 (5126daea). scripts/body/cloth_layer.gd, _ring(): keep our search including the crash branch's 'if not found' block and 'keep.append(s)', but the last line is 'return surf.open_wound(keep)'. tests/GATE.min: 12725.
-- 6. In this merge series set DuelArenas.VERSION in scripts/duel/duel_arenas.gd to 17 and write in its comment what was joined. It does not conflict by itself, so it is easily forgotten.
-- 7. Commit each merge on its own. Then import, pure suites, and the suites of all five branches named in their entries, plus duel_bot, team_bots, test_compile.
-- 8. Measure again: three throws in a row, 16 series, nobody left without legs; 0 engine lines 'Lambda capture at index 0 was freed'; grip to standing within 3.4 s for a man thrown against his thrower (alchemy_lab, 2 seats, seed 7); the throws into the special things with the harder crash; the broken leg before a magenta wall from 8 sides.
-- 9. Play one full offline match on each of the seven social maps without script errors. Then the full gate (tools/gate.sh), and raise tests/GATE.min to what it counts.
-- 10. After that, as each is finished, the unfinished branches. Suggested order: map-cactus, map-ice, heave, bots-throw, lab-to-friends, spell-wave1a, 1b, 1c, spellbook, favourites-sketch. Conflicts alone against 3d04bc38, then in the chain:
+- 1. Push this branch (if the lead has not done it) and run the full gate on it (tools/gate.sh), then raise tests/GATE.min to what it counts. Main moves only after that.
+- 2. Decide the 3.4 s question for special things (above).
+- 3. As each is finished, the unfinished branches. Suggested order: map-cactus, map-ice, heave, bots-throw, lab-to-friends, spell-wave1a, 1b, 1c, spellbook, favourites-sketch. What is written below was found by trial against 3d04bc38; the five branches of this join are in now, so read 'in the chain' as what you will meet.
 - map-cactus (f7a51163): alone data/tuning.json, tests/GATE.min; in the chain also docs/tech/map_things.md, tests/GATE.txt. Keep our party.boiler (it has "swing"), add party.cactus, keep all doc sections.
 - map-ice (76b7216c): alone data/tuning.json, tests/GATE.min; in the chain also art/CREDITS.md, docs/tech/map_things.md, tests/GATE.txt. Keep our party.boiler, add party.ice_block, keep both texts.
 - heave (3b5fd29f): alone data/tuning.json, docs/plans/telekinesis_objects.md, scripts/duel/party_smash.gd, scripts/spells/crash_wounds.gd, scripts/spells/knockback.gd, scripts/spells/spell_hits.gd, tests/GATE.min, tests/test_party_rooms.gd; once harder-crash is in, only data/tuning.json, docs/plans/telekinesis_objects.md, tests/GATE.min. In party.fun add "heave": true to our line, add party.heave; in the plan keep its new 'Stage 1 as built' section.
@@ -301,26 +309,23 @@ Branch `integration/2026-12-30-cc`. Head: 3d04bc38
 - spell-wave1c (10845421): alone no conflict; after 1a or 1b only scripts/duel/pairs/true_push.gd.uid. true_push.gd is the same file in all three; keep the uid that is already in (uid://b7avlmxww3rix).
 - spellbook (a3ebd0b4): alone no conflict; in the chain scripts/duel/duel_arenas.gd (it took VERSION 17: take the highest plus one), scripts/duel/duel_commands.gd (keep both blocks), scripts/ordan/book/glance_pages.gd (lab-to-friends filters the rows inside the function spellbook rewrote: carry its filter over, including open_magic and the banned schools).
 - favourites-sketch (e1a67ce1): no conflict, alone or in the chain.
-- 11. Write Guy's decisions that are still missing into CLAUDE.md. Most of 31 December and 1 January were already in the uncommitted edit mentioned above.
 
 ### Traps
 
-- GATE.min rule: ours + theirs - merge base. The numbers above follow it for the order given. map-things, graveyard and base-red never raised it for their own new tests, so it is lower than it could be.
-- A merge without conflict is not a tested merge. fighter.gd is changed by harder-crash, base-red and freefall-leg; fine_body.gd, cloth_surface.gd and voxel_body.gdshader by freefall-leg and heart-proof; tuning.json by all.
+- GATE.min rule: ours + theirs - merge base. map-things, graveyard and base-red never raised it for their own new tests, so it is lower than it could be.
+- A merge without conflict is not a tested merge. Here two of the faults (two `mark` in PartySmash, the pairs left behind) came without any conflict. After a merge look for a function that stands twice in one script: nothing compiles then, and the message points elsewhere.
+- Whoever puts limbs aside with add_collision_exception_with must first ask get_collision_exceptions, keep his own list, and take back only that.
 - MapThings calls crash.crash in _meet and crash.step while a thing holds him: keep both. MapThings._carry skips the parts listed in h.led.
 - Each DuelArenas.VERSION must be new: an older room has to be refused.
 - Files with a .uid added on both sides: keep the one already in HEAD.
 - The dashed floor mark stays off for angel, ice and cactus (marks = false). danger() stays for bots. The boiler keeps its line until Guy answers.
-- One special-thing fault of 3d04bc38 remains: after a hard throw into the boiler about one man in six (4 of 23) still has a forearm folded back.
 - After match_over the guest sees people lying for good, because duel_pair.gd stops sending poses. The bots-throw stream owned this; whether it is complete there was not checked here.
-- Also not joined: game/fun4-boot-hat-2026-12-30 has 3 later commits (palm flat on the bald crown, 18f40efe; conflict only in data/tuning.json, keys party.hat_hand and wizard.palm_down_m). Their test state is not known. game/map-things-drawings-2026-12-31 (drawing tools) and game/spell-films-2026-12-31 (tests/film_seven.gd) hold no game code to join.
+- Not joined: game/map-things-drawings-2026-12-31 (drawing tools) and game/spell-films-2026-12-31 (tests/film_seven.gd) hold no game code to join.
 - Do not push main before the full gate. Never force push.
 
 ### Temporary files
 
 - Untracked docs/handover/ordered_pairs.* in several worktrees: import litter, do not commit.
-
-**Key files.** `scripts/duel/duel_arenas.gd`, `scripts/duel/party_smash.gd`, `scripts/spells/knockback.gd`, `scripts/spells/spell_hits.gd`, `scripts/spells/crash_wounds.gd`, `scripts/body/cloth_layer.gd`, `scripts/ordan/maps/map_things.gd`, `scripts/ordan/maps/arena_relics.gd`, `data/tuning.json`, `data/vfx.json`, `tests/pair_wave_kit.gd`, `tests/GATE.txt`, `tests/GATE.min`, `tools/gate.sh`, `docs/tech/map_things.md`, `CLAUDE.md`
 
 ## cactus (the old cactus of the greenhouse)
 
