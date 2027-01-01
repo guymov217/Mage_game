@@ -106,6 +106,25 @@ func test_hold_let_go_leaf_and_put_away() -> void:
 	await _end(m)
 
 
+func test_a_left_hander_and_a_change_of_hands() -> void:
+	var m := await _fight()
+	var w := m.wizard(0)
+	var b := Book.of(w)
+	m.court.caster.swap_hand()
+	await Kit.steps(self, 60)
+	t.eq(w.wand_side(), "L", "the wand in his left")
+	var low := w.f.hand_world("R").y
+	await key_ev(KEY_F, true)
+	await key_ev(KEY_F, false)
+	await Kit.steps(self, 90)
+	t.check(b.open and w.f.hand_world("R").y > low + 0.12, "the right arm holds it up (%.2f m higher)" % (w.f.hand_world("R").y - low))
+	t.check(b.volume.global_position.distance_to(w.f.hand_world("R")) < b.volume.global_position.distance_to(w.f.hand_world("L")), "and it is there")
+	m.court.caster.swap_hand()
+	await Kit.steps(self, 90)
+	t.check(not b.open or b.volume.global_position.distance_to(w.f.hand_world("L")) < b.volume.global_position.distance_to(w.f.hand_world("R")), "changing hands, the book is never in the wand's (%s)" % b.last)
+	await _end(m)
+
+
 func test_the_ward_takes_the_hand_at_once_and_gives_the_page_back() -> void:
 	var m := await _fight()
 	var w := m.wizard(0)

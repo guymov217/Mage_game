@@ -1,7 +1,7 @@
 extends "res://tests/pair_duel_kit.gd"
 ## The spellbook in the off hand, for the eye (docs/tech/spellbook.md): a real duel, real keys, the game's own camera.
 ##   -- --probe film_book look <folder> <arena> [left] [lang=xx] [low]    stills: at his side, held up, leafed, from the front
-##   -- --probe film_book same [bare]                                    headless: the same duel with shut books and without
+##   -- --probe film_book same [bare|read]                                    headless: the same duel with shut books and without
 ##   -- --probe film_book battle                                         the film: under fire, leaf, draw, hit, struck shut
 const Book := preload("res://scripts/ordan/book/grimoire.gd")
 const PAGES := [["earth", "", "bolt"], ["earth", "fire", "wall"], ["fire", "water", "bolt"], ["ice", "water", "beam"]]
@@ -48,7 +48,7 @@ func _run() -> void:
 
 
 ## One duel of one seed against a bot, in a process of its own: where both bodies are, every second (with "bare": nobody has a
-## book at all).  -- --probe film_book same [bare]
+## book at all; with "read": his is opened and put away at set seconds).  -- --probe film_book same [bare|read]
 func _same() -> void:
 	m = await duel({"headless": true, "foe": "bot", "bot_tier": 3, "seed": 17, "probe": true, "round_s": 60.0, "final_test_at_s": 50.0, "ranked": true})
 	if has("bare"):
@@ -57,6 +57,8 @@ func _same() -> void:
 		if DuelMatch.Glance.of(m.court) != null:
 			DuelMatch.Glance.of(m.court).free()
 	for i in 12:
+		if has("read") and i % 2:
+			m.inputs[0].book(i % 4 == 1)
 		await Kit.steps(self, 120)
 		print("SAME %d %s %s %s %s" % [i, m.wizard(0).f.torso.global_position, m.wizard(1).f.torso.global_position, m.court.rules.losses(), hash(var_to_str(m.round_log))])
 

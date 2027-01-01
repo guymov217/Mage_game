@@ -67,4 +67,10 @@ Lab rooms), `OpenArena.restore` (a new body), `CreatureDirector.open` (campaign 
 
 ## Numbers
 
-`book.*` in `data/tuning.json`. Tests: `tests/test_combat_glance.gd`. Pictures and film: `tests/film_book.gd`.
+`book.*` in `data/tuning.json`. Tests: `tests/test_combat_glance.gd`. Pictures and film: `tests/film_book.gd`. The recording of a match: `tests/test_duel_full_replay.gd`.
+
+The same duel: `-- --probe film_book same [bare|read]` (headless, each run a process of its own) prints both bodies, the lost
+voxels and the log once a second for 12 s of a ranked duel against a bot. With shut books and with none at all the output is
+equal to the last digit; with a book opened and put away at set seconds two runs are equal to each other. Inside one process two
+duels of one seed differ a little with or without a book (`test_duel_match.test_the_same_seed_gives_the_same_round_log` is red
+on the base too), so that is not the yardstick.
