@@ -9,6 +9,7 @@ const Bells := preload("res://tests/bell_throw_kit.gd")
 const Pose := preload("res://scripts/duel/duel_pose.gd")
 const Things := preload("res://scripts/ordan/maps/map_things.gd")
 const Goods := preload("res://scripts/ordan/maps/things/grave_goods.gd")
+const Art := preload("res://scripts/ordan/maps/things/grave_art.gd")
 const Grave := preload("res://scripts/ordan/maps/things/grave.gd")
 const Angel := preload("res://scripts/ordan/maps/things/tomb_angel.gd")
 
@@ -50,10 +51,10 @@ static func _open(b: Node3D) -> Vector3:
 
 
 ## Seat 0 throws seat 1 at `b` from `far` metres, by the game's own bolt and grip. The steps from the grip to the touch, or -1.
-func _throw(m: DuelMatch, b: Node3D, far := 2.6, turn := 0.0) -> int:
+func _throw(m: DuelMatch, b: Node3D, far := 2.6, turn := 0.0, aside := 1.0) -> int:
 	var n := _open(b).rotated(Vector3.UP, turn)
 	m.wizard(1).f.teleport(b.position + n * far, true)
-	m.wizard(0).f.teleport(b.position + n * (far + 1.5) + n.cross(Vector3.UP) * 1.0, true)
+	m.wizard(0).f.teleport(b.position + n * (far + 1.5) + n.cross(Vector3.UP) * aside, true)
 	await Kit.steps(self, 36)
 	Bells.aim(m, 0, b.position, 1)
 	_casts += 1
@@ -260,14 +261,7 @@ func test_into_the_angels_tomb_weak_and_hard() -> void:
 			deep = minf(deep, (Knockback.com(f) - a.global_position).slide(Vector3.UP).length())
 		var in_after := (Knockback.com(f) - a.global_position)
 		t.check(in_after.slide(Vector3.UP).length() < 0.95 and in_after.y < 0.95, "he is inside, %.2f m from its middle, %.2f up" % [in_after.slide(Vector3.UP).length(), in_after.y])
-		var clear := INF
-		while m.court.things.age_of(a) < 3.3:
-			await Kit.steps(self, 1)
-			if m.court.things.age_of(a) > 2.0 and m.court.things.age_of(a) < 2.7:
-				var fore: VoxelPart = f.arm[a._hand].fore
-				for k in 7:
-					clear = minf(clear, (fore.global_transform * fore.pa).lerp(f.hand_world(a._hand), k / 6.0).distance_to(a.global_transform * a.head_rest().origin))
-		t.check(clear > 0.2, "his forearm goes round the stone head, not through it: %.2f m from its middle" % clear)
+		t.check(await _on_the_stone(m, a, f, "from %.1f m" % far), "his forearm lies on the stone head, not in it")
 		var spans := await _up(m)
 		print("   from %.1f m at %.2f m/s: deepest %.2f m, his hand came within %.2f m of the stone face, stands after %s" % [far, a.strength(), deep, a._feel, spans])
 		t.check(int(a.get_meta(&"opened", 0)) == 1, "it is opened once")
@@ -293,6 +287,153 @@ func test_into_the_angels_tomb_weak_and_hard() -> void:
 		ci.move_axis = Vector2.ZERO
 		t.check(gone, "and walks out of it")
 		await _close(m)
+
+
+## Every cell of the stone head, in its own frame (as drawn: art/voxel/grave_things.json).
+static func _head_cells() -> Dictionary:
+	var p := Art.part("head")
+	var full := {}
+	for i in int(p.n):
+		var at := Vector3i((p.at / float(p.s)).round()) + Vector3i(p.i.decode_s16(i * 6), p.i.decode_s16(i * 6 + 2), p.i.decode_s16(i * 6 + 4))
+		for x in p.k[i]:
+			for y in p.k[i]:
+				for z in p.k[i]:
+					full[at + Vector3i(x, y, z)] = true
+	return full
+
+
+## Up to 3.3 s: how deep the line from his elbow to the middle of his hand goes into the stone head where it just is, and how long.
+func _on_the_stone(m: DuelMatch, a: Angel, f: Fighter, what: String) -> bool:
+	var full := _head_cells()
+	var s: float = Art.part("head").s
+	var deepest := 0.0
+	var inside := 0
+	var when := []
+	var lies := 0
+	while m.court.things.age_of(a) < 3.3:
+		await Kit.steps(self, 1)
+		var age: float = m.court.things.age_of(a)
+		if age < a.land_s() + a.num("roll_s"):
+			continue
+		var inv: Transform3D = (a.global_transform * a.head_at(age)).affine_inverse()
+		var fore: VoxelPart = f.arm[a._hand].fore
+		var deep := 0.0
+		for k in 11:
+			var c := Vector3i((inv * (fore.global_transform * fore.ca).lerp(f.hand_world(a._hand), k / 10.0) / s).floor())
+			if not full.has(c):
+				continue
+			var out := 9.0
+			for x in range(-5, 6):
+				for y in range(-5, 6):
+					for z in range(-5, 6):
+						if not full.has(c + Vector3i(x, y, z)):
+							out = minf(out, Vector3(x, y, z).length())
+			deep = maxf(deep, out * s)
+		deepest = maxf(deepest, deep)
+		if deep > 0.0:
+			inside += 1
+			when.append(snappedf(age, 0.01))
+		lies += int(f.hand_world(a._hand).distance_to(a.nose()) < 0.14)
+	print("   %s: forearm and hand %.3f m deep in the stone at most, %.2f s in all %s; on the face for %.2f s, nearest %.2f m" % [what, deepest, inside / 120.0, when.slice(0, 1) + when.slice(-1), lies / 120.0, a._feel])
+	return deepest <= 0.05 and inside <= 12
+
+
+func test_the_hand_lies_on_the_stone_from_every_side() -> void:
+	for sd: int in [9100, 9126, 9139, 9243]:      # (four directions in which it once went in)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = sd
+		var m := _room({"seed": sd}, [(sd - 9100) / 13 % 3])
+		var a: Angel = m.court.things.things[0]
+		var turn := rng.randf_range(-PI, PI)
+		var far := rng.randf_range(1.9, 3.4)
+		if t.check(await _throw(m, a, far, turn, rng.randf_range(-1.0, 1.0)) >= 0 and a.low() and a.by_man(), "%d: he goes in" % sd):
+			t.check(await _on_the_stone(m, a, m.wizard(1).f, "seed %d, %4.0f degrees" % [sd, rad_to_deg(turn)]), "%d: on the stone head, never in it" % sd)
+			t.check(a._feel < 0.12, "%d: and it finds the face, %.2f m" % [sd, a._feel])
+			var spans := await _up(m)
+			t.check(spans.all(func(r): return float(r.s) <= 3.4) and m.court.things.lost.is_empty(), "%d: both on their feet in time, %s" % [sd, spans])
+		await _close(m)
+
+
+## Wherever he stood under it: between the trunk and the rubble of its tomb, under the wing that stays, before its head.
+func test_whom_it_strikes_is_up_in_time_wherever_he_stood() -> void:
+	var all := []
+	for sd: int in [12000, 12035, 12210, 12217]:      # (places of men who were late once)
+		var m := _room({"players": 3, "seed": sd}, [(sd - 12000) / 7 % 3])
+		var a: Angel = m.court.things.things[0]
+		var rng := RandomNumberGenerator.new()
+		rng.seed = sd
+		var far := rng.randf_range(2.9, 4.3)
+		var side := rng.randf_range(-0.6, 0.6)
+		var o := _open(a).rotated(Vector3.UP, rng.randf_range(-0.9, 0.9))
+		var aside := o.cross(Vector3.UP)
+		# One where he stood then, one across the trunk from him, one behind, out of it.
+		m.wizard(0).f.teleport(a.global_position + o * far + aside * side, true)
+		m.wizard(1).f.teleport(a.global_position + o * (7.2 - far) - aside * (signf(side) * 0.55), true)
+		m.wizard(2).f.teleport(a.global_position + o * 9.5, true)
+		await Kit.steps(self, 40)
+		a.shells[0].struck(a.global_position + o * 1.1 + Vector3.UP * 0.8, 90.0, -o)
+		while m.court.things.age_of(a) < a.land_s() + 0.1:
+			await Kit.steps(self, 1)
+		var spans := await _up(m)
+		all.append_array(spans.map(func(r): return snappedf(r.s, 0.01)))
+		print("   seed %d, %.2f m out, %.2f aside: %s" % [sd, far, side, spans])
+		t.check(m.court.things.lost.is_empty() and spans.size() >= 1, "%d: struck, and up again" % sd)
+		await Kit.steps(self, 660)      # (it is let through him till he walks out of it, seven seconds at the most)
+		t.check(m.wizard(0).f.state == "stand" and m.wizard(1).f.state == "stand", "%d: and both stay on their feet" % sd)
+		t.check(Breakable.pieces.all(func(b): return not is_instance_valid(b) or not b is RigidBody3D or b.collision_mask & VoxelPart.LAYER_BODY != 0), "%d: all the rubble is solid to men again" % sd)
+		await _close(m)
+	t.check(all.size() >= 5 and all.max() <= 3.4, "%d men, the last up after %.2f s" % [all.size(), all.max()])
+
+
+func test_a_tomb_opened_again_holds_the_same_for_a_guest_who_came_later() -> void:
+	var set_: Dictionary = Tuning.value("party.things")
+	var plain: float = set_.rearm_s
+	set_.rearm_s = 7.0
+	for kind: int in [Goods.BODY, Goods.BONES, Goods.EMPTY]:
+		var more := {"players": 6, "open_arena": true, "round_s": 480.0, "seed": 777}
+		var inside: Array = range(20).map(func(_i): return kind)
+		var m := _room(more, inside)
+		var b: Grave = _graves(m)[0]
+		for s in 6:      # (nobody where it is to stand again)
+			m.wizard(s).f.teleport(Vector3(s - 2.5, 0, 0), true)
+		var host := []
+		for go in 2:
+			b.shells[0].struck(b.global_position + Vector3.UP, 90.0, _open(b) * -1.0)
+			t.check(b.state == Things.ACTIVE, "opened, time %d" % (go + 1))
+			await Kit.steps(self, 10)
+			host.append(m.court.things.goods.inside(b))
+			if go == 1:
+				break
+			# (What fell out of it is cleared away; then it stands again by its own clock.)
+			for tick in 3000:
+				await Kit.steps(self, 1)
+				if tick % 60 == 0:
+					for p: Variant in Breakable.pieces.duplicate():
+						if is_instance_valid(p):
+							p.queue_free()
+					var w: Variant = m.court.things.goods.dead.get(b)
+					if is_instance_valid(w):
+						w.f.teleport(Vector3(0, 0, 3), true)
+				if b.state == Things.READY:
+					break
+			t.check(b.state == Things.READY, "it stands again")
+		var sent := Pose.new().capture(m)
+		more["replica"] = true
+		var g := _room(more, inside)
+		var pose := Pose.new()
+		pose.freeze(g, 1)
+		await Kit.steps(self, 3)
+		t.check(pose.apply(g, bytes_to_var(var_to_bytes(sent))), "a guest comes only now")
+		await Kit.steps(self, 5)
+		var gb: Grave = _graves(g)[0]
+		var old: Variant = g.court.things.goods.dead.get(gb)
+		print("   dealt %d: the host saw %s, the guest sees %d, bones %s, the old wizard %s" % [kind, host, g.court.things.goods.inside(gb), g.court.things.goods.bones.has(gb), is_instance_valid(old) and old.visible])
+		t.check(host[0] == kind and host[1] != Goods.BODY and host[1] != kind, "used: %s" % [host])
+		t.check(gb.state == Things.ACTIVE and g.court.things.goods.inside(gb) == host[1] and g.court.things.goods.bones.has(gb) == (host[1] == Goods.BONES), "the guest sees what the host sees")
+		t.check(not is_instance_valid(old) or not old.visible, "and no dead man who came out long ago")
+		await _close(g)
+		await _close(m)
+	set_.rearm_s = plain
 
 
 func test_the_angel_strikes_who_stays_under_it() -> void:
