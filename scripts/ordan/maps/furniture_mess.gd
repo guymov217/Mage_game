@@ -227,10 +227,10 @@ func _climb_out(dt: float) -> void:
 	if age < 0.7 or not is_instance_valid(Combat.current):
 		return
 	var most := Tuning.arr("party.furniture_climb")
-	for f: Fighter in Combat.current.fighters:
+	for f: Variant in Combat.current.fighters:      # (one of them may be gone by now)
 		if not is_instance_valid(f) or not f.is_inside_tree() or not get_parent().is_ancestor_of(f):
 			continue
-		var id := f.get_instance_id()
+		var id: int = f.get_instance_id()
 		if f.state == "rising":
 			_up[id] = float(most[3])
 		elif f.state != "stand":
@@ -238,7 +238,7 @@ func _climb_out(dt: float) -> void:
 		if not _up.has(id) or float(_up[id]) <= 0.0:
 			continue
 		_up[id] = float(_up[id]) - dt
-		var at := f.torso.global_position
+		var at: Vector3 = f.torso.global_position
 		for p: Variant in Breakable.pieces:   # (what had gone to sleep under him too)
 			if not is_instance_valid(p) or not p is RigidBody3D or p.freeze or not p.is_inside_tree() or Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length() > float(most[0]):
 				continue
