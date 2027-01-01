@@ -244,8 +244,9 @@ func _look(dt: float) -> void:
 		if age > 2.15:
 			# (A cut.) The stone face, and the hand out of the hole that finds it.
 			quick = 1.0
-			eye = foot - d * 1.95 + s * 2.0 + Vector3.UP * 1.3
-			spot = foot - d * 1.15 + s * 0.1 + Vector3.UP * 0.66
+			# (From before the hole and above: no post of the tomb between, and both faces, his and the stone one.)
+			eye = foot - d * 2.5 + s * 0.5 + Vector3.UP * 1.9
+			spot = foot - d * 1.05 + Vector3.UP * 0.78
 			if _cut == 0:
 				_cut = 1
 				_eye = eye
