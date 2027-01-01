@@ -1112,6 +1112,18 @@
    "bus": "SFX", "space": "3d", "db": -1.5, "ref_m": 5.0, "max_m": 27.0,
    "max_instances": 4, "cooldown_s": 0.12, "pitch_jitter": 0.0, "db_jitter": 0.0, "status": "ready", "loop": false
   },
+  "world.great_bell": {
+   "doc": "Bell Market, the bell itself (a real tubular bell slowed down, tools/build_market_bell.py): 1 the first toll, 2 the one that throws everybody. Loud on purpose: it is a warning.",
+   "files": ["sfx/world_great_bell_1.wav"],
+   "bus": "SFX", "space": "3d", "db": -1.0, "ref_m": 7.0, "max_m": 34.0,
+   "max_instances": 4, "cooldown_s": 0.12, "pitch_jitter": 0.0, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
+  "world.great_bell_throw": {
+   "doc": "Bell Market, the second toll.",
+   "files": ["sfx/world_great_bell_2.wav"],
+   "bus": "SFX", "space": "3d", "db": 0.0, "ref_m": 8.0, "max_m": 34.0,
+   "max_instances": 4, "cooldown_s": 0.12, "pitch_jitter": 0.0, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
   "world.column_crack": {
    "doc": "a stone/marble prop takes a blow (Breakable.hit)",
    "files": [

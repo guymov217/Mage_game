@@ -1,6 +1,7 @@
 extends Node
 ## He straightens his hat (docs/plans/fun_plan_he.md N4; party.fun straight_hat): on a key, never by itself, a wizard who
-## stands raises his EMPTY hand to the brim, sets the hat straight and holds still a moment, as if nothing had happened.
+## stands raises his EMPTY hand to the brim (the wide sleeve slides down to his elbow, so that one sees the fingers), sets the
+## hat straight, looks up at it a moment, and stands still, as if nothing had happened.
 ## No hat: the same hand, on the air where it was. No hand to do it with: he looks up at it.
 ## It gives nothing and stops nothing. A step, a stroke, the Ward, a dash, a jump or any blow or push ends it at once: the
 ## arm is asked for its mark every step (Wizard.drive_input -> mark), and there is none the step he does anything else.
@@ -15,7 +16,10 @@ var input: CasterInput
 var t := -1.0            ## seconds into it; < 0: he is not at it
 var side := ""           ## the hand he does it with ("": neither can)
 var last := ""           ## how the last one ended: "done" or what cut it short (tests)
+var bare := 0.0          ## how far his sleeve has slid down the raised arm (0..1, drawn only)
+var bared := ""          ## of which arm
 var from := Vector2.ZERO ## the hat's tilt when the hand came to it
+var pats := 0            ## (tests) how often his hand came down on a bare head
 
 
 static func attach(w: Wizard, ci: CasterInput) -> Node:
@@ -119,16 +123,47 @@ func _physics_process(dt: float) -> void:
 		return
 	t += dt
 	var at: Dictionary = Tuning.value("party.hat_hand")
-	if t >= float(at.reach_s) + float(at.set_s) + float(at.still_s):
+	if t >= _length():
 		stop("done")
 		return
+	# Done with it, he looks up whether it sits; then ahead again.
+	var after := t - float(at.reach_s) - float(at.set_s)
+	wizard.f.gaze = _head() * Vector3(0.0, 1.4, 0.9) if after > -0.3 * float(at.set_s) and after < float(at.look_s) else null
 	if side == "":
 		wizard.f.gaze = _head() * Vector3(0.0, 1.4, 0.9)   # (where it was)
 		return
+	var down := float(at.reach_s) + float(at.set_s) * 0.6
+	if not _hat_on() and t >= down and t - dt < down:
+		pats += 1   # nothing there but his own head: a dry pat
+		if SoundDirector.current != null:   # (Sfx is hushed while the director is there)
+			SoundDirector.current.play("body.flesh_hit", wizard.f.head.global_position, wizard.name + "_hat", float(at.pat_db))
 	if _hat_on():
 		# The hand takes it past straight and back: a small firm tug.
 		var k := clampf((t - float(at.reach_s)) / float(at.set_s), 0.0, 1.0)
 		wizard.hat.tilt = from * (1.0 - smoothstep(0.0, 0.6, k)) + Vector2(0.0, _out() * deg_to_rad(float(at.tug_deg)) * sin(PI * k))
+
+
+## The sleeve, each frame it is drawn: down as the hand goes up, and up over the hand again after it.
+func _process(dt: float) -> void:
+	var up := t >= 0.0 and side != "" and t > 0.4 * float(Tuning.value("party.hat_hand").reach_s) \
+		and t < _length() - 0.12
+	if up:
+		bared = side
+	if bare == 0.0 and not up:
+		return
+	bare = move_toward(bare, 1.0 if up else 0.0, dt / float(Tuning.value("party.hat_hand").cuff_s))
+	if is_instance_valid(wizard):
+		WizardLook.sleeves_back(wizard, cuff())
+
+
+## Which sleeve and how far, in one number for the pose a guest gets (WizardLook.sleeves_back).
+func cuff() -> float:
+	return smoothstep(0.0, 1.0, bare) * (1.0 if bared == "R" else -1.0)
+
+
+static func _length() -> float:
+	var at: Dictionary = Tuning.value("party.hat_hand")
+	return float(at.reach_s) + float(at.set_s) + float(at.still_s)
 
 
 func _out() -> float:

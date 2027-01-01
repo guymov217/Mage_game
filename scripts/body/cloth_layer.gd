@@ -292,6 +292,9 @@ func on_hit(f: Fighter, part: VoxelPart, hit: Dictionary, res: Dictionary, ctx: 
 			# A landing scuffs what met the ground (the boots) round the contact, a wound there or not.
 			var mk0 := surf.lay.material_k(anchor)
 			made.append(_op(f, surf, "wear", {"c": _q3(surf.lay.pos[anchor]), "r": snappedf(fs * Tuning.f("cloth.fall_r_cells"), 0.0001), "k": snappedf(J * Tuning.f("cloth.fall_wear_per_J") / mk0, 0.0001)}))
+		elif hit.has("tear") and anchor >= 0:
+			# (He flew into a thing: the cloth tears where it caught him, a wound there or not. CrashWounds)
+			made.append(_tear_op(f, surf, anchor, ld, float(hit.tear)))
 		elif removed.is_empty() and anchor >= 0:
 			var c := surf.lay.pos[anchor]
 			var mk := surf.lay.material_k(anchor)
@@ -319,6 +322,27 @@ func on_hit(f: Fighter, part: VoxelPart, hit: Dictionary, res: Dictionary, ctx: 
 		names.append(o.op)
 	res["cloth"] = {"ops": names, "opened": opened}
 	hit_us.append(Time.get_ticks_usec() - t0)
+
+
+func _tear_op(f: Fighter, surf: ClothSurface, anchor: int, ld: Vector3, cells: float) -> Dictionary:
+	var fs := surf.lay.fsz
+	return _op(f, surf, "hole", {"c": _q3(surf.lay.pos[anchor]), "ld": _q3(ld), "r": snappedf(fs * cells, 0.0001), "d": snappedf(fs * Tuning.f("cloth.slit_depth_cells"), 0.0001), "crash": true})
+
+
+## A guest's side of any wound: the voxels the host's pose says are gone (DuelPose) lie bare here too, never under whole cloth.
+static func open_over(f: Fighter, part: VoxelPart, v: PackedInt32Array) -> void:
+	var surf := surface(part) if is_instance_valid(current) and on() and not v.is_empty() else null
+	if surf != null:
+		current._op(f, surf, "ring", {"v": v})
+
+
+## A guest's side of a crash (CrashWounds.receive): the same hole in the same robe as on_hit made on the host. `lp` / `ld`:
+## the spot and the way in, the part's own frame.
+static func tear(f: Fighter, part: VoxelPart, lp: Vector3, ld: Vector3, cells: float) -> void:
+	var surf := surface(part) if is_instance_valid(current) and on() else null
+	var anchor := _anchor(surf, lp, ld.normalized(), Tuning.f("cloth.line_back_m")) if surf != null else -1
+	if anchor >= 0:
+		current._tear_op(f, surf, anchor, ld.normalized(), cells)
 
 
 ## The way a slit runs on the cloth: along the blade (its axis), or across the blow where a spell's edge has no axis of
@@ -601,32 +625,40 @@ func _ring(surf: ClothSurface, v: PackedInt32Array) -> int:
 	var L := surf.lay
 	var p := surf.p
 	var r := L.fsz * Tuning.f("cloth.wound_frame_cells") + p.vf * p.part_scale * 0.5
-	var seen := {}
-	var cells := {}
+	# (Cells near a removed voxel: looked for by blocks of two, each cell then measured against its own blocks' voxels alone.)
+	var blocks := {}   # block -> its removed voxels
+	var gone := {}
 	for i in v:
 		var key := Vector3i(p.fx[i] / 2, p.fy[i] / 2, p.fz[i] / 2)
-		if seen.has(key):
-			continue
-		seen[key] = true
-		for s in L.near(p.local_of(i), r + p.vf * p.part_scale):
-			cells[s] = true
+		var row: PackedInt32Array = blocks.get(key, PackedInt32Array())
+		row.append(i)
+		blocks[key] = row
+		gone[i] = true
+	var cells := {}    # cell -> the blocks it is near
+	for key: Vector3i in blocks:
+		for s in L.near(p.local_of(blocks[key][0]), r + p.vf * p.part_scale):
+			(cells.get_or_add(s, []) as Array).append(key)
 	# (And every cell that lies over a removed voxel, a loose sleeve's that hangs past the coarse search included: a cut at
 	# any angle (body/sever-anything) takes voxels under the sleeve's far cells, and no wound lies under whole cloth.)
 	for i in v:
+		var key := Vector3i(p.fx[i] / 2, p.fy[i] / 2, p.fz[i] / 2)
 		for s in L.cells_over(i):
-			cells[s] = true
+			(cells.get_or_add(s, []) as Array).append(key)
 	var arr := PackedInt32Array(cells.keys())
 	arr.sort()
-	# (Only those within the ring of a removed voxel itself: the block above was the coarse search.)
 	var keep := PackedInt32Array()
 	var lps := p.local_positions()
 	for s in arr:
-		var j := L.par[s]
-		if j >= 0 and v.has(j):
+		if gone.has(L.par[s]):
 			keep.append(s)
 			continue
-		for i in v:
-			if L.pos[s].distance_squared_to(lps[i]) <= r * r:
+		var found := false
+		for key: Vector3i in cells[s]:
+			for i in blocks[key]:
+				if L.pos[s].distance_squared_to(lps[i]) <= r * r:
+					found = true
+					break
+			if found:
 				keep.append(s)
 				break
 	return surf.open_all(keep)

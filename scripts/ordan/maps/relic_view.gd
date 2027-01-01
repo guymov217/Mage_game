@@ -16,6 +16,25 @@ var _effect: MultiMeshInstance3D
 var _light: OmniLight3D
 var _pool: MeshInstance3D
 static var _film: PlaneMesh
+## The bell hangs by its crown on the post of its plinth. Struck, the mouth
+## swings the way it was shoved and back until the second toll.
+const CROWN_M := 1.62
+const SWING_HZ := 1.75
+var sound: SoundDirector
+var calm := false          # reduced motion: a small sway, the ring says the rest
+var _shell: Node3D
+var _swing_axis := Vector3.RIGHT
+const Wreck := preload("res://scripts/ordan/maps/bell_wreck.gd")
+var _wreck: Wreck         # what is left of it after its second toll
+var _force := -1.0        # how hard a body met it, 0 to 1; -1: rung by a spell
+const Print := preload("res://scripts/ordan/maps/bell_print.gd")
+const CLEAR_S := 0.25     # a body rang it: the gold waits this long, so that the blow itself is seen
+const CLEAR_COS := 0.34   # and never rises on the side he hit (70 degrees each way): he and his print are there
+const NEAR_COS := 0.2      # the burst's gold on the watcher's side of the bell (78 degrees each way) is thin and low: he sees who lies there
+const PRINT_S := 0.12     # when his face has met the bronze (the slam is measured a hand's breadth before it)
+var _from := Vector3.ZERO  # the side he came from, in the bell's own frame
+var _face: Node3D
+var _face_m := 0.0
 
 const SPILL := """
 shader_type spatial;
@@ -79,7 +98,16 @@ void fragment() {
 func setup(id: String, reach: float) -> void:
 	kind = id
 	radius = reach
-	_base = Models.dress(self, id)
+	if id == "bell":
+		_base = Node3D.new()
+		add_child(_base)
+		Models.dress(_base, "bell_foot")
+		_shell = Node3D.new()
+		_shell.position.y = CROWN_M
+		_base.add_child(_shell)
+		Models.dress(_shell, "bell_shell").position.y = -CROWN_M
+	else:
+		_base = Models.dress(self, id)
 	if id in ["seed", "tomb"]:
 		_other = Models.dress(self, "hedge" if id == "seed" else "bones")
 		_other.hide()
@@ -131,9 +159,22 @@ func change(state: int, old: int) -> void:
 	active = state == 1 or (state == 2 and old == 1 and kind in ["flask", "tomb", "glass", "bell"])
 	_effect.visible = active
 	var stood := _base.visible
+	if _shell != null:
+		_shell.basis = Basis.IDENTITY
+	if is_instance_valid(_wreck):
+		_wreck.queue_free()
+		_wreck = null
+	if kind == "bell" and state == 2 and old == 1:
+		_wreck = Wreck.new()
+		add_child(_wreck)
+		_wreck.sound = sound
+		_wreck.burst(global_transform, calm, _from if is_instance_valid(_face) else Vector3.ZERO, _face_m)
+	if is_instance_valid(_face):
+		_face.queue_free()
+		_face = null
 	_base.visible = state == 0 or (state == 1 and kind in ["seed", "flask", "bell"])
-	if stood and not _base.visible:
-		# (A tomb's lid and a glass roof drop, by their own weight; a flask goes off.)
+	if stood and not _base.visible and not is_instance_valid(_wreck):
+		# (A tomb's lid and a glass roof drop, by their own weight; a flask goes off. A bell after its toll has its own wreck.)
 		Smash.spent(_base, 0.0 if kind == "glass" else 1.5 if kind == "flask" else 0.8, 0.0, kind)
 	if _other != null and _other.visible and state == 2:
 		Smash.spent(_other, 0.8, 0.0, kind)
@@ -142,6 +183,54 @@ func change(state: int, old: int) -> void:
 		if state == 3:
 			_other.scale = Vector3.ONE
 			_other.position.y = 0.0
+
+
+## The way (in the world) a body drove into the bell, and how hard (0 to 1).
+## Without one (a spell rang it) it sways a little across its own face.
+## `face`: how high over the floor his head came at it, 0 when he did not come head first.
+func shove(way: Vector3, force: float, face := 0.0) -> void:
+	var into := (global_transform.basis.inverse() * way).slide(Vector3.UP)
+	_force = -1.0 if into.is_zero_approx() else force
+	_swing_axis = Vector3.RIGHT if into.is_zero_approx() else into.normalized().cross(Vector3.UP)
+	_from = -into.normalized()
+	if face > 0.0:
+		print_face(face)
+
+
+## His head met the bronze, `face` metres over the floor: with the blow, or a moment after his hand rang it. Once a ring.
+func print_face(face: float) -> void:
+	if _shell != null and _force >= 0.0 and not is_instance_valid(_face):
+		_face_m = face
+		_face = Print.wrap(_shell, _from, face)
+		_face.position.y = -CROWN_M
+		_face.hide()
+
+
+## The angle of the shell, `age` seconds after it was struck: away from the
+## blow first. `force` as in shove(). Reduced motion keeps a third of it.
+static func swing(age: float, quiet: bool, force := -1.0) -> float:
+	var deg := Tuning.arr("party.bell_swing_deg")
+	var most := float(deg[0]) if force < 0.0 else lerpf(float(deg[0]), float(deg[1]), force)
+	return deg_to_rad(most * (0.3 if quiet else 1.0)) * sin(TAU * SWING_HZ * age) * exp(-0.5 * age)
+
+
+## Whether the rising gold leaves this way (in the bell's frame) empty, `age` seconds after the blow.
+func keeps_clear(dir: Vector3, age: float) -> bool:
+	return _force >= 0.0 and (age < CLEAR_S or dir.dot(_from) > CLEAR_COS)
+
+
+## How much of the burst's bar number `i`, going off along `dir`, is drawn for somebody who looks from the side `eye` (both in
+## the bell's frame, flat): one in three on his own side, and that one low. Drawn only: the throw is the same all round.
+static func burst_share(i: int, dir: Vector3, eye: Vector3) -> float:
+	if dir.dot(eye) < NEAR_COS:
+		return 1.0
+	return 0.4 if i % 3 == 0 else 0.0
+
+
+## Which way the one who looks at this screen stands, flat, in the bell's frame. Zero when nobody looks.
+func _eye_side() -> Vector3:
+	var watcher := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return Vector3.ZERO if watcher == null else to_local(watcher.global_position).slide(Vector3.UP).normalized()
 
 
 func update_effect(state: int, left: float, duration: float) -> void:
@@ -153,6 +242,10 @@ func update_effect(state: int, left: float, duration: float) -> void:
 			active = false
 			_effect.hide()
 			return
+	if _shell != null and not burst:
+		_shell.basis = Basis(_swing_axis, swing(maxf(0.0, duration - left), calm, _force))
+		if is_instance_valid(_face):
+			_face.visible = duration - left >= PRINT_S
 	var pulse := 0.5 + 0.5 * sin(t * TAU * 3.0)
 	_light.light_energy = 4.0 * (1.0 - t) if burst else 0.85 + pulse
 	if _pool != null:
@@ -161,6 +254,7 @@ func update_effect(state: int, left: float, duration: float) -> void:
 		_other.scale.y = lerpf(0.08, 1.0, smoothstep(0, 1, t if kind == "seed" else t * 3))
 		if kind == "tomb":
 			_other.position.y = 0.16 + 0.12 * pulse
+	var eye := _eye_side() if burst and kind == "bell" else Vector3.ZERO
 	for i in COUNT:
 		var a := TAU * i / COUNT
 		var dir := Vector3(cos(a), 0, sin(a))
@@ -185,6 +279,9 @@ func update_effect(state: int, left: float, duration: float) -> void:
 				step = Vector3(0.16, 0.42 + k * 0.64, 0.09)
 				pos.y = 0.44 + (6.0 + 5.0 * k) * rise
 				size = Vector3(0.12, 0.21, 0.085)
+				var share := maxf(burst_share(i, dir, eye), 0.0001)
+				step *= share
+				size *= share
 			elif kind == "tomb":
 				step = Vector3(0.10, 0.9 * k + 0.16, 0.10)
 				pos.y = 0.12 + (4.0 + k * 6.0) * rise
@@ -204,6 +301,8 @@ func update_effect(state: int, left: float, duration: float) -> void:
 			pos.y = 0.12 + beat * (1.15 + t * 1.31)
 			size = Vector3(0.064, 0.14 + 0.23 * beat, 0.066)
 			spin = Basis(Vector3.UP, -a) * Basis(Vector3.BACK, 0.53)
+			if keeps_clear(dir, duration - left):
+				size = Vector3.ONE * 0.0001
 		elif kind == "seed":
 			# The hedge is a box in local space, with no circular damage zone.
 			mark = Vector3(2.6 * (k - 0.5), 0, 0.41 if i % 2 else -0.41)

@@ -130,7 +130,7 @@ static func _take(f: Fighter, part: VoxelPart, h: Dictionary, res: Dictionary, d
 	if part.severed or part.missing or part.alive_count <= 0 or part.freeze:
 		return
 	var dmg := float(res.get("dmg", 0.0))
-	var n := target(dmg)
+	var n := maxi(target(dmg), int((h.chip as Dictionary).get("vox", 0)))   # (a crash says how many itself: CrashWounds)
 	if n <= 0:
 		return
 	calls += 1

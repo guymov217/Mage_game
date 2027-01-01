@@ -22,6 +22,8 @@ static func dress(parent: Node3D, kind: String) -> Node3D:
 			"tomb": kit._tomb()
 			"court_lantern": kit._court_lantern()
 			"bell", "tower_bell": kit._market_bell(kind == "tower_bell")
+			"bell_foot": kit._bell_foot()
+			"bell_shell": kit._bell_shell()
 			"bones": kit._guard()
 			"sign_anchor": kit._anchor()
 			"sign_rope": kit._ropes()
@@ -420,12 +422,22 @@ func _market_bell(hanging: bool) -> void:
 	# Stepped, flared bronze shell. Its gold mouth and striking weight
 	# contrast with the aubergine plinth from every approach.
 	if not hanging:
-		_ring(0.10, 0.70, 0.20, IRON)
-		_ring(0.215, 0.64, 0.07, BRASS)
-		_ring(0.31, 0.48, 0.12, "692d58")
-		_ring(0.39, 0.52, 0.05, GOLD)
+		_bell_foot()
 	else:
 		_ring(0.65, 0.068, 0.16, IRON)
+	_bell_shell()
+
+
+## The plinth and the post inside, which carries the bell by its crown.
+func _bell_foot() -> void:
+	_ring(0.10, 0.70, 0.20, IRON)
+	_ring(0.215, 0.64, 0.07, BRASS)
+	_ring(0.31, 0.48, 0.12, "692d58")
+	_ring(0.39, 0.52, 0.05, GOLD)
+	_ring(1.02, 0.07, 1.20, IRON)
+
+
+func _bell_shell() -> void:
 	_ring(0.56, 0.135, 0.20, "ffd888", 1.2)
 	_ring(0.71, 0.67, 0.11, "75442f")
 	_ring(0.792, 0.69, 0.06, GOLD, 0.34)

@@ -34,6 +34,7 @@ var getup_t := 0.0
 var getup_s := 0.0
 var guard_until := -1.0
 var flight_t := 0.0
+var _flight := {}          # what it met on this flight (CrashWounds)
 var grip_state: Dictionary = {}     # {t, hold, v, tier, info, float}
 var window_t := -1.0                # when the window opened (< 0: none)
 var window_raw := 0.0
@@ -147,6 +148,10 @@ func _grips(dt: float) -> void:
 func _motion(dt: float) -> void:
 	reel_t = maxf(0.0, reel_t - dt)
 	flight_t = maxf(0.0, flight_t - dt)
+	if flight_t <= 0.0 or not grip_state.is_empty():
+		_flight.clear()
+	elif is_instance_valid(Knockback.current):
+		Knockback.current.crash.beast(c, _flight, dt)
 	bend_t = maxf(0.0, bend_t - dt)
 	if down_t > 0.0:
 		down_t -= dt
