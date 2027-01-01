@@ -1,6 +1,7 @@
 extends Node
 ## What bots of the social rooms do to each other (a probe, not a gate suite): one JSON line a round, `BOTS {...}`.
 ##   -- --probe bots_census        MAPS=lake,library (all seven)  ROUNDS=3 (the ranks 2, 3, 4 in turn)  SEED=1  SEATS=4
+##   off_*: gripped or off his feet, the suites' own measure of "without control" (worst_s and lost_s follow a flight to its end)
 ##   long: who was without control over 3.4 s: [seat, till, s, steps of each why]
 ##   PARTY=0: an ordinary duel for two instead, and only what its bots did, as one number: the same with BOTS=1 and BOTS=0
 ##   BOTS=0: as it was before (bots throw only by chance, and the lake has nothing near its middle)
@@ -74,10 +75,10 @@ func _round(map: String, tier: int, sd: int) -> void:
 			if is_instance_valid(b) and b.model in ["party_sled", "party_bench"]:
 				b.free()
 	var bot := DuelBot.drive(m.court, m.casters[0], tier, DuelMatch.round_seed(sd, 1))
-	row = {"map": map, "seats": n, "tier": tier, "seed": sd, "tk": 0, "grips": 0, "broken": {}, "walls": 0, "order": [], "twice": 0, "thrown_s": [], "long": []}
+	row = {"map": map, "seats": n, "tier": tier, "seed": sd, "tk": 0, "grips": 0, "broken": {}, "walls": 0, "order": [], "twice": 0, "thrown_s": [], "long": [], "off_thrown_s": []}
 	seats = []
 	for s in n:
-		seats.append({"out": 0, "run": 0, "worst": 0, "hurt": 0, "grip": false, "why": {}})
+		seats.append({"out": 0, "run": 0, "worst": 0, "hurt": 0, "grip": false, "why": {}, "off": 0, "off_worst": 0, "off_grip": false})
 		m.casters[s].cast.connect(func(ev: CastEvent) -> void:
 			if ev.spec != null and ev.spec.form == "bolt" and ev.spec.subject == "telekinesis":
 				row.tk += 1)
@@ -102,6 +103,16 @@ func _round(map: String, tier: int, sd: int) -> void:
 				continue
 			var why := lost(w.f, m.court.knock)
 			var seat: Dictionary = seats[s]
+			# (A smash's flight is followed half a second past the moment he stands again: whether he can act, his state tells.)
+			if m.court.knock.gripped(w.f) or w.f.state != "stand" and w.f.can_stand():
+				seat.off += 1
+				seat.off_grip = seat.off_grip or why == "gripped"
+				seat.off_worst = maxi(seat.off_worst, seat.off)
+			else:
+				if seat.off_grip:
+					row.off_thrown_s.append(snappedf(seat.off / 120.0, 0.01))
+				seat.off = 0
+				seat.off_grip = false
 			if why == "hurt":
 				seat.hurt += 1
 			if why in ["", "hurt"]:
@@ -123,6 +134,7 @@ func _round(map: String, tier: int, sd: int) -> void:
 	row.deaths = range(n).filter(func(s: int) -> bool: return m.is_out(s) or not m.wizard(s).f.alive).size()
 	row.lost_s = seats.map(func(x: Dictionary) -> float: return snappedf(x.out / 120.0, 0.1))
 	row.worst_s = seats.map(func(x: Dictionary) -> float: return snappedf(x.worst / 120.0, 0.01))
+	row.off_worst_s = seats.map(func(x: Dictionary) -> float: return snappedf(x.off_worst / 120.0, 0.01))
 	row.hurt_s = seats.map(func(x: Dictionary) -> float: return snappedf(x.hurt / 120.0, 0.1))
 	row.bots = []
 	for b in m.court.get_children():
