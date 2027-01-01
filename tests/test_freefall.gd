@@ -104,6 +104,7 @@ func test_the_whole_fall_breaks_one_leg_and_he_limps_on_it() -> void:
 		var form: String = {28: "beam", 45: "rune"}.get(seed_, "bolt")
 		var m := await duel({"seed": seed_, "round_s": 200.0, "final_test_at_s": 190.0})
 		await lane(m, 5.4)
+		_clear_bells(m)
 		var f := m.wizard(1).f
 		var what := "%s, seed %d" % [form, seed_]
 		var told := await _drops(m, form)
@@ -131,7 +132,13 @@ func test_the_whole_fall_breaks_one_leg_and_he_limps_on_it() -> void:
 		await Kit.close(self, m)
 
 
-## He walks at the other for so long: his speed, how far his trunk goes over to the lame side (either side while he has none), how often.
+## (The bells on the floor of the court are as high as a knee: he climbed one on his way, and his pace was the climb's.)
+func _clear_bells(m: DuelMatch) -> void:
+	for n in m.court.find_children("CourtBell*", "", true, false):
+		n.queue_free()
+
+
+## He walks at the other for so long: his speed over the last 2.5 s (stepping up out of the gap in the paving he may catch himself with one quick step), how far his trunk goes over to the lame side (either side while he has none), how often.
 func _pace(m: DuelMatch, seconds: float) -> Dictionary:
 	var f := m.wizard(1).f
 	var from := f.torso.global_position
@@ -141,8 +148,9 @@ func _pace(m: DuelMatch, seconds: float) -> Dictionary:
 	var was := false
 	for i in int(seconds * HZ):
 		await Kit.steps(self, 1)
-		if i < HZ / 2:
+		if i < int(maxf(0.5, seconds - 2.5) * HZ):
 			from = f.torso.global_position
+		if i < HZ / 2:
 			continue
 		var left := PD.quat_of(f.torso) * Vector3.RIGHT
 		var k := -left.y if f.lame == "L" else (left.y if f.lame == "R" else absf(left.y))
@@ -151,7 +159,7 @@ func _pace(m: DuelMatch, seconds: float) -> Dictionary:
 			was = k > 0.1
 			dips += int(was)
 	m.inputs[1].move_axis = Vector2.ZERO
-	var gone := (f.torso.global_position - from).slide(UP).length() / (seconds - 0.5)
+	var gone := (f.torso.global_position - from).slide(UP).length() / minf(seconds - 0.5, 2.5)
 	await Kit.steps(self, HZ / 2)
 	return {"mps": gone, "over": over, "dips": dips}
 

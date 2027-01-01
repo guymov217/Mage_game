@@ -5073,11 +5073,17 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	var ground_y := 0.0
 	if hit:
 		ground_y = hit.position.y
+		# (Lame, with his hips already no higher than one leg holds them, his soles are off the ground because his legs are folded, not because he
+		# rides high: the rule for soles in the air pushed him down after them, stepping up out of a gap in the paving, till he sat on the floor.)
+		if lame != "" and t_pos.y - ground_y < torso_y * 0.836 * (0.7 + 0.3 * support) + maxf(bob, 0.0):
+			hop_phase = 1e-6
 		# (In one call of the C++ core where that is there: VoxelCore.ground_ride, held to _ground_ride's lines by tests/test_native.gd.)
 		if Greedy.ride_ok and Greedy.nc != null:
 			grounded = _ground_ride_native(hit, t_pos, t_rot, rising, e2, walk_amt, crouch_h, one_leg, support, bob, lv0, standing, total_mass, dt)
 		else:
 			grounded = _ground_ride(hit, t_pos, t_rot, rising, e2, walk_amt, crouch_h, one_leg, support, bob, lv0, standing, total_mass, dt)
+		if lame != "":
+			hop_phase = 0.0
 
 	air_time = 0.0 if grounded else air_time + dt
 	jump_t = maxf(0.0, jump_t - dt)
@@ -5297,7 +5303,10 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	# planted foot before the other came down, and both were off the sand (a runner's flight).
 	# Faster then is quicker steps.
 	var step_len: float = (minf(float(GAIT.run_stride), 0.3 + 0.17 * h_speed) if sprint else minf(float(GAIT.walk_stride), 0.28 + 0.12 * h_speed)) * S
-	if h_speed > 0.25:
+	if lame != "" and wants_move and grounded:
+		# (He never stops in the middle of a step on the broken leg: with next to no push off it he stood on it for good.)
+		gait_phase += dt * maxf(h_speed, BrokenLeg.STEP_MPS) * PI / step_len * BrokenLeg.haste(self)
+	elif h_speed > 0.25:
 		gait_phase += dt * h_speed * PI / step_len * (1.0 if lame == "" else BrokenLeg.haste(self))
 
 	# ----- Upright balance -----
