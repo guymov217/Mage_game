@@ -126,6 +126,9 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
 - BOTH BOOKS LOOK LIKE THE GAME (Guy, 1 Jan 2027, on the first pictures of a realistic leather book: "both the book the player holds in battle and
   the book he opens must fit the character and the look of the game"): one voxel book, in the hand and large on the screen: matte cells, stepped
   edges, painted light, rich but never photographic leather, metal or parchment. Letters stay a readable font. The same holds for every new screen.
+  THE SYMBOLS IN THEM ARE CRISP (Guy, 1 Jan 2027: "the drawings in the book are too blurred, it is not so clear what one has to draw"): a symbol is
+  treated like a letter, a smooth, thick, dark line on a calm ground, big, never stepped or soft; the line's parts (first symbol, second, ending) are
+  told apart by colour, one start dot, one arrow at the end, and a light shows the order. Whoever sees it can copy it at once.
 - LEAD'S RULINGS on that work (not Guy's words; he may overrule them): a full telekinetic throw may not cut off or break the spine, and only a long row of
   them may kill; a Ward softens the portal's landing only if it was up BEFORE the floor opened; a broken leg still walks (forward about half the pace);
   whoever is thrown stands within 3.4 s of the grip; the lake's beacons may break; the public casual queue keeps its old rules, the social chaos
