@@ -245,7 +245,19 @@ func _quad() -> void:
 	var base := spot if landed < 0.0 or now - landed < 1.5 else Vector3(p.x, 0.0, p.z)
 	for n: String in names:
 		var q: Array = {"legr": [2.1, 0.3, 0.75, 0.4, 46.0], "legl": [-2.1, 0.3, 0.75, 0.4, 46.0], "legf": [0.9, 2.0, 1.1, 0.4, 46.0], "legb": [-1.3, 1.6, 0.7, 0.4, 46.0],
-			"farl": [-3.3, 0.9, 0.95, 0.88, 44.0]}[n]
+			"farl": [-3.3, 0.9, 0.95, 0.88, 44.0]}.get(n, [])
+		if q.is_empty():
+			# (brk, brf, bra, brn: round the leg that broke, from its own side, from before it, from behind it; brn: the whole man from there.)
+			var out := watched.torso.global_basis.x.slide(Vector3.UP).normalized() * (-1.0 if String(seen.get("leg_broken", seen.get("landed_on", "shinR"))).ends_with("R") else 1.0)
+			if not _four.has("out") or watched.state == "stand":
+				_four["out"] = out
+			out = _four.out
+			var fwd := ahead
+			q = {"brk": [1.7, 0.2, 0.5, 0.32, 44.0], "brf": [1.1, 1.3, 0.55, 0.32, 44.0], "bra": [1.1, -1.3, 0.6, 0.32, 44.0], "brn": [3.1, 0.9, 1.0, 0.85, 44.0]}[n]
+			(_four[n] as Camera3D).fov = q[4]
+			(_four[n] as Camera3D).global_position = base + out * float(q[0]) + fwd * float(q[1]) + Vector3.UP * float(q[2])
+			(_four[n] as Camera3D).look_at(base + Vector3.UP * float(q[3]))
+			continue
 		(_four[n] as Camera3D).fov = q[4]
 		(_four[n] as Camera3D).global_position = base + side * float(q[0]) + ahead * float(q[1]) + Vector3.UP * float(q[2])
 		(_four[n] as Camera3D).look_at(base + Vector3.UP * float(q[3]))

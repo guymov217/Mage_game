@@ -47,6 +47,9 @@ func _one(id: String, case_: String, s: int) -> void:
 	m = await duel({"seed": s, "round_s": 200.0, "final_test_at_s": 190.0})
 	await lane(m, float(_env("LANE", "5.4")))
 	var f := m.wizard(1).f
+	if _env("GAIT", "") != "":
+		print("GAIT whole")
+		_soles(f)
 	var v0 := _voxels(f)
 	var c0 := _cloth(f)
 	var symbols := Array(id.split("+")).map(func(x): return Grammar.school(x).symbol)
@@ -108,11 +111,16 @@ func _one(id: String, case_: String, s: int) -> void:
 		if not f.alive or not is_instance_valid(m) or m.phase != "fight":
 			break
 		await Kit.steps(self, 1)
+	if _env("GAIT", "") != "":
+		print("GAIT at rest on it")
+		_soles(f)
 	# How he goes with that leg: two seconds forward, as fast as he can.
 	if f.alive and f.state == "stand" and _env("GAIT", "") != "":
 		var from := f.torso.global_position
 		m.inputs[1].move_axis = Vector2(0, -1)
-		await Kit.steps(self, 2 * HZ)
+		for i in 32:
+			_soles(f)
+			await Kit.steps(self, 2 * HZ / 32)
 		m.inputs[1].move_axis = Vector2.ZERO
 		row.walked = snappedf((f.torso.global_position - from).slide(UP).length(), 0.01)
 		row.after = f.state
@@ -135,6 +143,20 @@ func _one(id: String, case_: String, s: int) -> void:
 	row.notes = told.keys()
 	print("MEASURE ", JSON.stringify(row))
 	await Kit.close(self, m)
+
+
+## How he stands on them: hips, and the lowest of what is left of each leg, over the floor.
+func _soles(f: Fighter) -> void:
+	var low := {}
+	for n: String in ["shinL", "shinR"]:
+		var p: VoxelPart = f.by_name[n]
+		var at := p.local_positions()
+		var y := INF
+		for i in at.size():
+			if p.alive[i]:
+				y = minf(y, (p.global_transform * at[i]).y)
+		low[n] = snappedf(y - f.ground_level, 0.01)
+	print("GAIT trunk ", snappedf(f.torso.global_position.y - f.ground_level, 0.01), " over ", snappedf((f.torso.global_basis.x).y, 0.01), " soles ", low, " lame ", f.lame)
 
 
 func _lowest(f: Fighter) -> String:
