@@ -189,6 +189,7 @@ func _march() -> void:
 	var f := m.wizard(1).f
 	_shot(prey + Vector3(-0.4, 1.5, -3.2), prey + Vector3(0.6, 0.9, 0), 62.0, [f, f, set_[0], set_[1]], 0.7)
 	var home := Room.home(m)
+	(lens.get_child(0) as OmniLight3D).light_energy = 1.3      # (a dark corner)
 	_roll(true)
 	await Kit.steps(self, 12)
 	var first := await Room.cast(self, m, 1, ["fire"], "bolt", foe + Vector3(-1.5, 1.6, 0.9))
@@ -230,7 +231,7 @@ func _stall() -> void:
 	var at := stall.global_position + front * 3.2
 	_far(m, [])
 	_stand(m, 1, at, at + front * 5.0)
-	_stand(m, 0, at + front * 3.0 - side * 2.0, at)
+	_stand(m, 0, at + front * 1.3 - side * 2.7, at)
 	await Kit.steps(self, 90)
 	var f := m.wizard(1).f
 	var home := Room.home(m)
@@ -401,7 +402,12 @@ func _double(label: String, id: String, near := false, watch := 420, form := "bo
 	var ev := await Room.cast(self, m, 0, [id, id] if form == "bolt" else [id], form, at)
 	print("FILM ", label, " cast ", ev != null)
 	var top := 0.0
+	var eye := cam_at
 	for i in watch:
+		if form == "raise":      # (up goes the camera with him)
+			look_k = 0.85
+			lens.fov = lerpf(lens.fov, 44.0, 0.02)
+			cam_at = eye + Vector3.UP * 0.5 * (f.torso.global_position.y - at.y - 1.1)
 		await Kit.steps(self, 1)
 		top = maxf(top, f.torso.global_position.y)
 	print("FILM ", label, " top %.2f state %s" % [top, f.state])
