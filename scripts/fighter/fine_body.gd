@@ -423,6 +423,8 @@ static func build(f, p: VoxelPart, bn: String, on := true, staged := false) -> v
 	for i in bare:
 		_expose(p, i, false)
 	_wounds(p, bare, 0)
+	if not fine.get("beast", false) and (fine.d as Dictionary).has("k"):
+		_fill_look(p)
 	if p.alive_count < p.fx.size():
 		_fill(p, [], true)
 	if p.dangle_mm != null:
@@ -1943,57 +1945,81 @@ static func _at_joint(p: VoxelPart, i: int) -> bool:
 			return true
 	return false
 
-## Which voxels of the part may be drawn behind a wound (worked out once a build, a part and a size): those his own skin or robe
-## closes in, outward from his middle, and at the part's ends along it. At a shoulder the trunk's own voxels lie under the sleeve of
-## the arm, mapped anywhere: drawn, they stood out through it.
-static var _fill_maps := {}
-static func _fill_map(p: VoxelPart) -> PackedByteArray:
+## What `_may_fill` reads of a part, made once a build, a part and a size (as he is built, not in the first blow): its skin and robe as
+## a grid of fine voxels, the rows where his skin is bare, and what was answered so far.
+const FILL_PAD := 16
+static var _fill_looks := {}
+static func _fill_look(p: VoxelPart) -> Dictionary:
 	var fine: Dictionary = p.fine
+	if fine.has("flook"):
+		return fine.flook
 	var key := "%s|%s|%s" % [String(fine.build).get_slice("~", 0), p.part_name, snappedf(p.vf * p.part_scale, 0.00001)]
-	if _fill_maps.has(key):
-		return _fill_maps[key]
-	var fsz: float = fine.fsz
-	var cells: PackedInt32Array = fine.cells
-	var skin := {}
-	var bare_rows := {}
-	for s in cells.size() / CELL:
-		skin[Vector3i(cells[s * CELL], cells[s * CELL + 1], cells[s * CELL + 2])] = true
-		if cells[s * CELL + 8] == 1:
-			bare_rows[cells[s * CELL + 1]] = true
-	var code: PackedInt32Array = fine.code
-	var ok := PackedByteArray()
-	ok.resize(p.fx.size())
-	var half := Vector3(p.grid)   # (in fine voxels)
-	var lps := p.local_positions()
-	for i in p.fx.size():
-		var t := fill_at(p, i)
-		if t.basis.x.x <= 0.0 or (code[i] == DEEP and _at_joint(p, i)):
-			continue
-		# (Where the map draws him wider than his voxels, at the shoulders, they overlap: no slit, and no room under the sleeve.)
-		if k_at(p, fine.d, lps[i]) > 1.0:
-			continue
-		var at := t.origin / fsz + half
-		# (Where his own skin is bare, a wrist or the neck, no robe stands off him: the wound's own cells are enough.)
-		if bare_rows.has(floori(at.y)) or bare_rows.has(floori(at.y) + 1) or bare_rows.has(floori(at.y) - 1):
-			continue
-		var ways := [Vector3(t.origin.x, 0.0, t.origin.z).normalized()]
-		for dd in VoxelPart.AO_FACES:
-			var q: Vector3i = Vector3i(p.fx[i], p.fy[i], p.fz[i]) + (dd[0] as Vector3i)
-			if p._cell(q.x, q.y, q.z) < 0:
-				ways.append(Vector3(dd[0] as Vector3i))
-		var shut := 1
-		for w: Vector3 in ways:
-			var met := false
-			for n in range(0, 30):
-				if skin.has(Vector3i((at + w * n * 0.5 + w * maxf(t.basis.x.x, t.basis.z.z) * 0.5).floor())):
-					met = true
-					break
-			if not met:
-				shut = 0
+	if not _fill_looks.has(key):
+		var cells: PackedInt32Array = fine.cells
+		var dim := p.grid * 2 + Vector3i.ONE * FILL_PAD * 2
+		var skin := PackedByteArray()
+		skin.resize(dim.x * dim.y * dim.z)
+		var bare_rows := {}
+		for s in range(0, cells.size(), CELL):
+			var x := cells[s] + FILL_PAD
+			var y := cells[s + 1] + FILL_PAD
+			var z := cells[s + 2] + FILL_PAD
+			if x >= 0 and y >= 0 and z >= 0 and x < dim.x and y < dim.y and z < dim.z:
+				skin[(x * dim.y + y) * dim.z + z] = 1
+			if cells[s + 8] == 1:
+				bare_rows[cells[s + 1]] = true
+		var said := PackedByteArray()
+		said.resize(p.fx.size())
+		said.fill(2)
+		_fill_looks[key] = {"skin": skin, "dim": dim, "bare_rows": bare_rows, "said": said}
+	fine.flook = _fill_looks[key]
+	return fine.flook
+
+## Whether living voxel `i` may be drawn behind a wound (asked of each once): only where his own skin or robe closes it in, outward
+## from his middle, and at the part's ends along it. At a shoulder the trunk's own voxels lie under the sleeve of the arm, mapped
+## anywhere: drawn, they stood out through it.
+static func _may_fill(p: VoxelPart, i: int) -> bool:
+	var look := _fill_look(p)
+	var said: int = look.said[i]
+	if said == 2:
+		said = int(_shut_in(p, i, look))
+		look.said[i] = said
+	return said == 1
+
+static func _shut_in(p: VoxelPart, i: int, look: Dictionary) -> bool:
+	var fine: Dictionary = p.fine
+	# (Where the map draws him wider than his voxels, at the shoulders, they overlap: no slit, and no room under the sleeve.)
+	if k_at(p, fine.d, p.local_positions()[i]) > 1.0:
+		return false
+	var t := fill_at(p, i)
+	if t.basis.x.x <= 0.0 or ((fine.code as PackedInt32Array)[i] == DEEP and _at_joint(p, i)):
+		return false
+	var at := t.origin / float(fine.fsz) + Vector3(p.grid)   # (in fine voxels)
+	# (Where his own skin is bare, a wrist or the neck, no robe stands off him: the wound's own cells are enough.)
+	var row := floori(at.y)
+	var bare_rows: Dictionary = look.bare_rows
+	if bare_rows.has(row) or bare_rows.has(row + 1) or bare_rows.has(row - 1):
+		return false
+	var ways := [Vector3(t.origin.x, 0.0, t.origin.z).normalized()]
+	for dd in VoxelPart.AO_FACES:
+		var q: Vector3i = Vector3i(p.fx[i], p.fy[i], p.fz[i]) + (dd[0] as Vector3i)
+		if p._cell(q.x, q.y, q.z) < 0:
+			ways.append(Vector3(dd[0] as Vector3i))
+	var skin: PackedByteArray = look.skin
+	var dim: Vector3i = look.dim
+	var half := maxf(t.basis.x.x, t.basis.z.z) * 0.5
+	for w: Vector3 in ways:
+		var met := false
+		for n in 30:
+			var c := Vector3i((at + w * (n * 0.5 + half)).floor()) + Vector3i.ONE * FILL_PAD
+			if c.x < 0 or c.y < 0 or c.z < 0 or c.x >= dim.x or c.y >= dim.y or c.z >= dim.z:
 				break
-		ok[i] = shut
-	_fill_maps[key] = ok
-	return ok
+			if skin[(c.x * dim.y + c.y) * dim.z + c.z] == 1:
+				met = true
+				break
+		if not met:
+			return false
+	return true
 
 ## The flesh behind his wounds follows voxels `indices` gone (or come back, `anew`: all of it worked out again).
 static func _fill(p: VoxelPart, indices, anew: bool) -> void:
@@ -2011,7 +2037,6 @@ static func _fill(p: VoxelPart, indices, anew: bool) -> void:
 			_fill_off(p, i)
 		indices = range(p.fx.size())
 	var code: PackedInt32Array = fine.code
-	var ok := _fill_map(p)
 	var cm := p.cell_map()
 	var g := p.grid
 	var done := {}
@@ -2034,9 +2059,9 @@ static func _fill(p: VoxelPart, indices, anew: bool) -> void:
 				var mid: bool = x >= near0.x and x <= near1.x and y >= near0.y and y <= near1.y
 				for z in range(from.z, to.z + 1):
 					var k := cm[row + z] - 1
-					if k < 0 or p.alive[k] == 0 or fill.has(k) or wound.has(k) or ok[k] == 0:
+					if k < 0 or p.alive[k] == 0 or fill.has(k) or wound.has(k):
 						continue
-					if code[k] == DEEP and not (mid and z >= near0.z and z <= near1.z):
+					if code[k] == DEEP and not (mid and z >= near0.z and z <= near1.z) or not _may_fill(p, k):
 						continue
 					fill[k] = -1
 					fresh.append(k)

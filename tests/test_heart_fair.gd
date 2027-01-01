@@ -2,6 +2,7 @@ extends "res://tests/hint_hand.gd"
 ## The Heart of the Pot keeps the promises its hints make to a hand that is not perfect (docs/tech/heart_input_he.md): what is sent
 ## off inside the gold ring strikes, he is sent on his way only when there is no clear shot, and a tree that has turned its heart away
 ## waits until he has come round. The whole fights are played by heart_person.gd, one process each.
+const View := preload("res://scripts/creatures/trial_view.gd")
 
 
 func _tree() -> CreatureDirector:
@@ -298,6 +299,40 @@ func test_the_lane_he_is_told_to_leave() -> void:
 	await _close(d)
 
 
+## Words in a fight can be read: what the strip shows stays for read_s of being seen, however fast the reasons change, and then the
+## newest come. While he draws the strip is away, and that time does not count.
+func test_its_words_stay_long_enough_to_be_read() -> void:
+	var d := await _tree()
+	var view := View.new()
+	view.d = d
+	var read_s := float(d.Boss.Green.Acts.cfg().way.read_s)
+	t.check(read_s >= 0.8,"at least 0.8 s: %.2f" % read_s)
+	var clock := 5.0
+	var shown := ""
+	var seen := 0.0
+	var least := INF
+	var changes := 0
+	for i in 1200:
+		clock += 1.0/120.0
+		if i%400 == 390:
+			clock += 1.5   # (he draws)
+			seen -= 1.0/120.0
+		d.clock = clock
+		var goal := "words %d" % (i/37)   # (new ones every 0.31 s: each of them has held for words_s)
+		var now := String(view._pot_steady({"goal":goal}).goal)
+		if now != shown:
+			if shown != "":
+				least = minf(least,seen)
+				changes += 1
+				t.eq(now,goal,"the newest words come")
+			shown = now
+			seen = 0.0
+		seen += 1.0/120.0
+	t.check(least >= read_s-0.02 and changes >= 6,"no words were shown for less than %.2f s (%d changes)" % [least,changes])
+	view.free()
+	await _close(d)
+
+
 ## The floor strikes him many times, from in front and from behind, and never bores a hole clean through him: each blow takes its
 ## voxels beside the last.
 func test_blows_never_bore_through_him() -> void:
@@ -344,11 +379,10 @@ func test_the_flesh_behind_a_wound_never_stands_out() -> void:
 	for p: VoxelPart in f.parts:
 		if p.fine.has("code") and (p.fine.d as Dictionary).has("k"):
 			p.fine.fill = {}
-			var ok := FineBody._fill_map(p)
-			for i in ok.size():
-				if ok[i] == 1:
+			for i in p.fx.size():
+				if FineBody._may_fill(p,i):
 					p.fine.fill[i] = -1
-			n += ok.count(1)
+			n += p.fine.fill.size()
 	var why := {}
 	var out: int = Eye.new(f,1.3).stands_out(f.torso.global_position,12,50,why)
 	t.check(n > 2000 and out == 0,"flesh seen through a whole robe: %d looks, %d voxels may be drawn %s" % [out,n,why])

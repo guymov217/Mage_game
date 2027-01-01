@@ -1633,20 +1633,34 @@ func _fight_ui(size: Vector2, title: String) -> void:
 		_pointer(point,size)
 
 
-## New words come when they have held for words_s: a plank that flies through his line does not make them flicker.
+## New words come when they have held for words_s: a plank that flies through his line does not make them flicker. And what he is
+## shown stays for read_s of being seen (not while he draws, when the strip is away), whatever comes next: words that go sooner
+## cannot be read. (A danger has its own sign, on the floor: none of these lines warns of one.)
 var _pot_said := {}
 var _pot_new := ""
 var _pot_since := 0.0
+var _pot_seen_s := 0.0
+var _pot_last := 0.0
 func _pot_steady(tip: Dictionary) -> Dictionary:
 	tip.move = _pot_walk()
+	var way: Dictionary = d.Boss.Green.Acts.cfg().way
 	var goal := String(tip.get("goal",""))
+	if d.clock < _pot_last:   # (the fight began anew)
+		_pot_said = {}
+	if d.clock-_pot_last < 0.25:   # (longer: the strip was away)
+		_pot_seen_s += d.clock-_pot_last
+	_pot_last = d.clock
 	if goal != _pot_new:
 		_pot_new = goal
 		_pot_since = d.clock
-	if _pot_said.is_empty() or goal == _pot_said.goal or d.clock < _pot_since \
-			or d.clock-_pot_since >= float(d.Boss.Green.Acts.cfg().way.words_s):
+	if _pot_said.is_empty() or goal == _pot_said.goal \
+			or d.clock-_pot_since >= float(way.words_s) and _pot_seen_s >= float(way.read_s):
+		if goal != _pot_said.get("goal",""):
+			_pot_seen_s = 0.0
 		_pot_said = tip.duplicate()
 		return tip
+	if not (_pot_said.move as Vector2).is_zero_approx() and not (tip.move as Vector2).is_zero_approx():
+		_pot_said.move = tip.move   # (the arrow goes on showing the way as it is now)
 	return _pot_said.duplicate()
 
 

@@ -78,6 +78,7 @@ func _watch(d: CreatureDirector) -> void:
 	ring_seen.append(d.clue.focus())
 	if ring_seen.size() > ceili(SEE_S*Engine.physics_ticks_per_second):
 		ring_seen.pop_front()
+	_note_words()
 	var s: Dictionary = d.clue.step
 	var id := String(s.get("id",""))
 	stage_s[id] = float(stage_s.get(id,0.0))+1.0/Engine.physics_ticks_per_second
@@ -104,6 +105,25 @@ func _watch(d: CreatureDirector) -> void:
 				out.nearest = _xyz(way[2])
 			_say("PERSON_SHOT",out)
 	_legs(d,a)
+
+
+## How long each line of the strip was before his eyes (not while he draws, when it is away): those replaced under 0.8 s.
+var _line := ""
+var _line_s := 0.0
+var lines := 0
+var brief := []
+func _note_words() -> void:
+	var now := String(_hud().get("goal",""))
+	if now == "":
+		return
+	if now != _line:
+		if _line != "":
+			lines += 1
+			if _line_s < 0.78:
+				brief.append([snappedf(_seconds(),0.1),snappedf(_line_s,0.01),_line,now])
+		_line = now
+		_line_s = 0.0
+	_line_s += 1.0/Engine.physics_ticks_per_second
 
 
 static func _what(body) -> String:
@@ -145,7 +165,7 @@ func _report(d) -> void:
 	_reported = true
 	var row := {"policy":policy,"noise":human,"aim_deg":aim_deg,"care":care,"shots":shots.size(),
 		"counted":shots.filter(func(s) -> bool: return s.counted).size(),"misread":misread,
-		"blows":blows.filter(func(b) -> bool: return b[2]).size(),"stage_s":stage_s,"goals":goals}
+		"blows":blows.filter(func(b) -> bool: return b[2]).size(),"stage_s":stage_s,"goals":goals,"lines":lines,"brief":brief}
 	if is_instance_valid(d):
 		var f = d.wizard.f
 		row.merge({"blood":snappedf(f.blood,0.1),"torso":snappedf(f.torso.hp,0.1),"head":snappedf(f.head.hp,0.1),"state":f.state,"wand":d.yard.caster.wand_hand(),

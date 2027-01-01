@@ -40,6 +40,8 @@ player can be in place, which is time for a hand to draw and an orb to fly.
   In the story no boss blow leaves the trunk a wound that bleeds him to death.
   The blows land beside one another on his trunk (`rules.spots_m`), so that many of them never bore one hole clean through him.
 - **He stays in sight.** What rises between the camera and the wizard stands at a fifth of its height there (`boss_ground_look.gd`, `_low`).
+- **The tree's words can be read**: each line of the strip stays at least 0.8 s before his eyes (`acts.way.read_s`; not counted while he draws, when the
+  strip is away), whatever comes next. Dangers are not said there: they glow on the floor.
 - **The tree never leads him on past a free shot**: a line with room on every side that has been open for 0.8 s (`acts.way.give_s`) is promised from
   wherever he stands. The Tab page says "Leave the glowing lane" only while one glows under him.
 - **The tree drinks** (`drink` in its `story` row): each root that strikes him makes the next one harder (25 % a time, three times at the
