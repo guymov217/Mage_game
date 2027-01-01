@@ -331,21 +331,27 @@ func _hand_open(s: Thing) -> bool:
 	return not _fighting() or w == null or duel.is_out(s.slot) or not w.f.alive or w.f.state != "stand" or DuelWard.held(w)
 
 
-## Where its thrower looks, past the thing itself.
+## Where its thrower looks: past the thing itself, and past what hangs between the lens and his own back (the courts' signs),
+## or it would fly over his head behind him.
 func _aim(s: Thing) -> Dictionary:
 	var caster: Caster = duel.casters[s.slot]
 	var hit := caster.aim_at()
-	if hit.get("collider") == s.b and hit.has("sight_dir"):
-		var from: Vector3 = hit.point
-		var to: Vector3 = from + (hit.sight_dir as Vector3) * Tuning.f("aim.max_range_m")
-		var skip: Array[RID] = [s.b.get_rid()]
-		for part: VoxelPart in duel.wizard(s.slot).f.parts:
-			if is_instance_valid(part):
-				skip.append(part.get_rid())
-		var on := s.b.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to,
-			VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE, skip))
-		return {"point": on.get("position", to), "normal": on.get("normal", Vector3.ZERO), "collider": on.get("collider")}
-	return hit
+	if not hit.has("sight_dir"):
+		return hit
+	var from: Vector3 = hit.point
+	var dir: Vector3 = hit.sight_dir
+	var short := (duel.wizard(s.slot).f.torso.global_position - from).dot(dir)
+	if hit.get("collider") != s.b and short <= 0.0:
+		return hit
+	from += dir * maxf(short, 0.0)
+	var to := from + dir * Tuning.f("aim.max_range_m")
+	var skip: Array[RID] = [s.b.get_rid()]
+	for part: VoxelPart in duel.wizard(s.slot).f.parts:
+		if is_instance_valid(part):
+			skip.append(part.get_rid())
+	var on := s.b.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to,
+		VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE, skip))
+	return {"point": on.get("position", to), "normal": on.get("normal", Vector3.ZERO), "collider": on.get("collider")}
 
 
 ## The throw is decided: read once, said at once, drawn back for lock_s, gone.

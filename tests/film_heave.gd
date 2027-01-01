@@ -6,12 +6,13 @@ const Heave := preload("res://scripts/duel/party_heave.gd")
 
 ## name, arena, the thing (the nearest to here), the thrower, the rival, the lens, what it looks at, field of view, how far it goes
 ## with the thing (0-1), what the rival does ("" stands, "ward", "rides", "grips": takes the thrower the same way while his table hangs), seconds after the burst, a further turn of the
-## thrower's look (degrees, up)
+## thrower's look (degrees, up), then for who needs it: seconds after the burst at which the lens jumps near him and where it stands
+## then, from his body (he climbs out; for "grips" over the thrown man), and what was cleared away before because it stands between the lens and the two
 const SCENES := [
-	["table", "courtyard", [0, 3.9], [-2.5, 2.5], [2.5, 2.3], [2.1, 1.7, 7.3], [1.2, 1.1, 2.3], 57.0, 0.15, "", 1.9, 0.0],
-	["cabinet", "courtyard", [4.9, 3.9], [2.0, 4.7], [6.9, 3.1], [4.6, 1.8, 7.5], [3.9, 1.2, 3.6], 58.0, 0.3, "", 1.9, 0.0],
-	["ward", "courtyard", [0, 3.9], [-2.5, 2.5], [2.2, 2.3], [0.9, 1.5, 7.2], [0.5, 1.1, 2.8], 54.0, 0.35, "ward", 1.3, 0.0],
-	["wrong", "courtyard", [0, 3.9], [-2.5, 2.5], [2.2, 2.3], [0.6, 1.6, 7.3], [-0.5, 1.2, 2.8], 56.0, 0.1, "grips", 3.1, 0.0],
+	["table", "greenhouse", [-3.5, 4.0], [-0.9, 4.2], [-5.2, 5.5], [-2.7, 1.6, 7.9], [-3.3, 1.1, 4.7], 60.0, 0.15, "", 1.6, 0.0],
+	["cabinet", "alchemy_lab", [8.6, 1.7], [10.9, 1.8], [6.3, 1.2], [8.0, 1.6, -2.6], [7.9, 1.25, 1.4], 58.0, 0.25, "", 2.5, 0.0, 0.8, [1.7, 0.7, -1.2], [8.6, -1.7]],
+	["ward", "greenhouse", [-3.5, 4.0], [-0.9, 4.2], [-5.2, 5.5], [-2.9, 1.5, 7.7], [-3.3, 1.1, 4.8], 60.0, 0.25, "ward", 1.1, 0.0],
+	["wrong", "greenhouse", [-3.5, 4.0], [-0.9, 5.0], [-4.9, 6.4], [-2.6, 1.6, 8.5], [-2.9, 1.1, 5.0], 58.0, 0.1, "grips", 3.2, 0.0, 1.7],
 ]
 
 
@@ -86,6 +87,8 @@ func _play(row: Array) -> void:
 	var cam: MagisterCam = ci.cam
 	_stand(m, 0, flat.call(row[3]), b.global_position)
 	_stand(m, 1, flat.call(row[4]), flat.call(row[3]))
+	if row.size() > 14:
+		_piece(m, flat.call(row[14])).queue_free()
 	if row[9] == "rides":
 		f.teleport(b.global_position + Vector3.UP * (float(b.call(&"tall")) + 0.02))
 	await Kit.steps(self, 250)
@@ -111,12 +114,14 @@ func _play(row: Array) -> void:
 		DuelWard.of(m.wizard(1)).press(true)
 	var n := heave.log.size()
 	var broke := -1
+	var near := false
 	for k in 900:
 		await Kit.steps(self, 1)
 		if row[9] == "grips" and k < 200:
 			var back := m.wizard(0).f.torso.global_position - his.cam.global_position
 			if not m.court.knock.grips.is_empty():
-				back = Vector3(0.87, -0.06, 0.49)   # (straight into his own table, which has just come down)
+				back = b.global_position - m.wizard(0).f.torso.global_position if is_instance_valid(b) else Vector3.LEFT   # (straight into his own table, which has just come down)
+				back.y = -0.06 * back.length()
 			his.cam.yaw = atan2(back.x, back.z)
 			his.cam.pitch = atan2(back.y, Vector2(back.x, back.z).length())
 			if k == 12:
@@ -133,7 +138,22 @@ func _play(row: Array) -> void:
 			if is_instance_valid(b) and heave.held.has(b.get_instance_id()):
 				eye = to.lerp(mid.call(), float(row[8]))
 		else:
-			eye = to.lerp((m.wizard(0).f if row[9] == "grips" else f).torso.global_position, 0.45)
+			eye = to.lerp(f.torso.global_position, 0.6)
+			if row[9] == "grips":   # (the last picture is of the two of them)
+				eye = (m.wizard(0).f.torso.global_position + f.torso.global_position) * 0.5
+			if row.size() > 12 and k - broke > float(row[12]) * 120.0:
+				eye = f.torso.global_position
+				var off := Vector3.ZERO
+				if row[9] == "grips":   # (over the thrown man at him who threw him)
+					var fallen := m.wizard(0).f.torso.global_position
+					off = (fallen - eye).slide(Vector3.UP).normalized().rotated(Vector3.UP, 0.25) * 2.4 + Vector3.UP * 0.9
+					eye = fallen.lerp(eye, 0.3)
+					off += fallen - eye
+				elif not near:
+					off = Vector3(row[13][0], row[13][1], row[13][2])
+				if not near:
+					near = true
+					_shot(eye + off, eye, 50.0)
 		cam_to = cam_to.lerp(eye, 0.05)
 		if broke < 0 and heave.log.size() > n and heave.held.is_empty():
 			broke = k

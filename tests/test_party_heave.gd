@@ -121,6 +121,31 @@ func test_where_it_goes_is_read_once_and_he_who_steps_aside_is_missed() -> void:
 	await Kit.close(self, m)
 
 
+## The greenhouse's sign hangs between the lens and his back here: what he looks at is the man before him, not the board behind.
+func test_a_sign_behind_his_back_does_not_turn_it_round() -> void:
+	var m := await _open({"arena": "greenhouse"})
+	var b := _table(m)
+	m.wizard(0).f.teleport(Vector3(-0.9, 0, 4.2))
+	m.wizard(1).f.teleport(Vector3(-5.2, 0, 5.5))
+	await Kit.steps(self, 90)
+	var him := m.wizard(1).f.torso.global_position
+	var me := m.wizard(0).f.torso.global_position
+	var high := 0.0
+	var behind := false
+	for i in 30:   # (how high he has to look for the board to come before the lens)
+		_look(m, 0, him + Vector3.UP * high)
+		await Kit.steps(self, 1)
+		behind = (m.casters[0].aim_at().point as Vector3).x > me.x - 0.1
+		if behind:
+			break
+		high += 0.15
+	t.check(behind, "the board is what the lens meets first, looking %.2f m over him" % high)
+	var row := await _throw_it(m, b, him + Vector3.UP * high)
+	var way: Vector3 = ((row.get("aim", me) as Vector3) - me).slide(Vector3.UP).normalized()
+	t.check(way.dot((him - me).slide(Vector3.UP).normalized()) > 0.9, "and the table still goes where he looks: %s" % row)
+	await Kit.close(self, m)
+
+
 func test_what_it_refuses_it_shows_and_strikes_as_ever() -> void:
 	var m := await _open()
 	var h := _heave(m)
