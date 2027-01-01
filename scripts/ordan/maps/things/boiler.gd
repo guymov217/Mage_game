@@ -213,15 +213,32 @@ func armed(hit: Dictionary) -> void:
 	extra = float(posmod(roundi(atan2(out.x, out.z) / TAU * WAYS), WAYS) + WAYS * turn)
 
 
-## The hand leads: as long as a forearm is further than `lead_m` from its place, nothing draws its upper arm to its own. (Held by
-## the middle and by the shoulder an upper arm cannot turn, and the forearm only pressed into the elbow: after a hard throw one man
-## of three hung there with an arm folded behind him.)
-func _led(h: Dictionary, frame: Transform3D) -> void:
+## An arm that lies across his chest when he meets the copper first swings out round its shoulder, in the plane of the outline, as one
+## piece: pulled straight at its place from there it was only pressed into the shoulder, and stayed folded over him.
+func _swing(h: Dictionary, frame: Transform3D, dt: float) -> void:
+	var f: Fighter = h.f
+	var c: Array = Tuning.value("party.boiler").swing
+	var out := side()
+	var ways: Dictionary = h.get_or_add("ways", {})     # part -> +1 or -1, the way round it began to go
 	var led := {}
-	for q: Variant in h.rel:
-		if is_instance_valid(q) and not q.severed and String(q.part_name).begins_with("forearm") and is_instance_valid(q.parent_part) \
-				and (q as VoxelPart).global_position.distance_to(frame * (h.rel[q] as Transform3D).origin) > num("lead_m"):
-			led[q.parent_part] = true
+	for side_: String in ["L", "R"]:
+		var up: VoxelPart = f.by_name["upperArm" + side_]
+		if not is_instance_valid(up) or up.severed or not h.rel.has(up):
+			continue
+		var now := up.global_basis.y.normalized()
+		var line := (frame.basis * (h.rel[up] as Transform3D).basis.y).normalized()
+		if now.angle_to(line) < deg_to_rad(float(c[0])):
+			ways.erase(up)
+			continue
+		if not ways.has(up):
+			ways[up] = 1.0 if now.slide(out).signed_angle_to(line, out) >= 0.0 else -1.0
+		var spin: Vector3 = out * float(ways[up]) * float(c[1])
+		var hub: Vector3 = f.torso.global_transform * up.pa
+		for q: VoxelPart in [up, f.by_name["forearm" + side_]]:
+			if is_instance_valid(q) and not q.severed and h.rel.has(q):
+				led[q] = true
+				q.angular_velocity = q.angular_velocity.lerp(spin, minf(1.0, dt * 60.0))
+				q.linear_velocity = q.linear_velocity.lerp(f.torso.velocity_at(hub) + spin.cross(q.global_position - hub), minf(1.0, dt * 60.0))
 	h.led = led
 
 
@@ -267,9 +284,9 @@ func step(age: float, dt: float) -> void:
 		if age >= num("peel_s"):
 			board.release(h.f, side() * PEEL_MPS)
 			continue
-		_led(h, carrier(age))
+		_swing(h, carrier(age), dt)
 		for q: Variant in h.rel:                       # (the board brings every part to its place; this turns it there)
-			if is_instance_valid(q) and not q.severed:
+			if is_instance_valid(q) and not q.severed and not h.led.has(q):
 				# (A forearm and a shin straighten on the limb they hang from, and the limb turns as one: each turned to its own place by
 				# the shorter way, the two went opposite ways round and the joint between them held both.)
 				var lie: Basis = carrier(age).basis * (h.rel[q] as Transform3D).basis
@@ -282,8 +299,6 @@ func step(age: float, dt: float) -> void:
 				if to.get_angle() > 0.02:
 					q.angular_velocity = q.angular_velocity.lerp((to.get_axis() * to.get_angle() * 14.0).limit_length(16.0), minf(1.0, dt * 24.0))
 				# (Slammed flat within a moment, wherever his head and his arms were; the board's own pull is a gentle one.)
-				if (h.led as Dictionary).has(q):
-					continue
 				var off: Vector3 = carrier(age) * (h.rel[q] as Transform3D).origin - (q as VoxelPart).global_position
 				q.linear_velocity = q.linear_velocity.lerp((off * 20.0).limit_length(num("slam_mps")), minf(1.0, dt * 60.0))
 	if _past(num("launch_s"), age):
