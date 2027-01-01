@@ -65,7 +65,10 @@ func test_only_the_aimed_throw_of_a_social_room() -> void:
 
 
 ## He lies in what he broke for a moment before he climbs out, counted from where he came down, and the whole of it is capped.
+## (The throw that smashes has its own, shorter time on the floor, party.smash lie_s: test_party_smash. This is the plain throw's.)
 func test_he_lies_there_a_moment() -> void:
+	var smash: Dictionary = Tuning.value("party.smash")
+	smash.on = false
 	var lie := Tuning.arr("party.lie_there")
 	var lay := []
 	for on: bool in [true, false]:
@@ -78,5 +81,6 @@ func test_he_lies_there_a_moment() -> void:
 			print("   switch %s: down for %.2f s, %.2f s from the grip to the rise" % [on, lay[-1], r.rise / 120.0])
 			t.check(r.rise / 120.0 <= float(lie[1]) + 0.1, "never helpless for longer than the cap")
 	Grip.gag("lie_there", true)
+	smash.on = true
 	if lay.size() == 2:
 		t.check(lay[0] > 1.0 and lay[0] <= float(lie[0]) + 0.5 and lay[1] < lay[0] - 0.4, "he lies there with the switch only")

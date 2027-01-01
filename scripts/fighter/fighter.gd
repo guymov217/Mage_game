@@ -3715,6 +3715,11 @@ func _land_hard(speed: float) -> void:
 			var sh: VoxelPart = by_name[n]
 			if not sh.severed:
 				targets.append(sh)
+		if Knockback.thrown_hard(self):   # (a telekinetic throw takes no leg that is bad already, and coming down from it is the throw's: PartySmash.spent)
+			var sound := targets.filter(func(q: VoxelPart) -> bool: return not Knockback.PartySmash.spent(self, q))
+			if sound.size() < targets.size() and sound.is_empty():
+				return
+			targets = sound
 	if targets.is_empty():
 		var low = null
 		for q in parts:

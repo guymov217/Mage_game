@@ -101,7 +101,7 @@ func test_many_landings_keep_the_limit() -> void:
 ## What made them late: knocked down again in the middle of getting up, at its beginning, half way, or a moment before he
 ## stands. (Not once he stands: that is a fall of its own, with its own time; who tips over by himself is counted above.)
 func test_a_rise_that_starts_again_is_still_in_time() -> void:
-	for share: float in [0.05, 0.4, 0.7, 0.95]:
+	for share: float in [0.05, 0.4, 0.7, 0.8]:      # (since his arms and legs pass each other as he rises he stands at 85 %)
 		var m := _room({"players": 2})
 		var b := _b(m)
 		var th: Variant = m.court.things
@@ -117,7 +117,7 @@ func test_a_rise_that_starts_again_is_still_in_time() -> void:
 				break
 			await Kit.steps(self, 1)
 		var t0 := m.clock
-		while m.clock - t0 < 3.4 and not (f.state == "rising" and f.rise_t >= share):
+		while m.clock - t0 < 3.4 and f.state != "stand" and not (f.state == "rising" and f.rise_t >= share):
 			await Kit.steps(self, 1)
 		var again := m.clock - t0
 		t.eq(f.state, "rising", "he was getting up as he was knocked down again (%.2f s)" % again)

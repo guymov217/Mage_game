@@ -1802,6 +1802,15 @@ func _guards() -> void:
 var rise_waits := 0   # (tests) rises put off because he lay in another wizard
 
 
+## Whether an aimed telekinetic throw of the social rooms has him still: in its flight, or getting up from it.
+static func thrown_hard(f: Fighter) -> bool:
+	var k := Knockback.current
+	if k == null or not is_instance_valid(k):
+		return false
+	var fid := f.get_instance_id()
+	return k.flights.get(fid, {}).has("smash") or k.risers.has(fid)
+
+
 ## Two thrown wizards do not get up through each other: a man about to rise (down_timer nearly out) whose trunk or hips
 ## lie in another wizard's parts waits rise_wait_s more, and the two are eased apart along the line between their trunks
 ## (rise_part_mps each, along the floor).
