@@ -44,6 +44,8 @@ static func cloth(school: String) -> Color:
 	var c := Color(SCHOOLS[school][0]) if SCHOOLS.has(school) else PLUM
 	if school in ["air", "ice"]:          # (brass has to stand out on every cloth)
 		c = c.darkened(0.10)
+	elif school in ["levitation", "size"]:
+		c = c.darkened(0.03)
 	return Color.from_hsv(c.h, c.s * 0.84, c.v)          # (dyed by hand and hung in the sun)
 
 
@@ -269,11 +271,11 @@ static func _sign(r: Relief, l: Dictionary, spec: Dictionary, _ending: bool) -> 
 	_stand(on)
 	if l.burst or not l.tail.is_empty():
 		r.over[ENDING] = tail
-		_stand(tail, Vector2.INF if l.burst else l.tail[0])
+		_stand(tail, Vector2.INF if l.burst else l.tail[0], not l.burst)
 
 
 ## Where a piece stands up from: its edge nearest to where the hand comes from.
-static func _stand(on: Relief, from := Vector2.INF) -> void:
+static func _stand(on: Relief, from := Vector2.INF, aside := false) -> void:
 	var box := Rect2i(on.w, on.h, 0, 0)
 	var first := true
 	for y in on.h:
@@ -285,6 +287,8 @@ static func _stand(on: Relief, from := Vector2.INF) -> void:
 	if from == Vector2.INF:
 		from = on.origin if on.origin != Vector2.ZERO else mid
 	var way := mid - from
+	if not aside:          # (a sign comes up like a lid, from its lower edge: so its face keeps to the light)
+		way = Vector2(0, 1)
 	# (along the cells' own rows or columns: a board tips over its edge)
 	way = Vector2(signf(way.x) if way.x != 0.0 else 1.0, 0) if absf(way.x) >= absf(way.y) else Vector2(0, signf(way.y))
 	on.lean = way

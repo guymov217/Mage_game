@@ -193,7 +193,8 @@ func _face() -> void:
 
 func _spot() -> void:
 	get_viewport().disable_3d = true
-	_place(SPOTS[m.opts.arena][0], SPOTS[m.opts.arena][1])
+	var at: Array = SPOTS.get(m.opts.arena, SPOTS.bell_market)
+	_place(at[0], at[1])
 	await frames(70)
 	_face()
 	await frames(40)

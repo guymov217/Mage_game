@@ -33,7 +33,7 @@ static func sign_of(school: String) -> PackedVector2Array:
 		line.clear()
 		for i in 151:
 			var t := 6.0 * PI * float(i) / 150.0 - PI * 0.5
-			line.append(Vector2((t - 2.9 * sin(t)) * 0.06, 0.5 - 0.28 * cos(t)))
+			line.append(Vector2((t - 2.9 * sin(t)) * 0.06, 0.5 - 0.34 * cos(t)))
 	var box := bounds(line)
 	var out := PackedVector2Array()
 	for p in line:
@@ -84,7 +84,7 @@ static func _parts(subject: String, payload: String, form: String, backwards: bo
 		out.append({"role": "first" if out.is_empty() else "second", "school": id, "form": "", "points": line})
 	if out.is_empty():
 		return out
-	var tail := ending_of(out[-1].school, form) if not (backwards and out.size() == 1) else PackedVector2Array()
+	var tail := ending_of(out[-1].school, form, subject if out.size() > 1 else "") if not (backwards and out.size() == 1) else PackedVector2Array()
 	if tail.is_empty():
 		tail = _ending(form, out[-1].points, whole(out))
 	else:
@@ -98,12 +98,17 @@ static func _parts(subject: String, payload: String, form: String, backwards: bo
 # ------------------------------------------------------------------------------------------------ endings
 
 ## How this ending leaves this sign, from the sign's last point to the arrow's tip: of all that the recognizer reads as this very spell, the
-## way that lies clearest of the sign (data/book_endings.json, chosen by tools/pick_book_endings.gd; a number: that one of ways_of).
-static func ending_of(school: String, form: String) -> PackedVector2Array:
+## way that lies clearest of the sign (data/book_endings.json, chosen by tools/pick_book_endings.gd; a number: that one of ways_of). Some signs
+## before it make the reader take it for something else: for those pairs another way is kept (tools/pick_pair_endings.gd).
+static func ending_of(school: String, form: String, before := "") -> PackedVector2Array:
 	if _chosen.is_empty():
 		_chosen = JSON.parse_string(FileAccess.get_file_as_string("res://data/book_endings.json"))
 	var out := PackedVector2Array()
 	var way: Variant = _chosen.get(school + " " + form)
+	if before != "" and _chosen.has("%s+%s %s" % [before, school, form]):
+		way = _chosen["%s+%s %s" % [before, school, form]]
+		if way is String:
+			way = _chosen[way]
 	if way is float or way is int:
 		var sign := sign_of(school)
 		var some := ways_of(form, sign)

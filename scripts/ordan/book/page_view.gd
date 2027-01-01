@@ -52,6 +52,9 @@ static func cloths(row: Dictionary) -> Array:
 
 
 func _clear() -> void:
+	for child in sheet.get_children():
+		if not child.has_meta("stays"):          # (gone at the end of the frame: its name is free for its successor now)
+			child.name = "Gone"
 	super()
 	solids.clear()
 	flats.clear()

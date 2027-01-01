@@ -345,6 +345,7 @@ static func effect(row: Dictionary) -> String:
 
 
 ## What a pair does with an ending other than the Bolt, one short sentence each, read off the spell as it is built.
+const LONGEST := 110
 const ENDING_LINES := {
 	"earth+fire wall": "Come near, and a molten boulder rolls at you."}
 
@@ -356,6 +357,8 @@ static func _own_line(row: Dictionary) -> String:
 ## The one sentence for the open page: true for the ending it shows, in the reader's language, or nothing at all.
 static func sentence(row: Dictionary) -> String:
 	var line := effect(row)
+	if line.length() > LONGEST:          # (a paragraph, written for whoever builds the spell)
+		return ""
 	if line.length() < 18 or not (line.ends_with(".") or line.ends_with("!") or line.ends_with("。")):
 		if not (Loc.code() in ["ja", "zh_CN", "zh_TW", "th"] and line.length() >= 8):          # (one word is no sentence)
 			return ""

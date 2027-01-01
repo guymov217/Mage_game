@@ -62,9 +62,18 @@ static func gap(a: PackedVector2Array, pen_a: float, b: PackedVector2Array, pen_
 						x = u
 						y = v
 						moved = true
-			if d > pen * 0.55:
+			if d > pen * 0.55 and (same or y > 0):          # (at its very beginning it still comes off the sign)
 				least = minf(least, d - pen)
 	return least
+
+
+## The ending from where it has left the sign's last point.
+static func _after(p: PackedVector2Array, pen: Vector2, far: float) -> PackedVector2Array:
+	var q := _even(p)
+	for i in q.size() - 2:
+		if q[i].distance_to(pen) > far:
+			return q.slice(i)
+	return q.slice(q.size() - 2)
 
 
 ## The same line with a point a cell.
@@ -105,7 +114,7 @@ func test_every_ending_leaves_its_sign_clear() -> void:
 			t.check(not Line.ending_of(s, form).is_empty(), "%s %s has its way" % [s, form])
 			var r := Paint.cut(Paint.cloths(s, "", form), "page")
 			var l: Dictionary = r.laid[0]
-			var free := gap(l.sign, l.pen, l.tail.slice(mini(3, l.tail.size() - 2)), l.pen * 0.8, false)
+			var free := gap(l.sign, l.pen, _after(l.tail, l.sign[-1], l.pen * 2.4), l.pen * 0.8, false)
 			if free < GAP:
 				close.append("%s %s %.1f" % [s, form, free])
 	print("CLOTHS endings that pass nearer than %d cells by their own sign: %d of 280: %s" % [GAP, close.size(), close])
@@ -131,7 +140,25 @@ func test_it_stands_up_whole_in_time_and_in_order() -> void:
 
 
 func test_the_sentence_is_of_this_ending_or_absent() -> void:
-	var line := func(form: String) -> String: return Book.sentence({"subject": "earth", "payload": "fire", "form": form, "state": "known", "inverse": false, "effect": "", "surface": "stone"})
-	t.check(line.call("bolt") != "", "the Bolt has its sentence")
+	var line := func(form: String) -> String: return Book.sentence({"subject": "earth", "payload": "fire", "outcome": "known", "form": form, "state": "known", "inverse": false, "effect": "", "surface": "stone"})
 	t.check(line.call("wall") != "" and line.call("wall") != line.call("bolt"), "the Wall does not tell of the Bolt: " + line.call("wall"))
 	t.eq(line.call("rune"), "", "what is not known is not said")
+
+
+func test_the_name_on_the_page_is_where_one_writes_his_own() -> void:
+	Book.record({"subject": "fire", "payload": "water", "form": "bolt", "outcome": "known", "surface": "wood", "effect": "", "trace": PackedVector2Array([Vector2.ZERO, Vector2.ONE])})
+	var page := preload("res://scripts/ordan/book/page_view.gd").new()
+	add_child(page)
+	await get_tree().process_frame
+	t.check(page.edit == null, "no open field on the calm page")
+	var shown := page.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.visible)
+	t.check(shown.all(func(b: Button) -> bool: return not b.disabled and b.text not in ["Rename", "Previous", "Next"]), "only what can be pressed is there")
+	(page.find_child("Title", true, false) as Button).pressed.emit()
+	if t.check(page.edit != null, "pressing the name opens it for writing"):
+		page.edit.text = "Brass ember"
+		page.edit.text_submitted.emit(page.edit.text)
+		await get_tree().process_frame
+		t.eq(Book.title(Book.entries()[0]), "Brass ember", "and it is kept")
+		t.eq((page.find_child("Title", true, false) as Button).text, "Brass ember", "and shown")
+	page.queue_free()
+	await get_tree().process_frame

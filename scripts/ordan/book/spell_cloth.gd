@@ -122,8 +122,9 @@ func _pose() -> void:
 		var angle := sin(up * PI * 0.5) if u < RISE else 1.0 - pow((u - RISE) / (1.0 - RISE), 2.0)
 		var node: MeshInstance3D = _nodes[piece]
 		node.visible = u > 0.0
+		var face := Basis(_hinges[piece][1], deg_to_rad(STEEP) * angle) * Vector3.BACK
 		# (standing up it turns its face out of the light: it keeps its own colour all the same)
-		node.material_override.set_shader_parameter("emission", OWN_COLOUR * angle)
+		node.material_override.set_shader_parameter("emission", OWN_COLOUR * (maxf(0.0, -face.y) + 0.35 * absf(face.x)))
 		var hinge: Array = _hinges[piece]
 		var at := Transform3D(Basis(hinge[1], deg_to_rad(STEEP) * angle), hinge[0])
 		node.transform = at * Transform3D(Basis.from_scale(Vector3(1, 1, maxf(up, 0.02))), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -hinge[0])
