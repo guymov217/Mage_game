@@ -194,3 +194,96 @@ func test_a_paid_coat_weakens_local_steel_only_until_the_grip_opens() -> void:
 				await Kit.steps(self,1)
 				t.check(c.edge.is_empty(),"the cast lets go too")
 	await Kit.close(self,m)
+
+
+func _table(m: DuelMatch, at: Vector3, kind := "wood") -> Breakable:
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.7,0.8,1.3)
+	return Breakable.make(m.court,"",kind,m.court.to_local(at),0.0,shape,Vector3.UP*0.4,[],{},false)
+
+
+func _struck(b: Breakable, at: Vector3, J: float) -> void:
+	b.struck(at,J,Vector3.RIGHT)
+
+
+## His cover turns to gold, and the next shot at it goes up in his face.
+func test_his_cover_goes_off_whole() -> void:
+	var m := await duel()
+	await lane(m,6.0,5.0)
+	var f := m.wizard(1).f
+	var me := m.wizard(0).f
+	var spot := foot_of(f)-Vector3.RIGHT*1.15
+	var b := _table(m,spot)
+	await Kit.steps(self,2)
+	var c := await cast_pair(m,BOOK[ID],"bolt",spot+Vector3.UP*0.45)
+	if windy_paid(c,ID,"bolt"):
+		var notes: Dictionary = c.told
+		if t.check(await until(HZ,func():return notes.has("gilded")) and notes.gilded==b,"the thing it struck turns to gold"):
+			_struck(b,spot+Vector3.UP*0.5,12.0)
+			await Kit.steps(self,4)
+			t.check(not notes.has("went_off") and not b.broken,"not in its first moment")
+			await Kit.steps(self,ceili(float(c.cfg.safe_s)*HZ))
+			var whole := _voxels(f)
+			var own := _voxels(me)
+			_struck(b,spot+Vector3.UP*0.5,12.0)
+			await Kit.steps(self,4)
+			t.check(notes.has("went_off") and (not is_instance_valid(b) or b.broken),"the first hard blow sets the whole of it off")
+			t.check(notes.get("showered",-1)==f.get_instance_id() and _voxels(f)<whole,"he behind it is in the shower")
+			t.check(_voxels(me)==own and not notes.has("own_shower"),"I stand far enough")
+			t.check(float(c._given.get(f.get_instance_id(),0.0))<=c.budget+0.01,"inside the budget of one cast")
+	await Kit.close(self,m)
+
+
+func test_the_false_ones_only_look_it() -> void:
+	var m := await duel()
+	await lane(m,8.0,5.0)
+	var spot := foot_of(m.wizard(1).f)-Vector3.RIGHT*3.4
+	var first := _table(m,spot)
+	var rest := [_table(m,spot+Vector3(0.4,0,2.1)),_table(m,spot+Vector3(0.4,0,-2.1))]
+	await Kit.steps(self,2)
+	var c := await cast_pair(m,BOOK[ID],"bolt",spot+Vector3.UP*0.45)
+	if windy_paid(c,ID,"bolt") and t.check(await until(HZ,func():return c.gilts.size()>=3),"three things of gold"):
+		var notes: Dictionary = c.told
+		t.eq(c.gilts.filter(func(g):return g.true_).map(func(g):return g.host),[first],"one of them true")
+		await Kit.steps(self,HZ)
+		_struck(rest[0],rest[0].global_position+Vector3.UP*0.5,12.0)
+		await Kit.steps(self,4)
+		t.check(notes.has("false") and not notes.has("went_off") and not rest[0].broken,"struck, a false one is only wood again")
+		pairs_of(m).touch("light","bolt",first.global_position+Vector3.UP*0.4)
+		await Kit.steps(self,3)
+		t.check(c.gilts.size()==1 and c.gilts[0].host==first,"light strips the rest and leaves the true one")
+		pairs_of(m).alchemy_contact(first.global_position+Vector3.UP*0.4)
+		await Kit.steps(self,3)
+		t.check((not is_instance_valid(c) or c.gilts.is_empty()) and not first.has_meta(&"ord_gilt"),"reversed alchemy changes it back")
+		_struck(first,first.global_position+Vector3.UP*0.5,12.0)
+		await Kit.steps(self,3)
+		t.check(not notes.has("went_off"),"and nothing goes off")
+	await Kit.close(self,m)
+
+
+func test_masonry_never_comes_down() -> void:
+	var m := await duel()
+	await lane(m,8.0,5.0)
+	var spot := foot_of(m.wizard(1).f)-Vector3.RIGHT*2.0
+	var b := _table(m,spot,"stone")
+	b.masonry = true
+	await Kit.steps(self,2)
+	var c := await cast_pair(m,BOOK[ID],"bolt",spot+Vector3.UP*0.45)
+	if windy_paid(c,ID,"bolt") and t.check(await until(HZ,func():return c.told.has("gilded")),"a plate on its face"):
+		await Kit.steps(self,HZ)
+		_struck(b,spot+Vector3.UP*0.5,12.0)
+		await Kit.steps(self,4)
+		t.check(c.told.has("went_off") and is_instance_valid(b) and not b.broken,"the plate goes off and the block stays")
+	await Kit.close(self,m)
+
+
+func test_the_golden_tile_puts_him_on_his_back() -> void:
+	var m := await duel()
+	await lane(m,6.2,5.0)
+	var f := m.wizard(1).f
+	var c := await cast_pair(m,BOOK[ID],"rune",foot_of(f))
+	if windy_paid(c,ID,"rune"):
+		t.check(await until(2*HZ,func():return c.told.has("tile")),"it goes off under him")
+		await Kit.steps(self,HZ/4)
+		t.check(c.told.has("felled") and f.state=="down","and he is on his back")
+	await Kit.close(self,m)

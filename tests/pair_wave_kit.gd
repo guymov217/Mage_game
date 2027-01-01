@@ -406,6 +406,8 @@ func _form(id: String, form: String) -> void:
 	# The side lane is clear of the low bell beside the centre paving.
 	# These runes still require a free line to the ground and a later crossing.
 	var clear_rune := form=="rune" and id in ["chime_lane","bell_shirt","rebel_plate","tidal_joint","falling_star","glance","silvering","light_puppet","soil_lot","fault_bell"]
+	# A narrow trap (0.85 m) beside the bell: whoever is set down there is pushed off it before it wakes.
+	clear_rune = clear_rune or (form=="rune" and id in ["lens_parade","pyrite_floor"])
 	var guard_wall := form=="wall" and id in ["prop_blast","ash_newt","hearth_hound","iron_guard","lamp_guard","hedge_charge"]
 	var wide_exit := (id=="firewild" and form=="wall") or clear_rune or guard_wall or (id=="patchwork" and form in ["bolt","rune"]) or (id=="ceiling_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="prop_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
 	if id=="wound_siphon" and form=="burst":

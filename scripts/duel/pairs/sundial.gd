@@ -1,6 +1,7 @@
 extends "res://scripts/duel/pairs/pair_forms.gd"
-## Shadow then Size. The projectile carries no scale. Freeze the projection
-## at contact, keep it on the hit ticket and reveal it only on acceptance.
+## Shadow then Size. His own shadow grows out of his feet for tell_s, black and sharp, as the real lamps throw it, and
+## then his body goes to meet it: long makes him big, short makes him small. The reading is taken again at the end of the tell,
+## so whoever moves the lamp, or steps out of its light, changes the answer.
 const Sun := preload("res://scripts/duel/pairs/shadow_projection.gd")
 const Wisp := preload("res://scripts/duel/pairs/shadow_wisp.gd")
 const Body := preload("res://scripts/duel/pairs/measure_body.gd")
@@ -20,6 +21,10 @@ var dials := []
 var changes := {}
 var _hits := Body.Contacts.new()
 var _next := 0.0
+var _peek := 0.0
+var hand := {}                       # the Rune: what its dial says now
+var slab: StaticBody3D               # the Raise: cover as tall as its shadow is long
+var slab_J := 0.0
 
 
 func start() -> void:
@@ -57,9 +62,29 @@ func _sample(foot: Vector3, height: float, receiver := Vector3.INF) -> Dictionar
 			lamps.append(spot)
 	var sh := Sun.sample(self, foot, height, receiver)
 	if not sh.is_empty():
-		sh["length"] = (sh.tip - foot).slide(UP).length()
+		# A wall beside him bends the shadow up, it does not shorten it.
+		var fall: Vector3 = foot - (sh.at as Vector3)
+		var run := height * fall.slide(UP).length() / maxf(0.2, -fall.y - height)
+		if (sh.dir as Vector3).is_zero_approx():
+			run = float(cfg.min_m)
+		sh["length"] = clampf(run, float(cfg.min_m), float(cfg.max_m))
+		_lay(sh, float(sh.length))
 		sh["grow"] = sh.length >= height * Tuning.f("combo.shadow_size.long_ratio")
 	return sh
+
+
+## Where it lies: along the floor to the first upright thing, and up that.
+func _lay(sh: Dictionary, length: float) -> void:
+	sh["length"] = length
+	sh["climb"] = INF
+	sh.tip = (sh.foot as Vector3) + (sh.dir as Vector3) * length
+	if (sh.dir as Vector3).is_zero_approx():
+		return
+	var a: Vector3 = (sh.foot as Vector3) + UP * 0.45
+	var q := PhysicsRayQueryParameters3D.create(a, a + (sh.dir as Vector3) * length, MASK)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty() and absf((hit.normal as Vector3).y) < 0.5:
+		sh.climb = maxf(0.1, a.distance_to(hit.position) - 0.05)
 
 
 func _shadow(f: Fighter) -> Dictionary:
@@ -140,7 +165,7 @@ func _trace(f: Fighter, p: VoxelPart, sh: Dictionary) -> void:
 	var k := _factor(sh)
 	if f is Creature and (f as Creature).boss:
 		k = lerpf(1.0, k, float(cfg.boss_k))
-	dials.append({"f":f,"p":p,"sh":sh,"k":k,"born":age,"pending":true})
+	dials.append({"f":f,"p":p,"sh":sh,"k":k,"born":age,"pending":true,"pull":0.0,"tell":float(cfg.own_s) if f == source else float(cfg.tell_s)})
 	note("projected", sh.length)
 
 
@@ -162,13 +187,44 @@ func measured_stride(f: Creature) -> float:
 	return float(cfg.stride_k)
 
 
-func _follow() -> void:
+## The dial is alive until it is spent: it follows him and the lamps, and the Ray draws it out by hand.
+func _reread(q: Dictionary, dt: float) -> void:
+	var held_on: bool = spec.form == "beam" and held >= 0.0 and not jet.is_empty() and jet.hit.get("fighter") == q.f
+	if held_on:
+		q.pull = float(q.pull) + float(cfg.draw_mps) * dt
+	if spec.form == "beam" and held >= 0.0:
+		q.born = maxf(float(q.born), age - float(q.tell) * 0.6)
+	if age < float(q.get("read", 0.0)) and age < float(q.born) + float(q.tell):
+		return
+	q["read"] = age + float(cfg.read_s)
+	var sh := _shadow(q.f)
+	if sh.is_empty():
+		q.sh = {}
+		return
+	if float(q.pull) > 0.0:
+		_lay(sh, minf(float(cfg.max_m), float(sh.length) + float(q.pull)))
+		sh.grow = sh.length >= float(sh.top) * Tuning.f("combo.shadow_size.long_ratio")
+	q.sh = sh
+	q.k = _factor(sh)
+	if q.f is Creature and (q.f as Creature).boss:
+		q.k = lerpf(1.0, q.k, float(cfg.boss_k))
+
+
+func _follow(dt := 0.0) -> void:
 	for q: Dictionary in dials.duplicate():
-		if not is_instance_valid(q.f) or not _attached(q.f, q.p) or not mobile(q.f) or age > q.born + float(cfg.tell_s) + 0.45:
+		if not is_instance_valid(q.f) or not _attached(q.f, q.p) or not mobile(q.f) or age > q.born + float(q.tell) + float(cfg.meet_s):
 			dials.erase(q)
 			continue
-		if q.pending and age >= q.born + float(cfg.tell_s):
+		if not q.pending:
+			continue
+		_reread(q, dt)
+		if age >= q.born + float(q.tell):
 			q.pending = false
+			# He stepped into the dark, or somebody put the lamp out: nothing to grow into.
+			if q.sh.is_empty():
+				note("lost")
+				dials.erase(q)
+				continue
 			var span := float(cfg.step_s) * Tuning.f("combo.payload_share")
 			if q.f == source:
 				span = minf(span, coat)
@@ -179,6 +235,7 @@ func _follow() -> void:
 			if not lease.is_empty():
 				changes[lease.id] = lease
 				cue("hand_close" if q.k < 1.0 else "hand_open", q.p.global_position)
+				cue("ice_crack" if q.k < 1.0 else "charge_hum_rise", q.p.global_position)
 	for q: Dictionary in changes.values():
 		if age >= q.end or not is_instance_valid(q.f) or not mobile(q.f) or not _attached(q.f,q.p) or q.f.get_meta(Body.BUSY,0) != get_instance_id():
 			_restore(q)
@@ -233,6 +290,7 @@ func wall() -> void:
 
 func raise() -> void:
 	post = spot_ahead()
+	block_k = float(cfg.low_m) / float(cfg.block_m)
 	cue("orb_seat",ev.tip)
 
 
@@ -264,21 +322,66 @@ func _cross(f: Fighter, a: Vector3, radius: float, height: float) -> bool:
 
 func _field() -> void:
 	if not trap.is_empty():
+		hand = _sample(trap.at, 1.75)
 		var f := sprung(true)
 		if f != null and _cross(f,trap.at,trap.r,float(cfg.block_m)):
 			trap.clear()
 		return
 	if post.is_finite():
-		var sh := _sample(post,float(cfg.block_m))
-		block_k = 1.0 if sh.is_empty() else _factor(sh)
+		_grow_block()
 	if age < float(cfg.arm_s):
 		return
 	for f: Fighter in others():
 		if post.is_finite():
-			_cross(f,post,float(cfg.root_m)*block_k,float(cfg.block_m)*block_k)
+			_cross(f,post,float(cfg.root_m)*maxf(0.75,block_k),float(cfg.block_m)*block_k)
 		for a: Vector3 in teeth:
 			if _cross(f,a,float(cfg.wall_m),float(cfg.block_m)):
 				break
+
+
+## As tall as its own shadow is long, all the time: push the lamp away and it stands up, bring it over and it sinks.
+func _grow_block() -> void:
+	var sh := _sample(post, float(cfg.low_m))
+	var goal := float(cfg.low_m) if sh.is_empty() else clampf(float(sh.length) * float(cfg.tall_k), float(cfg.low_m), float(cfg.tall_m))
+	var h := move_toward(block_k * float(cfg.block_m), goal, float(cfg.stretch_mps) * float(cfg.probe_s))
+	block_k = h / float(cfg.block_m)
+	note("block", h)
+	if age < float(cfg.arm_s):
+		return
+	var size := Vector3(h * 0.55, h, h * 0.34)
+	var turn := Basis.looking_at(flat_aim(), UP)
+	if slab == null:
+		var free := PhysicsShapeQueryParameters3D.new()
+		var probe := BoxShape3D.new()
+		probe.size = size
+		free.shape = probe
+		free.transform = Transform3D(turn, post + UP * (h * 0.5 + 0.06))
+		free.collision_mask = VoxelPart.LAYER_BODY
+		if not get_world_3d().direct_space_state.intersect_shape(free, 1).is_empty():
+			return
+		slab = StaticBody3D.new()
+		slab.collision_layer = VoxelPart.LAYER_WORLD
+		slab.collision_mask = 0
+		slab.set_meta(&"spell_solid", self)
+		slab.set_meta(&"kind", "stone")
+		var cs := CollisionShape3D.new()
+		cs.shape = probe
+		slab.add_child(cs)
+		add_child(slab)
+		note("cover", post)
+	((slab.get_child(0) as CollisionShape3D).shape as BoxShape3D).size = size
+	slab.global_transform = Transform3D(turn, post + UP * h * 0.5)
+
+
+func _drop_block(why: String) -> void:
+	if post.is_finite():
+		splash(post + UP * float(cfg.block_m) * block_k * 0.5, UP, 26, 2.4, 0.11, [Art.INK, Art.INDIGO], 0.0)
+		cue("crumble", post)
+		note(why)
+	post = Vector3.INF
+	if is_instance_valid(slab):
+		slab.queue_free()
+	slab = null
 
 
 func hazard(at: Vector3) -> Vector3:
@@ -306,14 +409,15 @@ func work(dt: float) -> void:
 		jet = stream(dt)
 		if not jet.is_empty() and is_instance_valid(jet.hit.get("fighter")):
 			_contact(jet.hit.fighter,jet.hit.part,jet.to,jet.dir)
-	if age >= spec.duration_s:
+	if age >= (float(cfg.wall_s) if spec.form == "wall" else spec.duration_s):
 		teeth.clear()
-		post = Vector3.INF
+		if post.is_finite():
+			_drop_block("sunk")
 	if age >= _next and (not trap.is_empty() or not teeth.is_empty() or post.is_finite()):
 		_next = age + float(cfg.probe_s)
 		_field()
 	_collect()
-	_follow()
+	_follow(dt)
 
 
 func busy() -> bool:
@@ -337,6 +441,13 @@ func felt(school: String, at: Vector3, r: float, _energy: float, from: Vector3) 
 		if dark.size() >= 16:
 			dark.pop_front()
 		dark.append({"at":at,"r":r,"end":age+float(cfg.flash_s)})
+	if post.is_finite() and is_instance_valid(slab) and _energy > 0.0 and school not in ["light","size"]:
+		var mid := post + UP * clampf(at.y - post.y, 0.0, float(cfg.block_m) * block_k)
+		if mid.distance_to(at) <= r + float(cfg.block_m) * block_k * 0.34:
+			slab_J += 2.0 * _energy / float(cfg.blow_mps)
+			splash(at, UP, 8, 2.0, 0.09, [Art.INK, Art.INDIGO], 0.0)
+			if slab_J >= float(cfg.slab_J):
+				_drop_block("broken")
 	if school not in ["light","size"]:
 		return
 	if school == "light":
@@ -359,7 +470,7 @@ func felt(school: String, at: Vector3, r: float, _energy: float, from: Vector3) 
 			_restore(q)
 		note("cancelled",school)
 	if post.is_finite() and near_flat(post,at,float(cfg.root_m)*block_k):
-		post = Vector3.INF
+		_drop_block("cancelled_block")
 	teeth = teeth.filter(func(a): return not near_flat(a,at,r))
 	if not trap.is_empty() and near_flat(trap.at,at,r):
 		trap.clear()
@@ -383,6 +494,9 @@ func retire() -> void:
 	trap.clear()
 	jet.clear()
 	post = Vector3.INF
+	if is_instance_valid(slab):
+		slab.queue_free()
+	slab = null
 	held = -1.0
 	coat = 0.0
 

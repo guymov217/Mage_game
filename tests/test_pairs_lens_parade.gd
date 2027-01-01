@@ -50,31 +50,75 @@ func test_motion_while_the_rod_fires() -> void:
 	await moving_lens(ID,ORDER)
 
 
-func test_four_apparent_shots_pay_once_in_either_direction() -> void:
-	for back in [false,true]:
-		var m := await lab_match(BOOK[ID])
-		await lane(m,6.12,5.0)
+## Three boulders tap his hat off. The pea lifts him off the floor.
+func test_the_pea_carries_the_push_and_the_boulders_only_tap() -> void:
+	var m := await duel()
+	await lane(m,8.0,5.0)
+	var f := m.wizard(1).f
+	var hits := gravity_hits(m,f,ORDER)
+	var hat: WizardHat = m.wizard(1).hat
+	var floor_y := f.torso.global_position.y
+	var x := f.torso.global_position.x
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if windy_paid(c,ID,"bolt") and t.check(c.thrown.size()==1 and c.balls.size()==3,"one real shot and three boulders"):
+		var notes: Dictionary = c.told
+		var p: SolidPieces.Piece = c.thrown[0]
+		t.check(p.radius<0.1 and c.balls.all(func(b):return b.r>=0.5),"the small one is the real one")
+		var saw := {"up":0.0}
+		if t.check(await until(HZ,func():return notes.has("tapped") or notes.has("pressure")),"they arrive"):
+			t.check(notes.has("tapped") and not notes.has("pressure") and hits.is_empty(),"a boulder first, and it is no blow")
+			t.check(hat==null or hat.flown,"it takes his hat")
+			t.check(await until(HZ,func():return notes.has("lifted_off")),"then the pea")
+			for i in HZ:
+				saw.up = maxf(saw.up,f.torso.global_position.y-floor_y)
+				await Kit.steps(self,1)
+			t.eq(hits.size(),1,"one blow in all")
+			t.check(float(notes.lifted_off)>4.0 and saw.up>0.15,"off the floor at %.1f m/s, %.2f m up" % [float(notes.lifted_off),saw.up])
+			t.check(f.torso.global_position.x-x>1.5,"and carried %.1f m" % (f.torso.global_position.x-x))
+	await Kit.close(self,m)
+
+
+func test_light_shows_the_pictures_and_size_takes_the_weight() -> void:
+	for school: String in ["light","size"]:
+		var m := await duel()
+		await lane(m,9.0,5.0)
 		var f := m.wizard(1).f
-		var mass := Knockback.body_mass(f)
-		var aim := f.torso.global_position
-		var hits := gravity_hits(m,f,ORDER)
-		var c := await small_cast(m,ID,aim) if back else await cast_pair(m,BOOK[ID],"bolt",aim)
-		if windy_paid(c,ID,"bolt") and t.check(c.thrown.size()==1 and c.masks.size()==3,"one real shot and three silent images"):
+		var x := f.torso.global_position.x
+		var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+		if windy_paid(c,ID,"bolt") and t.check(not c.thrown.is_empty(),"it flies"):
 			var notes: Dictionary = c.told
-			var p: SolidPieces.Piece = c.thrown[0]
-			var before := []
-			var after := []
-			c.paint(before)
-			pairs_of(m).touch("light","flash",p.pos)
-			c.paint(after)
-			t.check(c.exposed and before.size()>after.size()+45 and p.in_flight(),"Light lifts only the image layer")
-			if t.check(await until(HZ,func():return notes.has("measured")),"the paid lens lands"):
-				await Kit.steps(self,5)
-				t.check(hits.size()==1 and notes.get("pressure")==f.get_instance_id(),"no phantom contacts")
-				t.eq(Knockback.body_mass(f)>mass,not back,"one directed step changes mass")
-				pairs_of(m).touch("size","bolt",f.torso.global_position)
-				t.check(notes.has("restored") and not f.has_meta(&"measure_owner"),"Size restores the receiver")
+			await Kit.steps(self,6)
+			pairs_of(m).touch(school,"bolt",c.thrown[0].pos)
+			if school=="light":
+				t.check(c.exposed and c.balls.is_empty() and c.thrown[0].in_flight(),"only the pea is left")
+				t.check(await until(HZ,func():return notes.has("lifted_off")),"and it is as heavy as before")
+			else:
+				t.check(notes.has("weight_gone"),"its true weight is gone")
+				t.check(await until(HZ,func():return notes.has("pressure")),"it lands")
+				await Kit.steps(self,HZ/2)
+				t.check(not notes.has("lifted_off") and f.torso.global_position.x-x<1.2,"like the pea it looks")
 		await Kit.close(self,m)
+
+
+func test_the_ward_holds_the_pea_and_is_driven_back() -> void:
+	var m := await duel()
+	await lane(m,7.0,5.0)
+	var w := m.wizard(1)
+	var x := w.f.torso.global_position.x
+	var c := await _at_a_ward(m)
+	if c != null:
+		var notes: Dictionary = c.told
+		if t.check(await until(HZ,func():return notes.has("ward")),"his Ward stops it"):
+			await Kit.steps(self,HZ/2)
+			t.check(not notes.has("lifted_off") and notes.has("ward_pushed"),"he stays on his feet and is pushed")
+			t.check(w.f.torso.global_position.x-x>0.25,"%.2f m back" % (w.f.torso.global_position.x-x))
+	await Kit.close(self,m)
+
+
+func _at_a_ward(m: DuelMatch) -> Node:
+	m.inputs[1].press(1 - m.inputs[1].wand_hand())
+	await Kit.steps(self,30)
+	return await cast_pair(m,BOOK[ID],"bolt",m.wizard(1).f.torso.global_position)
 
 
 func test_projections_share_caster_and_light_dispels_them() -> void:

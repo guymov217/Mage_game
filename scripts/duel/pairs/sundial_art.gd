@@ -64,6 +64,8 @@ static func snapshot(f: Fighter, sh: Dictionary) -> void:
 
 static func _print(out: Array, q: Dictionary, elapsed: float, tell: float) -> void:
 	var sh: Dictionary = q.sh
+	if sh.is_empty():
+		return
 	if not sh.has("profile"):
 		snapshot(q.f, sh)
 	var d: Vector3 = sh.dir
@@ -71,18 +73,22 @@ static func _print(out: Array, q: Dictionary, elapsed: float, tell: float) -> vo
 		d = Vector3.FORWARD
 	var x := d.cross(UP)
 	var grow := float(q.k) > 1.0
-	var beat := smoothstep(0.0, tell, elapsed)
-	var fade := 1.0 - smoothstep(tell + 0.14, tell + 0.45, elapsed)
+	var beat := smoothstep(0.0, tell * 0.75, elapsed)
+	var fade := 1.0
+	# It stands still a beat, and then runs back into his feet as he fills it.
+	var home_ := 1.0 - smoothstep(tell + 0.05, tell + 0.45, elapsed)
 	var spine: Vector3 = sh.tip - sh.foot
-	var reach := spine * (lerpf(0.22, 1.0, beat) if grow else lerpf(1.0, 0.48, beat))
-	var n := clampi(ceili(reach.length() / 0.089), 4, 60)
+	var reach := spine * (lerpf(0.22, 1.0, beat) if grow else lerpf(1.6, 1.0, beat)) * maxf(home_, 0.04)
+	var n := clampi(ceili(reach.length() / 0.075), 4, 62)
 	var overhead := spine.length_squared() < 0.0001
 	if overhead:
 		n = 12
-	var step := maxf(0.098, reach.length() / n * 1.09)
+	var step := maxf(0.075, reach.length() / n * 1.09)
 	for i in n:
 		var u := (i + 0.5) / n
-		var mid: Vector3 = sh.foot + reach * u + UP * 0.027
+		var far := reach.length() * u
+		var climb := float(sh.get("climb", INF))
+		var mid: Vector3 = sh.foot + d * minf(far, climb) + UP * (0.03 - step * 0.35 + maxf(0.0, far - climb))
 		if overhead:
 			mid = sh.foot + d * (u - 0.5) * n * step + UP * 0.027
 		var occupied := {}
@@ -101,31 +107,24 @@ static func _print(out: Array, q: Dictionary, elapsed: float, tell: float) -> vo
 		for j: int in occupied:
 			var p := mid + x * step * j
 			var rim := not occupied.has(j + 1) or not occupied.has(j - 1)
-			_cell(out, p, step * fade, INDIGO if rim else INK)
-			if rim and i % 3 == 0:
-				_cell(out, p + UP * 0.062, 0.047 * fade, MIST, 0.34)
-	# At zenith the print is under the feet, so turn the marker upright.
-	if reach.length() < 0.45:
-		for s: int in [-1, 1]:
-			_arrow(out, sh.foot + x * s * 0.47 + UP * (0.49 - beat * 0.34), x, -UP, fade * 0.82)
-	else:
-		_arrow(out, sh.foot + reach + UP * 0.117, x, d if grow else -d, fade * 1.24)
+			# Its edge says which way it goes: a warm line makes him big, a pale one small.
+			if rim and (j + i) % 2 == 0:
+				_cell(out, p + UP * 0.012, step * fade, (COPPER if grow else MIST).lerp(INDIGO, 0.35), 0.3)
+			else:
+				_cell(out, p, step * fade, INDIGO if rim else INK)
 
 
 static func _follow(out: Array, q: Dictionary, x: Vector3, time: float) -> void:
 	if not is_instance_valid(q.f) or not is_instance_valid(q.f.torso):
 		return
-	var torso: VoxelPart = q.f.torso
-	var k := float(q.k)
-	var axis := UP if k > 1.0 else -UP
-	var span := maxf(0.49, torso.half_ext.x + 0.29) * k
-	for s: int in [-1, 1]:
-		var a := torso.global_position + x * span * s
-		_arrow(out, a + axis * (0.27 + sin(time * 3.8) * 0.063), x, axis, 0.79)
-		for i in 6:
-			var p := a - axis * (i - 1) * 0.085
-			_cell(out, p, 0.093, INDIGO if i % 2 else INK)
-			_cell(out, p + x * s * 0.072, 0.039 if i % 3 else 0.068, COPPER, 0.38)
+	# He is the picture himself; a little ink still runs round his hem for as long as it holds.
+	var f: Fighter = q.f
+	var foot := Vector3(f.torso.global_position.x, f.ground_level + 0.05, f.torso.global_position.z)
+	var r := 0.42 * float(q.k)
+	for i in 22:
+		var a := TAU * i / 22.0 + time * 0.9
+		var out_ := x * cos(a) + x.cross(UP) * sin(a)
+		_cell(out, foot + out_ * r + UP * 0.03 * (1.0 + sin(a * 3.0 + time * 2.0)), 0.06, INDIGO if i % 3 else INK)
 
 
 static func _gate(out: Array, a: Vector3, x: Vector3, time: float, phase: float) -> void:
@@ -185,6 +184,25 @@ static func _rune(out: Array, a: Vector3, x: Vector3, d: Vector3, time: float, r
 		_cell(out, a + d * (u - 0.5) + UP * (0.14 + sin(u * PI) * 0.16), 0.063, IVORY, 0.68)
 
 
+## The dial's black hand lies as his shadow would: past the rim it will make him big, short of it small; no light, no hand.
+static func _hand(out: Array, a: Vector3, sh: Dictionary, radius: float) -> void:
+	if sh.is_empty():
+		return
+	var d: Vector3 = sh.dir
+	if d.is_zero_approx():
+		d = Vector3.FORWARD
+	var x := d.cross(UP)
+	var grow: bool = sh.grow
+	var long := radius * (1.35 if grow else 0.45)
+	var n := ceili(long / 0.08)
+	for i in n:
+		var u := (i + 0.5) / n
+		for j in range(-2, 3):
+			if absf(j) <= 2.0 * (1.0 - u) + 0.3:
+				_cell(out, a + d * long * u + x * j * 0.08 + UP * 0.07, 0.09, INK)
+	_arrow(out, a + d * long + UP * 0.12, x, d if grow else -d, 0.95)
+
+
 static func paint(c: Node, out: Array) -> void:
 	var age := float(c.age)
 	var time := age * (0.18 if c.quiet else 1.0)
@@ -192,7 +210,7 @@ static func paint(c: Node, out: Array) -> void:
 	var x := d.cross(UP)
 	for q: Dictionary in c.dials:
 		if is_instance_valid(q.f):
-			_print(out, q, age - float(q.born), float(c.cfg.tell_s))
+			_print(out, q, age - float(q.born), float(q.tell))
 	for q: Dictionary in c.changes.values():
 		_follow(out, q, x, time)
 	if not c.jet.is_empty():
@@ -225,3 +243,4 @@ static func paint(c: Node, out: Array) -> void:
 		_block(out, c, x, d)
 	if not c.trap.is_empty():
 		_rune(out, c.trap.at, x, d, time, float(c.trap.r))
+		_hand(out, c.trap.at, c.hand, float(c.trap.r))
