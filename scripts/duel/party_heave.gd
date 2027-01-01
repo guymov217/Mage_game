@@ -11,11 +11,12 @@ extends Node
 ##   refused   shown by a ring that does not close, and the Bolt is an ordinary blow: too heavy for this drawing, he stands on
 ##             it, it burns, the room has in_air of them already, he has one, or the fight is younger than opening_s.
 ## The host moves it, asks the world with its own solids each step and breaks it by an ordinary blow (Breakable.struck), which the
-## wire carries as ever; a guest is told of the grip, the throw, the drop and the place of the break (`told`, DuelWorld) and draws
+## wire carries as ever. Taking a whole thing off its place, what it touches, whom it strikes and how it breaks are WholeMover's,
+## which the spells share (docs/tech/whole_mover.md); here are the grip, the aim and the way it flies. A guest is told of the grip, the throw, the drop and the place of the break (`told`, DuelWorld) and draws
 ## the same arc from the same numbers. No RNG.
 const Rules := preload("res://scripts/duel/party_rules.gd")
 const Furnish := preload("res://scripts/ordan/maps/party_furnish.gd")
-const Smash := preload("res://scripts/duel/party_smash.gd")
+const Whole := preload("res://scripts/duel/pairs/whole_mover.gd")
 const View := preload("res://scripts/duel/party_heave_fx.gd")
 const GROUP := &"party_furniture"
 const PHASES := ["lift", "throw", "drop", "burst", "refuse"]
@@ -25,30 +26,16 @@ enum {RISE, LOCK, FLY, DROP}
 signal told(b: Breakable, phase: String, slot: int, at: Vector3, yaw: float, v: Vector3)
 
 
-class Thing extends RefCounted:
-	var b: Breakable
-	var slot := 0
+class Thing extends Whole.Held:
 	var phase := RISE
-	var t := 0.0               # since the phase began
-	var age := 0.0             # since the grip
 	var foot := Vector3.ZERO   # where it stood
 	var yaw := 0.0
 	var rise := 0.9
 	var hold := 0.7
-	var tall := 1.0
-	var kg := 40.0
 	var push := 0.0            # the Bolt's own momentum
-	var c0 := Vector3.ZERO     # its middle and its turn as the phase began
-	var q0 := Quaternion.IDENTITY
-	var c1 := Vector3.ZERO     # and where the phase takes it
+	var c1 := Vector3.ZERO     # where the phase takes its middle (c0, q0: whence)
 	var yaw1 := 0.0
-	var v := Vector3.ZERO
-	var hp := 0.0
-	var riders: Array = []
-	var near: Array[RID] = []  # what it touched already as it left
-	var shapes: Array = []
 	var ring: View.Ring
-	var row := {}              # what came of it (`log`)
 
 
 var duel: DuelMatch
@@ -56,9 +43,8 @@ var held := {}     # the prop's instance id -> Thing
 var log: Array = []
 var view: View
 var _casts := {}   # casts whose Bolt is spent on a grip: its other copies pass it by
-var _soft: Array = []
+var mover: Whole
 var _eyes: Array = []
-var _felled: Array = []   # whom a thing took off his feet: helped up in time (PartySmash.up), by his own small record
 
 
 static func enabled(m: DuelMatch) -> bool:
@@ -72,6 +58,7 @@ static func attach(m: DuelMatch) -> Node:
 	var h := new()
 	h.name = "PartyHeave"
 	h.duel = m
+	h.mover = Whole.of(m.court)
 	m.court.add_child(h)
 	if not m.headless():
 		h.view = View.new()
@@ -122,7 +109,7 @@ func grip(p: SolidPieces.Piece, b: Breakable, _at: Vector3) -> bool:
 	s.slot = slot
 	s.push = p.p0
 	_measure(s)
-	s.rise = _room_above(s)
+	s.rise = mover.room_above(s, float(cfg().rise_m))
 	var why := _refusal(s)
 	if why != "":
 		log.append({"refused": why, "kg": s.kg, "push": s.push, "model": b.model})
@@ -130,9 +117,6 @@ func grip(p: SolidPieces.Piece, b: Breakable, _at: Vector3) -> bool:
 		_refused(b, slot)
 		return false
 	_casts[p.cast] = true
-	s.hp = b.hp
-	b.hp = minf(b.hp, float(cfg().hp_held))
-	s.riders = _riders(b)
 	s.row = {"model": b.model, "kg": s.kg, "push": s.push, "slot": slot, "mps": speed(s.push, s.kg), "hold": s.hold, "from": s.foot, "met": "", "s": 0.0}
 	log.append(s.row)
 	_take(s)
@@ -141,15 +125,10 @@ func grip(p: SolidPieces.Piece, b: Breakable, _at: Vector3) -> bool:
 
 
 func _measure(s: Thing) -> void:
-	s.kg = s.b.call(&"kg")
-	s.tall = s.b.call(&"tall")
+	mover.measure(s)
 	s.hold = hold_s(s.kg)
 	s.foot = s.b.global_position
 	s.yaw = s.b.global_rotation.y
-	for box: Array in s.b.call(&"boxes"):
-		var shape := BoxShape3D.new()
-		shape.size = box[0]
-		s.shapes.append([shape, Transform3D(Basis.IDENTITY, box[1])])
 
 
 func _refusal(s: Thing) -> String:
@@ -164,48 +143,25 @@ func _refusal(s: Thing) -> String:
 		return "opening"
 	if duel.court.matter.surface.fires.has(s.b.pid):
 		return "burning"
-	if _riders(s.b).has(duel.wizard(s.slot).f):
+	if mover.riders(s.b).has(duel.wizard(s.slot).f):
 		return "on it"
 	if speed(s.push, s.kg) < float(cfg().v_min):
 		return "heavy"
 	if s.rise < 0.3:
 		return "low"
-	return ""
-
-
-## Who stands on it.
-func _riders(b: Breakable) -> Array:
-	var out := []
-	var space := b.get_world_3d().direct_space_state
-	for w: Wizard in duel.court.wizards:
-		if not is_instance_valid(w) or not is_instance_valid(w.f) or not w.f.alive or not is_instance_valid(w.f.torso):
-			continue
-		var at := w.f.torso.global_position
-		for off: Vector3 in [Vector3.ZERO, Vector3(0.14, 0, 0), Vector3(-0.14, 0, 0), Vector3(0, 0, 0.14), Vector3(0, 0, -0.14)]:
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + off, at + off + Vector3.DOWN * 1.3 * w.f.S, VoxelPart.LAYER_WORLD))
-			if hit.get("collider") == b:
-				out.append(w.f)
-				break
-	return out
-
-
-## How far it can go up before it meets something.
-func _room_above(s: Thing) -> float:
-	var up := float(cfg().rise_m)
-	var best := 0.0
-	for k in range(1, 7):
-		var h := up * k / 6.0
-		if not _touching(s, s.b.global_transform.translated(Vector3.UP * h), VoxelPart.LAYER_WORLD, [s.b.get_rid()], 1).is_empty():
-			break
-		best = h
-	return best
+	return mover.why_not(s.b, self)   # (another spell has it)
 
 
 ## It is held: on the host and on every guest.
 func _take(s: Thing) -> void:
 	held[s.b.get_instance_id()] = s
-	s.b.set_meta(&"stands_on", 0)   # (the floor it stood on holds it no longer: PartyFurnish)
-	PhysicsServer3D.body_set_mode(s.b.get_rid(), PhysicsServer3D.BODY_MODE_KINEMATIC)
+	if _live():
+		var row := s.row
+		mover.take(s.b, self, s.slot, {"as": s, "hp": float(cfg().hp_held), "mute": true})
+		s.row = row   # (its own, which the log holds)
+	else:
+		s.mute = true
+		mover.adopt(s)
 	if view != null:
 		s.ring = view.ring(s.b, duel.wizard(s.slot))
 	Sfx.play("tick", s.foot + Vector3.UP * s.tall, 0.8)
@@ -230,16 +186,15 @@ func _cast(_ev: CastEvent, slot: int) -> void:
 # ------------------------------------------------------------------------------------------------ its way
 
 func _physics_process(dt: float) -> void:
-	_harden(dt)
 	if not is_instance_valid(duel) or duel.court != get_parent():
 		return
-	_raise(dt)
 	for s: Thing in held.values():
 		if not is_instance_valid(s.b) or s.b.broken or not s.b.is_inside_tree():
 			_let_go(s)
 			continue
-		s.t += dt
-		s.age += dt
+		if not mover.held.has(s.b.get_instance_id()):   # (WholeMover counts its time while it has it)
+			s.t += dt
+			s.age += dt
 		if _live():
 			_host(s)
 		else:
@@ -381,9 +336,9 @@ func _lock(s: Thing) -> void:
 	var most := deg_to_rad(float(c.turn_deg_s)) * float(c.lock_s)
 	s.yaw1 = s.yaw + clampf(turn, -most, most)
 	s.c1 = s.c0 - way * float(c.back_m)
-	s.riders = _riders(s.b)
+	s.riders = mover.riders(s.b)
 	var b0 := _lean(s, 0.0)
-	if not _touching(s, Transform3D(b0, s.c1 - b0 * (Vector3.UP * s.tall * 0.5)), VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY, _skip(s), 1).is_empty():
+	if not mover.touching(s, Transform3D(b0, s.c1 - b0 * (Vector3.UP * s.tall * 0.5)), VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY, mover.skips(s), 1).is_empty():
 		s.c1 = s.c0
 	s.row.aim = to
 	_say(s, "throw", s.c1, s.yaw1, s.v)
@@ -401,10 +356,10 @@ func _fly(s: Thing) -> void:
 	s.b.global_transform = _pose(s)
 	s.phase = FLY
 	s.t = 0.0
-	s.b.collision_layer = Breakable.LAYER_RUBBLE   # (nobody is pushed by it or carried: it strikes by its own rule)
+	mover.solid(s, false)   # (nobody is pushed by it or carried: it strikes by its own rule)
 	if _live():
 		s.near.clear()
-		for r: Dictionary in _touching(s, s.b.global_transform, VoxelPart.LAYER_WORLD, [s.b.get_rid()], 8):
+		for r: Dictionary in mover.touching(s, s.b.global_transform, VoxelPart.LAYER_WORLD, [s.b.get_rid()], 8):
 			s.near.append((r.collider as CollisionObject3D).get_rid())
 		s.row.launch = s.c1
 	if is_instance_valid(s.ring):
@@ -413,57 +368,21 @@ func _fly(s: Thing) -> void:
 	Sfx.play("boom", s.c1, 0.3)
 
 
-func _skip(s: Thing) -> Array[RID]:
-	var out: Array[RID] = [s.b.get_rid()]
-	for f: Fighter in s.riders:
-		if is_instance_valid(f):
-			for part: VoxelPart in f.parts:
-				if is_instance_valid(part):
-					out.append(part.get_rid())
-	return out
-
-
-## What its own solids touch at `at`: [{collider, shape}].
-func _touching(s: Thing, at: Transform3D, mask: int, skip: Array[RID], most := 24) -> Array:
-	var out := []
-	var space := s.b.get_world_3d().direct_space_state
-	for spec: Array in s.shapes:
-		var q := PhysicsShapeQueryParameters3D.new()
-		q.shape = spec[0]
-		q.transform = at * (spec[1] as Transform3D)
-		if phase_standing(s):   # (it rests on the floor: that is no touch)
-			q.transform.origin.y += 0.03
-		q.collision_mask = mask
-		q.exclude = skip
-		for r: Dictionary in space.intersect_shape(q, most):
-			if r.get("collider") is CollisionObject3D:
-				r.at = q.transform.origin
-				r.q = q
-				out.append(r)
-		if out.size() >= most:
-			break
-	return out
-
-
-static func phase_standing(s: Thing) -> bool:
-	return s.phase == RISE and s.t == 0.0
-
-
 ## One step of a thrown or a dropped thing. True: it met something and is no more.
 func _sweep(s: Thing) -> bool:
 	var at := _pose(s)
-	var skip := _skip(s)
+	var skip := mover.skips(s)
 	if s.t < 0.12:
 		skip.append_array(s.near)
 	var man: Fighter = null
 	var parts := []
 	var wall := {}
-	for r: Dictionary in _touching(s, at, VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY, skip):
+	for r: Dictionary in mover.touching(s, at, VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY, skip):
 		var part := r.collider as VoxelPart
 		if part == null:
 			if s.phase == DROP and not (r.collider as Node).is_in_group(GROUP) and at.origin.y - s.c1.y + s.tall * 0.5 < 0.06:
 				continue   # (the floor it is about to stand on)
-			if wall.is_empty() or _rank(r.collider) > _rank(wall.collider):
+			if wall.is_empty() or Whole.rank(r.collider) > Whole.rank(wall.collider):
 				wall = r
 			continue
 		part = part.host_part(int(r.shape))
@@ -485,25 +404,13 @@ func _sweep(s: Thing) -> bool:
 		var way := _way(s)
 		var off := func(p: VoxelPart) -> float: return (p.global_position - line).slide(way).length() + (0.0 if p == man.torso else 0.12)
 		parts.sort_custom(func(a: VoxelPart, z: VoxelPart) -> bool: return off.call(a) < off.call(z))
-		var spot := _spot(parts[0], way)
+		var spot := Whole.spot(parts[0], way)
 		_strike(s, man, parts, spot, way)
 		_burst(s, spot, "man")
 		return true
-	var on := _contact_of(s, wall)
-	var thing: Object = wall.collider
-	if thing is Breakable and not (thing as Breakable).masonry and not (thing as Breakable).broken and not thing.has_meta(&"chain_struck"):
-		var other := thing as Breakable
-		other.set_meta(&"chain_struck", true)
-		s.b.set_meta(&"chain_struck", true)
-		_burst(s, on, "prop")
-		other.struck(on, Tuning.f("party.furniture_chain_max_J"), _way(s))
-		return true
-	_burst(s, on, "ward" if thing is AcademyWard else "stone")
+	mover.crash(s, wall, _velocity(s))
+	_let_go(s)
 	return true
-
-
-static func _rank(thing: Object) -> int:
-	return 2 if thing is Breakable and not (thing as Breakable).masonry else (1 if thing is AcademyWard else 0)
 
 
 func _middle(s: Thing) -> Vector3:
@@ -519,188 +426,23 @@ func _velocity(s: Thing) -> Vector3:
 	return (s.v if s.phase == FLY else Vector3.ZERO) + Vector3.DOWN * 9.8 * s.t
 
 
-## Where it met that wall: between the two, as the engine's own contact says.
-func _contact_of(s: Thing, r: Dictionary) -> Vector3:
-	var pairs := s.b.get_world_3d().direct_space_state.collide_shape(r.q, 4)
-	if pairs.size() >= 2:
-		return (pairs[0] + pairs[1]) * 0.5
-	return r.at
-
-
-## The side of that part it came from.
-static func _spot(part: VoxelPart, way: Vector3) -> Vector3:
-	var to := part.global_position
-	var ray := PhysicsRayQueryParameters3D.create(to - way * 0.7, to + way * 0.1, VoxelPart.LAYER_BODY)
-	var past: Array[RID] = []
-	for i in 4:
-		var hit := part.get_world_3d().direct_space_state.intersect_ray(ray)
-		if hit.is_empty():
-			break
-		if hit.collider == part or (hit.collider is VoxelPart and (hit.collider as VoxelPart).host_part(int(hit.shape)) == part):
-			return hit.position
-		past.append(hit.rid)
-		ray.exclude = past
-	return to
-
-
 # ------------------------------------------------------------------------------------------------ what it does
 
-## One man a thing. He falls as from any knockdown, and is hurt where it met him.
+## One man a thing (WholeMover.strike).
 func _strike(s: Thing, f: Fighter, parts: Array, at: Vector3, way: Vector3) -> void:
-	var c := cfg()
-	var knock: Knockback = duel.court.knock
-	var mps := _velocity(s).length()
-	s.row.man = f.slot
-	s.row.part = String((parts[0] as VoxelPart).part_name)
-	s.row.in_mps = mps
-	if not _live() or duel.court.rules.over or f.untouchable or (not f is Creature and Rules.shielded(duel, f.slot)):
-		s.row.answer = "untouched"
+	if not _live():
 		return
-	var dv: Array = c.push_dv
-	var P := Knockback.body_mass(f) * lerpf(float(dv[0]), float(dv[1]), clampf(s.kg * mps / 500.0, 0.0, 1.0))
-	var flat := (way.slide(Vector3.UP).normalized() + Vector3.UP * 0.25).normalized()
-	if f is Creature:
-		(f as Creature).chip(at, way, minf(float(c.wound_J), 3.0 * mps), "", "", Vector3.ZERO, false, false, false)
-		CreatureKnock.receive(knock, null, f as Creature, parts[0], P, flat, at, false, at)
-		return
-	if DuelWard.covers(f, way):
-		DuelWard.take(f, float(c.ward_cost), at, "telekinesis")
-		Knockback._push(knock, f, P * 0.5, flat, Vector3.ZERO, parts[0], at, false, null, true)
-		s.row.answer = "ward"
-		return
-	duel.credit(f.slot, s.slot)
-	var again := Knockback.guarded(f)
-	Knockback._push(knock, f, P, flat, Vector3.ZERO, parts[0], at, false, null)
-	if again:
-		s.row.answer = "guarded"   # (down, or up a moment ago: a nudge, no second wound)
-		return
-	s.row.felled = f.state != "stand"
-	var flight: Dictionary = knock.flights.get(f.get_instance_id(), {})
-	if not flight.is_empty():
-		flight.heave = true   # (what he falls against spares a bad leg as an aimed throw's crash does: CrashWounds)
-	for e: Dictionary in _felled.duplicate():
-		if is_same(e.f, f):
-			_solid_again(e.fl)
-			_felled.erase(e)
-	_felled.append({"f": f, "fl": {"smash": {}, "age": 0.0, "t": 1.0}})
-	# (Not in the step in which the thing bursts, nor two in one drawn frame.)
-	_soft.append({"s": 0.015, "who": f.get_instance_id(), "part": parts[0].get_instance_id(), "way": way, "mps": mps})
-	if parts.size() > 1:
-		_soft.append({"s": 0.055, "who": f.get_instance_id(), "part": parts[1].get_instance_id(), "way": way, "mps": mps * 0.75})
-
-
-## The wood's own wound at that spot (CrashWounds): its bill is kept under wound_J, and a head or a trunk that is bad already is
-## only marked, so that no number of tables kills.
-func _hurt(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, mps: float) -> void:
-	if not f.alive:
-		return
-	var crash := duel.court.knock.crash
-	var share := float(Tuning.value("knockback.crash").crash_share) * float(Tuning.value("knockback.crash").wound_share)
-	var sp := mps
-	if part.function() < float(cfg().spare_below) or String(part.part_name).left(4) in ["thig", "shin"] and f.leg_func(String(part.part_name).right(1)) < float(cfg().spare_leg):
-		sp = float(Tuning.value("knockback.crash").matter.wood.skin_mps)
-	var flow := f.parts.map(func(p: VoxelPart) -> Vector2: return Vector2(p.bleed, p.artery) if is_instance_valid(p) else Vector2.ZERO)
-	crash._wound(f, part, {"speed": sp, "kind": "wood", "thing": 0, "at": part.global_transform.affine_inverse() * at,
-		"n": (part.global_basis.inverse() * way).normalized()}, {"budget": float(cfg().wound_J) / share})
-	# (It is open and red, and closes: he does not bleed to death of furniture.)
-	var more := float(cfg().bleed) if f.blood > 50.0 else 0.0
-	for i in mini(flow.size(), f.parts.size()):
-		var p: VoxelPart = f.parts[i]
-		if is_instance_valid(p):
-			p.bleed = minf(p.bleed, flow[i].x + more)
-			p.artery = minf(p.artery, flow[i].y)
+	mover.strike(s, f, parts, at, way, _velocity(s).length())
 
 
 func _burst(s: Thing, at: Vector3, met: String) -> void:
-	var c := cfg()
-	var v := _velocity(s)
-	var way := _way(s)
-	s.row.met = met
-	s.row.s = s.age
-	s.row.at = at
-	_say(s, "burst", _middle(s), 0.0, Vector3.ZERO)
-	var knock: Knockback = duel.court.knock
-	knock.smashed.emit("wood", at, way, clampf(v.length() * float(c.show_k), 5.0, 10.5))
-	var J: Array = c.self_J
-	s.b.hp = minf(s.b.hp, float(c.hp_held))
-	s.b.struck(at, clampf(float(J[0]) * s.kg * v.length(), float(J[1]), float(J[2])), way)
-	var mess: Variant = s.b.call(&"fresh_mess")
-	if is_instance_valid(mess):   # (the pieces pass the man it broke on for a moment: he falls, they fly)
-		for row: Dictionary in mess.bodies:
-			if is_instance_valid(row.p) and row.p.collision_mask & VoxelPart.LAYER_BODY:
-				row.p.collision_mask &= ~VoxelPart.LAYER_BODY
-				_soft.append({"s": float(c.pass_s), "piece": row.p.get_instance_id()})
+	mover.burst(s, at, _way(s), _velocity(s).length(), met)
 	_let_go(s)
 
 
-## Nobody lies helpless longer than after an aimed throw, whatever he lies in.
-func _raise(dt: float) -> void:
-	for e: Dictionary in _felled.duplicate():
-		var f: Variant = e.f
-		e.fl.age += dt
-		if not Knockback._tracked_body(f) or not f.alive or e.fl.age > float(Smash.cfg().help_s) and f.state == "stand" or float(e.fl.smash.get("tall", 0.0)) > 0.5:
-			_solid_again(e.fl)
-			_felled.erase(e)
-			continue
-		if not duel.court.knock.flights.get(f.get_instance_id(), {}).has("smash"):
-			Smash.up(f, e.fl, dt)
-			_free(f, e.fl, dt)
-
-
-## Wedged where his own legs and Smash.up do not get him out (under a board, in the hole of a wall): he is drawn up and towards
-## the middle of the court, and what holds him lets him by, until he stands in the open.
-func _free(f: Fighter, fl: Dictionary, dt: float) -> void:
-	if float(fl.age) < float(cfg().free_s) or f.state == "stand" or not f.can_stand() or f.limp:
-		return
-	var by: Array = fl.get_or_add("by", [])
-	var at := f.torso.global_position
-	var v := -at.slide(Vector3.UP).normalized() * 2.0 + Vector3.UP * clampf((f.ground_level + 1.2 * f.S - at.y) * 8.0, -1.0, 2.6)
-	for p: VoxelPart in f.parts:
-		if not is_instance_valid(p) or p.severed or p.missing or not p.is_inside_tree():
-			continue
-		p.linear_velocity += (v - p.linear_velocity) * minf(1.0, dt * 20.0)
-		var st := PhysicsServer3D.body_get_direct_state(p.get_rid())
-		for i in (st.get_contact_count() if st != null else 0):
-			var o := st.get_contact_collider_object(i) as PhysicsBody3D
-			if o != null and not o is VoxelPart and st.get_contact_local_normal(i).y < 0.6 and not by.has([p, o]):
-				p.add_collision_exception_with(o)
-				by.append([p, o])
-	if f.state == "down":
-		f.help_up()
-		f.down_timer = minf(f.down_timer, 0.02)
-		return
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = SphereShape3D.new()
-	(q.shape as SphereShape3D).radius = 0.24 * f.S
-	q.transform.origin = at
-	q.collision_mask = VoxelPart.LAYER_WORLD
-	if at.y > f.ground_level + 0.8 * f.S and f.torso.global_basis.y.y > 0.5 and f.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
-		f.set_standing(true)
-		f.rise_stall = 0.0
-
-
-static func _solid_again(fl: Dictionary) -> void:
-	for pair: Array in fl.get("by", []):
-		if is_instance_valid(pair[0]) and is_instance_valid(pair[1]):
-			(pair[0] as VoxelPart).remove_collision_exception_with(pair[1])
-	fl.erase("by")
-
-
-func _harden(dt: float) -> void:
-	for e: Dictionary in _soft.duplicate():
-		e.s = float(e.s) - dt
-		if float(e.s) > 0.0:
-			continue
-		_soft.erase(e)
-		if e.has("piece"):
-			var p := instance_from_id(e.piece) as RigidBody3D
-			if p != null:
-				p.collision_mask |= VoxelPart.LAYER_BODY
-			continue
-		var f := instance_from_id(e.who) as Fighter
-		var part := instance_from_id(e.part) as VoxelPart
-		if f != null and part != null and f.alive and not part.severed and not part.missing:
-			_hurt(f, part, _spot(part, e.way), e.way, e.mps)
+## WholeMover: it is about to break. The guests hear where, before they hear of the blow.
+func whole_breaks(s: Thing, _met: String) -> void:
+	_say(s, "burst", _middle(s), 0.0, Vector3.ZERO)
 
 
 ## The hand opens before the throw: it comes down where it hangs.
@@ -718,7 +460,7 @@ func _drop(s: Thing, why: String) -> void:
 
 
 func _dropping(s: Thing) -> void:
-	s.b.collision_layer = Breakable.LAYER_RUBBLE
+	mover.solid(s, false)
 	if is_instance_valid(s.ring):
 		s.ring.go("snap")
 	Sfx.play("twang", s.c0, 0.5)
@@ -727,8 +469,8 @@ func _dropping(s: Thing) -> void:
 ## Down: it stands again, short of one small thing, or breaks where there is no standing.
 func _land(s: Thing) -> void:
 	s.b.global_transform = Transform3D(Basis(Vector3.UP, s.yaw1), s.c1 - Vector3.UP * s.tall * 0.5)
-	var under := _touching(s, s.b.global_transform.translated(Vector3.DOWN * 0.05), VoxelPart.LAYER_WORLD, [s.b.get_rid()], 8)
-	var on := _touching(s, s.b.global_transform.translated(Vector3.UP * 0.05), VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY, [s.b.get_rid()], 1)
+	var under := mover.touching(s, s.b.global_transform.translated(Vector3.DOWN * 0.05), VoxelPart.LAYER_WORLD, [s.b.get_rid()], 8)
+	var on := mover.touching(s, s.b.global_transform.translated(Vector3.UP * 0.05), VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY, [s.b.get_rid()], 1)
 	if under.is_empty() or not on.is_empty():
 		_burst(s, _middle(s), "drop")
 		return
@@ -740,9 +482,7 @@ func _land(s: Thing) -> void:
 
 
 func _settle(s: Thing) -> void:
-	s.b.global_transform = Transform3D(Basis(Vector3.UP, s.yaw1), s.c1 - Vector3.UP * s.tall * 0.5)
-	s.b.collision_layer = VoxelPart.LAYER_WORLD
-	PhysicsServer3D.body_set_mode(s.b.get_rid(), PhysicsServer3D.BODY_MODE_STATIC)
+	mover.put_down(s, Transform3D(Basis(Vector3.UP, s.yaw1), s.c1 - Vector3.UP * s.tall * 0.5))
 	s.b.set_meta(&"heave_at", [s.b.global_position, s.yaw1, s.slot])
 	Sfx.play("thud", s.b.global_position, 0.9)
 	_let_go(s)
@@ -752,6 +492,7 @@ func _let_go(s: Thing) -> void:
 	for id: int in held.keys():
 		if held[id] == s:
 			held.erase(id)
+	mover.forget(s)
 	if s.row.get("met", "x") == "":
 		s.row.met = "shot"
 		s.row.s = s.age

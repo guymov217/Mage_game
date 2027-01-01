@@ -343,6 +343,10 @@ func struck(at: Vector3, J: float, dir: Vector3) -> bool:
 			return false
 	if broken or J < J_MIN:
 		return false
+	if has_meta(&"whole_hold"):   # (Ordan) a spell moves it just now: it may answer the blow (WholeMover)
+		J = (get_meta(&"whole_hold") as RefCounted).by_mover(at, J, dir)
+		if J < J_MIN or broken:
+			return true
 	if has_meta(&"joint_rust") and is_instance_valid(get_meta(&"joint_rust")) and get_meta(&"joint_rust").rust_ready(self):
 		hp = 0.0
 		_lost(Structure.CAUSE_BROKEN)

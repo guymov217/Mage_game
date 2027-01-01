@@ -115,13 +115,7 @@ static func populate(court: Courtyard, arena: String) -> Array:
 		var foot: Vector3 = spec[1]
 		var b := Furniture.build(court, spec[0], foot, spec[2], not court.headless)
 		_stands_on(court, foot, b)
-		# The court's own light, without the key that picks out the wizards (CourtyardDressing, the library's hall). Where the
-		# scenery has no layer of its own the furniture stays in the common one.
-		var layers := 1 << (Tuning.i("env.scene_layer") - 1) if arena in ["courtyard", "library"] else 1
-		b.set(&"light_layers", layers)
-		if b.visual != null:
-			for g: GeometryInstance3D in b.visual.find_children("*", "GeometryInstance3D", true, false):
-				g.layers = layers
+		lit(court, b, arena)
 		if court.open_arena and b.has_node(^"Lamp"):
 			b.get_node(^"Lamp").queue_free()   # (eight more lamps in the widest courts would cost more than they show)
 		out.append(b)
@@ -132,6 +126,16 @@ static func populate(court: Courtyard, arena: String) -> Array:
 			Breakable.warm(b.model, true)
 	Smash.read_ahead(court)
 	return out
+
+
+## The court's own light, without the key that picks out the wizards (CourtyardDressing, the library's hall). Where the
+## scenery has no layer of its own the furniture stays in the common one.
+static func lit(_court: Courtyard, b: Breakable, arena: String) -> void:
+	var layers := 1 << (Tuning.i("env.scene_layer") - 1) if arena in ["courtyard", "library"] else 1
+	b.set(&"light_layers", layers)
+	if b.visual != null:
+		for g: GeometryInstance3D in b.visual.find_children("*", "GeometryInstance3D", true, false):
+			g.layers = layers
 
 
 ## Its floor can go from under it like any other prop's: a flagstone broken, or the ice under its middle thawed.

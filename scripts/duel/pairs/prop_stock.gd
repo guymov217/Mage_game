@@ -11,7 +11,7 @@ const MASK := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 # LooseMeasure lends real hulls to other casts. The reader and the
 # eventual pickup both need a current, unclaimed piece in this yard.
 static func _busy_piece(b: Node) -> bool:
-	for tag: StringName in [&"ord_loose_measure", &"cover", &"volley", &"hour_debris", &"catcher_hold", &"mixed_throw", &"water_globe", &"cold_sliver", &"scrapwind_owner", &"awake_wall", &"ord_clear_pane", &"ord_woken_prop", &"ord_scavenged"]:
+	for tag: StringName in [&"ord_loose_measure", &"cover", &"volley", &"hour_debris", &"catcher_hold", &"mixed_throw", &"water_globe", &"cold_sliver", &"scrapwind_owner", &"awake_wall", &"ord_clear_pane", &"ord_woken_prop", &"ord_scavenged", &"whole_hold"]:
 		if b.has_meta(tag):
 			return true
 	return false
