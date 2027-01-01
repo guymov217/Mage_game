@@ -208,12 +208,14 @@ func test_necromancy_at_the_landing_ends_the_original_summons_pursuit() -> void:
 func test_empty_room_cannot_supply_a_free_hunter() -> void:
 	var m := await duel()
 	await lane(m,5.97,5.0)
-	await _no_chairs(m,m.wizard(0).f.torso.global_position)
+	# (From both of them and from the wand: a thing behind something else is not seen from one place alone.)
+	for at: Vector3 in [m.wizard(0).f.torso.global_position,m.wizard(1).f.torso.global_position,m.wizard(0).tip(),m.wizard(0).tip()+Vector3.UP*0.6,m.wizard(0).f.torso.global_position+Vector3.RIGHT*0.7]:
+		await _no_chairs(m,at)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		await Kit.steps(self,HZ)
-		t.check(notes.has("no_prop") and not notes.has("parcel") and hits.is_empty() and _slots(m,0)==0,"a chime cannot invent a chair")
+		t.check(notes.has("no_prop") and not notes.has("parcel") and hits.is_empty() and _slots(m,0)==0,"a chime cannot invent a chair: %s, %d hits" % [notes.keys(),hits.size()])
 	await Kit.close(self,m)
