@@ -266,8 +266,8 @@ func _lean(_dt: float) -> void:
 		note("gave_way", f.get_instance_id())
 		note("leaned", hit.at)
 		b.collapse(hit.at, (hit.v as Vector3).normalized() if (hit.v as Vector3).length() > 0.1 else Vector3.DOWN, float(cfg.fall_J))
-		if not f is Creature and f.state == "stand" and not Knockback.guarded(f):
-			# He was counting on it. One step of nothing under his shoulder.
+		if not f is Creature and f.state == "stand" and not is_instance_valid(f.grabbed_by):
+			# He was counting on it. One step of nothing under his shoulder: his own misstep, no blow, so no guard holds him up.
 			var way := (hit.v as Vector3).slide(UP)
 			_stumble(f, way.limit_length(1.4) if way.length() > 0.3 else (e.from as Vector3) * 0.6, 0.3)
 			note("stumbled", f.get_instance_id())
