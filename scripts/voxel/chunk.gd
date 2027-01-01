@@ -100,6 +100,7 @@ static func spawn(part: Node3D, voxels: Array, dir: Vector3, hold: Node3D = null
 			fine.append_array(v.cells)
 			cell_mesh = v.cm
 	var as_cells := cell_mesh != null and fine.size() >= 20
+	var size: float = part.size_now() if part is VoxelPart else 1.0   # (a grown wizard's flesh comes off as large as it is: GrowingWizard)
 	var lo := Vector3.ONE * 1e9
 	var hi := -Vector3.ONE * 1e9
 	for i in voxels.size():
@@ -113,7 +114,7 @@ static func spawn(part: Node3D, voxels: Array, dir: Vector3, hold: Node3D = null
 		# VoxelPart.break_bone_out.)
 		var vb: Basis = voxels[i].get("b", Basis())
 		ch.boxes += 1 if shown > 0.0 else 0
-		mm.set_instance_transform(i, Transform3D(vb.scaled(Vector3.ONE * shown * float(voxels[i].get("s", 1.0))), d))
+		mm.set_instance_transform(i, Transform3D(vb.scaled(Vector3.ONE * shown * size * float(voxels[i].get("s", 1.0))), d))
 		mm.set_instance_color(i, voxels[i].color)
 		if mm.use_custom_data:
 			mm.set_instance_custom_data(i, VoxelPart.kind_data(int(voxels[i].get("kind", 8))))
@@ -145,7 +146,7 @@ static func spawn(part: Node3D, voxels: Array, dir: Vector3, hold: Node3D = null
 		fmi.multimesh = fmm
 		fmi.transform = Transform3D(Basis(q), c).affine_inverse() * part.global_transform
 		ch.add_child(fmi)
-	var vs: float = part.vs if wpn else part.vf * part.part_scale
+	var vs: float = part.vs if wpn else part.vf * part.part_scale * size
 	ch.half = ((hi - lo) * 0.5 + Vector3.ONE * vs * 0.5).max(Vector3.ONE * 0.01)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()

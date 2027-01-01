@@ -1162,6 +1162,7 @@ func test_native_ground_ride_matches_the_gdscript() -> void:
 			speeds.append(rv.call(1.5) as Vector3)
 			speeds.append(rv.call(3.0) as Vector3)
 		f.S = 1.5 if k % 10 == 0 else s_was
+		f.Sb = f.S   # (built in that size: no wizard grown since, GrowingWizard)
 		var rising := k % 9 == 0
 		var st := "rising" if rising else ("down" if k % 14 == 1 else "stand")
 		var feet_in := {}
@@ -1241,6 +1242,7 @@ func test_native_ground_ride_matches_the_gdscript() -> void:
 		_arm_set_speeds(bodies, speeds.map(func(_v): return Vector3.ZERO))
 	under.state = "stand"
 	f.S = s_was
+	f.Sb = s_was
 	f.state = state_was
 	f.hop_phase = 0.0
 	f.jump_t = 0.0

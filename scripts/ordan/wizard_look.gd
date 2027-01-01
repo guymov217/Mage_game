@@ -386,3 +386,24 @@ static func hands_live(w: Node) -> void:
 			var j := fo._cell(floori(at.x / vox + float(fo.grid.x) * 0.5), floori(at.y / vox + float(fo.grid.y) * 0.5), floori(at.z / vox + float(fo.grid.z) * 0.5))
 			on = j < 0 or fo.alive[j] != 0
 		mi.visible = on
+		_large(w, fi, side, mi)
+
+
+## A hand made larger than his own (GrowingWizard.hand): the same hand, drawn about its wrist; the one his size is not drawn under it.
+static func _large(w: Node, fi: Fighter, side: String, mi: MeshInstance3D) -> void:
+	var big := mi.get_node_or_null("Large") as MeshInstance3D
+	var now: bool = fi.growing != null and fi.growing.hands.has(side)
+	if not now and not mi.has_meta("large_k"):
+		if big != null:
+			mi.mesh = big.mesh
+			big.free()
+		return
+	if big == null:
+		big = MeshInstance3D.new()
+		big.name = "Large"
+		big.mesh = mi.mesh
+		big.material_override = mi.material_override
+		mi.add_child(big)
+		mi.mesh = null
+	var k := float(mi.get_meta("large_k")) if not now else float(fi.growing.hands[side].k)
+	big.transform = Transform3D(Basis() * k, (mi.get_meta("wrist") as Vector3) * (1.0 - k))

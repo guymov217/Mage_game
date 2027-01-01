@@ -385,9 +385,9 @@ func _place_fx() -> void:
 	if f == null or not is_instance_valid(f) or f.torso == null:
 		return
 	var fwd := facing()
-	var at := f.torso.global_position + fwd * Tuning.f("defense.ward_pane_front_m") + Vector3.UP * Tuning.f("defense.ward_pane_up_m")
-	# (the pane's local -Z faces what comes at him: WardFx)
-	fx.global_transform = Transform3D(Basis.looking_at(fwd, Vector3.UP), at)
+	var at := f.torso.global_position + (fwd * Tuning.f("defense.ward_pane_front_m") + Vector3.UP * Tuning.f("defense.ward_pane_up_m")) * f.grown
+	# (the pane's local -Z faces what comes at him: WardFx; as large as he is: GrowingWizard)
+	fx.global_transform = Transform3D(Basis.looking_at(fwd, Vector3.UP) * f.grown, at)
 
 
 func _cue(cue: String) -> void:

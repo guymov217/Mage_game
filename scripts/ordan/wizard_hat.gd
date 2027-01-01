@@ -241,11 +241,11 @@ func fly() -> void:
 	var w := get_parent()
 	var world: Node = w.get_parent() if w != null and w.get_parent() != null else (get_tree().current_scene if get_tree().current_scene != null else get_tree().root)
 	world.add_child(body_)
-	body_.global_transform = Transform3D(at.basis.orthonormalized(), at.origin)
+	body_.global_transform = Transform3D(at.basis.orthonormalized() * f.grown, at.origin)
 	mi.get_parent().remove_child(mi)
 	body_.add_child(mi)
 	mi.top_level = false
-	mi.transform = Transform3D(at.basis.orthonormalized().inverse() * at.basis, Vector3.ZERO)
+	mi.transform = Transform3D(at.basis.orthonormalized().inverse() * at.basis / f.grown, Vector3.ZERO)
 	var up := Tuning.f("wizard.hat_fly_up_mps")
 	# (Knocked back off his brow: the way his face looks, behind him.)
 	var back := -(at.basis.orthonormalized() * Vector3(0.0, 0.0, 1.0))

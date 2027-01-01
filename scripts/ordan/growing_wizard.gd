@@ -1,0 +1,620 @@
+extends RefCounted
+## THE WIZARD WHO TRULY GROWS: the one place that makes a living wizard larger or smaller while he stands, walks, draws, flies or lies
+## (docs/tech/growing_wizard.md: how a spell asks for it, what it refuses). Every number: data/tuning.json "growing.*".
+##
+##   const Growing := preload("res://scripts/ordan/growing_wizard.gd")
+##   Growing.grow(wizard, 2.9, {"by": self})            # to 2.9 m, in growing.seconds; null when refused (Growing.why says for what)
+##   Growing.let_go(wizard, self)                       # back to what he was
+##   Growing.hand(wizard, "L", 5.0, {"by": self})       # one hand, five times its size; Growing.swat(wizard, "L") swings it
+##   Growing.metres(f), f.grown                         # how tall he is now, and how many times his own size
+##
+## How: his physics bodies THEMSELVES are scaled (Jolt scales a body's shapes and where its joints hold it), about the lowest point of
+## him, so his soles stay where they stand. Whatever is told in a part's own frame (voxels, wounds, what sticks in him, his robe, his
+## hat, the joints) goes with it and is never written again: nothing of it can be lost. Fighter reads lengths of the world by S and
+## lengths of a part's own by Sb (S / grown); his weight, his strength, his stride and his reach go by S already.
+## The host's alone. A guest is told each part's size with its place (DuelPose).
+const UP := Vector3.UP
+static var why := ""             ## what the last refusal was for
+static var spent_usec := 0       ## (tests: the time it took, all told)
+
+
+static func cfg() -> Dictionary:
+	return Tuning.value("growing.body")
+
+
+## How tall he is built: from his soles to the crown of his head, without the hat (m).
+static func built(f: Fighter) -> float:
+	return f.torso_y / f.grown + f.head.pa.y - f.head.ca.y + f.head.half_ext.y
+
+
+static func metres(f: Fighter) -> float:
+	return built(f) * f.grown
+
+
+## What makes him grow, or null while he is as he was born.
+static func of(w: Wizard) -> Man:
+	return w.f.growing as Man if w != null and is_instance_valid(w) and is_instance_valid(w.f) else null
+
+
+## The whole of him to `metres_` tall. `o`: by (who asks: the same may ask again, another is refused while this one has him),
+## s (how long it takes), hold_s (then back by itself; 0: until let_go). Null when it is refused.
+static func grow(w: Wizard, metres_: float, o := {}) -> Man:
+	var man := _man(w, o)
+	if man == null:
+		return null
+	var c := cfg()
+	var k := clampf(metres_, float(c.metres[0]), float(c.metres[1])) / built(w.f)
+	man.by = _id(o)
+	man.hold = float(o.get("hold_s", 0.0))
+	man.aim(k, float(o.get("s", 0.0)))
+	return man
+
+
+## By how many times his own size instead.
+static func grow_by(w: Wizard, k: float, o := {}) -> Man:
+	return grow(w, k * built(w.f), o) if w != null and is_instance_valid(w) and is_instance_valid(w.f) and w.f.head != null else null
+
+
+## Back to what he was (only for who asked; null: whoever did).
+static func let_go(w: Wizard, by: Object = null) -> void:
+	var man := of(w)
+	if man == null or (by != null and man.by != by.get_instance_id()):
+		return
+	man.by = 0
+	man.hold = 0.0
+	man.aim(1.0, 0.0)
+
+
+## One hand of his, `k` times its size, on the arm he has. `o` as for grow. Refused for a hand that is gone.
+static func hand(w: Wizard, side: String, k: float, o := {}) -> Man:
+	var man := _man(w, o, side)
+	if man == null:
+		return null
+	var h: Dictionary = man.hands.get(side, {})
+	if h.is_empty():
+		h = man.take_hand(side)
+	h.by = _id(o)
+	h.hold = float(o.get("hold_s", 0.0))
+	h.from = h.k
+	h.to = clampf(k, 1.0, float(Tuning.value("growing.hand").most_k))
+	h.u = 0.0
+	h.s = float(o.get("s", Tuning.value("growing.hand").s))
+	return man
+
+
+static func hand_go(w: Wizard, side: String, by: Object = null) -> void:
+	var man := of(w)
+	if man == null or not man.hands.has(side) or (by != null and man.hands[side].by != by.get_instance_id()):
+		return
+	var h: Dictionary = man.hands[side]
+	h.merge({"by": 0, "hold": 0.0, "from": h.k, "to": 1.0, "u": 0.0, "s": float(Tuning.value("growing.hand").s)}, true)
+
+
+## The large hand swings across in front of him, from its own side. False while it cannot.
+static func swat(w: Wizard, side: String) -> bool:
+	var man := of(w)
+	if man == null or not man.hands.has(side) or man.hands[side].swing >= 0.0 or w.f.state != "stand" or w.f.arm_broken(side):
+		return false
+	man.hands[side].swing = 0.0
+	(man.hands[side].met as Dictionary).clear()
+	return true
+
+
+static func _id(o: Dictionary) -> int:
+	return (o.by as Object).get_instance_id() if o.get("by") is Object else 0
+
+
+## His Man, made now if he has none; null, with `why`, when he may not.
+static func _man(w: Wizard, o: Dictionary, side := "") -> Man:
+	why = ""
+	if w == null or not is_instance_valid(w) or not is_instance_valid(w.f) or w.f is Creature or not is_instance_valid(w.f.torso):
+		why = "not a wizard"
+	elif not w.f.alive:
+		why = "dead"
+	elif w.f.torso.freeze or w.f.petrified:
+		why = "a guest's puppet, or stone"
+	elif side != "" and (not CastBody.hand_there(w, side) or w.f.arm_broken(side)):
+		why = "that hand is gone or broken"
+	if why != "":
+		return null
+	var man := of(w)
+	if man == null:
+		man = Man.new(w)
+		w.f.growing = man
+	var has := man.by if side == "" else int(man.hands.get(side, {}).get("by", 0))
+	if has != 0 and has != _id(o) and is_instance_id_valid(has) and not o.get("replace", false):
+		why = "another spell has him"
+		return null
+	return man
+
+
+## The hand's box in its forearm's own frame, as it is drawn (FineBody's build: a palm, four fingers and a thumb).
+static func hand_box(w: Wizard, side: String) -> AABB:
+	var fo: VoxelPart = w.f.arm[side].fore
+	var id := WizardLook.build_of(w)
+	var hd: Array = ((FineBody.for_build(id).get("builds", {}) as Dictionary).get(id, {}) as Dictionary).get("hands", {}).get(side, [])
+	var box := AABB(w.f.hand_point, Vector3.ZERO)
+	for i in hd.size():
+		var c: Array = hd[i]
+		for e: int in [0, 3]:
+			var at := Vector3(c[e], c[e + 1], c[e + 2]) * fo.part_scale
+			var r := Vector3.ONE * float(c[6 if e == 0 else 7]) * fo.part_scale
+			box = AABB(at - r, r * 2.0) if i == 0 and e == 0 else box.merge(AABB(at - r, r * 2.0))
+	return box
+
+
+# ------------------------------------------------------------------------------------------------ what a guest is told (DuelPose)
+
+## [the whole of him, a large right hand, a large left one, then each part's own size], or nothing while all of it is 1.
+static func told(w: Wizard) -> PackedFloat32Array:
+	var f := w.f
+	var out := PackedFloat32Array([f.grown, 1.0, 1.0])
+	var any := f.growing != null
+	for i in 2:
+		var side: String = ["R", "L"][i]
+		if f.growing != null and f.growing.hands.has(side):
+			out[1 + i] = f.growing.hands[side].k
+		else:
+			var mi: Variant = w.hands.get(side)
+			if mi != null and is_instance_valid(mi) and mi.has_meta("large_k"):
+				out[1 + i] = mi.get_meta("large_k")
+				any = true
+	for p: VoxelPart in f.parts:
+		var k := p.size_now() if is_instance_valid(p) and p.is_inside_tree() else 1.0
+		out.append(k)
+		any = any or k != 1.0
+	return out if any else PackedFloat32Array()
+
+
+## A guest's: drawn as the host says he is. What is missing or makes no sense is his own size.
+static func hear(w: Wizard, said: Variant) -> void:
+	var f := w.f
+	var fits: bool = said is PackedFloat32Array and said.size() == f.parts.size() + 3
+	var most := float(cfg().metres[1]) / built(f) * 1.05
+	var size := func(i: int, top: float) -> float:
+		return clampf(said[i], 0.2, top) if fits and is_finite(said[i]) else 1.0
+	f.grown = size.call(0, most)
+	f.S = f.Sb * f.grown
+	f.torso_y = Fighter.TORSO_Y * f.S
+	f.arm_reach = Fighter.ARM_REACH * f.S
+	if fits:
+		for i in f.parts.size():
+			var p: VoxelPart = f.parts[i]
+			var k: float = size.call(i + 3, most)
+			if is_instance_valid(p) and k != 1.0:     # (DuelPose has just put it there, its own size)
+				p.global_transform = Transform3D(Basis(PD.quat_of(p)) * k, p.global_position)
+	for i in 2:
+		var mi: Variant = w.hands.get(["R", "L"][i])
+		if mi == null or not is_instance_valid(mi):
+			continue
+		var k: float = size.call(1 + i, float(Tuning.value("growing.hand").most_k))
+		if k > 1.01:
+			mi.set_meta("large_k", k)
+		elif mi.has_meta("large_k"):
+			mi.remove_meta("large_k")
+
+
+class Man extends RefCounted:
+	const Growing := preload("res://scripts/ordan/growing_wizard.gd")
+	var w: Wizard
+	var f: Fighter
+	var by := 0                  ## who asked (an instance's id; 0: nobody any more)
+	var hold := 0.0              ## so long from now until he goes back by himself (0: until he is let go)
+	var k := 1.0                 ## how many times his own size he is now
+	var to := 1.0                ## and is to be
+	var from := 1.0
+	var u := 1.0                 ## how far on the way
+	var s := 1.0
+	var stuck := ""              ## what does not let him grow on: "ceiling", "wall" or ""
+	var stuck_t := 0.0
+	var hands := {}              ## side -> {k, from, to, u, s, by, hold, shape, box, swing, met, was}
+	var knocks := []             ## (tests, films) what his head or his hand struck: {what, J, at, broke}
+	var _mass := {}              ## body -> [mass, nominal mass or -1, inertia] as they were when he began, and what of each is his growth's: another spell's own weight on him stays
+	var _knock_t := 0.0
+	var _space: PhysicsDirectSpaceState3D
+	var _mine: Array[RID] = []
+
+
+	func _init(w_: Wizard) -> void:
+		w = w_
+		f = w.f
+		for b in _bodies():
+			_take(b)
+
+
+	func _take(b: RigidBody3D) -> void:
+		_mass[b] = [b.mass, (b as VoxelPart).nominal_mass if b is VoxelPart else -1.0, b.inertia, 0.0, 0.0, Vector3.ZERO]
+		_mine.append(b.get_rid())
+
+
+	## Every body that is his to grow: what of him is on him, his wand wherever it is, his hat once it has flown.
+	func _bodies() -> Array:
+		var out := []
+		for p: VoxelPart in f.parts:
+			if is_instance_valid(p) and not p.severed and not p.missing:
+				out.append(p)
+		if is_instance_valid(w._wand):
+			out.append(w._wand)
+		if is_instance_valid(w.hat) and is_instance_valid(w.hat.body_):
+			out.append(w.hat.body_)
+		return out
+
+
+	func aim(k_: float, secs: float) -> void:
+		if is_equal_approx(k_, to) and u < 1.0:
+			return
+		from = k
+		to = k_
+		u = 0.0 if not is_equal_approx(from, to) else 1.0
+		var c: Array = Growing.cfg().seconds
+		s = secs if secs > 0.0 else lerpf(float(c[0]), float(c[1]), clampf(absf(log(to / from)) / log(2.0), 0.0, 1.0))
+		_sound(to > from)
+
+
+	func _sound(up: bool) -> void:
+		if u < 1.0 and SoundDirector.current != null and is_instance_valid(SoundDirector.current):
+			SoundDirector.current.play("spell.size.cast" if up else "spell.size.impact", f.torso.global_position)
+
+
+	func quiet() -> bool:
+		return k == 1.0 and to == 1.0 and by == 0 and hands.is_empty()
+
+
+	## Before his own step (Wizard._physics_process).
+	func step(dt: float) -> void:
+		var t0 := Time.get_ticks_usec()
+		_space = Match.dss(f.torso)
+		_knock_t = maxf(0.0, _knock_t - dt)
+		if by != 0 and not is_instance_id_valid(by):
+			by = 0
+			aim(1.0, 0.0)
+		if hold > 0.0 and u >= 1.0:
+			hold -= dt
+			if hold <= 0.0:
+				hold = 0.0
+				by = 0
+				aim(1.0, 0.0)
+		if f.petrified or f.torso.freeze:
+			return
+		if u < 1.0:
+			var next_u := minf(1.0, u + dt / s)
+			var e := next_u * next_u * (3.0 - 2.0 * next_u)
+			var next := to if next_u >= 1.0 else from * pow(to / from, e)
+			if next <= k or _room(next, dt):
+				u = next_u
+				stuck = ""
+				stuck_t = 0.0
+				_scale(next)
+			else:
+				stuck_t += dt
+		_keep()
+		for side: String in hands.keys():
+			_hand(side, dt)
+		if quiet():
+			_done()
+		Growing.spent_usec += Time.get_ticks_usec() - t0
+
+
+	# ---------------------------------------------------------------------------------------- the body
+
+	## From where he grows: the lowest point of him, when it is near the floor; in the air his middle, as far as the floor lets him.
+	func _pivot(r: float) -> Vector3:
+		var at := f.torso.global_position
+		var low := INF
+		for p: VoxelPart in f.parts:
+			if is_instance_valid(p) and not p.severed and not p.missing:
+				low = minf(low, p.low_y())
+		var ray := PhysicsRayQueryParameters3D.create(at, at - UP * 4.0 * f.S, VoxelPart.LAYER_WORLD)
+		var hit := _space.intersect_ray(ray)
+		var floor_ := float((hit.position as Vector3).y) if not hit.is_empty() else -INF
+		if f.state == "stand" and f.on_ground:
+			return Vector3(at.x, f.ground_level, at.z)
+		if low - floor_ < float(Growing.cfg().near_floor_m) * f.S:
+			return Vector3(at.x, low, at.z)
+		var mid := Knockback.com(f)
+		# (never through the floor: low' = y - (y - low) r >= floor)
+		if r > 1.0:
+			mid.y = minf(mid.y, (low * r - floor_) / (r - 1.0))
+		return mid
+
+
+	func _scale(next: float) -> void:
+		var r := next / k
+		var c := _pivot(r)
+		var held: Variant = w.held_wand()
+		for b in _bodies():
+			var at: Vector3 = b.global_position
+			var about := c
+			if (b is Weapon and b != held) or not (b is VoxelPart or b is Weapon):
+				about = at - UP * _half_low(b)     # (let go of, it grows where it lies)
+			b.global_transform = Transform3D(Basis(PD.quat_of(b)) * next, about + (at - about) * r)
+		for side in ["L", "R"]:
+			var ft: Variant = f.feet.get(side)
+			if ft != null:
+				for key: String in ["anchor", "from", "land"]:
+					if ft.get(key) is Vector3:
+						ft[key] = c + ((ft[key] as Vector3) - c) * r
+		for side in ["R", "L"]:
+			if f.hand_lead[side] is Vector3:
+				f.hand_lead[side] = c + ((f.hand_lead[side] as Vector3) - c) * r
+			f.prev_target[side] = c + ((f.prev_target[side] as Vector3) - c) * r
+		if f.stance_h != 0.0:
+			f.stance_h = c.y + (f.stance_h - c.y) * r
+		k = next
+		_lengths()
+		_weigh()
+
+
+	static func _half_low(b: Node3D) -> float:
+		return 0.02 if b is Weapon else 0.0
+
+
+	## What Fighter goes by, for the size he is.
+	func _lengths() -> void:
+		f.grown = k
+		f.S = f.Sb * k
+		f.MS = pow(f.S, 2.5)
+		f.shoulder = {"R": Fighter.SHOULDER_R * f.S, "L": Fighter.SHOULDER_L * f.S}
+		f.arm_reach = Fighter.ARM_REACH * f.S
+		f.torso_y = Fighter.TORSO_Y * f.S
+
+
+	## His weight goes as his strength does (Fighter.MS: size to the 2.5), what holds it back from turning by his lengths besides.
+	func _weigh() -> void:
+		var m := pow(k, 2.5)
+		for b in _mass:
+			if not is_instance_valid(b) or (b is VoxelPart and (b.severed or b.missing)):
+				continue
+			var was: Array = _mass[b]
+			var h: Dictionary = {}
+			for side: String in hands:
+				if b == f.arm[side].fore:
+					h = hands[side]
+			var more := _hand_kg(h)
+			_add(b, float(was[0]) * (m - 1.0) + more, float(was[1]) * (m - 1.0) + more, \
+				(was[2] as Vector3) * (m * k * k - 1.0) + Vector3.ONE * more * float(Growing.cfg().hand_r2) * k * k)
+
+
+	func _add(b: RigidBody3D, kg: float, nominal: float, turn: Vector3) -> void:
+		var was: Array = _mass[b]
+		b.mass = maxf(0.001, b.mass + kg - float(was[3]))
+		b.inertia = (b.inertia + turn - (was[5] as Vector3)).max(Vector3.ONE * 1e-6)
+		if b is VoxelPart:
+			(b as VoxelPart).nominal_mass += nominal - float(was[4])
+		was[3] = kg
+		was[4] = nominal
+		was[5] = turn
+
+
+	static func _hand_kg(h: Dictionary) -> float:
+		if h.is_empty():
+			return 0.0
+		var most: Dictionary = Tuning.value("growing.hand")
+		return float(most.kg) * (float(h.k) - 1.0) / (float(most.most_k) - 1.0)
+
+
+	## Whoever puts a part of him somewhere by hand (a door, a getting up, a grip) gives it no size: it has his again here.
+	func _keep() -> void:
+		for b in _bodies():
+			if not _mass.has(b):       # (his hat, flown since)
+				_take(b)
+			var l: float = b.global_basis.x.length_squared()
+			if absf(l - k * k) > 1e-3 * k * k:
+				b.global_transform = Transform3D(Basis(PD.quat_of(b)) * k, b.global_position)
+
+
+	## All as it was: the sizes, the weights, to the last digit.
+	func _done() -> void:
+		for b in _mass:
+			if not is_instance_valid(b) or (b is VoxelPart and (b.severed or b.missing)):
+				continue
+			b.global_transform = Transform3D(Basis(PD.quat_of(b)), b.global_position)
+			_add(b, 0.0, 0.0, Vector3.ZERO)
+			if absf(b.mass - _mass[b][0]) < 1e-3:
+				b.mass = _mass[b][0]
+			if (b.inertia - _mass[b][2]).length() < 1e-3 * (_mass[b][2] as Vector3).length():
+				b.inertia = _mass[b][2]
+			if b is VoxelPart and absf(b.nominal_mass - _mass[b][1]) < 1e-3:
+				b.nominal_mass = _mass[b][1]
+		k = 1.0
+		_lengths()
+		f.growing = null
+
+
+	# ---------------------------------------------------------------------------------------- what is in his way
+
+	## Whether he may be `next` times his size where he is. His head meets what is over him: what breaks there breaks, what holds
+	## stops him. A wall at his side moves him over.
+	func _room(next: float, _dt: float) -> bool:
+		var r := next / k
+		var c := _pivot(r)
+		for p: VoxelPart in [f.head, f.torso]:
+			if p.severed or p.missing:
+				continue
+			var hit := _meets(p, c + (p.global_position - c) * r, next)
+			if hit.is_empty():
+				continue
+			var n: Vector3 = hit.normal
+			var thing: Object = hit.collider
+			if thing is Breakable and not (thing as Breakable).broken and n.y < 0.5:
+				if _knock_t <= 0.0:
+					_knock_t = float(Growing.cfg().knock_every_s)
+					if _strike(thing, hit.point, -n if n.length() > 0.5 else UP, "head"):
+						continue
+				stuck = "ceiling" if n.y < -0.5 else "wall"
+				return false
+			if n.y > 0.5:
+				continue     # (the floor he lies on)
+			if n.y < -0.5:
+				stuck = "ceiling"
+				return false
+			if not _aside(n.slide(UP).normalized() * (next - k) * p.half_ext.length() * 1.5):
+				stuck = "wall"
+				return false
+		return true
+
+
+	## What stands in the way of that part of him there, at that size, and does not touch him already: {collider, point, normal} or {}.
+	func _meets(p: VoxelPart, at: Vector3, size: float) -> Dictionary:
+		var q := PhysicsShapeQueryParameters3D.new()
+		var box := BoxShape3D.new()
+		box.size = p.half_ext * 2.0 * size * float(Growing.cfg().fit)
+		q.shape = box
+		q.transform = Transform3D(Basis(PD.quat_of(p)), at)
+		q.collision_mask = VoxelPart.LAYER_WORLD
+		q.exclude = _mine
+		var hit := _space.get_rest_info(q)
+		if hit.is_empty():
+			return {}
+		var thing := instance_from_id(int(hit.collider_id))
+		if thing is RigidBody3D and not (thing as RigidBody3D).freeze:
+			return {}     # (loose: it is pushed aside)
+		return {"collider": thing, "point": hit.point, "normal": hit.normal}
+
+
+	## Moved over by `d`, all of him, when there is nothing there.
+	func _aside(d: Vector3) -> bool:
+		for p: VoxelPart in [f.torso, f.head]:
+			if p.severed or p.missing:
+				continue
+			var q := PhysicsRayQueryParameters3D.create(p.global_position, p.global_position + d + d.normalized() * p.half_ext.x * k, VoxelPart.LAYER_WORLD, _mine)
+			if not _space.intersect_ray(q).is_empty():
+				return false
+		for b in _bodies():
+			if b is VoxelPart or b == w.held_wand():
+				b.global_position += d
+		for side in ["L", "R"]:
+			var ft: Variant = f.feet.get(side)
+			if ft != null:
+				for key: String in ["anchor", "from", "land"]:
+					if ft.get(key) is Vector3:
+						ft[key] = (ft[key] as Vector3) + d
+		return true
+
+
+	## His head, or that hand, into a thing that can break. True when it is gone.
+	func _strike(b: Breakable, at: Vector3, way: Vector3, what: String, J := 0.0) -> bool:
+		if J <= 0.0:
+			J = float(Growing.cfg().head_J) * pow(k, 2.5)
+		b.struck(at, J, way)
+		knocks.append({"what": what, "on": b.get_instance_id(), "J": J, "at": at, "broke": b.broken})
+		Sfx.play("thud", at, clampf(J / Tuning.f("knockback.prop_sound_J"), 0.4, 1.0))
+		return b.broken
+
+
+	# ---------------------------------------------------------------------------------------- one hand
+
+	func take_hand(side: String) -> Dictionary:
+		var fo: VoxelPart = f.arm[side].fore
+		var box := Growing.hand_box(w, side)
+		var cs := CollisionShape3D.new()
+		cs.name = "GrownHand"
+		cs.shape = BoxShape3D.new()
+		cs.disabled = true
+		fo.add_child(cs)
+		hands[side] = {"k": 1.0, "from": 1.0, "to": 1.0, "u": 1.0, "s": 0.4, "by": 0, "hold": 0.0, "shape": cs, "box": box, "swing": -1.0, "met": {}, "was": Vector3.INF, "v": Vector3.ZERO}
+		return hands[side]
+
+
+	## The wrist, and how the hand is drawn and felt about it, in the forearm's own frame.
+	func hand_xf(side: String) -> Transform3D:
+		var fo: VoxelPart = f.arm[side].fore
+		var wrist := Vector3(0.0, Tuning.f("wizard.wrist_y_m"), 0.0) * fo.part_scale
+		var hk := float(hands[side].k)
+		return Transform3D(Basis() * hk, wrist * (1.0 - hk))
+
+
+	func _hand(side: String, dt: float) -> void:
+		var h: Dictionary = hands[side]
+		var fo: VoxelPart = f.arm[side].fore
+		if fo.severed or fo.missing:     # (cut off as large as it was: it lies there so)
+			var mi: Variant = w.hands.get(side)
+			if mi != null and is_instance_valid(mi):
+				mi.set_meta("large_k", float(h.k))
+			hands.erase(side)
+			return
+		if int(h.by) != 0 and not is_instance_id_valid(h.by) or not CastBody.hand_there(w, side) and h.to != 1.0:
+			h.merge({"by": 0, "from": h.k, "to": 1.0, "u": 0.0}, true)
+		if h.hold > 0.0 and h.u >= 1.0:
+			h.hold -= dt
+			if h.hold <= 0.0:
+				h.merge({"by": 0, "hold": 0.0, "from": h.k, "to": 1.0, "u": 0.0}, true)
+		if h.u < 1.0 or h.k != h.to:
+			h.u = minf(1.0, h.u + dt / maxf(h.s, 0.05))
+			h.k = lerpf(h.from, h.to, h.u * h.u * (3.0 - 2.0 * h.u)) if h.u < 1.0 else h.to
+			var xf := hand_xf(side)
+			var box: AABB = h.box
+			(h.shape.shape as BoxShape3D).size = box.size * h.k * float(Tuning.value("growing.hand").fit)
+			h.shape.position = xf * box.get_center()
+			h.shape.disabled = h.k <= 1.01
+			_weigh()
+		if h.to == 1.0 and h.k == 1.0:
+			h.shape.queue_free()
+			hands.erase(side)
+			_weigh()
+			return
+		var mid: Vector3 = fo.global_transform * h.shape.position
+		h.v = (mid - h.was) / dt if (h.was as Vector3).is_finite() else Vector3.ZERO
+		h.was = mid
+		if h.swing >= 0.0:
+			h.swing += dt / float(Tuning.value("growing.hand").swing_s)
+			if h.swing >= 1.0:
+				h.swing = -1.0
+		_sweep(h, fo)
+
+
+	## Where the arm that carries it goes: held out at his side so as not to drag, and round before him in a swing.
+	func mark(side: String) -> Dictionary:
+		var h: Dictionary = hands[side]
+		var c: Dictionary = Tuning.value("growing.hand")
+		var on := clampf((float(h.k) - 1.0) / 1.5, 0.0, 1.0)
+		if on <= 0.0:
+			return {}
+		var out := 1.0 if side == "R" else -1.0
+		var rest: Array = c.rest
+		var a: Array = c.swing_from
+		var b: Array = c.swing_to
+		var at := Vector2(rest[0], rest[1])
+		if h.swing >= 0.0:
+			var load_ := float(c.swing_load)
+			var q := float(h.swing)
+			if q < load_:
+				at = at.lerp(Vector2(a[0], a[1]), smoothstep(0.0, 1.0, q / load_))
+			else:
+				var z := clampf((q - load_) / (0.75 - load_), 0.0, 1.0)
+				at = Vector2(a[0], a[1]).lerp(Vector2(b[0], b[1]), z * z)
+		return {"x": at.x * out, "y": at.y, "tuck": 0.0}
+
+
+	## What the large hand runs into, at the speed it has: things break or fly, people go over.
+	func _sweep(h: Dictionary, fo: VoxelPart) -> void:
+		var c: Dictionary = Tuning.value("growing.hand")
+		var v: Vector3 = h.v
+		if h.k < 1.5 or v.length() < float(c.least_mps):
+			return
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = h.shape.shape
+		q.transform = Transform3D(fo.global_basis.orthonormalized(), fo.global_transform * (h.shape as Node3D).position)
+		q.collision_mask = VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY
+		q.exclude = _mine
+		var way := v.normalized()
+		for r: Dictionary in _space.intersect_shape(q, 12):
+			var b: Object = r.collider
+			var who: Object = (b as VoxelPart).fighter if b is VoxelPart else b
+			if who == null or who == f or (h.met as Dictionary).has(who.get_instance_id()):
+				continue
+			var at: Vector3 = h.was
+			if who is Fighter:
+				var J := minf(float(c.man_J[1]), float(c.man_J[0]) * v.length() * h.k / float(c.most_k)) * pow(k, 2.5)
+				h.met[who.get_instance_id()] = true
+				Knockback.push_only(who, J, (way + UP * float(c.lift)).normalized(), (b as VoxelPart).global_position, "", false, b as VoxelPart)
+				knocks.append({"what": "hand", "on": who.get_instance_id(), "J": J, "at": at, "broke": false})
+				Sfx.play("thud", at, 1.0)
+			elif b is Breakable and not (b as Breakable).broken:
+				if (b as Breakable).family == "tile":
+					continue
+				h.met[who.get_instance_id()] = true
+				_strike(b, at, way, "hand", float(c.thing_J) * v.length() * h.k / float(c.most_k) * pow(k, 2.5))
+			elif b is RigidBody3D and not (b as RigidBody3D).freeze:
+				h.met[who.get_instance_id()] = true
+				(b as RigidBody3D).apply_central_impulse((way + UP * float(c.lift)) * v.length() * minf((b as RigidBody3D).mass, float(c.loose_kg)))

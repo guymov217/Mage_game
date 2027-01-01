@@ -396,7 +396,7 @@ func set_mana_glow(frac: float) -> void:
 		return
 	_tip_light.light_energy = Tuning.f("wizard.wand_glow_energy") * lerpf(Tuning.f("wizard.wand_glow_mana_min"), 1.0, mana_glow)
 	var k := lerpf(Tuning.f("wizard.wand_orb_mana_min"), 1.0, mana_glow)
-	_tip_orb.scale = Vector3.ONE * k
+	_tip_orb.scale = Vector3.ONE * k * (f.grown if f != null and is_instance_valid(f) else 1.0)
 
 
 func _update_glow() -> void:
@@ -438,6 +438,8 @@ func _physics_process(dt: float) -> void:
 		_stance_side = ws + f.two_side
 		_stance = stance_input(ws, f.two_side)
 	_square_feet()
+	if f.growing != null:     # (made larger or smaller, or one hand of his: GrowingWizard)
+		f.growing.step(dt)
 	f.control(dt, conduct.shape(drive_input(), dt) if conduct != null else drive_input())
 
 
@@ -450,7 +452,7 @@ func drive_input() -> Dictionary:
 	var step_wish := move_world
 	if is_instance_valid(f) and f.has_meta(&"psychic_step"):
 		step_wish = f.get_meta(&"psychic_step").drive(move_world)
-	if step_wish.length_squared() < 1e-6 and aim_point == null and react.is_empty() and not f.has_meta(&"wipe_ink") and hauled.is_empty() and not f.has_meta(&"lift_brim") and not f.has_meta(&"ord_hat_hand") and not _jump_due and dash_v.length_squared() == 0.0:
+	if step_wish.length_squared() < 1e-6 and aim_point == null and react.is_empty() and not f.has_meta(&"wipe_ink") and hauled.is_empty() and (f.growing == null or f.growing.hands.is_empty()) and not f.has_meta(&"lift_brim") and not f.has_meta(&"ord_hat_hand") and not _jump_due and dash_v.length_squared() == 0.0:
 		return _stance
 	var inp := _stance.duplicate(true)
 	if _jump_due:
@@ -517,6 +519,11 @@ func drive_input() -> Dictionary:
 		var side := wand_side()
 		var mk := wand_mark(aim_point, side)
 		inp["main" if side == f.two_side else "off"] = conduct.mark(mk, side) if conduct != null else mk
+	if f.growing != null:
+		for side: String in f.growing.hands:
+			var large: Dictionary = f.growing.mark(side)
+			if not large.is_empty() and (side != wand_side() or aim_point == null):
+				inp["main" if side == f.two_side else "off"] = large
 	for side: String in hauled:
 		inp["main" if side == f.two_side else "off"] = wand_mark(hauled[side], side)
 	return inp
@@ -575,7 +582,7 @@ func _square_feet() -> void:
 		var sh: VoxelPart = f.by_name.get("shin" + sd)
 		if th == null or sh == null or th.severed or sh.severed or int(_square_tries[sd]) >= Tuning.i("wizard.square_feet_tries"):
 			continue
-		var nb: Vector3 = f.torso.global_position + yaw_q * Vector3(th.pa.x * 1.15, 0.0, 0.0)
+		var nb: Vector3 = f.torso.global_position + yaw_q * Vector3(th.pa.x * f.grown * 1.15, 0.0, 0.0)
 		var ftp: Dictionary = f.feet[sd]
 		var d := Vector2(ftp.anchor.x - nb.x, ftp.anchor.z - nb.z).length()
 		if d > worst_d:

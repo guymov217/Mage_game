@@ -575,7 +575,7 @@ func _give_legs() -> void:
 		var sh: VoxelPart = f.by_name["shin" + side]
 		if ft == null or sh == null or sh.severed:
 			continue
-		var sole := sh.global_transform * Vector3(0, -4.0 * Fighter.V * f.S, 0)
+		var sole := sh.global_transform * Vector3(0, -4.0 * Fighter.V * f.Sb, 0)
 		ft.anchor = Vector3(sole.x, f.ground_level, sole.z)
 		ft.from = ft.anchor
 		ft.land = ft.anchor
@@ -615,7 +615,7 @@ func sole(q: VoxelPart) -> Array:
 		return []
 	var o := 1.0 if q.part_name == "shinL" else -1.0
 	var down := PD.quat_of(q) * Vector3(float(c.sole_at[0]) * o, float(c.sole_at[1]), float(c.sole_at[2])).normalized()
-	return [q.global_position + down * q.half_ext.y * 0.9, down]
+	return [q.global_position + down * q.half_ext.y * f.grown * 0.9, down]
 
 
 ## How far down his hips go into the landing (Fighter.land_sag's own line).

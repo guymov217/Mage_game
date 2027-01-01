@@ -4,6 +4,7 @@ extends RefCounted
 ## The guest displays host results without running a second combat simulation.
 
 const STRIDE := 10 # xyz, quaternion xyzw, body flags (with how a broken bone is bent: _bent), remaining cells, part health
+const Growing := preload("res://scripts/ordan/growing_wizard.gd")
 const BrokenLeg := preload("res://scripts/fighter/broken_leg.gd")
 const WOUNDS := 64 # indices per wizard per packet, swept cyclically to survive loss
 const POINTS := 48
@@ -174,6 +175,10 @@ func _fighter(m: DuelMatch, s: int, recipient: int, batch: BodyBatch) -> Diction
 		var held := m.court.knock.held_by(f)
 		if not held.is_empty():
 			data.held = held
+	# (GrowingWizard: how many times its built size each part of him is, and a hand made large. Nothing of it while he is as he was born.)
+	var sizes := Growing.told(w)
+	if not sizes.is_empty():
+		data.sizes = sizes
 	if f.has_meta(DuelMatch.HatHand.CUFF):
 		data.cuff = f.get_meta(DuelMatch.HatHand.CUFF).cuff()
 	if cs.charge != null:
@@ -320,6 +325,7 @@ func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
 	f.on_ground = data.ground
 	var hurt := m.court.rules.voxels_lost(w) < int(data.lost)
 	_parts(f, data.body, data.scars)
+	Growing.hear(w, data.get("sizes"))
 	if hurt and is_instance_valid(m.court.hud) and m.court.hud.slot == s:
 		m.court.hud._on_hit(f, {})
 	if is_instance_valid(w._wand):

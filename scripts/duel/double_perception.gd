@@ -267,7 +267,7 @@ func _paint() -> void:
 	_art.begin_pose(_origin, elapsed / maxf(0.001, duration), kind)
 	if kind == "shadow" or kind == "light":
 		var ys := _foe if _foe.torso.global_position.distance_to(_origin) < _caster.torso.global_position.distance_to(_origin) else _caster
-		var floor_y := ys.torso.global_position.y - ys.torso_y * ys.S
+		var floor_y := ys.torso.global_position.y - ys.torso_y
 		_art.field(elapsed, radius, floor_y, kind == "shadow")
 		if kind == "light":
 			for w: Fighter in [_caster, _foe]:

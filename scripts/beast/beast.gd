@@ -145,6 +145,7 @@ func build_beast(species_: String, spawn: Vector3, yaw_: float, opts := {}) -> v
 	# whatever size they are called up: the dragon, the hydra, the gorilla...
 	S = float(opts.get("scale", base_s)) * float(sp.get("grow", 1.0))
 	var k := S / base_s
+	Sb = S
 	MS = pow(S, 2.5)
 	mods.bodyScale = S
 	# A beast is harder to kill than a man: thicker bone and more of it under the skin.

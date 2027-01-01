@@ -584,7 +584,7 @@ func _field(v: Dictionary) -> void:
 		if floor_only:
 			if kind in ["wet_line", "freeze_lane", "torrent", "move_pool"] and preload("res://scripts/duel/pairs/salt_ground.gd").boots(self, f):
 				continue
-			if f.in_air() or absf(d.y) > f.torso_y * f.S + float(cfg.splash_height_m):
+			if f.in_air() or absf(d.y) > f.torso_y + float(cfg.splash_height_m):
 				continue
 			d.y = 0
 		if d.length() > width + float(cfg.body_width_m) or not _visible(near, pos):
