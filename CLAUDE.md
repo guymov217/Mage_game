@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**Resume from [docs/handover/00_START.md](docs/handover/00_START.md)** on the single consolidated 30 December 2026 branch. Read the [integration record](docs/handover/02_INTEGRATION.md) and check the worktree before changing anything. Development paused at the [telekinesis and breakable furniture plan](docs/handover/01_FURNITURE.md). The older AQ/AP status in docs/tech/CONTINUE.md is historical. Update the current handover after a verified milestone.
+**Resume from [docs/handover/HANDOFF_CHATGPT_2027-01-01.md](docs/handover/HANDOFF_CHATGPT_2027-01-01.md)** (Hebrew; branch by branch in [STREAMS.md](docs/handover/2027-01-01/STREAMS.md)). The handover of 30 December ([00_START.md](docs/handover/00_START.md)) and docs/tech/CONTINUE.md are history. Check the worktree before changing anything. Update the current handover after a verified milestone.
 
 ORDAN: physics wizard duels in voxels (Godot 4.7.2, GDScript, Jolt at 120 Hz). The wand stroke is the spell: a symbol
 drawn with the mouse is recognized ($Q), composed by a grammar into a spell, and the spell is a physical object acting on
@@ -107,6 +107,9 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   angel on an empty tomb (graveyard, Guy: the tomb is fine), copper BOILER that takes off like a rocket and comes back (alchemy hall, not the
   scales). TOMBS (Guy, 31 Dec: "some of the tombs will have skeletons or bodies and some will not"): a tomb that breaks
   open is empty, or holds a skeleton, or a dead wizard; which one changes from round to round, the same for everybody. No names on them.
+  NO DASHED LINE ON THE FLOOR (Guy, 1 Jan 2027: "I do not like the marking on the floor of the statue that falls in the graveyard"): where a
+  special thing will fall is told by the thing itself and its own shadow (`marks = false`): angel, ice block and cactus, and whatever comes next.
+  The boiler still has its line: Guy was asked and has not answered. `danger()` stays for the bots and the return places.
 - A PORTAL IS A REAL HOLE (Guy, 31 Dec: "more impressive, not just a player teleported from top to bottom"): the opening has an inside that
   is seen, a body goes in part by part and comes out part by part at the other mouth, and the place around it answers. Never an empty ring.
 - A MOVE ENDS IN A BLOW THAT IS SEEN (Guy, 31 Dec, on Freefall: "he does not look as if he takes damage, this is not an impressive move at
@@ -115,6 +118,15 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
 - A FULL PORTAL FALL BREAKS A LEG (Guy, 31 Dec, "yes, let it break a leg"): the whole Freefall, landed at full speed, breaks one leg, the
   one he lands on first, and he limps on it afterwards. Never both, never off; a soft landing (guard, a column or wall beside him) breaks
   nothing.
+- THE SPELLBOOK IS IN THE HAND, IN EVERY KIND OF BATTLE (Guy's yes, 1 Jan 2027): hold F (left shoulder on a pad) and the wizard opens a real
+  book in the off hand with up to four spells, one large symbol on each leaf; he draws while it is open. The price: no Ward while it is open, no
+  book without that hand, a blow flaps it shut. The rival sees that he reads, never what. No list of symbols on the screen.
+- FOUR FAVOURITES (Guy, 1 Jan 2027, after the pictures: "yes, but improve the look"): four coloured ribbons in the academy's book choose what the
+  book in the hand shows. Never a limit: every other known symbol works. Both books must look far richer than the sketch (leather, paper, silk, ink).
+- LEAD'S RULINGS on that work (not Guy's words; he may overrule them): a full telekinetic throw may not cut off or break the spine, and only a long row of
+  them may kill; a Ward softens the portal's landing only if it was up BEFORE the floor opened; a broken leg still walks (forward about half the pace);
+  whoever is thrown stands within 3.4 s of the grip; the lake's beacons may break; the public casual queue keeps its old rules, the social chaos
+  belongs to private rooms and to games by invitation.
 - FUNNY MOMENTS (Guy, 30 Dec): the game must produce funny, shareable moments by itself, out of its physics (docs/plans/fun_plan_he.md:
   comedy rules, order of building). Chaos lives in the social mode; ranked, exams and the campaign stay as they are.
   NO KILLCAM (Guy, 30 Dec): no replay that the game plays by itself to show how somebody was hit, from any side: no side replay, no
