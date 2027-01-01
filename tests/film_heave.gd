@@ -8,10 +8,10 @@ const Heave := preload("res://scripts/duel/party_heave.gd")
 ## with the thing (0-1), what the rival does ("" stands, "ward", "rides", "walks"), seconds after the burst, a further turn of the
 ## thrower's look (degrees, up)
 const SCENES := [
-	["table", "courtyard", [0, 3.9], [-3.3, 3.0], [3.3, 3.5], [0.4, 1.9, 9.0], [0.5, 1.05, 3.4], 46.0, 0.35, "", 1.7, 0.0],
-	["cabinet", "courtyard", [4.9, 3.9], [0.9, 2.4], [6.0, 4.35], [3.6, 2.0, 8.9], [4.3, 1.2, 3.6], 44.0, 0.3, "", 1.9, 0.0],
-	["ward", "courtyard", [0, 3.9], [-3.3, 3.0], [3.3, 3.5], [1.6, 1.8, 8.4], [1.6, 1.1, 3.4], 44.0, 0.35, "ward", 1.3, 0.0],
-	["wrong", "courtyard", [0, 3.9], [-3.3, 3.0], [0, 3.9], [-0.6, 1.9, 9.0], [0.0, 1.3, 3.4], 46.0, 0.3, "rides", 2.0, 0.0],
+	["table", "courtyard", [0, 3.9], [-2.5, 2.5], [3.3, 2.2], [0.6, 1.7, 7.3], [0.5, 1.05, 2.6], 56.0, 0.35, "", 1.7, 0.0],
+	["cabinet", "courtyard", [4.9, 3.9], [1.0, 2.4], [6.2, 4.6], [3.9, 1.8, 7.4], [4.0, 1.2, 3.6], 58.0, 0.3, "", 1.9, 0.0],
+	["ward", "courtyard", [0, 3.9], [-2.5, 2.5], [3.3, 2.2], [1.4, 1.5, 7.2], [1.4, 1.1, 2.8], 54.0, 0.35, "ward", 1.3, 0.0],
+	["wrong", "courtyard", [0, 3.9], [-2.5, 2.5], [0, 3.9], [-0.4, 1.7, 7.3], [0.0, 1.4, 3.2], 58.0, 0.3, "rides", 2.0, 0.0],
 ]
 
 
@@ -39,12 +39,12 @@ func _sketch() -> void:
 	var m := await _court()
 	note.text = ""
 	var b := _piece(m, Vector3(0, 0, 3.9))
-	var me := Vector3(-5.0, 0, 1.4)
-	var him := Vector3(5.0, 0, 0.9)
+	var me := Vector3(-2.5, 0, 2.5)
+	var him := Vector3(3.3, 0, 2.2)
 	_stand(m, 0, me, him)
 	_stand(m, 1, him, me)
 	await Kit.steps(self, 200)
-	_shot(Vector3(0.4, 2.3, 9.3), Vector3(0.3, 1.0, 2.4), 52.0)
+	_shot(Vector3(0.6, 1.7, 7.3), Vector3(0.5, 1.05, 2.6), 56.0)
 	var heave: Heave = m.court.get_node("PartyHeave")
 	get_viewport().disable_3d = false
 	await _snap("1_before")

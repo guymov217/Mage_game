@@ -44,7 +44,7 @@ func _bolt(m: DuelMatch, b: Breakable, o := {}) -> void:
 	var mid := b.global_position + Vector3.UP * float(b.call(&"tall")) * 0.9
 	var w := m.wizard(int(o.get("slot", 0)))
 	var from: Vector3 = mid + (w.f.torso.global_position - mid).normalized() * 1.3
-	var spec := {"school": "telekinesis", "caster": w.f, "from": from, "to": mid, "size": 2, "charge": 2.0, "cast": 810000 + Engine.get_physics_frames()}
+	var spec := {"school": "telekinesis", "caster": w.f, "from": from, "to": mid, "size": 2, "charge": 2.0, "cast": 810000 + _heave(m).log.size() + 50 * m.round_i}
 	spec.merge(o, true)
 	SpellPhysics.bolt(spec)
 	await Kit.steps(self, 1)
@@ -139,9 +139,10 @@ func test_what_it_refuses_it_shows_and_strikes_as_ever() -> void:
 	h = _heave(m)
 	b = _table(m)
 	m.court.matter.set_physics_process(false)
-	m.court.matter.surface.fires[b.pid] = {"body": b, "time": 0.0}
+	var pid := b.pid   # (refused, it is an ordinary strong Bolt: the table may be gone after it)
+	m.court.matter.surface.fires[pid] = {"body": b, "time": 0.0}
 	t.eq((await _throw_it(m, b, FOE, {}, 20)).get("refused"), "burning", "not while it burns")
-	m.court.matter.surface.fires.erase(b.pid)
+	m.court.matter.surface.fires.erase(pid)
 	await Kit.close(self, m)
 	m = await _open()
 	h = _heave(m)
@@ -267,9 +268,11 @@ func test_it_never_kills() -> void:
 	s.v = Vector3(8.0, 0, 0)
 	for n in 12:
 		for i in 500:
-			if f.state == "stand" and not Knockback.guarded(f):
+			if not is_instance_valid(f) or f.state == "stand" and not Knockback.guarded(f):
 				break
 			await Kit.steps(self, 1)
+		if not is_instance_valid(f) or not f.alive:
+			break
 		var part: VoxelPart = f.by_name[["head", "torso", "thighL"][n % 3]]
 		s.row = {}
 		h._strike(s, f, [part, f.torso], Heave._spot(part, Vector3.RIGHT), Vector3.RIGHT)
@@ -297,6 +300,7 @@ func test_the_same_twice() -> void:
 		var m := await _open()
 		var e := await _throw_it(m, _table(m), FOE + Vector3.UP * 1.1)
 		seen.append([e.get("met"), e.get("part"), e.get("s"), (e.get("at", Vector3.ZERO) as Vector3).snappedf(0.001)])
+		print("   ", k, " ", e)
 		await Kit.close(self, m)
 	t.eq(seen[0], seen[1], "the same throw comes out the same")
 
@@ -345,6 +349,7 @@ func test_a_guest_sees_the_same_throw_and_a_late_one_the_same_room() -> void:
 	await Kit.close(self, m)
 
 	m = Kit.start(self, {"mode": "net", "party": true, "replica": true})
+	await Kit.steps(self, 4)   # (the dressing joins the court at the end of its first frame)
 	world = World.new()
 	world.bind(m, false)
 	Pose.new().freeze(m, 1)

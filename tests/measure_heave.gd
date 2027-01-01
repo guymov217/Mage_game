@@ -87,7 +87,7 @@ func _one(m: DuelMatch, b: Breakable, arena: String, turn: int) -> void:
 		if f.state == "stand" and a.state == "stand" and not Knockback.guarded(f) and heave.held.is_empty():
 			break
 		await Kit.steps(self, 1)
-	var mid := b.global_position + Vector3.UP * float(b.call(&"tall")) * 0.55
+	var mid := b.global_position + Vector3.UP * float(b.call(&"tall")) * 0.8
 	var others := []
 	for w: Wizard in m.court.wizards.slice(2):
 		others.append(w.f.torso.global_position * Vector3(1, 0, 1))
