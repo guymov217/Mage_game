@@ -144,9 +144,10 @@ func pot(age: float) -> Transform3D:
 	return Transform3D(Basis(Vector3(0.6, 0.3, 0.7).normalized(), left * 2.6) * end.basis, Vector3(there.x, low + end.origin.y * clampf(1.0 - low, 0.0, 1.0), there.z))
 
 
-## `s` seconds after it is down: sunk in the floor and crooked, still rocking.
+## `s` seconds after it is down: sunk in the floor and crooked, still rocking. It leans the way that sets the man in the copper
+## upright, or else one cannot read him in the ruin.
 func _ruin(s: float) -> Transform3D:
-	var axis := side().cross(Vector3.UP).rotated(Vector3.UP, 0.8)
+	var axis := side().cross(Vector3.UP).rotated(Vector3.UP, -0.8 if fposmod(roll(), 180.0) > 90.0 else 0.8)
 	return Transform3D(Basis(axis, 0.2 + 0.15 * exp(-4.5 * s) * sin(15.0 * s)), landing() + Vector3.DOWN * (0.42 - 0.12 * exp(-6.0 * s) * absf(sin(13.0 * s))))
 
 

@@ -11,7 +11,7 @@ void fragment() {
 	if (kind == 0) {
 		float side = abs(dot(normalize(NORMAL), normalize(VIEW)));
 		ALBEDO = vec3(0.74, 0.83, 1.0);
-		ALPHA = power * pow(side, 2.2) * mix(0.34, 0.10, UV.y * 2.0);      // (the side of a CylinderMesh has the upper half of its UV)
+		ALPHA = power * pow(side, 2.2) * mix(0.34, 0.035, min(1.0, UV.y * 2.5));      // (hardly any near the floor: whoever stands in it keeps his colours; the side of a CylinderMesh has the upper half of its UV)
 	} else if (kind == 1) {
 		ALBEDO = vec3(0.02, 0.015, 0.03);
 		ALPHA = power * (1.0 - smoothstep(0.55, 1.0, r));

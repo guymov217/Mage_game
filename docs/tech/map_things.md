@@ -31,7 +31,7 @@ One ordinary physical thing stands in each social map (Guy, 31 Dec 2026). The sh
 - **What sets it off.** A thrown body always, any part of him. A spell of 60 N s in one cast; a weaker one (12 and up) only loosens it, and a second then sets it
   off. A dash into its face; not past it.
 - **The limit.** From the first touch to standing 3.4 s at most. It is enforced, not only planned (`_in_time`): a rise that begins late or is knocked down again is
-  hurried (`rise_least_s`), in the last 0.4 s his back is straightened, and at the limit he is on his feet. Only a lost leg or lost blood keeps him down. A hold ends by itself in time; jump or a fresh direction key ends it sooner (a key he was
+  hurried (`rise_least_s`), in the last 0.4 s his back is straightened, and at the limit he is on his feet. Coming down from a thing's throw never cuts his spine (`_struck_down`), so only a lost leg or lost blood keeps him down. A hold ends by itself in time; jump or a fresh direction key ends it sooner (a key he was
   already holding does not count). `board.lost` is who is without control now: one loss at a time.
 - **The wire.** Seven numbers for each thing in every pose: kind, state, due, bearing, strength, seat, extra (0 to `extra_most`).
 - **The round's end.** What is still in the air when the round ends comes down; `aftermath(age, last, dt)` moves people out of its way: no blow, no fall.

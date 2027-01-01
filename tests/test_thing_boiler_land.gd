@@ -98,9 +98,10 @@ func test_many_landings_keep_the_limit() -> void:
 	t.check(tipped <= all.size() / 20, "who is up stays up: %d tipped over" % tipped)
 
 
-## What made them late: knocked down again in the middle of getting up, or a rise that comes to nothing.
+## What made them late: knocked down again in the middle of getting up, at its beginning, half way, or a moment before he
+## stands. (Not once he stands: that is a fall of its own, with its own time; who tips over by himself is counted above.)
 func test_a_rise_that_starts_again_is_still_in_time() -> void:
-	for again: float in [1.8, 2.2, 2.6, 2.85]:
+	for share: float in [0.05, 0.4, 0.7, 0.95]:
 		var m := _room({"players": 2})
 		var b := _b(m)
 		var th: Variant = m.court.things
@@ -116,16 +117,18 @@ func test_a_rise_that_starts_again_is_still_in_time() -> void:
 				break
 			await Kit.steps(self, 1)
 		var t0 := m.clock
-		while m.clock - t0 < again:
+		while m.clock - t0 < 3.4 and not (f.state == "rising" and f.rise_t >= share):
 			await Kit.steps(self, 1)
-		var was: String = f.state
+		var again := m.clock - t0
+		t.eq(f.state, "rising", "he was getting up as he was knocked down again (%.2f s)" % again)
 		f.fall(1.4, true)
 		while f.state != "stand" and m.clock - t0 < 6.0:
 			await Kit.steps(self, 1)
 		var up := m.clock - t0
 		var lean := rad_to_deg(f.torso.global_basis.y.angle_to(Vector3.UP))
+		print("   down again at %.2f s (%.0f%% up): on his feet at %.2f s, %.0f degrees off" % [again, share * 100.0, up, lean])
 		await Kit.steps(self, 60)
-		t.check(up <= 3.41, "down again at %.1f s (%s): on his feet at %.2f s, %.0f degrees off" % [again, was, up, lean])
+		t.check(up <= 3.41, "down again at %.2f s (%.0f%% up): on his feet at %.2f s, %.0f degrees off" % [again, share * 100.0, up, lean])
 		t.check(f.state == "stand" and f.torso.global_basis.y.angle_to(Vector3.UP) < 0.5, "and he stays there: %s" % f.state)
 		await Kit.close(self, m)
 

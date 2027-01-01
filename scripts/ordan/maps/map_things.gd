@@ -103,6 +103,7 @@ func bind(m: DuelMatch) -> void:
 	if _replica:
 		return
 	court.solid.contacted.connect(_piece)
+	court.knock.impact.connect(_struck_down)
 	for slot in m.inputs.size():
 		if is_instance_valid(m.inputs[slot]):
 			m.inputs[slot].jump_pressed.connect(func() -> void: _jumps[slot] = true)
@@ -410,7 +411,16 @@ func restore(v: PackedFloat32Array) -> void:
 func _lose(f: Fighter, by: String) -> void:
 	var id := f.get_instance_id()
 	if not lost.has(id):
-		lost[id] = {"f": f, "t0": _match.clock, "by": by}
+		lost[id] = {"f": f, "t0": _match.clock, "by": by, "cord": Vector2(f.cord_legs, f.cord_arms)}
+
+
+## He came down from a thing's throw, on the floor, on a prop or on somebody: it hurts him as ever, and never cuts his spine
+## (he would lie there for the rest of the round). What a rival's spell did to it meanwhile stays.
+func _struck_down(f: Fighter, _what: Object, _J: float) -> void:
+	if lost.has(f.get_instance_id()):
+		var cord: Vector2 = lost[f.get_instance_id()].cord
+		f.cord_legs = cord.x
+		f.cord_arms = cord.y
 
 
 ## What of the limit is gone when he begins to rise now: the time since the touch and the rise itself.
@@ -431,6 +441,7 @@ func _watch(dt: float) -> void:
 		if f == null or not f.alive or not f.is_inside_tree():
 			lost.erase(id)
 			continue
+		row.cord = Vector2(f.cord_legs, f.cord_arms)
 		_in_time(f, _match.clock - float(row.t0), dt)
 		if f.state == "stand" and not holds.has(id) and _match.clock - float(row.t0) > 0.05:
 			spans.append({"slot": f.slot, "by": row.by, "s": _match.clock - float(row.t0)})

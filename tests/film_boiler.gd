@@ -83,7 +83,7 @@ func _run() -> void:
 		if _touch == INF and b.state == 2:
 			_touch = m.clock
 			_say("TOUCH row %s, roll %s, side %s, he is at %s" % [m.court.things.capture(), b.roll(), b.side(), Knockback.com(m.wizard(1).f)])
-		if _touch == INF and m.clock > START_S + 7.0 or _age() > 10.6:
+		if _touch == INF and m.clock > START_S + 7.0 or _age() > 10.2:
 			break
 		for q in 2:
 			_play(q)
@@ -160,7 +160,7 @@ func _play(q: int) -> void:
 	elif me.state != "stand":
 		return
 	elif age < go + 0.25:
-		_walk(q, _round(0.12, 3.1), top)                                            # (he has seen it too)
+		_walk(q, _round(-0.15, 3.1), top)                                            # (he has seen it too)
 	elif age < land - 1.1:
 		_walk(q, _under(), b.to_global(_under()) + Vector3(0.3, 1.2, 5.0) if age > land - 2.1 else top)      # (where did it go?)
 	elif age < land - 0.55:
@@ -242,14 +242,17 @@ func _look(dt: float) -> void:
 		_cut(0, o + Vector3(-2.3, 1.5, 5.3), o + Vector3(0.5, 1.2, 1.4), 49.0, dt)
 	elif age < 1.95:
 		# He is in it; he comes off it; what he leaves there.
-		_cut(0, o + b.side() * 4.0 + Vector3(-0.35, 1.45, 0), o + Vector3(0, 1.1, 0), 40.0, dt, 6.0)
+		if age < 1.0:
+			_cut(0, o + b.side() * 4.0 + Vector3(-0.35, 1.45, 0), o + Vector3(0, 1.1, 0), 40.0, dt, 6.0)
+		else:
+			_cut(0, o + b.side() * 3.7 + Vector3(-1.0, 2.15, 0), o + Vector3(0, 1.05, 0), 40.0, dt, 3.0)      # (over his back)
 	elif age < 2.5:
 		# The needle.
 		var dial: Transform3D = b.view._dials[_dial()][0].global_transform
 		_cut(1, dial * Vector3(-0.25, 0.10, 1.5), dial * Vector3(0.0, -0.04, 0), 34.0, dt, 1.2)
 	elif age < go + 0.12:
 		# The two of them, as it sees them: past its side, clear of its steam.
-		_cut(2, o + Vector3(-0.95, 1.75, 0.95), o + Vector3(1.1, 1.22, 3.95), 41.0, dt, 1.0)
+		_cut(2, o + Vector3(-0.95, 1.75, 0.95), o + Vector3(0.62, 1.22, 3.95), 43.0, dt, 1.0)
 	elif age < b.view.through_s() + 0.45:
 		# The camera goes up with it, as far as it can.
 		var up: float = clampf(b.pot(age).origin.y, 0.0, 14.0)
