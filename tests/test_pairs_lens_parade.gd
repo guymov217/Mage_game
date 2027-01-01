@@ -67,6 +67,9 @@ func test_the_pea_carries_the_push_and_the_boulder_only_taps() -> void:
 		var saw := {"up":0.0,"wide":0.0}
 		if t.check(await until(HZ,func():return notes.has("lifted_off")),"the pea is there first"):
 			t.check(p.radius<0.1 and not notes.has("tapped") and (hat==null or not hat.flown),"the small one is the real one, and leaves him his hat")
+			var under := Knockback.current.hits.filter(func(h): return is_same(h.f,f) and h.has("prop") and (h.at as Vector3).x < x + 0.9)
+			await Kit.steps(self,6)
+			t.check(under.is_empty() and Knockback.current.hits.filter(func(h): return is_same(h.f,f) and h.has("prop") and (h.at as Vector3).x < x + 0.9).is_empty(),"the stone he stood on stays whole")
 			for i in HZ:
 				saw.up = maxf(saw.up,f.torso.global_position.y-floor_y)
 				await Kit.steps(self,1)

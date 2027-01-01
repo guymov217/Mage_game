@@ -3,8 +3,8 @@ extends RefCounted
 const Glass := preload("res://scripts/duel/pairs/parade_glass.gd")
 const UP := Vector3.UP
 const ROCK := [Color("a78fd6"), Color("bda5ea"), Color("9179c4"), Color("cdb9f2")]
-const STONE := [Color("8f86a6"), Color("a69dbb"), Color("756b90"), Color("b7aecb")]     # the giant: stone to the eye, lilac only in its cracks
-const CRACK := Color("c9a6ff")
+const STONE := [Color("9a8f86"), Color("b3a69a"), Color("857a74"), Color("c6b9aa")]     # the giant: stone to the eye, lilac only in its cracks
+const CRACK := Color("a97bf0")
 const EDGE := Color("e9d6ff")
 const HOT := Color("ffc46b")
 static var _shell := {}
@@ -43,7 +43,8 @@ static func giant(out: Array, at: Vector3, r: float, full: float, turn: Basis, w
 	for q: Array in shell(full):
 		var n: int = q[2]
 		var local: Vector3 = q[0]
-		var crack := absf(sin(local.x * 2.3 + sin(local.y * 2.9) * 1.1) * 1.0 + sin(local.z * 2.6 + local.y) * 0.9) < 0.17
+		# (Two planes cut it, a little bent: one cell wide where they come out.)
+		var crack := absf(local.x * 0.8 + local.y * 0.55 + 0.16 * sin(local.z * 4.1) - 0.3) < 0.1 or absf(local.z * 0.9 - local.y * 0.4 + 0.16 * sin(local.x * 3.7) + 0.5) < 0.1
 		var p := turn * local * k
 		if squash > 0.0:
 			var along := way.dot(p)
@@ -53,7 +54,7 @@ static func giant(out: Array, at: Vector3, r: float, full: float, turn: Basis, w
 				continue
 			p = p * (1.0 + 0.55 * burst) + UP * burst * 0.5
 		var w := float(q[1]) * k * (1.0 if burst <= 0.0 else 0.75 * (1.0 - burst))
-		out.append(VoxelShape.cube(at + p, w, CRACK if crack or burst > 0.0 and n % 3 == 0 else STONE[n % 4], 0.9 if crack else 0.05 + 0.3 * burst, 0.3, 0.1))
+		out.append(VoxelShape.cube(at + p, w, CRACK if crack or burst > 0.0 and n % 3 == 0 else STONE[n % 4], 0.9 if crack else 0.22 + 0.3 * burst, 0.35, 0.05))
 
 
 static func ring(out: Array, at: Vector3, r: float, w: float, hue: Color, lit: float, x := Vector3.RIGHT, y := Vector3.BACK) -> void:
