@@ -88,14 +88,14 @@ static func ways_of(form: String, sign: PackedVector2Array) -> Array[PackedVecto
 	match form:
 		"bolt", "beam":
 			for deg: float in FLICKS:
-				ways.append(_straight([pen, pen + Vector2.from_angle(-deg_to_rad(deg)) * 0.64]))
+				ways.append(_straight([pen, pen + Vector2.from_angle(-deg_to_rad(deg)) * 0.52]))
 		"wall":
 			for side: float in [1.0, -1.0]:
 				if absf(last.x) <= 0.3 or signf(last.x) != side:
-					ways.append(_straight([pen, pen + Vector2(side * maxf(0.62, box.size.x * 1.1), 0)]))
+					ways.append(_straight([pen, pen + Vector2(side * maxf(0.50, box.size.x * 0.9), 0)]))
 		"rune", "raise":
 			for lean: float in [0.0, 9.0, -9.0]:
-				ways.append(_straight([pen, pen + Vector2(0, 0.58 if form == "rune" else -0.58).rotated(deg_to_rad(lean))]))
+				ways.append(_straight([pen, pen + Vector2(0, 0.50 if form == "rune" else -0.50).rotated(deg_to_rad(lean))]))
 		"nova":
 			for side: float in [1.0, -1.0]:
 				ways.append(_round(pen, box.get_center(), side))

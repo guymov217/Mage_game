@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode specular_disabled;
 uniform float own = 0.0;
 uniform float bright = 1.0;
+uniform float calm = 0.0;        // 0 .. 1: pale cells are held back, so that paper does not outshine the spells
 varying vec3 local_pos;
 varying vec3 local_nrm;
 
@@ -23,6 +24,7 @@ void fragment() {
 	float n = hash(floor(local_pos - local_nrm * 0.5 + 0.0001));
 	vec3 c = pow(COLOR.rgb, vec3(2.2)) * (1.0 + COLOR.a * (n - 0.5) * 4.0);
 	c *= mix(0.50, 1.0, UV.x);
+	c *= 1.0 - calm * smoothstep(0.30, 0.62, dot(c, vec3(0.3, 0.59, 0.11)));
 	float face = mix(0.62, 1.0, clamp(local_nrm.z * 0.8 + local_nrm.y * 0.35 - local_nrm.x * 0.15 + 0.2, 0.0, 1.0));
 	ALBEDO = c * (1.0 - own * 0.75);
 	EMISSION = c * own * bright * face;

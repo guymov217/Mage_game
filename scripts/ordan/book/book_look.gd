@@ -51,15 +51,6 @@ static func luma(c: Color) -> float:
 	return c.r * 0.30 + c.g * 0.59 + c.b * 0.11
 
 
-## A school's colour as ink: dark enough to read on paper, whatever the school.
-static func pigment(school: Color) -> Color:
-	var c := school.lerp(INK, 0.30)
-	var l := luma(c)
-	if l > 0.27:
-		c = Color(c.r * 0.27 / l, c.g * 0.27 / l, c.b * 0.27 / l)
-	return c
-
-
 ## A school's colour as dyed silk: light thread must stand out on it.
 static func dye(school: Color) -> Color:
 	var c := school.lerp(Color("3a1a20"), 0.34)
@@ -77,7 +68,7 @@ const Ink := preload("res://scripts/ordan/book/ink_line.gd")
 ## A spell's line on the page: crisp, each part its own colour, its middle in the middle of `room`. Returns the node; its parts, as laid
 ## out, are its meta "parts". opts: see Ink.spell; most: no larger than this.
 static func drawing(parts: Array, room: Rect2, width: float, colours: Array, opts := {}, most := INF) -> MeshInstance2D:
-	var there: Array = Ink.laid(parts, room, width, most)
+	var there: Array = Ink.laid(Ink.apart(parts), room, width, most)
 	var ink := Ink.new(width)
 	ink.lip = opts.get("lip", 0.0)
 	ink.spell(there, colours, opts)
@@ -92,13 +83,14 @@ static func line(ink: Ink) -> MeshInstance2D:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://art/shaders/book/line_page.gdshader")
 	mat.set_shader_parameter("trail", maxf(40.0, ink.length * 0.22))
+	mat.set_shader_parameter("rim", ink.wide * 0.20)
 	node.material = mat
 	return node
 
 
 ## The colours of a spell's three parts (first sign, second sign, ending).
 static func hues(subject: String, payload: String) -> Array:
-	return Ink.colours(Caster.school_color(subject), Caster.school_color(payload) if payload != "" else Color.WHITE)
+	return Ink.colours(subject, payload)
 
 
 # ------------------------------------------------------------------------------------------------ silk

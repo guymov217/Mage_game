@@ -88,7 +88,11 @@ func test_every_school_with_every_ending() -> void:
 	_check(cases)
 
 
+## ORDAN_EVERY_PAIR=1: each of the 756 pairs with each ending (some minutes), else a good sample.
 func test_many_pairs() -> void:
+	if OS.get_environment("ORDAN_EVERY_PAIR") == "1":
+		await _every_pair()
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20270101
 	var ids := GlyphShapes.all_symbols().map(Grammar.school_for_symbol)
@@ -100,6 +104,22 @@ func test_many_pairs() -> void:
 		if a != b:
 			cases.append([a, b, forms[cases.size() % forms.size()]])
 	_check(cases)
+
+
+func _every_pair() -> void:
+	var wrong := 0
+	var read := 0
+	var ids := GlyphShapes.all_symbols().map(Grammar.school_for_symbol)
+	for a: String in ids:
+		for b: String in ids:
+			for form: String in (_forms() if a != b else []):
+				read += 1
+				var said := _read(a, b, form)
+				if said != "":
+					wrong += 1
+					print("LINE %s + %s / %s was read as %s" % [a, b, form, said])
+		await get_tree().process_frame
+	t.check(wrong == 0, "%d of %d shown lines are read as another spell" % [wrong, read])
 
 
 func test_the_shown_sign_is_the_first_template() -> void:

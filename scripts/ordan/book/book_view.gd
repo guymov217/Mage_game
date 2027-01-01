@@ -627,7 +627,7 @@ func _small_line(row: Dictionary, where: Rect2) -> void:
 
 
 ## What has to be drawn, as large as the page allows: start dot, signs, ending, each in its own colour; beside it the parts one by
-## one, in order, and the two bars where the wand stops for a moment. A light shows it; for who wants stillness, arrowheads do.
+## one, in order. A light shows it; for who wants stillness, arrowheads do.
 func _big_line(row: Dictionary) -> void:
 	var parts := _parts(row)
 	if parts.is_empty():
@@ -635,8 +635,8 @@ func _big_line(row: Dictionary) -> void:
 	var hues := Look.hues(row.subject, row.get("payload", ""))
 	var room := _field.grow_individual(-24.0, -20.0, -24.0, -20.0)
 	if parts.size() > 1:
-		room.size.x -= 126.0
-		_steps(parts, hues, Rect2(room.end.x + 14.0, _field.position.y + 50.0, 104.0, _field.size.y - 62.0))
+		room.size.x -= 138.0
+		_steps(parts, hues, Rect2(room.end.x + 26.0, _field.position.y + 50.0, 104.0, _field.size.y - 62.0))
 	var line := Look.drawing(parts, room, 14.0, hues, {"lip": 3.0, "end": not primer, "signs": Look.still()}, 330.0)
 	_hold(line)
 	_running = []
@@ -657,10 +657,6 @@ func _steps(parts: Array, hues: Array, where: Rect2) -> void:
 		_label(str(i + 1), int(where.position.x), int(y), 22, int(high), 21, hues[["first", "second", "ending"].find(parts[i].role)], false, false)
 		_hold(Look.drawing([parts[i]], Rect2(where.position.x + 24.0, y + 5.0, where.size.x - 24.0, high - 12.0), 5.0, hues,
 			{"dot": false, "end": parts[i].role == "ending"}, 74.0))
-		if i < parts.size() - 1 and parts[i + 1].role == "second":
-			var stop := Ink.new(6.0)
-			stop.pause(Vector2(where.position.x + 7.0, y + high), INK)
-			_hold(Look.line(stop))
 
 
 func _hold(node: Node) -> void:

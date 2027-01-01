@@ -21,8 +21,10 @@ const FOLD := 0.105
 const TURN_S := 0.38
 const LEAF := Vector2i(36, 41)                     # cells of an open leaf, and how many of them lie in the gutter's shade
 const GUTTER := 3
-const ROOM := Vector2(31, 25)                      # what a sign may take of a leaf together with its ending, in cells
-const PEN := 2.7
+const ROOM := Vector2(32, 29)                      # what a sign may take of a leaf together with its ending, in cells
+const PEN := 2.6
+const TITLE := 0.084
+const TITLE_Y := 16.4
 var left: Node3D
 var right: Node3D
 var _turn: Node3D
@@ -30,7 +32,6 @@ var _inks: Array[MeshInstance3D] = []
 var _names: Array[Label3D] = []
 var _hold: Label3D
 var _spark: MeshInstance3D
-var _thumb: MeshInstance3D
 var _ribbons: Array[MeshInstance3D] = []
 var _clock := 0.0
 var _parts := [[], []]                              # what lies on each leaf
@@ -46,6 +47,7 @@ func _init() -> void:
 		_matter = ShaderMaterial.new()
 		_matter.shader = load("res://art/shaders/book/cells.gdshader")
 		_matter.set_shader_parameter("own", 0.42)
+		_matter.set_shader_parameter("calm", 0.34)
 	left = _half(-1.0)
 	right = _half(1.0)
 	var spine := _solid(SPINE, self)
@@ -96,7 +98,7 @@ func _half(side: float) -> Node3D:
 	hinge.add_child(ink)
 	_inks.append(ink)
 	var x := side * (LEAF.x + GUTTER) * 0.5 * CELL
-	_names.append(_line(hinge, Vector3(x, 15.6 * CELL, 0.004)))
+	_names.append(_line(hinge, Vector3(x, TITLE_Y * CELL, 0.004)))
 	if side > 0.0:
 		_hold = _line(hinge, Vector3(x, -16.4 * CELL, 0.004))
 	return hinge
@@ -128,7 +130,7 @@ static func _write(l: Label3D, words: String, height: float) -> void:
 # ------------------------------------------------------------------------------------------------ the spell on the leaves
 
 ## With two signs each has a leaf; a single one has the right leaf and its name the left. One red start says where the line begins;
-## a few quiet dots lead over the gutter to the second sign; the ending goes on from the last sign's own end.
+## the ending goes on from the last sign's own end.
 func show_spell(card: Dictionary) -> void:
 	_clock = 0.0
 	var all := Line.parts(card.get("school_a", ""), card.get("school_b", "") if card.get("b", "") != "" else "", card.get("form", ""), card.get("inverse") == true)
@@ -137,22 +139,22 @@ func show_spell(card: Dictionary) -> void:
 	var one: bool = card.get("b", "") == ""
 	var words := String(card.get("name", "")).split(" ", false)
 	var cut := ceili(words.size() / 2.0)
-	_write(_names[0], " ".join(words.slice(0, cut)), 0.094)
-	_write(_names[1], " ".join(words.slice(cut)), 0.094)
+	_write(_names[0], " ".join(words.slice(0, cut)), TITLE)
+	_write(_names[1], " ".join(words.slice(cut)), TITLE)
 	var x := (LEAF.x + GUTTER) * 0.5 * CELL
-	_names[0].position.y = 0.05 if one else 15.6 * CELL
+	_names[0].position.y = 0.05 if one else TITLE_Y * CELL
 	_names[1].get_parent().remove_child(_names[1])
 	(left if one else right).add_child(_names[1])
-	_names[1].position = Vector3(-x, -0.055, 0.004) if one else Vector3(x, 15.6 * CELL, 0.004)
+	_names[1].position = Vector3(-x, -0.055, 0.004) if one else Vector3(x, TITLE_Y * CELL, 0.004)
 	var beam: bool = card.get("form", "") == "beam" and not all.is_empty()
-	_write(_hold, "hold" if beam else "", 0.080)          # (a Ray is the same flick, held)
+	_write(_hold, "hold" if beam else "", 0.074)          # (a Ray is the same flick, held)
 	var hues := Look.hues(card.get("school_a", ""), card.get("school_b", ""))
 	_parts = [all.slice(0, 0 if one else 1), all.slice(0 if one else 1)]
-	var k := INF          # (both leaves at one scale: the signs are as large to each other as they are drawn)
+	var k := INF          # (the signs are about as large as each other, as they are drawn)
 	var rooms := []
 	for i in 2:
-		rooms.append(Rect2(Vector2((GUTTER + (LEAF.x - GUTTER) * 0.5) * (i * 2 - 1) - ROOM.x * 0.5, (1.0 if beam else 3.0) - ROOM.y * 0.5),
-			ROOM - Vector2(0, 2.0 if beam else 0.0)))
+		rooms.append(Rect2(Vector2((GUTTER + (LEAF.x - GUTTER) * 0.5) * (i * 2 - 1) - ROOM.x * 0.5, 3.0 - ROOM.y * 0.5),
+			ROOM - Vector2(0, 4.5 if beam and i == 1 else 0.0)))
 		if not _parts[i].is_empty():
 			var at := Ink.laid(_parts[i], rooms[i], PEN)
 			k = minf(k, Line.bounds(at[0].points).size.length() / Line.bounds(_parts[i][0].points).size.length())
@@ -160,11 +162,10 @@ func show_spell(card: Dictionary) -> void:
 		_inks[i].visible = not _parts[i].is_empty()
 		if _parts[i].is_empty():
 			continue
-		_parts[i] = Ink.laid(_parts[i], rooms[i], PEN, k)
+		_parts[i] = Ink.laid(_parts[i], rooms[i], PEN, k * 1.3)
 		var ink := Ink.new(PEN, false)
 		ink.lip = PEN * 0.22
-		_lead_over(ink, i)
-		ink.spell(_parts[i], hues, {"dot": i == 0 or one, "end": i == 1, "signs": _still})
+		ink.spell(_parts[i], hues, {"dot": 0.82 if i == 0 or one else 0.0, "end": i == 1, "signs": _still})
 		_inks[i].mesh = ink.mesh()
 		_inks[i].material_override = _line_matter()
 		_inks[i].set_meta("long", ink.length)
@@ -176,42 +177,11 @@ static func _line_matter() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://art/shaders/book/line_world.gdshader")
 	mat.set_shader_parameter("trail", 9.0)
+	mat.set_shader_parameter("rim", PEN * 0.20)
 	return mat
 
 
-## From where the first sign ends straight to where the second begins: a few dots, only between the two and not in the gutter.
-func _lead_over(ink: Ink, leaf: int) -> void:
-	if _parts[0].is_empty() or _parts[1].is_empty():
-		return
-	var a: Vector2 = _parts[0][-1].points[-1]
-	var b: Vector2 = _parts[1][0].points[0]
-	var ends: float = Line.bounds(_parts[0][0].points).end.x + PEN
-	for n in range(1, int(a.distance_to(b) / 2.4)):
-		var p := a.move_toward(b, n * 2.4)
-		if p.x > ends and p.distance_to(b) > PEN and absf(p.x) > GUTTER + 0.5 and (p.x > 0.0) == (leaf == 1):
-			ink.dot(p, 0.52, Look.SEPIA.lightened(0.15), Ink.FAR)
-
-
 # ------------------------------------------------------------------------------------------------ ribbons
-
-## The reader's thumb lies at `at` (the book's own metres, x and y): a shade under it. Vector2.INF: no thumb.
-func thumb(at: Vector2) -> void:
-	if _thumb == null:
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = Color(0.16, 0.07, 0.10, 0.34)
-		var quad := QuadMesh.new()
-		quad.size = Vector2(4, 9) * CELL
-		quad.material = mat
-		_thumb = MeshInstance3D.new()
-		_thumb.mesh = quad
-		_plain(_thumb)
-		add_child(_thumb)
-	_thumb.visible = at != Vector2.INF
-	if _thumb.visible:
-		_thumb.position = Vector3(at.x, at.y, absf(at.x) * sin(FOLD) + 0.002)
-
 
 func set_ribbons(cards: Array, page: int) -> void:
 	for i in 4:
@@ -243,6 +213,7 @@ func set_ribbons(cards: Array, page: int) -> void:
 			thread.material_override = _line_matter()
 			thread.extra_cull_margin = 0.5
 			_plain(thread)
+			thread.custom_aabb = AABB(Vector3(-0.4, -0.2, -0.05), Vector3(0.5, 0.4, 0.1))
 			r.add_child(thread)
 			for mat: ShaderMaterial in [r.material_override, thread.material_override]:
 				mat.set_shader_parameter("cloth", cloth)
@@ -254,7 +225,7 @@ func set_ribbons(cards: Array, page: int) -> void:
 				mat.set_shader_parameter("lit", 1.0 if open else 0.0)
 				mat.set_shader_parameter("own", 0.80 if open else 0.72)
 			thread.material_override.set_shader_parameter("bent", true)
-			thread.material_override.set_shader_parameter("lift", CELL * 0.68)
+			thread.material_override.set_shader_parameter("lift", CELL * 0.9)
 		r.position = Vector3(-(LEAF.x - 0.5) * CELL, (16.5 - 11.0 * i) * CELL, (0.8 if open else -0.2) * CELL)
 
 

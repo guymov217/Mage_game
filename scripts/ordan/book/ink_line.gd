@@ -10,6 +10,8 @@ const Line := preload("res://scripts/ordan/book/spell_line.gd")
 const RED := Color("d3261c")
 const PALE := Color("fff6dc")
 const FAR := -1000.0
+const UNLIT := -1e6          # the light does not run here
+const QUIET := Color("9a7b54")
 var wide := 13.0
 var flat := true
 var lip := 0.0                                      # the line's raised edge: how far its darker side is seen below it
@@ -31,7 +33,7 @@ func _init(width: float, on_page := true) -> void:
 # ------------------------------------------------------------------------------------------------ a spell
 
 ## parts: as Line.parts gives them, already in this page's units (laid). colours: of the first sign, the second, the ending.
-## opts: dot (the red start, on), signs (arrowheads along the line instead of a running light), end (arrow or ring at the end, on).
+## opts: dot (the red start, on; a number: how large), signs (arrowheads along the line instead of a running light), end (arrow or ring at the end, on).
 func spell(parts: Array, colours: Array, opts := {}) -> void:
 	for under: bool in [true, false] if lip > 0.0 else [false]:
 		var down := Vector2(0, lip) if under else Vector2.ZERO
@@ -43,7 +45,7 @@ func spell(parts: Array, colours: Array, opts := {}) -> void:
 			var tone: Color = colours[["first", "second", "ending"].find(parts[i].role)]
 			if under:
 				tone = tone.darkened(0.55)
-			stroke(_moved(parts[i].points, down), tone, at)
+			stroke(_moved(parts[i].points, down), tone, UNLIT if under else at)
 		at = 0.0
 		for part: Dictionary in parts:
 			at += long(part.points)
@@ -52,21 +54,45 @@ func spell(parts: Array, colours: Array, opts := {}) -> void:
 		var red: Color = colours[2].darkened(0.55) if under else colours[2]
 		if opts.get("end", true):
 			if last.role == "ending":
-				arrow(_moved(last.points, down), red, at)
+				arrow(_moved(last.points, down), red, UNLIT if under else at)
 				if last.form == "beam":
-					pause(last.points[-1] + _heading(last.points) * wide * 3.4 + down, red, at)
+					hourglass(last.points[-1] + _heading(last.points) * wide * 3.5 + down, red)
 			else:
-				ring(last.points[-1] + down, wide * 1.75, wide * 0.42, red, at)          # (a Burst: let go here)
+				ring(last.points[-1] + down, wide * 1.75, wide * 0.42, red, UNLIT if under else at)          # (a Burst: let go here)
 		if opts.get("signs", false) and not under:
 			at = 0.0
 			for part: Dictionary in parts:
 				_arrowheads(part.points, at)
 				at += long(part.points)
-		if opts.get("dot", true):
+		var big := float(opts.get("dot", 1.0))
+		if big > 0.0:
 			var start: Vector2 = parts[0].points[0] + down
 			if not under:
-				dot(start, wide * 1.13, PALE, FAR)
-			dot(start, wide * 0.90, red, FAR)
+				dot(start, wide * (0.90 * big + 0.23), PALE, FAR)
+			dot(start, wide * 0.90 * big, red, FAR)
+	if parts.size() > 1 and parts[1].role == "second":
+		_link(parts[0].points[-1], parts[1].points[0])
+
+
+## Two signs that lie on each other cannot be told apart: then the second is shown beside the first (apart), and a few quiet dots
+## lead over to it. The hand draws it wherever it is: it is the stop between them that tells the reader.
+func _link(a: Vector2, b: Vector2) -> void:
+	for n in range(1, int(a.distance_to(b) / wide)):
+		var p := a.move_toward(b, n * wide)
+		if p.distance_to(b) > wide * 0.9 and p.distance_to(a) > wide * 0.9:
+			dot(p, wide * 0.17, QUIET, FAR)
+
+
+static func apart(parts: Array) -> Array:
+	if parts.size() < 2 or parts[1].role != "second":
+		return parts
+	var first := Line.bounds(parts[0].points)
+	var second := Line.bounds(parts[1].points)
+	if first.intersection(second).get_area() < 0.34 * minf(first.get_area(), second.get_area()):
+		return parts
+	var rest := parts.slice(1)
+	var by := Vector2(first.end.x + 0.20 - Line.bounds(Line.whole(rest)).position.x, first.get_center().y - second.get_center().y)
+	return [parts[0]] + moved(rest, 1.0, by)
 
 
 ## The parts moved and scaled so that they, with their arrow, lie in the middle of `room`. Returns them with the scale in "k".
@@ -198,11 +224,13 @@ func arrow(points: PackedVector2Array, colour: Color, at: float) -> void:
 	triangle([base + way * wide * 2.35, base + way.orthogonal() * wide * 1.38, base - way.orthogonal() * wide * 1.38], colour, at)
 
 
-## Two short bars: stay here and keep holding.
-func pause(p: Vector2, colour: Color, at := FAR, size := 1.0) -> void:
-	for side: float in [-0.42, 0.42]:
-		var x := p + Vector2(side * wide * size, 0)
-		stroke(PackedVector2Array([x + Vector2(0, -0.62) * wide * size, x + Vector2(0, 0.62) * wide * size]), colour, at, wide * 0.46 * size)
+## A small hourglass: stay here and keep holding.
+func hourglass(p: Vector2, colour: Color, size := 1.0) -> void:
+	var a := Vector2(0.72, 0) * wide * size
+	var b := Vector2(0, 0.88) * wide * size
+	for up: float in [-1.0, 1.0]:
+		triangle([p - b * up * 0.10, p + b * up - a, p + b * up + a], colour, FAR)
+		stroke(PackedVector2Array([p + b * up - a * 1.05, p + b * up + a * 1.05]), colour, FAR, wide * 0.30 * size)
 
 
 func triangle(corners: Array, colour: Color, at: float) -> void:
@@ -322,11 +350,20 @@ static func ink_of(school: Color, deep := 0.105) -> Color:
 	return Color.from_hsv(c.h, c.s, lo)
 
 
-## [first sign, second sign, ending]: each its own, also when the two schools are close to each other or to the ending's red.
-static func colours(a: Color, b: Color) -> Array:
-	var near := func(x: Color, y: Color) -> bool:
-		var d := absf(x.h - y.h)
-		return minf(d, 1.0 - d) < 0.10 or x.s < 0.2 and y.s < 0.2
-	var first := ink_of(a, 0.045 if near.call(a, b) or near.call(a, RED) else 0.095)
-	var second := ink_of(b, 0.15 if near.call(a, b) else (0.055 if near.call(b, RED) else 0.095))
-	return [first, second, RED]
+## One tone for each school, wherever it stands: it is how a player learns the school. All of them are dark enough for the page, and
+## none comes near the ending's red. A school that is not here gets ink_of its own colour.
+const TONES := {
+	"fire": "bd4e04", "water": "1049c1", "earth": "5f4220", "air": "4d7a72", "ice": "0a7f9c", "lightning": "8f7500",
+	"telekinesis": "8f35c4", "levitation": "7566ab", "metal": "54657a", "psychic": "bf2c92", "shadow": "54428a", "necromancy": "0b8560",
+	"life": "2e8b12", "blood": "7c0a3a", "arcane": "3b3f66", "time": "8a5f2e", "blades": "6c673a", "gravity": "2e1f5c",
+	"space": "006b52", "alchemy": "a05c00", "size": "a8502c", "illusion": "6f55c0", "sound": "1c8a80", "nature": "4f7020",
+	"light": "7a6c38", "animation": "96583a", "beasts": "763614", "chaos": "c2007c"}
+
+
+## [first sign, second sign, ending].
+static func colours(subject: String, payload: String) -> Array:
+	return [tone_of(subject), tone_of(payload), RED]
+
+
+static func tone_of(school: String) -> Color:
+	return Color(TONES[school]) if TONES.has(school) else ink_of(Caster.school_color(school) if school != "" else Color.WHITE)
