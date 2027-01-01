@@ -156,9 +156,11 @@ func _input(ev: InputEvent) -> void:
 		key = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
 	if ui != null and ui.book != null:
 		# The text editor owns letters, including the book shortcut.
-		if get_viewport().gui_get_focus_owner() is LineEdit:
+		# (the open book's page has a viewport of its own)
+		var page: Viewport = (ui.book as Control).get_viewport()
+		if page.gui_get_focus_owner() is LineEdit:
 			if esc or back:
-				get_viewport().gui_release_focus()
+				page.gui_release_focus()
 				get_viewport().set_input_as_handled()
 			return
 		if key == KEY_F4 and session.get("state") == "hub" and not session.get("_busy"):

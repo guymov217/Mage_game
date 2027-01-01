@@ -1,6 +1,6 @@
 extends RefCounted
-## Brass inlay and a compass rose on the existing parchment. A filled
-## ribbon and a check distinguish earned medals even without colour.
+## Brass inlay and a compass rose. book_view.gd turns what is drawn here into cells (_in_cells). A filled ribbon and a check
+## distinguish earned medals even without colour.
 const INK := Color("263b46")
 const GILT := Color("ffdb83")
 const BRASS := Color("a57941")
@@ -21,20 +21,19 @@ static func _star(c: Control, p: Vector2, r: float, tint: Color) -> void:
 	c.draw_colored_polygon(points,tint)
 
 
-static func _small(c: Control, p: Vector2, earned: bool) -> void:
-	if earned:
-		c.draw_colored_polygon([p+Vector2(-11,7),p+Vector2(11,7),p+Vector2(11,23),p+Vector2(0,17),p+Vector2(-11,23)],WAX)
-		c.draw_circle(p,17.5,BRASS)
-		c.draw_circle(p,15.0,TEAL)
-		c.draw_polyline([p+Vector2(-8,0),p+Vector2(-1,6),p+Vector2(9,-6)],IVORY,3.4,true)
-	else:
-		c.draw_arc(p,14,0.0,TAU,36,FAINT,2.0,true)
-		_star(c,p,8,FAINT)
+const SMALL := {true: ["..bbb..", ".btttb.", "btttwtb", "bwtwttb", "btwtttb", ".btttb.", "..bbb.."], false: ["...f...", "..f.f..", ".f...f.", "f.....f", ".f...f.", "..f.f..", "...f..."]}
+
+
+## The mark in front of a name in the list, seven cells wide.
+static func small(c: Control, corner: Vector2, earned: bool) -> void:
+	for y in 7:
+		for x in 7:
+			var tone: Variant = {"b": BRASS, "t": TEAL, "w": IVORY, "f": FAINT}.get(SMALL[earned][y][x])
+			if tone != null:
+				c.draw_rect(Rect2(corner + Vector2(x, y) * 6.0, Vector2(6, 6)), tone)
 
 
 static func paint(c: Control, center: Vector2, medals: Array[Dictionary], choice: int) -> void:
-	for i in medals.size():
-		_small(c,Vector2(107,187+i*62),medals[i].earned)
 	var row: Dictionary = medals[choice]
 	var done: bool = row.earned
 	var ink := GILT if done else ETCH
