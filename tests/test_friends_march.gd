@@ -16,8 +16,8 @@ func _table(m: DuelMatch, style := "") -> Breakable:
 ## The caster beside the piece, the prey a few steps before it, everybody else far off.
 func _put(m: DuelMatch, b: Breakable, caster: int, prey: int, gap := 3.4) -> Vector3:
 	var front := b.global_basis.z.slide(Vector3.UP).normalized()
-	for w: Wizard in m.court.wizards:
-		Room.put(m, w.slot, m.court.spawns[w.slot].position)
+	for w: Wizard in m.court.wizards:      # (everybody else at the other end: nobody stands in the shot)
+		Room.put(m, w.slot, -b.global_position.slide(Vector3.UP) * 0.6 + front.cross(Vector3.UP) * (w.slot * 1.6 - 2.4))
 	Room.put(m, prey, b.global_position + front * gap)
 	Room.put(m, caster, b.global_position + front * 3.0 + front.cross(Vector3.UP) * 3.2)
 	await Kit.steps(self, 50)
@@ -105,7 +105,7 @@ func test_a_step_aside_a_ward_and_a_shot_answer_it() -> void:
 						"ward":
 							var way: Vector3 = -(row.way as Vector3)
 							m.cams[2].yaw = atan2(way.x, way.z)
-							DuelWard.of(m.wizard(2))._raise()
+							DuelWard.of(m.wizard(2)).press(true)
 						"shot": m.court.solid.spawn({"pos":b.global_position + Vector3.UP * 0.89 + front * 1.4, "vel":-front * 26.0, "form":"bolt", "school":"earth", "cast":4242, "mass_kg":1.1, "caster":f, "draw_fly":false})
 				await Kit.steps(self, 1)
 				if not ends.is_empty() or (answer == "step" and row.phase in ["rest", "hop"] and done):

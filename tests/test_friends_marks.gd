@@ -78,10 +78,10 @@ func test_never_a_partner_and_the_ward_clears_it() -> void:
 		var out: Vector3 = marks.stamps[0].outward()
 		m.cams[2].yaw = atan2(out.x, out.z)
 		await Kit.steps(self, 60)
-		DuelWard.of(m.wizard(2))._raise()
+		DuelWard.of(m.wizard(2)).press(true)
 		await Kit.steps(self, 110)
 		t.check(not _on(m, 0, 2), "a Ward held over it burns it off")
-		DuelWard.of(m.wizard(2))._lower()
+		DuelWard.of(m.wizard(2)).press(false)
 	await Kit.close(self, m)
 
 

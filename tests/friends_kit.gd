@@ -17,12 +17,46 @@ static func options(o := {}) -> Dictionary:
 static func room(holder: Node, o := {}) -> DuelMatch:
 	var m := Kit.start(holder, options(o))
 	quiet(m)
+	if m.opts.arena == "lake" and not o.get("cover", false):
+		open_ice(m)
 	for ci: CasterInput in m.inputs:
 		ci.press(ci.wand_hand())
 		ci.unpress(ci.wand_hand())
 	await Kit.wait_phase(holder, m, "fight", 60)
 	await Kit.steps(holder, 40)
 	return m
+
+
+## The screens, beacons and low walls of the lanes stop nothing here (they keep their place in every list).
+static func open_ice(m: DuelMatch) -> void:
+	for b: Breakable in m.court.screens + m.court.columns + m.court.low_walls:
+		b.collision_layer = 0
+
+
+## Nothing of the court and nobody else between the two, for a bolt as broad as a hand.
+static func clear(m: DuelMatch, from: Vector3, to: Vector3, but: Array = []) -> bool:
+	var space := m.court.get_world_3d().direct_space_state
+	var side := (to - from).slide(Vector3.UP).normalized().cross(Vector3.UP) * 0.3
+	for off: Vector3 in [Vector3.ZERO, side, -side]:
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from + off, to + off, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)).is_empty():
+			return false
+	for w: Wizard in m.court.wizards:
+		var at := w.f.torso.global_position
+		if w.slot not in but and Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) < 0.9:
+			return false
+	return true
+
+
+## A place `gap` from `at` where seat `slot` can stand and has a clear shot at it (at `up` over the floor there).
+static func place(m: DuelMatch, slot: int, at: Vector3, gap: float, up := 0.5, but: Array = []) -> Vector3:
+	at = at.slide(Vector3.UP)
+	for i in 16:
+		var spot := at + Vector3.BACK.rotated(Vector3.UP, i * PI / 8.0) * gap
+		if absf(spot.x) < 9.0 and absf(spot.z) < 9.0 and clear(m, spot + Vector3.UP * 1.25, at + Vector3.UP * up + (spot - at).normalized() * 0.9, but + [slot]) \
+				and clear(m, spot + Vector3(0.4, 1.8, 0), spot + Vector3(0.4, 0.15, 0), range(4)) and clear(m, spot + Vector3(-0.4, 1.8, 0), spot + Vector3(-0.4, 0.15, 0), range(4)):
+			return spot
+	push_error("no clear place round %s" % at)
+	return at + Vector3.BACK * gap
 
 
 static func quiet(m: DuelMatch) -> void:

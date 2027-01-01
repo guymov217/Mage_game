@@ -79,6 +79,7 @@ func _run() -> void:
 		pair.commands.unpress(pair.m.inputs[1].wand_hand())
 	if not await _until("the bow", func(): return _m() != null and pair.m.phase == "fight", 30.0):
 		return
+	Room.open_ice(pair.m)
 	if server:
 		await _host()
 	else:
@@ -100,15 +101,20 @@ func _host() -> void:
 	for it: Node in get_tree().get_nodes_in_group(&"party_furniture"):
 		if b == null and m.court.is_ancestor_of(it):
 			b = it as Breakable
+	m.inputs[0].human = false
+	m.inputs[0].frame_clock = true
+	m.cams[0].frame_clock = true
+	m.casters[0].charge_max_s = 30.0
 	var d: Node = home.doors(1)
 	var spots := []
 	for x in range(-9, 10):
 		for z in range(-9, 10):
 			var a := Vector3(x * 0.8, 0, z * 0.8)
-			if spots.is_empty() and a.distance_to(b.global_position) > 4.0 and d._stand(d._floor(a), Vector3.RIGHT) and d._stand(d._floor(a + Vector3.RIGHT * 5.0), Vector3.RIGHT):
+			if spots.is_empty() and a.distance_to(b.global_position) > 4.0 and d._stand(d._floor(a), Vector3.RIGHT) and d._stand(d._floor(a + Vector3.RIGHT * 5.0), Vector3.RIGHT) \
+					and Room.clear(m, a + Vector3(2.5, 1.25, 3.6), a + Vector3(0, 0.3, 0)) and Room.clear(m, a + Vector3(2.5, 1.25, 3.6), a + Vector3(5, 0.3, 0)) and Room.clear(m, a + Vector3(2.5, 1.8, 3.6), a + Vector3(2.5, 0.2, 3.6)):
 				spots = [a, a + Vector3.RIGHT * 5.0]
 	Room.put(m, 1, (spots[0] + spots[1]) * 0.5 + Vector3(0, 0, 3.6))
-	Room.put(m, 0, b.global_position + Vector3(3.0, 0, 1.0))
+	Room.put(m, 0, Vector3(-b.global_position.x * 0.6, 0, -b.global_position.z * 0.6))
 	var f := FileAccess.open(plan_file, FileAccess.WRITE)
 	f.store_var({"doors":spots, "table":b.global_position + Vector3.UP * 0.6})
 	f.close()
@@ -124,11 +130,14 @@ func _host() -> void:
 		return
 	await get_tree().create_timer(0.6).timeout
 	# Glass under his feet, by the host's own wand.
-	Room.put(m, 1, b.global_position + Vector3(0.6, 0, 3.4))
+	Room.put(m, 1, Room.place(m, 1, b.global_position, 3.4, 0.6))
 	await get_tree().create_timer(0.5).timeout
+	Room.put(m, 0, Room.place(m, 0, m.wizard(1).f.torso.global_position, 3.0, 0.2, [1]))
+	await get_tree().create_timer(0.4).timeout
 	for attempt in 4:
 		var feet := RuneTrap.feet_of(m.wizard(1).f)
-		await Room.cast(self, m, 0, ["alchemy"], "rune", ((feet[0] as Vector3) + (feet[1] as Vector3)) * 0.5)
+		var ev := await Room.cast(self, m, 0, ["alchemy"], "rune", ((feet[0] as Vector3) + (feet[1] as Vector3)) * 0.5)
+		print("HOST rune ", attempt, " cast ", ev != null, " at ", ev.lock_point if ev != null else Vector3.INF, " feet ", feet, " from ", m.wizard(0).tip())
 		for i in 200:
 			await get_tree().physics_frame
 			if home.boots_left(1) > 0.0:

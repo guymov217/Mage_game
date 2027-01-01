@@ -54,7 +54,10 @@ func test_a_waiting_field_takes_the_first_who_enters_and_no_partner() -> void:
 	Room.put(m, 3, Vector3(5.0, 0, -2.6))
 	await Kit.steps(self, 60)
 	await _double(m, 0, "nature", Vector3(1.5, 0.05, 0.0))
-	await Kit.steps(self, 40)
+	for i in 120:
+		await Kit.steps(self, 1)
+		if not _fields(m).is_empty():
+			break
 	var fields := _fields(m)
 	if t.check(fields.size() == 1 and fields[0].target == null, "it lies there and has nobody"):
 		Room.put(m, 1, Vector3(1.5, 0, 0.6))

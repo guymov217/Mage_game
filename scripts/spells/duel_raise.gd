@@ -24,6 +24,7 @@ var ordered  # Local School Lab only. Owns one marked field in place of stand-in
 var coupling  # Other ordered school pairs. A native subject retains its mechanics.
 var retired := false
 var friends: Node  # A friends' room (friends_magic.gd): how long and how often a man may be lifted there.
+var sheet := Vector2i(-1, -1)   # The cell of the lake it stands on, in such a room.
 
 
 static func play(court: Node3D, ev: CastEvent, director: VfxDirector, base: Dictionary) -> SpellFx:
@@ -53,7 +54,10 @@ static func spawn(parent: Node3D, s: SpellSpec, tip: Vector3, at: Vector3, d: Vf
 	var query := PhysicsRayQueryParameters3D.create(position_xz + Vector3.UP * RaiseData.f("raise.row_m"),
 		position_xz + Vector3.DOWN * Tuning.f("floor.crater_depth_m"), VoxelPart.LAYER_WORLD)
 	var ground := parent.get_world_3d().direct_space_state.intersect_ray(query)
-	if ground.is_empty() or not (ground.collider is FloorLayer or (ground.collider is Breakable and ground.collider.family == "tile")):
+	# The frozen lake is a floor too where the academy's book is open. What stands on a sheet goes with it when it melts.
+	var home := parent.get_node_or_null("FriendsMagic")
+	var sheet: bool = home != null and not ground.is_empty() and ground.collider.has_meta("lake_ice_cell")
+	if ground.is_empty() or not (sheet or ground.collider is FloorLayer or (ground.collider is Breakable and ground.collider.family == "tile")):
 		return null
 	if s.subject == "necromancy":
 		for bed: Node in parent.get_tree().get_nodes_in_group(&"ord_burial"):
@@ -79,7 +83,9 @@ static func spawn(parent: Node3D, s: SpellSpec, tip: Vector3, at: Vector3, d: Vf
 	live.fx = effect
 	live.caster = owner_f
 	live.trial = bool(base.get("draw_only", false))
-	live.friends = parent.get_node_or_null("FriendsMagic")
+	live.friends = home
+	if sheet:
+		live.sheet = ground.collider.get_meta("lake_ice_cell")
 	live.guarding = reverse and s.subject == "blades"
 	live.blade_at = effect.at
 	if is_instance_valid(owner_f):
@@ -132,6 +138,9 @@ func _physics_process(dt: float) -> void:
 	if retired:
 		return
 	if not is_instance_valid(fx) or fx.done or fx.f >= fx.end_done_f:
+		retire()
+		return
+	if sheet.x >= 0 and not get_parent().get_node("LakeIce").frozen(sheet):
 		retire()
 		return
 	if ordered != null or (coupling != null and coupling.replaces):
@@ -284,6 +293,9 @@ func _riders(dt: float) -> void:
 
 
 func _lift(f: Fighter, speed: float, step := INF) -> void:
+	if friends != null:
+		# His feet leave the floor as in a jump of his own: else his legs draw him down again within a hand's breadth of it.
+		f.jump_t = maxf(f.jump_t, 2.0 * speed / f.gravity if step == INF else 0.15)
 	for p: VoxelPart in f.parts:
 		if not is_instance_valid(p) or p.severed or p.missing:
 			continue

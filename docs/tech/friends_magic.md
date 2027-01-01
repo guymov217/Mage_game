@@ -24,7 +24,7 @@ It is not `school_lab`. Nothing of the lab's two-seat exercises starts here.
 
 ## Over the network
 
-The version is 12. Hall, lobby, draft, build and result say `full_magic` only when it is true, so other rooms send what they sent before, apart from the version. The rows travel in `DuelWorld`'s ordinary reliable batch. A guest's `DuelWorld` without the option refuses every one of them.
+`DuelArenas.VERSION` is 12 on this branch; where the branches join it has to be above every one of them. Hall, lobby, draft, build and result say `full_magic` only when it is true, so other rooms send what they sent before, apart from the version. The rows travel in `DuelWorld`'s ordinary reliable batch. A guest's `DuelWorld` without the option refuses every one of them.
 
 A guest decides nothing: bodies come with the pose, blows on props with `hit`. Once a second the host sends `book`, everything that lasts (doors, glass boots, furniture that walks or walked, images, marks, cords). Who missed any of it, or has just come back, builds what he lacks and drops the rest.
 
@@ -42,4 +42,6 @@ Not open yet: the other marks, the Air and Nature tethers, ordered pairs with an
 
 ## Checks
 
-`tests/test_friends_*.gd`, and `tools/friends_probe.py` (two real instances, 120 ms, `--rejoin`). Films: `-- --probe film_friends march doors boots guest`.
+`tests/test_friends_*.gd`, and `tools/friends_probe.py` (two real instances, 120 ms, `--rejoin`).
+
+Films: `-- --probe film_friends geyser boots doors crush march` (and `guest`, through a guest's own eyes).

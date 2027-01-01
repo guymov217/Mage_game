@@ -62,7 +62,7 @@ class End:
 			var part := host as VoxelPart
 			return not part.missing and not part.severed and is_instance_valid(fighter) and part.fighter == fighter \
 				and fighter.alive and not fighter.untouchable and fighter.state == "stand" and is_instance_valid(fighter.torso)
-		return not (host is Breakable and host.broken)
+		return not (host is Breakable and host.broken) and not (host is StaticBody3D and host.has_meta("lake_ice_cell") and host.collision_layer == 0)
 
 
 class TieTimer extends Control:
@@ -285,6 +285,8 @@ func _anchor(collider: Object, at: Vector3, incoming: Vector3, normal: Vector3) 
 		end.host = part
 	elif collider == court.floor_body:
 		end.host = court.floor_body
+	elif home != null and collider is StaticBody3D and collider.has_meta("lake_ice_cell"):
+		end.host = collider          # (the frozen lake is a floor to hold on to, for as long as it is frozen)
 	elif collider is RigidBody3D and (collider.collision_layer & Breakable.LAYER_RUBBLE) != 0:
 		end.host = collider
 	else:

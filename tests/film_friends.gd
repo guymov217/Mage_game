@@ -77,7 +77,20 @@ func _court(label: String, arena: String, o := {}) -> DuelMatch:
 	get_viewport().disable_3d = true
 	var opts := {"arena": arena, "headless": false, "probe": true, "players": 4, "seed": 5}
 	opts.merge(o, true)
+	var looks := []
+	for q in int(opts.players):
+		var look := LookData.random(90 + q)
+		look.robe = ["storm", "wine", "forest", "oat"][q]
+		look.trim = LookData.nearest_trim(look.robe, look.trim)
+		looks.append(look)
+	opts.room_looks = looks
 	var m := await Room.room(self, opts)
+	# (The boards and low walls in the lanes have been shot away already.)
+	for b: Breakable in m.court.screens + m.court.low_walls:
+		b.visible = false
+		b.collision_layer = 0
+	_map(m, label)
+	print("FILM ", label, " ward ", m.court.ward.x0, " ", m.court.ward.x1, " ", m.court.ward.z0, " ", m.court.ward.z1)
 	for overlay: CanvasLayer in m.find_children("*", "CanvasLayer", true, false):
 		overlay.visible = false
 	if not is_instance_valid(lens):
@@ -102,6 +115,23 @@ func _court(label: String, arena: String, o := {}) -> DuelMatch:
 		sheet.add_child(note)
 	note.text = NOTES.get(label, "") if OS.get_environment("FILM_NOTES") != "" else ""
 	return m
+
+
+## What stands where, seen from above (for whoever places the next shot).
+func _map(m: DuelMatch, label: String) -> void:
+	if OS.get_environment("FILM_MAP") == "":
+		return
+	for w: Wizard in m.court.wizards:
+		print("MAP ", label, " seat ", w.slot, " ", m.court.spawns[w.slot].position.snappedf(0.1))
+	for b: Breakable in _pieces(m, Vector3.ZERO):
+		print("MAP ", label, " ", b.get(&"style"), " ", b.global_position.snappedf(0.01), " front ", b.global_basis.z.snappedf(0.01))
+	for z in range(-12, 13):
+		var line := ""
+		for x in range(-12, 13):
+			var q := PhysicsRayQueryParameters3D.create(Vector3(x, 3, z), Vector3(x, 0.15, z), VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
+			var h := m.court.get_world_3d().direct_space_state.intersect_ray(q)
+			line += "." if h.is_empty() else ("#" if h.position.y > 1.0 else "o")
+		print("MAP %s z %3d %s" % [label, z, line])
 
 
 func _stand(m: DuelMatch, slot: int, at: Vector3, toward: Vector3) -> void:
@@ -190,106 +220,176 @@ func _march() -> void:
 	await Kit.close(self, m)
 
 
-## A pair of doors; a man taken by telekinesis is thrown into the near one and flies out of the far one, into the tea table.
-func _doors() -> void:
-	var m := await _court("doors", "courtyard", {"players": 3})
-	var home := Room.home(m)
-	var table: Breakable = null
-	for b: Breakable in _pieces(m, Vector3.ZERO):
-		if b.get(&"style") == "tea" and table == null:
-			table = b
-	var front := table.global_basis.z.slide(Vector3.UP).normalized()
-	var side := front.cross(Vector3.UP)
-	var out := table.global_position + front * 2.3
-	var into := out + side * 4.6 + front * 0.6
+## The market's own fruit stall gets up behind a man who is busy with his foe, and comes after him.
+func _stall() -> void:
+	var m := await _court("stall", "bell_market", {"players": 2})
+	var it := _piece(m, "stall", Vector3(8, 0, 0))
+	var stall: Breakable = it[0]
+	var front: Vector3 = it[1]
+	var side: Vector3 = it[2] * signf((it[2] as Vector3).dot(stall.global_position))
+	var at := stall.global_position + front * 3.2
 	_far(m, [])
-	_stand(m, 0, out + front * 3.4 + side * 2.2, into)
+	_stand(m, 1, at, at + front * 5.0)
+	_stand(m, 0, at + front * 3.0 - side * 2.0, at)
 	await Kit.steps(self, 90)
-	var d: Node = home.doors(0)
-	# (whoever comes through the first flies out along -front, at the table)
-	print("FILM doors marks ", d.mark(into, side, false, m.wizard(0).f), " ", d.mark(out, -front, false, m.wizard(0).f), " denied ", d.denied)
-	_stand(m, 1, into - side * 1.5, into - side * 4.0)
-	_stand(m, 2, into - side * 4.6 + front * 0.4, into)
-	await Kit.steps(self, 60)
-	_shot(into + front * 4.4 - side * 2.0 + Vector3.UP * 1.9, (into + out) * 0.5 + Vector3.UP * 0.9, 62.0, [m.wizard(1).f], 0.35)
-	_roll(true)
-	await Kit.steps(self, 30)
 	var f := m.wizard(1).f
-	var crossed := []
-	d.crossed.connect(func(slot, _p, _a, _b): crossed.append(slot))
-	var ev := await Room.cast(self, m, 2, ["telekinesis"], "bolt", f.torso.global_position, {"size": 0.42})
-	print("FILM doors tk ", ev != null)
-	_face(m, 2, into + side * 4.0)
-	for i in 700:
+	var home := Room.home(m)
+	_shot(at + side * 4.0 - front * 0.6 + Vector3.UP * 1.3, at - front * 1.2 + Vector3.UP * 1.0, 58.0, [f, f, stall], 0.7)
+	_roll(true)
+	await Kit.steps(self, 12)
+	var ev := await Room.cast(self, m, 0, ["animation"], "bolt", stall.global_position + front * 0.5 - side * 0.5 + Vector3.UP * 0.9)
+	print("FILM stall cast ", ev != null)
+	var again := Room.stroke(m, 1, ["fire"], "bolt", {"size": 0.4, "speed": 0.5})
+	if again != null:
+		Room.draw(self, m, 1, again)      # (his back to it, his mind on a spell: not waited for)
+	for i in 160:
 		await Kit.steps(self, 1)
-		if not crossed.is_empty() and table.broken:
+		if home.march != null and not home.march.rows.is_empty():
 			break
-	print("FILM doors crossed ", crossed, " table broken ", table.broken, " ", f.state)
+	print("FILM stall awake ", home.march.rows.size() if home.march != null else -1, " at ", frame)
+	for i in 1400:
+		if i == 130:
+			_face(m, 1, stall.global_position)
+		if i > 180 and i < 420 and i % 12 == 0:
+			_walk(m, 1, f.torso.global_position + front, stall.global_position)
+		if i == 420:
+			_stop(m, 1)
+		cam_at = f.torso.global_position.slide(Vector3.UP) + side * 3.9 - front * 0.8 + Vector3.UP * 1.3
+		await Kit.steps(self, 1)
+		if f.state == "down":
+			print("FILM stall down at ", frame)
+			break
 	await Kit.steps(self, 260)
 	_roll(false)
 	await Kit.close(self, m)
 
 
-## The rune under a runner's feet; he runs on, wants to stop, and cannot.
-func _boots() -> void:
-	var m := await _court("boots", "courtyard", {"players": 2})
+## The nearest piece of that kind to `near`, its front and its side.
+func _piece(m: DuelMatch, style: String, near: Vector3) -> Array:
+	for b: Breakable in _pieces(m, near):
+		if b.get(&"style") == style:
+			var front := b.global_basis.z.slide(Vector3.UP).normalized()
+			return [b, front, front.cross(Vector3.UP)]
+	return []
+
+
+## Seat `seat` looks there and goes on looking there (the throw goes where he looks).
+func _gaze(m: DuelMatch, seat: int, at: Vector3, n := 1) -> void:
+	for i in n:
+		var v: Vector3 = at - m.cams[seat].global_position
+		m.cams[seat].yaw = atan2(v.x, v.z)
+		m.cams[seat].pitch = atan2(v.y, Vector2(v.x, v.z).length())
+		await Kit.steps(self, 1)
+
+
+## Two doors stand in the market. A man taken by telekinesis is thrown into the near one and flies out of the far one, into the
+## fruit stall.
+func _doors() -> void:
+	var m := await _court("doors", "bell_market", {"players": 2})
 	var home := Room.home(m)
-	var table: Breakable = null
-	for b: Breakable in _pieces(m, Vector3(7.75, 0, -2)):
-		if b.get(&"style") == "tea" and table == null:
-			table = b
-	var front := table.global_basis.z.slide(Vector3.UP).normalized()
-	var side := front.cross(Vector3.UP)
-	var start := table.global_position + front * 5.2
+	var it := _piece(m, "stall", Vector3(8, 0, 0))
+	var table: Breakable = it[0]
+	var front: Vector3 = it[1]
+	var side: Vector3 = it[2] * signf((it[2] as Vector3).dot(table.global_position))    # (away from the flower bed)
+	var out := table.global_position + front * 2.1
+	var into := out + side * 4.4 + front * 0.5
 	_far(m, [])
-	_stand(m, 1, start, table.global_position)
-	_stand(m, 0, start + side * 3.6, start)
+	_stand(m, 1, into + side * 1.7, into)
+	_stand(m, 0, into + side * 4.2 + front * 0.5, into)
 	await Kit.steps(self, 90)
+	var d: Node = home.doors(0)
+	# (whoever comes through the first flies out along -front, at the stall)
+	print("FILM doors marks ", d.mark(into, -side, false, m.wizard(0).f), " ", d.mark(out, -front, false, m.wizard(0).f), " denied ", d.denied)
 	var f := m.wizard(1).f
-	_shot(start - side * 3.6 - front * 1.2 + Vector3.UP * 0.9, start + Vector3.UP * 0.6, 50.0, [f], 0.85)
+	_shot(into + front * 4.6 - side * 1.4 + Vector3.UP * 1.8, (into + out) * 0.5 + Vector3.UP * 1.0, 64.0, [f], 0.3)
 	_roll(true)
 	await Kit.steps(self, 20)
+	var crossed := []
+	d.crossed.connect(func(slot, _p, _a, _b): crossed.append([slot, frame]))
+	var ev := await Room.cast(self, m, 0, ["telekinesis"], "bolt", f.torso.global_position, {"size": 0.42})
+	print("FILM doors tk ", ev != null, " at ", frame)
+	var broke := -1
+	for i in 620:
+		await _gaze(m, 0, into - side * 6.0 + Vector3.UP * 1.3)
+		if not crossed.is_empty() and broke < 0:
+			cam_at = out + front * 3.0 + side * 1.2 + Vector3.UP * 1.4
+			look_k = 0.75
+		if table.broken and broke < 0:
+			broke = i
+			print("FILM doors stall gone at ", frame)
+		if broke >= 0 and i > broke + 230:
+			break
+	print("FILM doors crossed ", crossed, " table broken ", table.broken, " ", f.state, " phase ", m.phase)
+	_roll(false)
+	await Kit.close(self, m)
+
+
+## The rune under a runner's feet: he runs on, wants to stop before the stall, and cannot. A puff of Air behind him does the rest.
+func _boots() -> void:
+	var m := await _court("boots", "bell_market", {"players": 2})
+	var home := Room.home(m)
+	var it := _piece(m, "stall", Vector3(8, 0, 0))
+	var table: Breakable = it[0]
+	var front: Vector3 = it[1]
+	var side: Vector3 = it[2]
+	var start := table.global_position + front * 5.4
+	_far(m, [])
+	_stand(m, 1, start, table.global_position)
+	_stand(m, 0, start + front * 2.4 - side * 1.2, start)
+	await Kit.steps(self, 90)
+	var f := m.wizard(1).f
+	_shot(start + side * 3.4 - front * 1.4 + Vector3.UP * 1.1, start + Vector3.UP * 0.7, 52.0, [f], 0.85)
+	_roll(true)
+	await Kit.steps(self, 16)
 	var feet := RuneTrap.feet_of(f)
 	var ev := await Room.cast(self, m, 0, ["alchemy"], "rune", ((feet[0] as Vector3) + (feet[1] as Vector3)) * 0.5)
-	print("FILM boots cast ", ev != null)
-	for i in 200:
+	for i in 240:
 		await Kit.steps(self, 1)
-		if home.lab.glass != null and not home.lab.glass.boots.is_empty():
-			print("FILM boots on at ", i)
+		if home.boots_left(1) > 0.0:
+			print("FILM boots on at ", frame, " cast ", ev != null)
 			break
-	await Kit.steps(self, 60)
-	for i in 800:
+	await Kit.steps(self, 40)
+	var blown := false
+	var most := 0.0
+	for i in 900:
 		var gap := (f.torso.global_position - table.global_position).slide(Vector3.UP).length()
-		if gap > 2.6:
+		most = maxf(most, f.torso.linear_velocity.length())
+		if gap > 3.4:
 			_walk(m, 1, table.global_position)
 		else:
-			# He stops, and then pulls back with all he has. The glass goes on.
-			_walk(m, 1, f.torso.global_position + front, table.global_position)
-			if f.torso.linear_velocity.dot(front) > 0.2:
-				break
-		cam_at = f.torso.global_position.slide(Vector3.UP) - side * 3.6 + Vector3.UP * 1.0
+			_walk(m, 1, f.torso.global_position + front, table.global_position)     # (back! back!)
+			if not blown:
+				blown = true
+				print("FILM boots he brakes at ", frame, " speed ", f.torso.linear_velocity.length())
+				Room.cast(self, m, 0, ["air"], "bolt", f.torso.global_position - front * 0.5, {"size": 0.42})   # (not waited for)
+		cam_at = f.torso.global_position.slide(Vector3.UP) + side * 3.3 - front * 0.9 + Vector3.UP * 1.1
 		await Kit.steps(self, 1)
-	print("FILM boots gap ", (f.torso.global_position - table.global_position).slide(Vector3.UP).length(), " hp ", table.hp, "/", table.hp_max)
+		if table.broken or (blown and f.state == "down" and f.torso.linear_velocity.length() < 0.4):
+			break
+	print("FILM boots gap ", (f.torso.global_position - table.global_position).slide(Vector3.UP).length(), " hp ", table.hp, "/", table.hp_max, " most ", most, " ", f.state)
 	_stop(m, 1)
-	await Kit.steps(self, 150)
+	await Kit.steps(self, 200)
 	_roll(false)
 	await Kit.close(self, m)
 
 
 # ------------------------------------------------------------------------------------------------ the doubles and what rises
 
-## One man in the open, his foe four steps off, the camera from the side. `near`: beside the furniture.
+## One man in the open of the market, his foe four steps off, the camera from the side. `near`: beside the stall.
 func _duo(label: String, near := false) -> DuelMatch:
-	var m := await _court(label, "courtyard", {"players": 2})
-	var at := Vector3(3.4, 0, -1.6)
+	var m := await _court(label, "bell_market", {"players": 2})
+	var at := Vector3(3.4, 0, -2.6)
+	var toward := Vector3(-1, 0, 0)
 	if near:
-		var all := _pieces(m, Vector3(7.75, 0, 0))
-		at = all[0].global_position + Vector3(-1.5, 0, 0.5)
+		var it := _piece(m, "stall", Vector3(8, 0, 0))
+		toward = it[1]
+		at = (it[0] as Node3D).global_position + toward * 1.6
+	var side := toward.cross(Vector3.UP)
 	_far(m, [])
-	_stand(m, 1, at, at + Vector3(0, 0, 5))
-	_stand(m, 0, at + Vector3(-0.4, 0, 4.6), at)
+	_stand(m, 1, at, at + toward * 5.0)
+	_stand(m, 0, at + toward * 4.2 - side * 0.5, at)
 	await Kit.steps(self, 90)
-	_shot(at + Vector3(-4.4, 1.9, 1.4), at + Vector3(0, 1.2, 0.4), 52.0, [m.wizard(1).f], 0.6)
+	_shot(at + side * 4.2 + toward * 1.0 + Vector3.UP * 1.5, at + toward * 0.4 + Vector3.UP * 1.2, 54.0, [m.wizard(1).f], 0.6)
 	_roll(true)
 	await Kit.steps(self, 24)
 	return m

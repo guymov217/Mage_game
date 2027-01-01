@@ -111,8 +111,11 @@ func test_a_guest_and_a_late_one_see_what_the_host_plays() -> void:
 	for x in range(-9, 10):
 		for z in range(-9, 10):
 			var a := Vector3(x * 0.8, 0, z * 0.8)
-			if spots.is_empty() and a.distance_to(b.global_position) > 4.0 and d._stand(d._floor(a), Vector3.RIGHT) and d._stand(d._floor(a + Vector3.RIGHT * 5.0), Vector3.RIGHT):
+			if spots.is_empty() and a.distance_to(b.global_position) > 4.0 and d._stand(d._floor(a), Vector3.RIGHT) and d._stand(d._floor(a + Vector3.RIGHT * 5.0), Vector3.RIGHT) \
+					and Room.clear(m, a + Vector3(2.5, 1.25, 3.6), a + Vector3(0, 0.3, 0)) and Room.clear(m, a + Vector3(2.5, 1.25, 3.6), a + Vector3(5, 0.3, 0)) and Room.clear(m, a + Vector3(2.5, 1.8, 3.6), a + Vector3(2.5, 0.2, 3.6)):
 				spots = [a, a + Vector3.RIGHT * 5.0]
+	Room.put(m, 2, spots[0] + Vector3(2.5, 0, 3.6))
+	await _roll(m, 20)
 	for at: Vector3 in spots:
 		var ev := await Room.cast(self, m, 2, ["space"], "bolt", at)
 		t.check(ev != null and ev.spec.subject == "space", "a guest's seat draws a door")
@@ -139,7 +142,7 @@ func test_a_guest_and_a_late_one_see_what_the_host_plays() -> void:
 	var mark_i := _tape.size()
 	var at_doors := _snap(m)
 	# Glass under seat 1, by seat 0.
-	Room.put(m, 0, landed + Vector3(0, -0.9, 3.0))
+	Room.put(m, 0, Room.place(m, 0, landed, 3.0, 0.2, [1]))
 	await _roll(m, 30)
 	var feet := RuneTrap.feet_of(m.wizard(1).f)
 	var ev := await Room.cast(self, m, 0, ["alchemy"], "rune", ((feet[0] as Vector3) + (feet[1] as Vector3)) * 0.5)
@@ -150,7 +153,7 @@ func test_a_guest_and_a_late_one_see_what_the_host_plays() -> void:
 			break
 	t.check(home.boots_left(1) > 0.0, "his boots are glass")
 	# And the table wakes.
-	Room.put(m, 2, b.global_position + Vector3(2.6, 0, 1.6))
+	Room.put(m, 2, Room.place(m, 2, b.global_position, 3.0, 0.6))
 	await _roll(m, 40)
 	ev = await Room.cast(self, m, 2, ["animation"], "bolt", b.global_position + Vector3.UP * 0.6)
 	t.check(ev != null and ev.spec.subject == "animation", "seat 2 wakes the table")
@@ -282,6 +285,6 @@ func test_both_sides_agree_on_the_book_before_a_seat_is_taken() -> void:
 	t.check(not c._same_mode(hall), "a guest who agreed to no academy is not given it silently")
 	c.full_magic = true
 	t.check(c._same_mode(hall) and not c._same_mode({"teams":false}), "and one who agreed keeps it")
-	t.eq(DuelMatch.Arenas.VERSION, 12, "an older build is turned away at the door")
+	t.check(DuelMatch.Arenas.VERSION >= 12, "an older build is turned away at the door")
 	s.free()
 	c.free()

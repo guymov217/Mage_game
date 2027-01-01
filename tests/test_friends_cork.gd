@@ -108,7 +108,9 @@ func test_the_guests_own_pen_waits_too() -> void:
 	var ci: CasterInput = g.inputs[1]
 	pen.wand = ci.wand_hand()
 	var down := InputEventMouseButton.new()
-	down.button_index = MOUSE_BUTTON_RIGHT if pen.wand == Stroke.Hand.RIGHT else MOUSE_BUTTON_LEFT
+	for button in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		if ci.hand_of_button(button, pen.wand) == pen.wand:
+			down.button_index = button
 	down.pressed = true
 	var up := down.duplicate()
 	up.pressed = false

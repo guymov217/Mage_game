@@ -28,6 +28,11 @@ func _rise(m: DuelMatch, seat: int, school: String, at: Vector3) -> Raise:
 	return null
 
 
+## No spell, or one that crumbles in the hand as in every other room; and nothing stands up.
+func _nothing(m: DuelMatch, ev: CastEvent) -> bool:
+	return (ev == null or ev.spec.quality == RecognitionResult.Quality.CRUMBLE) and not m.court.get_children().any(func(n): return n is Raise)
+
+
 func test_each_of_them_lifts_whoever_stands_there() -> void:
 	for row: Array in [["water", 0], ["air", 3], ["ice", 3]]:
 		var m := await Room.room(self, {"seed":31})
@@ -98,9 +103,9 @@ func test_what_stays_shut_and_what_a_guest_sees() -> void:
 	await _put(m, 2, 1)
 	for shut: Array in [["fire"], ["telekinesis"], ["water", "water"], ["space"]]:
 		var ev := await Room.cast(self, m, 2, shut, "raise", Vector3(1.6, 0, 2.4))
-		t.check(ev == null, "%s raised does nothing here" % [shut])
+		t.check(_nothing(m, ev), "%s raised does nothing here" % [shut])
 	var ev := await Room.cast(self, m, 2, ["ice"], "raise", Vector3(1.6, 0, 2.4), {"polarity":"reversed"})
-	t.check(ev == null, "nor a pit")
+	t.check(_nothing(m, ev), "nor a pit")
 	wire.drain()
 	var live := await _rise(m, 2, "ice", Vector3(1.6, 0, 2.4))
 	var rows := wire.drain().filter(func(a): return a[0] == "cast" and a[3] == "raise")

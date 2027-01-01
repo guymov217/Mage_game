@@ -21,6 +21,8 @@ func _spots(m: DuelMatch, d: Node, n: Vector3, gap: float, skip: Array = []) -> 
 			var b := a + n * gap
 			if skip.any(func(p): return p.distance_to(a) < 3.2 or p.distance_to(b) < 3.2):
 				continue
+			if not Room.clear(m, a + Vector3.UP * 0.9, b + Vector3.UP * 0.9, range(4)) or not Room.clear(m, a + Vector3.UP * 0.4, b + Vector3.UP * 0.4, range(4)):
+				continue
 			if _round(d, a) and _round(d, b) and d._stand(d._floor(a - n * 1.6), n) and d._stand(d._floor(b + n * 1.6), n):
 				return [a, b]
 	return []
@@ -158,10 +160,10 @@ func test_blocked_landing_ward_and_the_double() -> void:
 	await Kit.steps(self, 200)
 	crossed.clear()
 	t.check(d.mark(spots[1], Vector3.RIGHT, true, m.wizard(2).f), "again")
-	DuelWard.of(m.wizard(2))._raise()
+	DuelWard.of(m.wizard(2)).press(true)
 	await Kit.steps(self, 120)
 	t.check(crossed.is_empty(), "a raised Ward keeps him where he is")
-	DuelWard.of(m.wizard(2))._lower()
+	DuelWard.of(m.wizard(2)).press(false)
 	d._clear()
 	# No room beyond: he stays on this side.
 	t.check(d.mark(spots[0], Vector3.LEFT, false, m.wizard(2).f) and d.mark(spots[1], Vector3.RIGHT, false, m.wizard(2).f), "a plain pair")
