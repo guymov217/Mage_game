@@ -236,7 +236,7 @@ func step(dt: float) -> void:
 	last_goal = mark
 	_steer(mark,dt)
 	var next := global_position+axis*speed*dt
-	var soil := PhysicsRayQueryParameters3D.create(next+UP*0.38,next-UP*1.33,MASK,[get_rid()])
+	var soil := PhysicsRayQueryParameters3D.create(next+UP*0.38,next-UP*2.44,MASK,[get_rid()])   # (as deep as WokenClub looks: it may step off a table)
 	var floor_hit := get_world_3d().direct_space_state.intersect_ray(soil)
 	if floor_hit.is_empty() or floor_hit.normal.y<0.55:
 		retire()
