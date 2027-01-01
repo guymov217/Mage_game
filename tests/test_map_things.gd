@@ -235,6 +235,74 @@ func test_one_loss_of_control_at_a_time() -> void:
 	await _close(m)
 
 
+## Coming down from a thing's throw, or under a thing's ruin, tears at his spine and never takes his legs: not then, and not at the
+## next scratch there either. A rival's own cut takes them as ever.
+func test_his_landing_never_cuts_his_spine() -> void:
+	for how: String in ["landing", "ruin"]:
+		var m := _room()
+		var b := _block(m)
+		var f := m.wizard(1).f
+		var levels := {}
+		for i in f.torso.organ.size():
+			if f.torso.organ[i] == Anatomy.SPINE:
+				levels.get_or_add(f.torso.fy[i], []).append(i)
+		var rows: Array = levels.values().filter(func(r: Array) -> bool: return r.size() >= 4)
+		await Kit.steps(self, 20)
+		if how == "landing":
+			m.court.things._lose(f, "block")
+			f.torso.remove_voxels(rows[2].slice(0, 3))
+			t.check(f.cord_legs == 0.0, "the blow alone would have taken his legs")
+			m.court.knock.impact.emit(f, null, 30.0)
+			m.court.things.lost.clear()
+		else:
+			for blow in 6:
+				var ev := HitEvent.new()
+				ev.kind = "blunt"
+				ev.part = "torso"
+				ev.can_sever = false
+				ev.point = f.torso.global_transform * (f.torso.local_of(rows[2][0]) + Vector3(0, 0, -0.02))
+				ev.velocity = f.torso.global_basis.z.normalized() * 24.0
+				ev.mass_kg = 36.0 / 24.0
+				ev.normal = -ev.velocity.normalized()
+				ev.set_meta(&"wreck", true)
+				SpellHits.apply(ev, f, f.torso)
+			t.check(f.cord_torn.size() > 0, "the ruin reached his spine: %d voxels" % f.cord_torn.size())
+		t.check(f.cord_legs == 1.0 and f.cord_arms == 1.0, "%s: his cord carries all it did: %.2f" % [how, f.cord_legs])
+		var left: Array = rows[2].filter(func(i: int) -> bool: return f.torso.alive[i])
+		if not left.is_empty():
+			f.torso.remove_voxels(left.slice(0, 1))
+			t.check(f.cord_legs >= 0.79, "%s: a scratch in the same place is a scratch: %.2f" % [how, f.cord_legs])
+		f.torso.remove_voxels(rows[-1].filter(func(i: int) -> bool: return f.torso.alive[i]))
+		t.check(f.cord_legs == 0.0, "%s: a rival's cut through it elsewhere takes them: %.2f" % [how, f.cord_legs])
+		await _close(m)
+
+
+## On a guest too the thing goes on after the round and the match are over, by his own time: no more poses come then.
+func test_a_guest_sees_it_to_its_end() -> void:
+	var host := _room({}, {"lasts": 2.0})
+	var b := _block(host)
+	b.shells[0].struck(b.position + Vector3(0, 1, 0.7), 70.0, Vector3.FORWARD)
+	await Kit.steps(self, 30)
+	var row: PackedFloat32Array = host.court.things.capture()
+	var clock := host.clock
+	await _close(host)
+	var guest := _room({"replica": true}, {"lasts": 2.0})
+	guest.clock = clock
+	guest.court.things.restore(row)
+	var g := _block(guest)
+	var was: float = guest.court.things.age_of(g)
+	t.check(g.state == Things.ACTIVE and was > 0.1, "it plays on the guest's screen (%.2f s)" % was)
+	guest._set_phase("over")
+	await Kit.steps(self, 40)
+	var mid: float = guest.court.things.age_of(g)
+	guest._set_phase("match_over")
+	await Kit.steps(self, 80)
+	var end: float = guest.court.things.age_of(g)
+	t.check(absf(mid - was - 40.0 / 120.0) < 0.03, "it goes on in over: %.2f s" % (mid - was))
+	t.check(absf(end - mid - 80.0 / 120.0) < 0.03, "and on in match_over: %.2f s" % (end - mid))
+	await _close(guest)
+
+
 func test_dangerous_ground_and_the_bot_that_leaves_it() -> void:
 	t.check(Things._leave({"at": Vector3.ZERO, "r": 3.0}, Vector3(1, 0, 0), 0.0).is_equal_approx(Vector3(2, 0, 0)), "out of a disc")
 	t.check(Things._leave({"at": Vector3.ZERO, "r": 3.0, "inner": 1.0}, Vector3(1.2, 0, 0), 0.0).x < 0.0, "into the ring's middle where that is nearer")

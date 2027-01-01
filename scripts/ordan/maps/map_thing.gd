@@ -93,6 +93,11 @@ func spelled(_school: String, _slot: int, _at: Vector3, _heat: float) -> bool:
 	return false
 
 
+## The host, once, for each man it still holds as the round ends (the hold goes no further): he is let go, clear of its solids.
+func let_go(f: Fighter) -> void:
+	board.release(f)
+
+
 ## The held man pressed a key and is off, the way of `dir`.
 func freed(_f: Fighter, _dir: Vector3) -> void:
 	pass

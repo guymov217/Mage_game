@@ -25,6 +25,7 @@ const SPOTS := {
 }
 const STRIDE := 7             # kind, state, due, bearing, strength, seat, extra
 const BLOW_MAX := 16.0
+const ENDED := ["over", "match_over"]       # the round is decided; the last one of a match goes on into the second of them
 const TRIAL := 90             # the number of a test's own thing
 static var trial := []        # tests: [[kind, script, foot], ...], placed instead of the map's own
 
@@ -38,6 +39,8 @@ var _match: DuelMatch
 var _replica := false
 var _jumps := {}              # slot -> true: Space since the last step
 var _apart: Array = []        # men let go inside the solid that held them: [f, shell], till they are clear of it
+var _after := 0.0             # seconds since the round was decided (the match's own count starts again between "over" and "match_over")
+var _let_go := false          # whoever a thing still held then has been let go
 var _over_age := {}           # thing -> its age at the last step after the round's end
 var _righting := {}           # fighter id -> {f, s}: on his feet at the last moment, his back still coming up
 var _marks := {}              # thing -> danger_mark.gd
@@ -75,6 +78,7 @@ static func place(c: Courtyard, opts: Dictionary) -> Node3D:
 func _put(kind: String, script: Script, foot: Vector3, number: int) -> void:
 	if court.relics != null:
 		court.relics.take_down(foot, 1.5)   # (a hanging sign where it stands: it goes before anybody has counted the signs)
+		court.relics.edge_on(foot, float(cfg().signs_m))   # (those around it hang edge-on to it: nobody has a board between him and it)
 	var t: Thing = script.new()
 	t.board = self
 	t.kind = kind
@@ -113,11 +117,13 @@ func fighting() -> bool:
 	return is_instance_valid(_match) and _match.phase in ["fight", "final_test"] and not _match.decided and not court.rules.over
 
 
-## The round's clock; when the round is over it runs on by the phase's own, so that nothing hangs in the air at the end.
+## The round's clock; when the round is over, or the match, it runs on by this board's own, so that nothing hangs in the air.
 func now() -> float:
-	if not is_instance_valid(_match):
-		return 0.0
-	return _match.clock + (_match.phase_t if _match.phase == "over" else 0.0)
+	return _match.clock + _after if is_instance_valid(_match) else 0.0
+
+
+func over() -> bool:
+	return is_instance_valid(_match) and _match.phase in ENDED
 
 
 static func started(t: Thing) -> float:
@@ -310,7 +316,7 @@ func advance(dt: float) -> void:
 					t.ended()
 					_stage(t, SPENT, t.due + float(cfg().rearm_s))
 			SPENT:
-				if age_of(t) < t.play_s() + t.tail_s:
+				if _plays(t):
 					t.pose(age_of(t))
 				if _match.opts.open_arena and _match.clock >= maxf(t.due, t.retry_t):
 					if _empty(t):
@@ -326,16 +332,29 @@ func advance(dt: float) -> void:
 ## The round is over and something of a thing is still to come: it comes, and whoever is in its way is only moved aside (no blow,
 ## no fall, nothing that could change a round that is decided).
 func _physics_process(dt: float) -> void:
-	if _replica or not is_instance_valid(_match) or _match.phase != "over":
+	if not over():
 		return
+	_after += dt
+	if _replica:
+		return
+	if not _let_go:
+		_let_go = true
+		for h: Dictionary in holds.values():
+			(h.thing as Thing).let_go(h.f)
 	for t: Thing in things:
-		if t.state != ACTIVE:
+		if t.state != ACTIVE or not _plays(t):
 			continue
 		var age := age_of(t)
 		t.pose(age)
 		t.aftermath(age, float(_over_age.get(t, age - dt)), dt)
 		_over_age[t] = age
 	_watch(dt)
+	_rightings(dt)
+
+
+## Something of it still moves: while it plays, and for its tail after.
+func _plays(t: Thing) -> bool:
+	return t.state in [ACTIVE, SPENT] and age_of(t) < t.play_s() + t.tail_s
 
 
 func _process(_dt: float) -> void:
@@ -343,9 +362,9 @@ func _process(_dt: float) -> void:
 		return
 	for t: Thing in things:
 		var age := age_of(t)
-		var on := t.state == ACTIVE or (t.state == SPENT and age < t.play_s() + t.tail_s)
+		var on := _plays(t)
 		if on:
-			if _replica or _match.phase == "over":
+			if _replica or over():
 				t.pose(age)
 			if t.drawn:
 				t.draw(age)
@@ -411,21 +430,19 @@ func restore(v: PackedFloat32Array) -> void:
 func _lose(f: Fighter, by: String) -> void:
 	var id := f.get_instance_id()
 	if not lost.has(id):
-		lost[id] = {"f": f, "t0": _match.clock, "by": by, "cord": Vector2(f.cord_legs, f.cord_arms)}
+		lost[id] = {"f": f, "t0": _match.clock, "by": by, "cord": f.cord_mark()}
 
 
 ## He came down from a thing's throw, on the floor, on a prop or on somebody: it hurts him as ever, and never cuts his spine
-## (he would lie there for the rest of the round). What a rival's spell did to it meanwhile stays.
+## (he would lie there for the rest of the round), nor does it at the next scratch. What a rival's spell did to it meanwhile stays.
 func _struck_down(f: Fighter, _what: Object, _J: float) -> void:
 	if lost.has(f.get_instance_id()):
-		var cord: Vector2 = lost[f.get_instance_id()].cord
-		f.cord_legs = cord.x
-		f.cord_arms = cord.y
+		f.cord_back(lost[f.get_instance_id()].cord)
 
 
 ## What of the limit is gone when he begins to rise now: the time since the touch and the rise itself.
 func _spent(f: Fighter) -> float:
-	return _match.clock - float(lost[f.get_instance_id()].t0) + float(cfg().rise_s) - (float(cfg().limit_s) - float(Tuning.arr("party.lie_there")[1]))
+	return now() - float(lost[f.get_instance_id()].t0) + float(cfg().rise_s) - (float(cfg().limit_s) - float(Tuning.arr("party.lie_there")[1]))
 
 
 ## Whether anything may take his control from him now: not he who has lost it, and nobody whom the no-juggling guard protects.
@@ -441,10 +458,11 @@ func _watch(dt: float) -> void:
 		if f == null or not f.alive or not f.is_inside_tree():
 			lost.erase(id)
 			continue
-		row.cord = Vector2(f.cord_legs, f.cord_arms)
-		_in_time(f, _match.clock - float(row.t0), dt)
-		if f.state == "stand" and not holds.has(id) and _match.clock - float(row.t0) > 0.05:
-			spans.append({"slot": f.slot, "by": row.by, "s": _match.clock - float(row.t0)})
+		row.cord = f.cord_mark()
+		var gone := now() - float(row.t0)
+		_in_time(f, gone, dt)
+		if f.state == "stand" and not holds.has(id) and gone > 0.05:
+			spans.append({"slot": f.slot, "by": row.by, "s": gone})
 			lost.erase(id)
 	if Engine.get_physics_frames() % 4 != 0:
 		return                                             # (whether he is clear of it: often enough)
@@ -711,6 +729,11 @@ static func _leave(a: Dictionary, at: Vector3, margin: float) -> Vector3:
 	if inner > 0.0 and far - inner < r - far:
 		return -way * (far - inner + 0.05)
 	return way * (r - far)
+
+
+## Whether a thing near `at` has the eye now, in play or a ruin: the floor's jets there sink to a low bubble (spring_view.gd). They rinse as ever.
+func hushes(at: Vector3) -> bool:
+	return things.any(func(t: Thing) -> bool: return t.state in [ACTIVE, SPENT] and t.position.distance_to(at) < float(cfg().jets_m))
 
 
 ## The arena's own pulses are silent for one that would come while a thing plays (PartyRules.current): not before it, not late.

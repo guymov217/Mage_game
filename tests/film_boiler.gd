@@ -3,11 +3,12 @@ extends Node
 ## a script through the same buttons and mouse motion as a player: the throw is a drawn C, let go on the view of its caster; the
 ## boiler, the flights, who is thrown and whose head the lid finds are the game's own. Only the starting places, the camera and
 ## the hidden HUD are ours. STILLS=folder AT=ages after the touch (s): only those moments, as pictures.
+## HALL=seats TURN=radians: another hall, the two of them and where he comes from turned that far round the boiler (for pictures).
 ## VIEWS="x,y,z,x,y,z,fov;..." (eye and spot from the boiler's foot): each of them from these besides the film's own camera.
 const Bells := preload("res://tests/bell_throw_kit.gd")
 const START_S := 5.0
-const FROM := 0.12         # where he flies from, round the boiler (rad, 0: the open floor behind it)
-const HER := Vector3(1.55, 0, 3.75)
+var FROM := 0.12 + float(OS.get_environment("TURN"))         # where he flies from, round the boiler (rad, 0: the open floor behind it)
+var HER := Vector3(1.55, 0, 3.75).rotated(Vector3.UP, float(OS.get_environment("TURN")))
 
 var stills := OS.get_environment("STILLS")
 var _due := Array(OS.get_environment("AT").split_floats(",", false))
@@ -52,8 +53,8 @@ func _run() -> void:
 		look.robe = ["forest", "wine"][q]
 		look.trim = LookData.nearest_trim(look.robe, look.trim)
 		looks.append(look)
-	m = DuelMatch.start(self, {"mode": "bot", "foe": "bot", "training": true, "party": true, "players": 2, "arena": "alchemy_lab", "seed": 12,
-		"round_s": 45.0, "max_rounds": 1, "probe": true, "room_looks": looks, "headless": DisplayServer.get_name() == "headless"})
+	m = DuelMatch.start(self, {"mode": "bot", "foe": "bot", "training": true, "party": true, "players": maxi(2, int(OS.get_environment("HALL"))), "arena": "alchemy_lab", "seed": 12,
+		"round_s": 45.0, "max_rounds": 1, "probe": true, "room_looks": looks if OS.get_environment("HALL") == "" else [], "headless": DisplayServer.get_name() == "headless"})
 	for bot: DuelBot in m.training_bots:
 		bot.set_physics_process(false)
 	if is_instance_valid(m.bot):
@@ -73,6 +74,7 @@ func _run() -> void:
 	b = m.court.things.things[0]
 	m.court.get_node("PartyRules").set_physics_process(false)      # (the arena's own pulse is not in this story)
 	m.clock = START_S - 1.2
+	_say("signs %s, seats %s" % [m.court.relics.signs.map(func(s): return s.home - b.position), m.court.spawns.map(func(s): return s.position - b.position)])
 	_place(0, HER, Vector3.ZERO)                                    # she throws
 	_place(1, _round(FROM, 2.75), HER)                              # him
 	m.court.knock.pushed.connect(func(f: Fighter, i: Dictionary):
@@ -128,6 +130,16 @@ func _play(q: int) -> void:
 	var go: float = b.num("launch_s")
 	var land: float = b.num("land_s")
 	var top: Vector3 = b.position + Vector3.UP * (1.7 if age < go else 9.0)
+	if q == 0 and OS.get_environment("HALL") != "" and age < 0.0:       # (pictures only: thrown by hand)
+		if not _plan.has(q) and m.clock >= START_S:
+			_plan[q] = "fired"
+			_grip_at = m.clock
+			var he := m.wizard(1).f
+			var dir: Vector3 = (b.position - he.torso.global_position).slide(Vector3.UP).normalized()
+			he.untouchable = false
+			Knockback._throw(m.court.knock, he, dir * 7.0 + Vector3.UP * 1.2, {"P": 0.0, "dv": 7.0, "tier": Knockback.DOWN, "dir": dir, "at": he.torso.global_position,
+				"blast": false, "tk": true, "school": "telekinesis", "thrower": 0})
+		return
 	if q == 0:
 		if not _plan.has(q) and m.clock >= START_S + 0.1:
 			m.casters[q].pool.mana = Tuning.f("mana.max")

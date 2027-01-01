@@ -107,6 +107,19 @@ func take_down(at: Vector3, r: float) -> void:
 		signs[i].body.set_meta("hanging_sign", i)
 
 
+## Before anybody has counted them, too: the signs within `r` of a special thing hang edge-on to it.
+func edge_on(at: Vector3, r: float) -> void:
+	for board: Sign in signs:
+		var to := (at - board.home).slide(Vector3.UP)
+		if to.length() > r or to.length() < 0.1:
+			continue
+		for row: Array in layout:
+			if row[0] is String and row[0] == "sign" and (row[1] as Transform3D).is_equal_approx(board.transform):
+				board.turn_to(atan2(to.x, to.z) + PI * 0.5)
+				row[1] = board.transform
+				break
+
+
 func safe(at: Vector3) -> bool:
 	for board in signs:
 		if not board.safe(at):

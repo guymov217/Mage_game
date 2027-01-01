@@ -12,6 +12,7 @@ const ROUND := 7                                   #     (nobody's outline: a sp
 const LID := 512                                   #   + 512 x (who wears the lid + 1), 0: nobody
 const COLD := 8192                                 #   + this: it was cooled, it only hops
 const APART := 16384                               #   + this: beaten to pieces after all
+const PEEL_MPS := 0.7                               # so fast he slides off it
 const BELLY := 1.10                                # the middle of his outline, up the copper
 ## Where the parts of a man go who is flat against the copper: across, up from his belly (left hand's side positive).
 const SPLAYED := {"head": [0.0, 0.57], "torso": [0.0, 0.12], "upperArmL": [0.36, 0.28], "forearmL": [0.62, 0.40], "upperArmR": [-0.36, 0.28],
@@ -250,7 +251,7 @@ func step(age: float, dt: float) -> void:
 		if h.thing != self:
 			continue
 		if age >= num("peel_s"):
-			board.release(h.f, side() * 0.7)
+			board.release(h.f, side() * PEEL_MPS)
 			continue
 		for q: Variant in h.rel:                       # (the board brings every part to its place; this turns it there)
 			if is_instance_valid(q) and not q.severed:
@@ -290,6 +291,7 @@ func aftermath(age: float, last: float, dt: float) -> void:
 			if away.length() < 1.9:
 				_let_through(f, out)
 	_clear_under(dt)
+	_eyes(age)
 
 
 func _let_through(f: Fighter, out: Vector3) -> void:
@@ -297,6 +299,12 @@ func _let_through(f: Fighter, out: Vector3) -> void:
 	for b: Breakable in shells:
 		board._through(f, b, true)
 		board._apart.append([f, b])
+
+
+## The round ended with him in the copper: he slides off it as he would have, and is pushed clear of it.
+func let_go(f: Fighter) -> void:
+	board.release(f, side() * PEEL_MPS)
+	_under.append([f, side()])
 
 
 func ended() -> void:

@@ -49,6 +49,11 @@ func setup(at: Vector3, angle: float, theme: String, drawn: bool, index: int) ->
 	_place(0.0)
 
 
+func turn_to(angle: float) -> void:
+	yaw = angle
+	transform = Transform3D(Basis(Vector3.UP, yaw), home)
+
+
 func _box(size: Vector3, centre: Vector3) -> CollisionShape3D:
 	var shape := CollisionShape3D.new()
 	body.add_child(shape)

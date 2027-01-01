@@ -158,3 +158,54 @@ func test_the_round_ends_while_it_is_in_the_air() -> void:
 	t.check(not m.court.things._inside(m.wizard(0).f, b.shells[0]), "nobody stands in it: he is %.2f m from its middle, %s" % [m.wizard(0).f.torso.global_position.slide(Vector3.UP).distance_to(b.to_global(b.landing())), m.wizard(0).f.state])
 	t.check(m.score == score and m.wizard(0).f.alive and m.wizard(0).f.blood >= blood - 0.01, "and nothing of the round has changed")
 	await Kit.close(self, m)
+
+
+## The last round of a match, and the one match of an open arena: "over" lasts a moment there and then it is "match_over". It comes
+## down all the same, its time never runs back, and who was still in the copper is out of it and on his feet.
+func test_the_match_ends_while_it_plays() -> void:
+	for how: Array in [["match", 0.3], ["match", 5.0], ["open", 0.3], ["open", 6.5]]:
+		var open: bool = how[0] == "open"
+		var m := _room({"players": 4, "open_arena": true} if open else {"players": 2, "max_rounds": 1})
+		var b := _b(m)
+		var th: Variant = m.court.things
+		var f := m.wizard(1).f
+		await Kit.steps(self, 40)
+		for w: Wizard in m.court.wizards:
+			w.f.teleport(b.position + Vector3(-5.0, 0, -2.5 + 1.6 * w.slot), true)
+		f.untouchable = false
+		f.teleport(b.position + Vector3(0, 0, 2.2), true)
+		await Kit.steps(self, 20)
+		Knockback._throw(m.court.knock, f, Vector3(0, 1.2, -7.0), {"P": 0.0, "dv": 7.0, "tier": Knockback.DOWN, "dir": Vector3.FORWARD, "at": f.torso.global_position,
+			"blast": false, "tk": true, "school": "telekinesis", "thrower": 0})
+		for tick in 200:
+			if b.state == Things.ACTIVE:
+				break
+			await Kit.steps(self, 1)
+		await _until(m, how[1])
+		if how[1] > 3.4:
+			f.teleport(b.to_global(b.landing()) + Vector3(0.3, 0, 0.2), true)
+		else:
+			t.check(th.held(f), "%s: he is in the copper as it ends" % [how])
+		if open:
+			m.open_rules._finish(0, "time")
+		else:
+			m.court.rules.time_up()
+		var score: Array = m.score.duplicate()
+		var blood: float = f.blood
+		var was: float = th.age_of(b)
+		var back := 0.0
+		var up := -1.0
+		while th.age_of(b) < float(Boiler.num("land_s")) + 1.5 and back < 20.0:
+			await Kit.steps(self, 1)
+			var age: float = th.age_of(b)
+			back += maxf(0.0, was - age) + (100.0 if age == was else 0.0)
+			was = age
+			if up < 0.0 and f.state == "stand" and not th.held(f):
+				up = age
+		print("   %s: %s at age %.2f, its foot at %.2f m, he %s (up at %.2f), blood %.2f of %.2f" % [how, m.phase, was, b.pot(was).origin.y, f.state, up, f.blood, blood])
+		t.check(m.phase == "match_over" and back == 0.0, "%s: its time goes on and never back (%.2f)" % [how, back])
+		t.check(b.shells[0].standing() and b.shells[0].global_position.y < 0.0, "%s: it is down, and its solid with it" % [how])
+		t.check(not th.held(f) and th.lost.is_empty() and f.state == "stand" and not th._inside(f, b.shells[0]), "%s: he is out of it and stands: %s" % [how, f.state])
+		t.check(how[1] > 3.4 or up <= 3.41, "%s: within the limit (%.2f s)" % [how, up])
+		t.check(m.score == score and f.alive, "%s: and the result is what it was" % [how])
+		await Kit.close(self, m)

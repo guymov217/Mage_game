@@ -6,12 +6,14 @@ const FLOW := Color("237d9a")
 const FOAM := Color("93faff")
 const STREAMS := 5
 const BEADS := 9
+const LOW_M := 0.16           # a jet beside a special thing that plays
 var _court: Courtyard
 var _tiles := []
 var _jets: MultiMesh
 var _arcs := []
 var _age := 0.0
-var _last := 0.0
+var _since := 0.0
+var _low := {}                # pad -> how far its jets have sunk (0 to 1): a special thing plays beside it (map_things.gd)
 
 
 func dress(c: Courtyard, theme: String, pads: Array[Vector3], r: float, height: float) -> void:
@@ -91,20 +93,40 @@ func _batch(label: String, count: int, luminous: bool) -> MultiMesh:
 
 
 func _process(dt: float) -> void:
-	if not is_instance_valid(_court) or (is_instance_valid(_court.hud) and _court.hud.reduce_motion):
+	if not is_instance_valid(_court):
 		return
-	_age += dt
-	if _age - _last >= 1.0 / 30.0:
-		_last = _age
-		_flow()
+	var calm: bool = is_instance_valid(_court.hud) and _court.hud.reduce_motion
+	_since += dt
+	if not calm:
+		_age += dt
+	if _since >= 1.0 / 30.0:
+		if _sink(_since) or not calm:
+			_flow()
+		_since = 0.0
+
+
+## The jets beside a special thing sink while it plays and beside its ruin: water must not stand between it and who looks at it.
+func _sink(dt: float) -> bool:
+	if _court.things == null:
+		return false
+	var moved := false
+	for arc: Array in _arcs:
+		if not _low.has(arc[0]):
+			_low[arc[0]] = 0.0
+	for pad: Vector3 in _low:
+		var was: float = _low[pad]
+		_low[pad] = move_toward(was, 1.0 if _court.things.hushes(pad) else 0.0, dt / 0.5)
+		moved = moved or _low[pad] != was
+	return moved
 
 
 func _flow() -> void:
 	var i := 0
 	for arc: Array in _arcs:
 		var origin: Vector3 = arc[0]
-		var ray: Vector3 = arc[1]
-		var h: float = arc[2]
+		var low: float = _low.get(origin, 0.0)
+		var ray: Vector3 = arc[1] * lerpf(1.0, 0.6, low)
+		var h: float = lerpf(arc[2], LOW_M, low)
 		var phase: float = _age / arc[3] + arc[4]
 		for j in BEADS:
 			var u := fposmod(phase + float(j) / BEADS, 1.0)
