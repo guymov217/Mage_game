@@ -53,7 +53,7 @@ func _of(key: String) -> Dictionary:
 
 
 static func signs(row: Dictionary) -> Array:
-	return [row.subject, row.payload].filter(func(id: String) -> bool: return id != "").map(func(id: String) -> String: return String(Grammar.school(id).symbol))
+	return [row.subject, row.payload]
 
 
 static func colour(row: Dictionary) -> Color:
@@ -90,7 +90,7 @@ func _select(index: int) -> void:
 		_button(says.no, 1216, 165, 170, 44, _toggle).name = "RibbonButton"
 		return
 	var inside: bool = row.key in favourites
-	_tag = Silk.new(TAG, colour(row), [], 5, 1 if inside else 2, 0.4).lie()
+	_tag = Silk.new(TAG, colour(row), [], 1 if inside else 2, 0.4).lie()
 	_tag.position = Vector2(1402, 187) if inside else Vector2(1394, 183)
 	_tag.rotation = 0.0 if inside else 0.055
 	_hold(_tag)
@@ -136,7 +136,7 @@ func _dress_edge() -> void:
 			var row := _of(key)
 			if row.is_empty():
 				continue
-			var r: Silk = Silk.new(SILK, colour(row), signs(row), 7, 1, i * 1.7).hang(HELD)
+			var r: Silk = Silk.new(SILK, colour(row), signs(row), 1, i * 1.7).hang(HELD)
 			r.key = key
 			r.position = spot
 			r.set_meta("stays", true)
@@ -205,7 +205,7 @@ func _details(row: Dictionary) -> void:
 		b.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 		b.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
 		b.name = "Out%d" % i
-		var silk: Silk = Silk.new(Vector2i(22, 11), colour(r), signs(r), 7, 2, i * 1.7).lie()
+		var silk: Silk = Silk.new(Vector2i(22, 11), colour(r), signs(r), 2, i * 1.7).lie()
 		silk.position = Vector2(x + 135, 559)
 		_hold(silk)
 		_label(Book.title(r), x - 1, 599, 141, 56, 21, INK, false, true, true)

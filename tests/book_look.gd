@@ -42,6 +42,8 @@ func _run() -> void:
 		await _cost()
 	elif a.has("plain"):
 		await _plain()
+	elif a.has("symbols"):
+		await _symbols()
 	elif a.has("model"):
 		await _model()
 	elif a.has("words"):
@@ -103,6 +105,48 @@ func _plain() -> void:
 	Save.set_value(Book.SAVE_KEY, [])
 	await open([], View.SAYS)
 	await shot("primer", 40)
+
+
+const TWELVE := [["fire", "", "burst"], ["space", "", "bolt"], ["time", "", "wall"], ["shadow", "", "rune"], ["psychic", "", "beam"], ["gravity", "", "raise"],
+	["lightning", "water", "rune"], ["earth", "fire", "wall"], ["ice", "water", "beam"], ["light", "", "nova"], ["nature", "", "mark"], ["air", "blood", "bolt"]]
+
+
+## Twelve lines as the open page shows them, in one picture. covered: without their names, for who has to say what he would draw.
+func _symbols() -> void:
+	for covered: bool in [false, true]:
+		var page := Control.new()
+		page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(page)
+		await get_tree().process_frame
+		var k := page.size.x / 1920.0
+		var sheet := Control.new()
+		sheet.scale = Vector2(k, k)
+		sheet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		page.add_child(sheet)
+		var fields := []
+		sheet.draw.connect(func() -> void:
+			sheet.draw_rect(Rect2(0, 0, 1920, 1080), Look.Cells.PAPER)
+			for f: Rect2 in fields:
+				Look.skin("field").draw(sheet.get_canvas_item(), f))
+		var hand := View.new()
+		hand.sheet = sheet
+		for i in TWELVE.size():
+			var e: Array = TWELVE[i]
+			var row := {"subject": e[0], "payload": e[1], "form": e[2], "trace": [Vector2.ZERO, Vector2.ONE]}
+			var f := Rect2(36 + 468 * (i % 4), 34 + 352 * floori(i / 4.0), 444, 276)
+			fields.append(f)
+			hand._field = f
+			hand._big_line(row)
+			if hand._running.size() > 3:
+				hand._running[3].free()
+			if covered:
+				hand._label(str(i + 1), int(f.position.x) + 8, int(f.end.y) + 4, 428, 40, 28, Look.INK)
+			else:
+				hand._told_apart(row, Rect2(f.position.x + 8, f.end.y + 4, 428, 40), 27)
+		sheet.queue_redraw()
+		await shot("symbols" + ("_covered" if covered else ""), 6)
+		hand.free()
+		page.queue_free()
 
 
 ## The book of the hand alone, in a dark room: from the reader's side large and as small as in a duel, from aside, from the foe's side.
@@ -175,7 +219,7 @@ func _cost() -> void:
 func _film() -> void:
 	await open([keys[0], keys[1]], View.SAYS)
 	page_of(keys[2])
-	view._running[1] = Look.RUN_S + 1.0
+	view._running[2] = 3.0
 	var hand := Pointer.new()
 	add_child(hand)
 	var k := view.sheet.scale
@@ -202,24 +246,9 @@ func _film() -> void:
 		await get_tree().process_frame
 
 
-## The stroke a page keeps, as the battle page teaches it: each sign from its own start, the next from where the last one ended, then
-## the ending; a hand's small wobble over it.
+## The stroke a page keeps: the spell's line, with a hand's small wobble over it.
 static func trace(subject: String, payload: String, form: String, n: int) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for id: String in [subject, payload]:
-		if id == "":
-			continue
-		var sign := GlyphBank.canonical_path(String(Grammar.school(id).symbol))
-		var box := Look.bounds(sign)
-		var at := Vector2.ZERO if out.is_empty() else out[-1]
-		var unit := maxf(box.size.x, box.size.y)
-		for p in sign:
-			out.append(at + (p - sign[0]) / unit)
-	var pen := out[-1]
-	var tail: Vector2 = Model.TAIL.get(form, Vector2.ZERO)
-	for i in 12 if tail != Vector2.ZERO else 0:
-		out.append(pen + tail * (i + 1) / 12.0)
-	out = StrokeSynth.new(40 + n)._wobble(out, 0.006)
+	var out := StrokeSynth.new(40 + n)._wobble(Look.Line.whole(Look.Line.parts(subject, payload, form)), 0.006)
 	var st := Stroke.new()
 	for i in out.size():
 		st.add(out[i] * 200.0, i / 120.0)

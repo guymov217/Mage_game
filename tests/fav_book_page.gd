@@ -2,6 +2,7 @@ extends "res://scripts/ordan/book/book_view.gd"
 ## A SKETCH for Guy (tests/favourites_sketch.gd), not installed in the game: the academy's book with four ribbons for battle.
 ## The four marked spells stand first in the list, each with its ribbon out over the book's edge.
 const LIMIT := 4
+const RULE := Color("8a5f2e")
 const PAPER := Color("f0e2bf")
 const SAYS := "Ribbons open with F in battle. Other spells still work."
 var favourites: Array = []          # (Grimoire keys, in the ribbons' order)

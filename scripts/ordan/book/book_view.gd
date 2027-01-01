@@ -1,5 +1,6 @@
 extends Control
-## The same journal at the lectern and over a paused lab. Rows are actual strokes.
+## The same journal at the lectern and over a paused lab. Rows are spells that were really drawn; the line shown for each is the
+## one the recognizer knows it by (spell_line.gd).
 ## The four examples on an empty page are a primer, never written to the save.
 signal closed
 signal practice(first_lesson: bool)
@@ -13,6 +14,8 @@ const Contest := preload("res://scripts/ordan/book/scroll_duel.gd")
 const Awards := preload("res://scripts/ordan/book/academy_awards.gd")
 const AwardInk := preload("res://scripts/ordan/book/award_ink.gd")
 const Look := preload("res://scripts/ordan/book/book_look.gd")
+const Line := Look.Line
+const Ink := Look.Ink
 const SIZE := Vector2(1440, 800)
 const INK := Look.INK
 const TEAL := Color("24484a")
@@ -40,15 +43,16 @@ var active := 0
 var school := ""
 var edit: LineEdit
 var sheet: Control
-var glyphs := []
 var primer := false
 var _title: Font
 var _desk: Control
 var _note: Label
-var _ring := [Vector2(1080, 312), 0.94]            # the astrolabe on the right leaf: its middle and its size
+var _ring := [Vector2(1080, 312), 0.94]            # the ring round a chapter's number or a medal: its middle and its size
 var _headed := false
 var _rules: Array[Rect2] = []                      # thin lines under what is listed
-var _running: Array = []                           # [the drawing's ink, how long the light has been under way]
+var _field := Rect2()                              # the calm ground the open page's spell is drawn on
+var _cards: Array[Rect2] = []                      # and the small ones in the list
+var _running: Array = []                           # [the line, its timeline, how long the light has been under way, the light]
 
 
 func _ready() -> void:
@@ -132,19 +136,27 @@ func _clear() -> void:
 			child.hide()
 			child.queue_free()
 	edit = null
-	glyphs.clear()
 	_rules.clear()
 	_running.clear()
 	_headed = false
 	_ring = [Vector2(1080, 320), 1.08]
+	_field = Rect2()
+	_cards.clear()
 
 
-## A light runs along the big drawing, the way the wand goes. Nothing else moves here.
+## A light runs along the big drawing as the wand does, and waits where the wand waits. Nothing else moves here.
 func _process(dt: float) -> void:
 	if _running.is_empty() or not is_instance_valid(_running[0]):
 		return
-	_running[1] += dt
-	((_running[0] as ColorRect).material as ShaderMaterial).set_shader_parameter("head", Look.light_at(_running[1]))
+	_running[2] += dt
+	var line: MeshInstance2D = _running[0]
+	var now := Ink.light(_running[1], _running[2])
+	var mat := line.material as ShaderMaterial
+	mat.set_shader_parameter("head", now.x)
+	mat.set_shader_parameter("glow", now.y)
+	var spark: MeshInstance2D = _running[3]
+	spark.position = Ink.spot(line.get_meta("parts"), now.x)
+	spark.modulate.a = now.y
 
 
 func _select(index: int) -> void:
@@ -176,7 +188,7 @@ func _select(index: int) -> void:
 		_label(subtitle, 182, y + 50, 430, 30, 21, TEAL, false, false)
 		if said != "":
 			_label(said, 498, y + 14, 138, 33, 20, RUST, filed and r.anew == "")
-		_ink(r, Vector2(117, y + 46), false)
+		_small_line(r, Rect2(69, y + 3, 102, ROW_H - 15))
 	if rows.size() > PAGE:
 		var prev := _button(Loc.t("Previous"), 74, 695, 150, 46, _select.bind(first - PAGE))
 		prev.disabled = first == 0
@@ -187,13 +199,17 @@ func _select(index: int) -> void:
 	var heading := Loc.t(String(row.subject).capitalize()) if primer else Book.title(row)
 	_label(heading, 788, 46, 584, 60, 43 if heading.length() < 21 else 30, INK, true)
 	var compare: bool = not primer and row.form in ["bolt", "beam"]
-	_label(Loc.t("Start at the red dot") if primer else _formula(row), 793, 101 if compare else 105, 574, 38, 25, RUST)
+	if primer:
+		_label(Loc.t("Start at the red dot"), 793, 105, 574, 38, 25, RUST)
+	else:
+		_told_apart(row, Rect2(793, 101 if compare else 105, 574, 38), 25)
 	if compare:
 		_label(EndingHelp.comparison(), 793, 136, 574, 27, 19, TEAL)
 	var notes := [] if primer else Book.observations(row)
 	var annotated := not notes.is_empty()
-	_ring = [Vector2(1080, 272 if compare else 264), 0.62 if compare else 0.69] if annotated else [Vector2(1080, 316 if compare else 307), 0.89 if compare else 0.94]
-	_ink(row, _ring[0], _ring_big(), true)
+	var top := 172 if compare else 156
+	_field = Rect2(806, top, 556, (372 if annotated else (414 if Scrolls.copied(row.subject) else 458)) - top)
+	_big_line(row)
 	if annotated:
 		var copied := Scrolls.copied(row.subject)
 		_note = _label(Loc.t(NOTES[notes[0]]), 826, 380, 508, 56 if copied else 78, 23, RUST, false, true, true)
@@ -425,7 +441,14 @@ func _seal_page() -> void:
 
 ## The last seal: infinity within a wreath, one cell in the colour of every sign there is.
 func _seal_ink() -> void:
-	_hold(Look.ink(GlyphShapes.build("infinity"), _ring[0], 25, 2, RUST))
+	var ink := Ink.new(11.0)
+	ink.lip = 2.5
+	var path := GlyphShapes.build("infinity")
+	var out := PackedVector2Array()
+	for p in path:
+		out.append(_ring[0] + (p - Vector2(0.5, 0.5)) * 150.0)
+	ink.stroke(out, RUST)
+	_hold(Look.line(ink))
 
 
 ## What `paint` draws within `part` of the page, as cells: a picture with one pixel a cell, drawn once.
@@ -444,7 +467,7 @@ func _in_cells(part: Rect2, paint: Callable) -> void:
 	r.position = part.position
 	r.size = Vector2(port.size) * Look.CELL
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://art/shaders/book/ink_page.gdshader")
+	mat.shader = load("res://art/shaders/book/cells_page.gdshader")
 	mat.set_shader_parameter("grid", Vector2(port.size))
 	r.add_child(port)
 	_hold(r)
@@ -504,6 +527,29 @@ func _rename(_typed := "") -> void:
 	else:
 		edit.select_all()
 		edit.grab_focus()
+
+
+## The same words as _formula, each in the colour its part of the line has.
+func _told_apart(row: Dictionary, where: Rect2, px: int) -> void:
+	var hues := Look.hues(row.subject, row.payload)
+	var words := [[Loc.t(String(row.subject).capitalize()), hues[0]]]
+	if row.payload != "":
+		words.append_array([["  +  ", INK], [Loc.t(String(row.payload).capitalize()), hues[1]]])
+	words.append_array([["    /    ", INK], [EndingHelp.form_name(row.form), hues[2].darkened(0.12)]])
+	var face := HubFonts.face(true)
+	var wide := func(size_: int) -> float:
+		return words.reduce(func(sum: float, w: Array) -> float: return sum + face.get_string_size(w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x, 0.0)
+	while px > 15 and wide.call(px) > where.size.x:
+		px -= 1
+	var x: float = where.get_center().x - wide.call(px) * 0.5
+	for w: Array in words:
+		var n := face.get_string_size(w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		if w[0].strip_edges() != "":
+			var l := _label(w[0], floori(x), int(where.position.y), ceili(n) + 2, int(where.size.y), px, w[1], false, false)
+			l.add_theme_font_override("font", face)
+			l.add_theme_font_size_override("font_size", px)
+			l.clip_text = false
+		x += n
 
 
 func _formula(row: Dictionary) -> String:
@@ -567,40 +613,54 @@ func _button(line: String, x: int, y: int, w: int, h: int, action: Callable, dar
 	return b
 
 
-## The stroke a page keeps, as blocks of ink. big: the drawing on the right leaf, with the way its ending flies; the others are
-## small pictures of it on a tile of its school's colour.
-func _ink(row: Dictionary, centre: Vector2, big_ring: bool, big := false) -> void:
-	var points := PackedVector2Array()
-	for point in row.trace:
-		points.append(point if point is Vector2 else Vector2(point[0], point[1]))
-	if points.size() < 2:
+func _parts(row: Dictionary) -> Array:
+	if row.trace.size() < 2:          # (only seen, never caught: there is nothing to show)
+		return []
+	return Line.parts(row.subject, row.get("payload", ""), row.get("form", ""), row.get("inverse") == true)
+
+
+func _small_line(row: Dictionary, where: Rect2) -> void:
+	_cards.append(where)
+	var parts := _parts(row)
+	if not parts.is_empty():
+		_hold(Look.drawing(parts, where.grow(-11.0), 5.4, Look.hues(row.subject, row.get("payload", "")), {"end": not primer}))
+
+
+## What has to be drawn, as large as the page allows: start dot, signs, ending, each in its own colour; beside it the parts one by
+## one, in order, and the two bars where the wand stops for a moment. A light shows it; for who wants stillness, arrowheads do.
+func _big_line(row: Dictionary) -> void:
+	var parts := _parts(row)
+	if parts.is_empty():
 		return
-	var hue := Caster.school_color(row.subject)
-	if not big:
-		var tile := TextureRect.new()
-		tile.texture = Look.picture("tile")
-		tile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tile.mouse_filter = MOUSE_FILTER_IGNORE
-		tile.self_modulate = hue.lerp(Color("ffe9c4"), 0.55)
-		tile.position = Look.snap(centre) - Vector2(66, 66)
-		tile.size = Vector2(126, 126)
-		_hold(tile)
-	glyphs.append([points, hue, big, centre])
-	var opts := {"bead": true}
-	if big and row.get("form", "") in Look.TAILED:
-		var k := points.size() - 2          # (where the last stretch of the line came from)
-		while k > 0 and points[k].distance_to(points[-1]) < 0.05 * Look.bounds(points).size.length():
-			k -= 1
-		opts.way = points[-1] - points[k]
-		opts.barb = 4.5
-	var ink := Look.ink(points, centre, (25 if big_ring else 18) if big else 12, 2 if big else 1, Look.pigment(hue), opts)
-	_hold(ink)
-	if big:
-		_running = [] if Look.still() else [ink, Look.RUN_S + 0.4]
+	var hues := Look.hues(row.subject, row.get("payload", ""))
+	var room := _field.grow_individual(-24.0, -20.0, -24.0, -20.0)
+	if parts.size() > 1:
+		room.size.x -= 126.0
+		_steps(parts, hues, Rect2(room.end.x + 14.0, _field.position.y + 50.0, 104.0, _field.size.y - 62.0))
+	var line := Look.drawing(parts, room, 14.0, hues, {"lip": 3.0, "end": not primer, "signs": Look.still()}, 330.0)
+	_hold(line)
+	_running = []
+	if Look.still():
+		return
+	var ink := Ink.new(1.0)
+	ink.dot(Vector2.ZERO, 11.0, Color("ffb01f"))
+	ink.dot(Vector2.ZERO, 7.5, Color("fffbe6"))
+	var spark := Look.line(ink)
+	_hold(spark)
+	_running = [line, Ink.timeline(line.get_meta("parts")), 0.0, spark]
 
 
-func _ring_big() -> bool:
-	return _ring[1] > 0.8
+func _steps(parts: Array, hues: Array, where: Rect2) -> void:
+	var high := where.size.y / 3.0
+	for i in parts.size():
+		var y := where.position.y + high * (i + (3 - parts.size()) * 0.5)
+		_label(str(i + 1), int(where.position.x), int(y), 22, int(high), 21, hues[["first", "second", "ending"].find(parts[i].role)], false, false)
+		_hold(Look.drawing([parts[i]], Rect2(where.position.x + 24.0, y + 5.0, where.size.x - 24.0, high - 12.0), 5.0, hues,
+			{"dot": false, "end": parts[i].role == "ending"}, 74.0))
+		if i < parts.size() - 1 and parts[i + 1].role == "second":
+			var stop := Ink.new(6.0)
+			stop.pause(Vector2(where.position.x + 7.0, y + high), INK)
+			_hold(Look.line(stop))
 
 
 func _hold(node: Node) -> void:
@@ -617,22 +677,23 @@ func _paint() -> void:
 		var n := floori(r.size.x / 12.0)
 		for i in n:
 			sheet.draw_rect(Rect2(r.position.x + i * 12.0, y, 6, 6), Look.LINE)
-	var centre := Look.snap(_ring[0]) + Vector2(3, 3)
-	var k := "" if _ring_big() else "_small"
-	for g: Array in glyphs:
-		if g[2]:
-			var face := Look.picture("disc" + k)
-			var half := face.get_size() / 3.0
-			sheet.draw_texture_rect(face, Rect2(centre - half, half * 2.0), false, Color((g[1] as Color).lerp(Color("ffe9c4"), 0.62), 0.55))
+	var at := sheet.get_canvas_item()
+	for r in _cards:
+		Look.skin("card").draw(at, r)
+	if _field.has_area():
+		Look.skin("field").draw(at, _field)
 	if is_instance_valid(_note) and _note.visible:
-		Look.skin("slip").draw(sheet.get_canvas_item(), Rect2(800, 377, 560, _note.size.y + 6))
-	var ring := Look.picture("ring" + k)
+		Look.skin("slip").draw(at, Rect2(800, 377, 560, _note.size.y + 6))
+	if _field.has_area():
+		return
+	var ring := Look.picture("ring")
+	var centre := Look.snap(_ring[0]) + Vector2(3, 3)
 	sheet.draw_texture_rect(ring, Rect2(centre - ring.get_size() / 3.0, ring.get_size() / 1.5), false)
 	if _show_seal:
 		var marks := GlyphShapes.all_symbols()
 		for i in marks.size():
-			var at := Look.snap(centre + Vector2.from_angle(i * TAU / marks.size() - PI * 0.5) * 104.0)
-			sheet.draw_rect(Rect2(at, Vector2(6, 6)), GlyphBank.color_of(marks[i]).lerp(INK, 0.35))
+			var spot := Look.snap(centre + Vector2.from_angle(i * TAU / marks.size() - PI * 0.5) * 104.0)
+			sheet.draw_rect(Rect2(spot, Vector2(6, 6)), GlyphBank.color_of(marks[i]).lerp(INK, 0.35))
 	elif _medal >= 0:
 		for i in _medals.size():
 			AwardInk.small(sheet, Look.snap(Vector2(86, 166 + i * 62)), _medals[i].earned)

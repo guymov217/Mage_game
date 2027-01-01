@@ -4,18 +4,27 @@ const Look := preload("res://scripts/ordan/book/book_look.gd")
 var key := ""
 var full := Vector2(150, 54)
 var _mat: ShaderMaterial
+var _thread: MeshInstance2D
 var _tween: Tween
 
 
-func _init(cells: Vector2i, colour: Color, signs: Array, high: int, tails := 1, phase := 0.0) -> void:
+func _init(cells: Vector2i, colour: Color, schools: Array, tails := 1, phase := 0.0) -> void:
 	full = Vector2(cells) * Look.CELL
 	mesh = Look.grid()
-	_mat = Look.silk(cells, colour, signs, high, tails, phase)
+	_mat = Look.silk(cells, colour, tails, phase)
 	material = _mat
+	if not schools.is_empty():          # (its signs: light thread, as crisp as print, that bends with it)
+		_thread = Look.line(Look.threads(schools, full, full.y * 0.62, 5.6, tails > 1))
+		for key in ["cloth", "phase", "sway"]:
+			_thread.material.set_shader_parameter(key, _mat.get_shader_parameter(key))
+		_thread.material.set_shader_parameter("bent", true)
+		add_child(_thread)
 
 
 func put(parameter: String, value: Variant) -> void:
 	_mat.set_shader_parameter(parameter, value)
+	if _thread != null:
+		(_thread.material as ShaderMaterial).set_shader_parameter(parameter, value)
 
 
 ## It hangs from the book's edge: free after `held` units, and its tail bends down.

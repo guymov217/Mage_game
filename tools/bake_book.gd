@@ -22,17 +22,21 @@ func _bake() -> void:
 	var all := {
 		"book": func() -> void: await _shoot("open_book", Cells.book(6), Vector3(124, 70.5, 9), 8, 0.62, 15, 90),
 		"desk": func() -> void: await _shoot("desk", Cells.desk(330, 200), Vector3(165, 100, 1), 0, 0.0, 15, 84, 1.0),
-		"ring": func() -> void:
-			await _shoot("ring", Cells.ring(22), Vector3(27.5, 27.5, 0), 4, 0.40, 4)
-			await _shoot("ring_small", Cells.ring(16), Vector3(21.5, 21.5, 0), 4, 0.40, 4),
-		"disc": func() -> void:
-			await _shoot("disc", Cells.disc(19), Vector3(19.5, 19.5, 0), 2, 0.0, 4)
-			await _shoot("disc_small", Cells.disc(13), Vector3(13.5, 13.5, 0), 2, 0.0, 4),
+		"ring": func() -> void: await _shoot("ring", Cells.ring(22), Vector3(27.5, 27.5, 0), 4, 0.40, 4),
+		"field": func() -> void:
+			var v: RefCounted = Cells.plate(26, 26, 1, Color("fdf1d3"), Cells.GOLD_DARK, Cells.PAPER_LINE, 0, 1, 2)
+			for x: int in [0, 25]:          # (brass at its corners)
+				for y: int in [0, 25]:
+					for k in 4:
+						v.block(Vector3i(absi(x - k), y, 0), Vector3i(absi(x - k), y, 1), Cells.GOLD, 0.03)
+						v.block(Vector3i(x, absi(y - k), 0), Vector3i(x, absi(y - k), 1), Cells.GOLD, 0.03)
+					v.put(x, y, 2, Cells.GOLD_LIGHT, 0.0)
+			await _shoot("field", v, Vector3(13, 13, 0), 3, 0.30, 4),
+		"card": func() -> void: await _shoot("card", Cells.plate(18, 14, 1, Color("fdf1d3"), Cells.PAPER_LINE), Vector3(9, 7, 0), 3, 0.30, 4),
 		"brass": func() -> void: await _shoot("button_brass", _brass(), Vector3(12, 5, 0), 3, 0.5, 4),
 		"tab": func() -> void: await _shoot("button_tab", Cells.plate(24, 11, 2, Cells.TEAL, Cells.TEAL_DARK, Cells.GOLD, 3, 1, 1), Vector3(12, 5.5, 0), 3, 0.45, 4),
 		"slip": func() -> void: await _shoot("button_slip", Cells.plate(24, 10, 2, Cells.CREAM, Color("b98a5c")), Vector3(12, 5, 0), 3, 0.45, 4),
 		"entry": func() -> void: await _shoot("entry", Cells.plate(24, 15, 1, Color("f8dca0"), Color("e3b56c"), Color(0, 0, 0, 0), 0, 2), Vector3(12, 7.5, 0), 3, 0.30, 3),
-		"tile": func() -> void: await _shoot("tile", Cells.plate(15, 15, 1, Color.WHITE, Color("c8c8c8"), Color(0, 0, 0, 0), 0, 1), Vector3(7.5, 7.5, 0), 3, 0.30, 3),
 		"focus": func() -> void: await _shoot("focus", _frame(24, 12), Vector3(12, 6, 0), 3, 0.5, 3),
 		"slit": func() -> void: await _shoot("slit", Cells.slit(13), Vector3(2.5, 6.5, 0), 3, 0.4, 3),
 		"hand": _hand,

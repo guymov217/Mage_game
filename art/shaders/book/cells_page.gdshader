@@ -1,5 +1,5 @@
 shader_type canvas_item;
-// A drawing on the open page as blocks of ink (BookLook.ink).
+// A small drawing on the open page as blocks (book_view.gd, _in_cells: the medals).
 #include "res://art/shaders/book/cells_flat.gdshaderinc"
 
 void fragment() {

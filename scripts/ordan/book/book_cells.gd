@@ -1,7 +1,8 @@
 extends RefCounted
 ## The spellbook as the game's world is made: of cells. One recipe, `book(unit)`, gives the book for the lectern (a cell is 6 page
-## units) and the book for the hand (18); the small things on the page (plates, tabs, the ring) are recipes here as well, and so are
-## the signs, `sign_cells`, which ink, ribbons and both books share. tools/bake_book.gd turns the recipes into art/book/.
+## units) and the book for the hand (18); the small things on the page (plates, tabs, the ring) and the ribbons are recipes here as
+## well. tools/bake_book.gd turns the recipes into art/book/. The signs are not made of cells: they are read, like the letters
+## (ink_line.gd).
 ## Nothing here knows of a screen, a wizard or a save.
 
 const PLUM := Color("43253a")
@@ -23,7 +24,6 @@ const THREAD_DARK := Color("e8bd72")
 
 ## A box of cells. x to the right, y down the page, z towards the reader.
 var size := Vector3i.ZERO
-var order := PackedFloat32Array()                  # of a drawn line, by column: where on its way (0 .. 1) the pen passes
 var at := PackedInt32Array()                       # 0: nothing, else the colour (rgba32; its alpha is how much cells differ)
 
 
@@ -267,17 +267,6 @@ static func ring(radius: int) -> RefCounted:
 	return v
 
 
-## The ring's face: a flat disc, white, to be tinted.
-static func disc(radius: int) -> RefCounted:
-	var w := radius * 2 + 1
-	var v: RefCounted = new(w, w, 1)
-	for y in w:
-		for x in w:
-			if Vector2(x - radius, y - radius).length() < radius + 0.4:
-				v.put(x, y, 0, Color.WHITE, 0.02)
-	return v
-
-
 ## A stitched slit in the fore-edge, for a ribbon: cloth with light stitches round a dark gap.
 static func slit(tall: int) -> RefCounted:
 	var v: RefCounted = new(5, tall, 3)
@@ -311,130 +300,8 @@ static func desk(w: int, h: int) -> RefCounted:
 	return v
 
 
-# ------------------------------------------------------------------------------------------------ signs
-
-## The cells a line passes when it is drawn `most` cells long on its longer side and `wide` cells thick.
-## {cells: Array[Vector2i], order: along the line 0..1, size: Vector2i, path: the corners' cells}
-static func sign_cells(points: PackedVector2Array, most: int, wide := 1) -> Dictionary:
-	var box := Rect2(points[0], Vector2.ZERO)
-	for p in points:
-		box = box.expand(p)
-	var k := (most - wide) / maxf(0.0001, maxf(box.size.x, box.size.y))
-	var whole := (box.size * k).round()          # (both sides end on a whole cell, so that what is even stays even)
-	var fit := Vector2(whole.x / maxf(0.0001, box.size.x), whole.y / maxf(0.0001, box.size.y))
-	if box.size.x < 0.001 or box.size.y < 0.001:
-		fit = Vector2(k, k)
-	var line := PackedVector2Array()
-	for p in points:
-		line.append((p - box.position) * fit)
-	return line_cells(line, wide, whole * 0.5, 0.42 if most > 14 else 0.62)
-
-
-## mid: what halves are rounded away from, so that the two slopes of an M come out alike.
-static func line_cells(line: PackedVector2Array, wide := 1, mid := Vector2.ZERO, fit := 0.42) -> Dictionary:
-	var corners: Array[Vector2i] = []
-	for p in _corners(line, fit):
-		var c := _cell(p, mid)
-		if not corners.is_empty():          # (what is all but level or upright is meant to be)
-			var run := (c - corners[-1]).abs()
-			if run.x == 1 and run.y > 6:
-				c.x = corners[-1].x
-			elif run.y == 1 and run.x > 6:
-				c.y = corners[-1].y
-		if corners.is_empty() or c != corners[-1]:
-			corners.append(c)
-	var walk: Array[Vector2i] = [corners[0]]
-	for i in range(1, corners.size()):
-		walk.append_array(_straight(corners[i - 1], corners[i], mid))
-	# no elbows: a cell between two that touch at their corners is left out
-	var i := 1
-	while i < walk.size() - 1:
-		var d := (walk[i + 1] - walk[i - 1]).abs()
-		if d == Vector2i.ONE and walk[i] not in corners:
-			walk.remove_at(i)
-		else:
-			i += 1
-	var seen := {}
-	var stamp: Array = {1: [Vector2i.ZERO], 2: [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
-		3: [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2)]}[wide]
-	for j in walk.size():
-		for s: Vector2i in stamp:
-			if not seen.has(walk[j] + s):
-				seen[walk[j] + s] = j / maxf(1.0, walk.size() - 1.0)
-	var cells: Array[Vector2i] = []
-	cells.assign(seen.keys())
-	var end := Vector2i.ZERO
-	for c in cells:
-		end = end.max(c)
-	return {"cells": cells, "order": PackedFloat32Array(seen.values()), "size": end + Vector2i.ONE, "path": corners}
-
-
-## The ink of one drawing as one layer of cells. points: as drawn, y down. opts: bead (the red start), way (a Vector2: the ending flies
-## there, red barbs), shaft (so many cells of red line on from its end, for an ending that is not in the drawing).
-static func ink(points: PackedVector2Array, most: int, wide: int, colour: Color, opts := {}) -> RefCounted:
-	var s := sign_cells(points, most, wide)
-	var red := {}
-	var path: Array[Vector2i] = s.path
-	var mid := Vector2i.ONE * (wide / 2)
-	if opts.has("way"):
-		var way := Vector2.from_angle(roundf((opts.way as Vector2).angle() / (PI / 4.0)) * PI / 4.0)          # (an even arrow: eight ways)
-		var tip := Vector2(path[-1])
-		var thin := maxi(1, wide - 1) if wide > 2 else wide
-		if thin < wide:
-			tip += Vector2(0.5, 0.5)
-		if opts.get("shaft", 0) > 0:
-			var from := tip + way * (wide + 0.5)
-			tip += way * (float(opts.shaft) + wide + 0.5)
-			for c: Vector2i in line_cells_at(PackedVector2Array([from, tip]), thin):
-				red[c] = true
-		var barb := float(opts.get("barb", 5.0))
-		for turn: float in [-PI / 4.0, PI / 4.0]:
-			for c: Vector2i in line_cells_at(PackedVector2Array([tip, tip - way.rotated(turn) * barb]), thin):
-				red[c] = true
-	var dot := {}
-	if opts.get("bead", false):
-		var big := wide + 2 if wide > 1 else 2
-		for y in big:
-			for x in big:
-				if big > 3 and (x == 0 or x == big - 1) and (y == 0 or y == big - 1):
-					continue
-				dot[path[0] + mid + Vector2i(x - big / 2, y - big / 2)] = true
-		red.merge(dot)
-	var lo := Vector2i.ZERO
-	var hi: Vector2i = s.size - Vector2i.ONE
-	for c: Vector2i in red:
-		lo = lo.min(c)
-		hi = hi.max(c)
-	var v: RefCounted = new(hi.x - lo.x + 1, hi.y - lo.y + 1, 1)
-	v.order.resize(v.size.x * v.size.y)
-	for i in s.cells.size():
-		var c: Vector2i = s.cells[i] - lo
-		v.put(c.x, c.y, 0, colour, 0.05)
-		v.order[c.x + v.size.x * c.y] = s.order[i]
-	for c: Vector2i in red:
-		v.put(c.x - lo.x, c.y - lo.y, 0, RED, 0.02)
-		v.order[c.x - lo.x + v.size.x * (c.y - lo.y)] = 0.0 if c.distance_squared_to(path[0]) < c.distance_squared_to(path[-1]) else 1.0
-	v.set_meta("zero", -lo)          # (where the drawing's own first cell, upper left, lies)
-	v.set_meta("drawn", s.size)
-	var gap := 99.0          # (between the start and the arrow)
-	if opts.has("way") and opts.get("bead", false):
-		for c: Vector2i in red:
-			if c not in dot:
-				for o: Vector2i in dot:
-					gap = minf(gap, Vector2(c).distance_to(o))
-	v.set_meta("gap", gap)
-	v.set_meta("start", path[0] + mid - lo)
-	v.set_meta("end", path[-1] + mid - lo)
-	return v
-
-
-## The same as line_cells, in the line's own place.
-static func line_cells_at(line: PackedVector2Array, wide: int) -> Array[Vector2i]:
-	return line_cells(line, wide).cells
-
-
-## A silk ribbon, its tail to the left: woven dye, a stitched hem, a stepped swallow tail (two, when it lies loose), light signs on it.
-static func ribbon(w: int, h: int, dye: Color, signs: Array, high: int, tails := 1) -> RefCounted:
+## A silk ribbon, its tail to the left: woven dye, a stitched hem, a stepped swallow tail (two, when it lies loose).
+static func ribbon(w: int, h: int, dye: Color, tails := 1) -> RefCounted:
 	var v: RefCounted = new(w, h, 1)
 	var mid := (h - 1) * 0.5
 	var notch := ceili(h * 0.5) - 1
@@ -447,79 +314,18 @@ static func ribbon(w: int, h: int, dye: Color, signs: Array, high: int, tails :=
 			if y == 0 or y == h - 1:
 				c = THREAD_DARK if x % 3 == 1 and x > 0 and x < w - 1 else dye.darkened(0.28)
 			v.put(x, y, 0, c, 0.03)
-	var used := []
-	for points: PackedVector2Array in signs:
-		used.append(sign_cells(points, high))
-	var wide := maxi(0, used.size() - 1)
-	for s: Dictionary in used:
-		wide += s.size.x
-	var from := notch - 1 if used.size() > 1 else notch + 1
-	if tails > 1:
-		from = (w - wide) / 2
-	for s: Dictionary in used:
-		for c: Vector2i in s.cells:
-			v.put(from + c.x, c.y + (h - s.size.y + 1) / 2, 0, CREAM, 0.0)
-		from += s.size.x + 1
 	return v
 
 
-## One layer of cells as a picture, one pixel a cell, with a free cell all round; its order the same way in red.
-func picture() -> Array:
+## One layer of cells as a picture, one pixel a cell, with a free cell all round.
+func picture() -> ImageTexture:
 	var im := Image.create(size.x + 2, size.y + 2, false, Image.FORMAT_RGBA8)
-	var when := Image.create(size.x + 2, size.y + 2, false, Image.FORMAT_R8)
 	for y in size.y:
 		for x in size.x:
 			var c := at[x + size.x * y]
 			if c != 0:
-				var tone := Color.hex(c)
-				tone.a = 1.0
-				im.set_pixel(x + 1, y + 1, tone)
-				if not order.is_empty():
-					when.set_pixel(x + 1, y + 1, Color(order[x + size.x * y], 0, 0))
-	return [ImageTexture.create_from_image(im), ImageTexture.create_from_image(when)]
-
-
-static func _cell(p: Vector2, mid: Vector2) -> Vector2i:
-	var q := p - mid
-	return Vector2i((mid + Vector2(signf(q.x) * _half_up(absf(q.x), mid.x), signf(q.y) * _half_up(absf(q.y), mid.y))).round())
-
-
-static func _half_up(far: float, mid: float) -> float:          # (the middle of an even row lies between two cells)
-	return floorf(far + 0.501) if is_equal_approx(mid, roundf(mid)) else floorf(far + 0.001) + 0.5
-
-
-static func _straight(a: Vector2i, b: Vector2i, mid := Vector2.ZERO) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	var n := maxi(absi(b.x - a.x), absi(b.y - a.y))
-	for i in range(1, n + 1):
-		out.append(_cell(Vector2(a) + Vector2(b - a) * (float(i) / n), mid))
-	return out
-
-
-static func _corners(points: PackedVector2Array, fit: float) -> PackedVector2Array:
-	var keep := PackedByteArray()
-	keep.resize(points.size())
-	keep[0] = 1
-	keep[-1] = 1
-	var todo := [Vector2i(0, points.size() - 1)]
-	while not todo.is_empty():
-		var r: Vector2i = todo.pop_back()
-		var far := fit
-		var mid := -1
-		for i in range(r.x + 1, r.y):
-			var d := points[i].distance_to(Geometry2D.get_closest_point_to_segment(points[i], points[r.x], points[r.y]))
-			if d > far:
-				far = d
-				mid = i
-		if mid > 0:
-			keep[mid] = 1
-			todo.append(Vector2i(r.x, mid))
-			todo.append(Vector2i(mid, r.y))
-	var out := PackedVector2Array()
-	for i in points.size():
-		if keep[i] == 1:
-			out.append(points[i])
-	return out
+				im.set_pixel(x + 1, y + 1, Color(Color.hex(c), 1.0))
+	return ImageTexture.create_from_image(im)
 
 
 # ------------------------------------------------------------------------------------------------ cells to a mesh
@@ -530,7 +336,7 @@ const FACES := [[Vector3i(0, 0, 1), Vector3i(1, 0, 0), Vector3i(0, 1, 0)], [Vect
 
 
 ## Every outer face, rows of equal cells in one piece. A cell is 1 long, `origin` (in cells) lies at the mesh's zero, y goes up.
-## COLOR: the cell's colour, its alpha how much cells differ; UV.x: how open the corner is (the shade where blocks meet); UV.y: order.
+## COLOR: the cell's colour, its alpha how much cells differ; UV.x: how open the corner is (the shade where blocks meet).
 func mesh(origin: Vector3, back := true) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
@@ -555,7 +361,7 @@ func mesh(origin: Vector3, back := true) -> ArrayMesh:
 						continue
 					var shade := _shade(p, out, along, up)
 					var last := run
-					if shade == [3, 3, 3, 3] and order.is_empty():
+					if shade == [3, 3, 3, 3]:
 						while last + 1 < steps.x:
 							var q := p + along * (last + 1 - run)
 							if at[q.x + size.x * (q.y + size.y * q.z)] != colour or full(q.x + out.x, q.y + out.y, q.z + out.z) or _shade(q, out, along, up) != shade:
@@ -572,7 +378,7 @@ func mesh(origin: Vector3, back := true) -> ArrayMesh:
 						v.append(Vector3(q.x - origin.x, origin.y - q.y, q.z - origin.z))
 						n.append(n_out)
 						c.append(Color.hex(colour))
-						uv.append(Vector2(shade[k] / 3.0, 0.0 if order.is_empty() else order[p.x + size.x * p.y]))
+						uv.append(Vector2(shade[k] / 3.0, 0))
 					var turn := [0, 2, 1, 0, 3, 2] if flip else [0, 1, 2, 0, 2, 3]
 					if shade[0] + shade[2] < shade[1] + shade[3]:
 						turn = [1, 3, 2, 1, 0, 3] if flip else [1, 2, 3, 1, 3, 0]

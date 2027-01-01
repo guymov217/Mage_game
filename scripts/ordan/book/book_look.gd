@@ -1,9 +1,9 @@
 extends RefCounted
 ## The one look of the spellbook, for the big book at the lectern and for the small one in the hand: it is made of cells, like
 ## everything else in the world. book_cells.gd has the recipes, tools/bake_book.gd turns the book, the ring and the plates into the
-## pictures of art/book/; ink and ribbons are laid out cell by cell here, once, when a page is opened. A frame costs only the light
-## that runs along the ink.
-##   ink()    a drawing as blocks of ink          silk()   the ribbon's material (silk_ribbon.gd is the one that moves)
+## pictures of art/book/; lines and ribbons are laid out once, when a page is opened. A frame costs only the light that runs along.
+## What has to be drawn and read is not: a spell's line is as crisp as the letters (spell_line.gd, ink_line.gd).
+##   drawing()   a spell's line on the page       silk()   the ribbon's material (silk_ribbon.gd is the one that moves)
 ##   skin()   brass plate, cloth tab, paper tag, list entry, as a style box          dress()  a button in one of them
 const Cells := preload("res://scripts/ordan/book/book_cells.gd")
 const CELL := 6.0                                  # page units
@@ -14,16 +14,15 @@ const SEPIA := Color("6a3b20")
 const LINE := Cells.PAPER_LINE
 const GILT := Color("ffe6ac")
 const THREAD := Cells.CREAM
-const TAILED := ["bolt", "beam", "wall", "rune", "raise"]      # endings that go somewhere: their way is pointed out
 const SKINS := {     # its picture; how much of it, seen from its edge, does not stretch; how far it reaches out of its button
 	"brass": ["button_brass", 42, 18],
 	"tab": ["button_tab", 36, 18],
 	"slip": ["button_slip", 30, 18],
 	"entry": ["entry", 36, 18],
 	"focus": ["focus", 30, 24],
+	"field": ["field", 42, 18],                     # the calm ground a spell is drawn on
+	"card": ["card", 24, 18],                       # the same, small, in the list
 }
-const RUN_S := 1.9                                 # the light needs this long from a line's start to its end ..
-const REST_S := 2.3                                # .. and then lets the reader read
 
 static var _tex := {}
 static var _grid := {}
@@ -69,40 +68,37 @@ static func dye(school: Color) -> Color:
 	return Color(minf(c.r * k, 0.9), minf(c.g * k, 0.9), minf(c.b * k, 0.9))
 
 
-# ------------------------------------------------------------------------------------------------ ink
+# ------------------------------------------------------------------------------------------------ lines
 
-static func bounds(points: PackedVector2Array) -> Rect2:
-	var box := Rect2(points[0], Vector2.ZERO)
-	for p in points:
-		box = box.expand(p)
-	return box
+const Line := preload("res://scripts/ordan/book/spell_line.gd")
+const Ink := preload("res://scripts/ordan/book/ink_line.gd")
 
 
-## A drawing on the page, `most` cells long on its longer side, `wide` cells thick, its middle at `centre`. opts: see Cells.ink.
-static func ink(points: PackedVector2Array, centre: Vector2, most: int, wide: int, colour: Color, opts := {}) -> ColorRect:
-	var v: RefCounted = Cells.ink(points, most, wide, colour, opts)
-	var two: Array = v.picture()
-	var r := ColorRect.new()
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.size = Vector2(v.size.x + 2, v.size.y + 2) * CELL
-	var drawn: Vector2i = v.get_meta("drawn")
-	r.position = snap(centre - Vector2(drawn) * CELL * 0.5) - Vector2(v.get_meta("zero") + Vector2i.ONE) * CELL
+## A spell's line on the page: crisp, each part its own colour, its middle in the middle of `room`. Returns the node; its parts, as laid
+## out, are its meta "parts". opts: see Ink.spell; most: no larger than this.
+static func drawing(parts: Array, room: Rect2, width: float, colours: Array, opts := {}, most := INF) -> MeshInstance2D:
+	var there: Array = Ink.laid(parts, room, width, most)
+	var ink := Ink.new(width)
+	ink.lip = opts.get("lip", 0.0)
+	ink.spell(there, colours, opts)
+	var node := line(ink)
+	node.set_meta("parts", there)
+	return node
+
+
+static func line(ink: Ink) -> MeshInstance2D:
+	var node := MeshInstance2D.new()
+	node.mesh = ink.mesh()
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://art/shaders/book/ink_page.gdshader")
-	mat.set_shader_parameter("cells", two[0])
-	mat.set_shader_parameter("when", two[1])
-	mat.set_shader_parameter("grid", Vector2(v.size.x + 2, v.size.y + 2))
-	mat.set_shader_parameter("rise", 0.52 if wide > 1 else 0.26)
-	mat.set_shader_parameter("fall", 0.34 if wide > 1 else 0.16)
-	mat.set_shader_parameter("shine", colour.lerp(Color("ffe08a"), 0.72))
-	r.material = mat
-	return r
+	mat.shader = load("res://art/shaders/book/line_page.gdshader")
+	mat.set_shader_parameter("trail", maxf(40.0, ink.length * 0.22))
+	node.material = mat
+	return node
 
 
-## Where the running light is at `t` seconds, as a share of the whole drawing (may pass 1 to run out), or -1 while it rests.
-static func light_at(t: float) -> float:
-	var u := fmod(t, RUN_S + REST_S) / RUN_S
-	return u * 1.2 if u <= 1.0 else -1.0
+## The colours of a spell's three parts (first sign, second sign, ending).
+static func hues(subject: String, payload: String) -> Array:
+	return Ink.colours(Caster.school_color(subject), Caster.school_color(payload) if payload != "" else Color.WHITE)
 
 
 # ------------------------------------------------------------------------------------------------ silk
@@ -135,12 +131,12 @@ static func grid(along := 28, across := 2) -> ArrayMesh:
 	return mesh
 
 
-## A ribbon for the page. cells: its length and width; signs: one or two symbol ids, `high` cells high; tails: 2, when it lies loose.
-static func silk(cells: Vector2i, colour: Color, signs: Array, high: int, tails := 1, phase := 0.0) -> ShaderMaterial:
-	var v: RefCounted = Cells.ribbon(cells.x, cells.y, colour, paths(signs), high, tails)
+## A ribbon for the page. cells: its length and width; tails: 2, when it lies loose. Its signs: threads().
+static func silk(cells: Vector2i, colour: Color, tails := 1, phase := 0.0) -> ShaderMaterial:
+	var v: RefCounted = Cells.ribbon(cells.x, cells.y, colour, tails)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://art/shaders/book/silk_page.gdshader")
-	mat.set_shader_parameter("cells", v.picture()[0])
+	mat.set_shader_parameter("cells", v.picture())
 	mat.set_shader_parameter("grid", Vector2(cells + Vector2i(2, 2)))
 	mat.set_shader_parameter("rise", 0.30)
 	mat.set_shader_parameter("fall", 0.42)
@@ -150,8 +146,31 @@ static func silk(cells: Vector2i, colour: Color, signs: Array, high: int, tails 
 	return mat
 
 
-static func paths(signs: Array) -> Array:
-	return signs.filter(func(s: String) -> bool: return s != "").map(func(s: String) -> PackedVector2Array: return GlyphBank.canonical_path(s))
+## One or two signs in light thread, `high` units high, for a ribbon `cloth` units large that runs to the left from x = 0.
+static func threads(schools: Array, cloth: Vector2, high: float, width: float, loose: bool, on_page := true) -> Ink:
+	var ink := Ink.new(width, on_page)
+	var signs := schools.filter(func(id: String) -> bool: return id != "").map(func(id: String) -> PackedVector2Array: return Line.sign_of(id))
+	var cell := cloth.y / 11.0
+	var gap := high * 0.24
+	var wide := -gap
+	var boxes := []
+	for sign: PackedVector2Array in signs:
+		var box := Line.bounds(sign)
+		var k := (high - width) / maxf(box.size.y, box.size.x * 0.86)
+		boxes.append([box, k])
+		wide += box.size.x * k + width + gap
+	var x := -cloth.x + cell * (7.0 if signs.size() == 1 else 5.0)
+	if loose:
+		x = -(cloth.x + wide) * 0.5
+	for i in signs.size():
+		var box: Rect2 = boxes[i][0]
+		var k: float = boxes[i][1]
+		var out := PackedVector2Array()
+		for p: Vector2 in signs[i]:
+			out.append((p - box.position) * k + Vector2(x + width * 0.5, -box.size.y * k * 0.5))
+		ink.stroke(out, THREAD)
+		x += box.size.x * k + width + gap
+	return ink
 
 
 # ------------------------------------------------------------------------------------------------ what can be pressed

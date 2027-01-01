@@ -1,12 +1,9 @@
 // One layer of cells on the page, one texel a cell: every cell a small block, `rise` cells high, seen as the baked pictures are
 // (tools/bake_book.gd): a little of its lower face, a shadow to the lower right, no cell quite like the next.
 uniform sampler2D cells : filter_nearest, repeat_disable;
-uniform sampler2D when : filter_nearest, repeat_disable;
 uniform vec2 grid = vec2(8.0);
 uniform float rise = 0.45;
 uniform float fall = 0.34;       // how dark its shadow is
-uniform float head = -1.0;       // where the light is on its way along the line (0 .. 1), below 0: nowhere
-uniform vec3 shine = vec3(1.0, 0.85, 0.5);
 
 vec4 cell_at(vec2 c) {
 	if (c.x < 0.0 || c.y < 0.0 || c.x >= grid.x || c.y >= grid.y) { return vec4(0.0); }
@@ -31,12 +28,6 @@ vec4 block_at(vec2 p, float light) {
 		vec3 o = t.rgb * (0.965 + 0.07 * cell_hash(c)) * face * light;
 		if (face > 0.9 && cell_at(c - vec2(0.0, 1.0)).a < 0.5 && fract(p.y + rise) < 0.22) { o *= 1.13; }
 		if (face < 0.9) { o *= vec3(0.94, 0.90, 1.10); }
-		if (head >= 0.0) {
-			float back = head - texelFetch(when, ivec2(c), 0).r;
-			float run = back >= 0.0 ? exp(-back * 11.0) : 0.0;
-			run *= smoothstep(1.18, 1.0, head);
-			o = mix(o, shine * (face > 0.9 ? 1.0 : 0.7), min(0.92, run));
-		}
 		return vec4(o, 1.0);
 	}
 	float s = cell_at(floor(p - vec2(0.50, 0.55))).a * 0.6 + cell_at(floor(p - vec2(0.9, 1.0))).a * 0.4;
