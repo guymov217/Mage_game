@@ -140,8 +140,12 @@ func test_each_pair_has_its_one_reason() -> void:
 			runner["pos"] = eye + lane_dir * 9.0
 		t.eq(options.call(runner, key), ground_plays[key], key + " protects a patch of ground against a guarded runner")
 		t.eq(options.call(runner.merged({"airborne": true}), key), "", key + " holds fire against a jumping guarded runner")
+	# A drop comes down behind a front Ward, so a raised shield does not put these away (their own ranges and forms are asked below).
+	var drops := ["gravity+shadow", "gravity+beasts", "gravity+illusion", "gravity+lightning", "gravity+light", "gravity+psychic"]
+	for key: String in drops:
+		t.check(options.call({"ward": true}, key) != "", key + " falls past a guarded runner's front shield")
 	var early := func(foe: Dictionary) -> Array:
-		return names.call(foe).filter(func(id): return not ground_plays.has(id) and id not in ["earth+fire", "water+earth", "ice+earth", "earth+air", "blades+ice", "ice+fire", "nature+ice"])
+		return names.call(foe).filter(func(id): return not ground_plays.has(id) and id not in drops and id not in ["earth+fire", "water+earth", "ice+earth", "earth+air", "blades+ice", "ice+fire", "nature+ice"])
 	t.eq(options.call({"ward": true}, "nature+ice"), "wall", "Hoarfrost places a barrier across a guarded runner's path")
 	t.eq(options.call({"ward": true, "airborne": true}, "nature+ice"), "", "no Hoarfrost over an airborne opponent")
 	t.eq(options.call({"ward": true}, "ice+fire"), "rune", "Runoff catches the guarded runner at the floor")
@@ -628,8 +632,9 @@ func test_cold_bones_and_blades_follow_the_sighting() -> void:
 	_shadow_plays(sense, me, runner, "an open crossing", {
 		"ice+necromancy": "wall", "necromancy+ice": "wall", "telekinesis+necromancy": "wall",
 		"necromancy+telekinesis": "rune", "necromancy+blades": "wall", "blades+necromancy": "wall"})
+	# (Frozen Dead answers a rush with its ring: his own likeness in front of him; a book of walls alone still gives the row.)
 	_shadow_plays(sense, me, rush, "a close charge", {
-		"ice+necromancy": "wall", "necromancy+ice": "nova", "telekinesis+necromancy": "nova",
+		"ice+necromancy": "nova", "necromancy+ice": "nova", "telekinesis+necromancy": "nova",
 		"necromancy+telekinesis": "rune", "necromancy+blades": "nova", "blades+necromancy": "wall"})
 	_shadow_plays(sense, me, planted, "a planted rival inside the ring", {
 		"ice+necromancy": "nova", "necromancy+ice": "nova", "telekinesis+necromancy": "nova",
@@ -1973,7 +1978,7 @@ func test_stock_for_a_prop_trees_and_a_floating_shadow() -> void:
 		_shadow_plays(sense,me,view,"nothing to animate",barren)
 	var slab := BoxShape3D.new()
 	slab.size = Vector3(0.89, 0.73, 0.43)
-	var base: Vector3 = m.wizard(1).f.torso.global_position.slide(UP) + axis.cross(UP) * 1.87
+	var base: Vector3 = m.wizard(1).f.torso.global_position.slide(UP) - axis.cross(UP) * 1.87   # (the other side of the lane is behind the court's low wall: he rightly cannot reach it)
 	var bench := Breakable.make(m.court, "env_bench", "wood", base, 0.0, slab, UP * 0.37, [], {}, false)
 	await Kit.steps(self,3)
 	var item := Shelf.nearest(m.court, me.pos, false)
