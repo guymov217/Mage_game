@@ -8,7 +8,7 @@ var _page := -1
 
 func _init() -> void:
 	super()
-	back_m = 0.070
+	back_m = 0.052
 	for n: VisualInstance3D in find_children("*", "VisualInstance3D", true, false):
 		if n != _grip:
 			n.layers = 0

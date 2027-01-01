@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dfaq28tfbi168"
-path="res://.godot/imported/brush.webp-05f64f419beed1b1f03e3c08e06019a2.ctex"
+uid="uid://d4fhckt442g65"
+path="res://.godot/imported/ring_small.webp-c6344ba9efad4542c3faa0b566f80f4b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/book/brush.webp"
-dest_files=["res://.godot/imported/brush.webp-05f64f419beed1b1f03e3c08e06019a2.ctex"]
+source_file="res://art/book/ring_small.webp"
+dest_files=["res://.godot/imported/ring_small.webp-c6344ba9efad4542c3faa0b566f80f4b.ctex"]
 
 [params]
 

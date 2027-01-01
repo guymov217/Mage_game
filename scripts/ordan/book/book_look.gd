@@ -1,26 +1,26 @@
 extends RefCounted
-## The one look of the spellbook, for the big book at the lectern and for the small one in the hand: leather, brass, paper, ink, silk
-## and wax. The pictures come from tools/bake_book_look.py (art/book/), the moving parts are three small shaders (art/shaders/book/).
-## Everything here is made once, when a page is opened; a frame costs only the light that runs along the ink.
-##   ink()      a drawn line as iron-gall ink, a ColorRect        world_ink()  the same on a leaf of the book in the hand
-##   silk()     a ribbon's cloth with the signs sewn on, for both books (silk_ribbon.gd is the one that moves on the page)
-##   skin()     brass plate, leather tab, paper slip, list entry  route()      a line's corners with a pen's breathing width
-
-const PLATE := Rect2(-46, -40, 1540, 880)          # the open book's picture on the 1440 x 800 sheet (REGION in the generator)
-const INK := Color("2a2230")
-const SEPIA := Color("5a3413")
-const PAPER := Color("fff0cf")
-const GILT := Color("ffe0a0")
-const THREAD := Color("fff2d4")
-const CORNERS := 64                                # (line_at[64] in stroke.gdshaderinc)
-const NIB := 0.72                                  # the pen's edge: thin along this angle, full across it
+## The one look of the spellbook, for the big book at the lectern and for the small one in the hand: it is made of cells, like
+## everything else in the world. book_cells.gd has the recipes, tools/bake_book.gd turns the book, the ring and the plates into the
+## pictures of art/book/; ink and ribbons are laid out cell by cell here, once, when a page is opened. A frame costs only the light
+## that runs along the ink.
+##   ink()    a drawing as blocks of ink          silk()   the ribbon's material (silk_ribbon.gd is the one that moves)
+##   skin()   brass plate, cloth tab, paper tag, list entry, as a style box          dress()  a button in one of them
+const Cells := preload("res://scripts/ordan/book/book_cells.gd")
+const CELL := 6.0                                  # page units
+const PLATE := Rect2(-108, -71, 1656, 942)         # the open book's picture on the 1440 x 800 sheet
+const DESK := Vector2(1980, 1200)
+const INK := Color("2c1f33")
+const SEPIA := Color("6a3b20")
+const LINE := Cells.PAPER_LINE
+const GILT := Color("ffe6ac")
+const THREAD := Cells.CREAM
 const TAILED := ["bolt", "beam", "wall", "rune", "raise"]      # endings that go somewhere: their way is pointed out
-const SKINS := {     # picture, its pixels per unit, margins that do not stretch (left, top, right, bottom), how far it reaches out
-	"brass": ["button_brass", 1.5, [30, 22, 30, 22], [6, 4, 6, 8]],
-	"tab": ["button_tab", 1.5, [22, 24, 22, 20], [5, 4, 5, 5]],
-	"slip": ["button_slip", 1.5, [16, 16, 16, 16], [5, 4, 5, 8]],
-	"entry": ["brush", 1.0, [60, 40, 60, 40], [6, 2, 6, 2]],
-	"focus": ["focus", 1.5, [26, 26, 26, 26], [12, 12, 12, 12]],
+const SKINS := {     # its picture; how much of it, seen from its edge, does not stretch; how far it reaches out of its button
+	"brass": ["button_brass", 42, 18],
+	"tab": ["button_tab", 36, 18],
+	"slip": ["button_slip", 30, 18],
+	"entry": ["entry", 36, 18],
+	"focus": ["focus", 30, 24],
 }
 const RUN_S := 1.9                                 # the light needs this long from a line's start to its end ..
 const REST_S := 2.3                                # .. and then lets the reader read
@@ -39,6 +39,11 @@ static func picture(key: String) -> Texture2D:
 static func still() -> bool:
 	var prefs: Variant = Save.get_value("settings", {})
 	return prefs is Dictionary and prefs.get("camera_motion") in ["reduced", "off"]
+
+
+## The place on the page's own grid of cells nearest to `p`.
+static func snap(p: Vector2) -> Vector2:
+	return Vector2(roundf(p.x / CELL) * CELL, roundf((p.y - 1.0) / CELL) * CELL + 1.0)
 
 
 # ------------------------------------------------------------------------------------------------ colours
@@ -64,66 +69,7 @@ static func dye(school: Color) -> Color:
 	return Color(minf(c.r * k, 0.9), minf(c.g * k, 0.9), minf(c.b * k, 0.9))
 
 
-# ------------------------------------------------------------------------------------------------ lines
-
-## The corners of a drawn line that matter, at most `most`, each with its arc length and the pen's half width there. The pen has a
-## broad edge, so the width follows the way it goes; it leans a little at the start and lifts at the end.
-static func route(points: PackedVector2Array, width: float, seed := 0, most := CORNERS) -> PackedVector4Array:
-	var out := PackedVector4Array()
-	if points.size() < 2:
-		return out
-	var fit := width * 0.07
-	var pts := _simple(points, fit)
-	while pts.size() > most * 3 / 4:
-		fit *= 1.5
-		pts = _simple(points, fit)
-	var total := 0.0
-	for i in range(1, pts.size()):
-		total += pts[i].distance_to(pts[i - 1])
-	var every := maxf(total / maxf(1.0, most - pts.size() - 1), width * 0.6)          # (long straights get corners too: the width breathes there)
-	var fine := PackedVector2Array([pts[0]])
-	for i in range(1, pts.size()):
-		var n := floori(pts[i].distance_to(pts[i - 1]) / every)
-		for j in range(1, n + 1):
-			fine.append(pts[i - 1].lerp(pts[i], j / (n + 1.0)))
-		fine.append(pts[i])
-	var s := 0.0
-	for i in fine.size():
-		if i > 0:
-			s += fine[i].distance_to(fine[i - 1])
-		var way := fine[mini(i + 1, fine.size() - 1)] - fine[maxi(i - 1, 0)]
-		var w := 0.80 + 0.36 * absf(sin(way.angle() + NIB))
-		w *= 1.0 + 0.07 * sin(s / width * 0.55 + seed) + 0.05 * sin(s / width * 1.3 + seed * 2.0)
-		w *= 1.0 + 0.16 * exp(-s / width) - 0.30 * exp(-(total - s) / (width * 0.9))
-		out.append(Vector4(fine[i].x, fine[i].y, s, width * 0.5 * w))
-	return out
-
-
-static func _simple(points: PackedVector2Array, fit: float) -> PackedVector2Array:
-	var keep := PackedByteArray()
-	keep.resize(points.size())
-	keep[0] = 1
-	keep[-1] = 1
-	var todo := [Vector2i(0, points.size() - 1)]
-	while not todo.is_empty():
-		var r: Vector2i = todo.pop_back()
-		var far := fit
-		var at := -1
-		for i in range(r.x + 1, r.y):
-			var d := points[i].distance_to(Geometry2D.get_closest_point_to_segment(points[i], points[r.x], points[r.y]))
-			if d > far:
-				far = d
-				at = i
-		if at > 0:
-			keep[at] = 1
-			todo.append(Vector2i(r.x, at))
-			todo.append(Vector2i(at, r.y))
-	var out := PackedVector2Array()
-	for i in points.size():
-		if keep[i] == 1 and (out.is_empty() or points[i].distance_squared_to(out[-1]) > 1e-6):
-			out.append(points[i])
-	return out
-
+# ------------------------------------------------------------------------------------------------ ink
 
 static func bounds(points: PackedVector2Array) -> Rect2:
 	var box := Rect2(points[0], Vector2.ZERO)
@@ -132,89 +78,25 @@ static func bounds(points: PackedVector2Array) -> Rect2:
 	return box
 
 
-## A sign's path laid into a square of `size` round `centre` (its longer side fills it).
-static func laid(path: PackedVector2Array, centre: Vector2, size: float) -> PackedVector2Array:
-	var box := bounds(path)
-	var k := size / maxf(0.001, maxf(box.size.x, box.size.y))
-	var out := PackedVector2Array()
-	for p in path:
-		out.append(centre + (p - box.get_center()) * k)
-	return out
-
-
-static func _set_line(mat: ShaderMaterial, line: PackedVector4Array) -> void:
-	var full := line.duplicate()
-	mat.set_shader_parameter("line_n", line.size())
-	mat.set_shader_parameter("line_long", maxf(1.0, line[-1].z if not line.is_empty() else 1.0))
-	full.resize(CORNERS)
-	mat.set_shader_parameter("line_at", full)
-
-
-## The red barbs of an ending that ends at `tip` going `way`; with `from`, its red shaft as well.
-static func barbs(tip: Vector2, way: Vector2, reach: float, from := Vector2.INF) -> PackedVector4Array:
-	var out := PackedVector4Array()
-	var v := way.normalized()
-	if from != Vector2.INF:
-		out.append(Vector4(from.x, from.y, tip.x, tip.y))
-	else:
-		var root := tip - v * 0.5
-		out.append(Vector4(root.x, root.y, tip.x, tip.y))
-	for s: float in [-0.60, 0.60]:
-		var b := tip - v.rotated(s) * reach
-		out.append(Vector4(tip.x, tip.y, b.x, b.y))
-	return out
-
-
-static func _ink_material(shader: String, line: PackedVector4Array, school: Color, opts: Dictionary) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://art/shaders/book/%s.gdshader" % shader)
-	mat.set_shader_parameter("dense", picture("ink"))
-	mat.set_shader_parameter("pigment", opts.get("pigment", pigment(school)))
-	mat.set_shader_parameter("shine", school.lerp(Color("ffd890"), 0.30))
-	mat.set_shader_parameter("bead", opts.get("bead", 0.0))
-	mat.set_shader_parameter("aged", opts.get("aged", 0.0))
-	mat.set_shader_parameter("mottle", opts.get("mottle", 1.0))
-	var red: PackedVector4Array = opts.get("barbs", PackedVector4Array())
-	mat.set_shader_parameter("barb_n", red.size())
-	mat.set_shader_parameter("barb_w", opts.get("barb_w", 3.0))
-	if not red.is_empty():
-		red = red.duplicate()
-		red.resize(4)
-		mat.set_shader_parameter("barb", red)
-	_set_line(mat, line)
-	return mat
-
-
-## A line of ink on the page, in the page's own units. opts: bead (the red start's radius), barbs, barb_w, seed, aged, pigment.
-static func ink(points: PackedVector2Array, width: float, school: Color, opts := {}) -> ColorRect:
-	var box := bounds(points)
-	for b: Vector4 in opts.get("barbs", PackedVector4Array()):
-		box = box.expand(Vector2(b.x, b.y)).expand(Vector2(b.z, b.w))
-	box = box.grow(maxf(width * 1.6, float(opts.get("bead", 0.0)) * 1.6) + 10.0)
-	var here := PackedVector2Array()
-	for p in points:
-		here.append(p - box.position)
-	var moved := opts.duplicate()
-	var red := PackedVector4Array()
-	for b: Vector4 in opts.get("barbs", PackedVector4Array()):
-		red.append(b - Vector4(box.position.x, box.position.y, box.position.x, box.position.y))
-	moved.barbs = red
-	var line := route(here, width, int(opts.get("seed", 0)))
+## A drawing on the page, `most` cells long on its longer side, `wide` cells thick, its middle at `centre`. opts: see Cells.ink.
+static func ink(points: PackedVector2Array, centre: Vector2, most: int, wide: int, colour: Color, opts := {}) -> ColorRect:
+	var v: RefCounted = Cells.ink(points, most, wide, colour, opts)
+	var two: Array = v.picture()
 	var r := ColorRect.new()
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.position = box.position
-	r.size = box.size
-	r.material = _ink_material("ink_page", line, school, moved)
-	r.material.set_shader_parameter("area", box.size)
-	r.set_meta("long", line[-1].z if not line.is_empty() else 1.0)
+	r.size = Vector2(v.size.x + 2, v.size.y + 2) * CELL
+	var drawn: Vector2i = v.get_meta("drawn")
+	r.position = snap(centre - Vector2(drawn) * CELL * 0.5) - Vector2(v.get_meta("zero") + Vector2i.ONE) * CELL
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://art/shaders/book/ink_page.gdshader")
+	mat.set_shader_parameter("cells", two[0])
+	mat.set_shader_parameter("when", two[1])
+	mat.set_shader_parameter("grid", Vector2(v.size.x + 2, v.size.y + 2))
+	mat.set_shader_parameter("rise", 0.52 if wide > 1 else 0.26)
+	mat.set_shader_parameter("fall", 0.34 if wide > 1 else 0.16)
+	mat.set_shader_parameter("shine", colour.lerp(Color("ffe08a"), 0.72))
+	r.material = mat
 	return r
-
-
-## The same for a leaf of the book in the hand, whose UV runs over `area` page units (x right, y down).
-static func world_ink(line: PackedVector4Array, area: Vector2, school: Color, opts := {}) -> ShaderMaterial:
-	var mat := _ink_material("ink_leaf", line, school, opts)
-	mat.set_shader_parameter("area", area)
-	return mat
 
 
 ## Where the running light is at `t` seconds, as a share of the whole drawing (may pass 1 to run out), or -1 while it rests.
@@ -253,70 +135,68 @@ static func grid(along := 28, across := 2) -> ArrayMesh:
 	return mesh
 
 
-## cloth: length and width in page units; signs: one or two symbol ids, sewn `at` units along it (the middle), each `px` high.
-static func silk(shader: String, cloth: Vector2, colour: Color, signs: Array, at: float, px: float, phase := 0.0) -> ShaderMaterial:
+## A ribbon for the page. cells: its length and width; signs: one or two symbol ids, `high` cells high; tails: 2, when it lies loose.
+static func silk(cells: Vector2i, colour: Color, signs: Array, high: int, tails := 1, phase := 0.0) -> ShaderMaterial:
+	var v: RefCounted = Cells.ribbon(cells.x, cells.y, colour, paths(signs), high, tails)
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://art/shaders/book/%s.gdshader" % shader)
-	mat.set_shader_parameter("weave", picture("silk"))
-	mat.set_shader_parameter("cloth", cloth)
+	mat.shader = load("res://art/shaders/book/silk_page.gdshader")
+	mat.set_shader_parameter("cells", v.picture()[0])
+	mat.set_shader_parameter("grid", Vector2(cells + Vector2i(2, 2)))
+	mat.set_shader_parameter("rise", 0.30)
+	mat.set_shader_parameter("fall", 0.42)
+	mat.set_shader_parameter("cloth", Vector2(cells) * CELL)
 	mat.set_shader_parameter("phase", phase)
 	mat.set_shader_parameter("sway", 0.0 if still() else 0.075)
-	mat.set_shader_parameter("thread", THREAD)
-	dye_silk(mat, colour)
-	sew(mat, signs, at, px)
 	return mat
 
 
-static func dye_silk(mat: ShaderMaterial, colour: Color) -> void:
-	mat.set_shader_parameter("dye", colour)
-
-
-static func sew(mat: ShaderMaterial, signs: Array, at: float, px: float) -> void:
-	var all := PackedVector4Array()
-	var used := signs.filter(func(s: String) -> bool: return s != "")
-	for k in used.size():
-		var c := Vector2(-at + (k - (used.size() - 1) * 0.5) * px * 1.24, 0.0)
-		var line := route(laid(GlyphBank.canonical_path(used[k]), c, px), px * 0.135, k, CORNERS / maxi(1, used.size()))
-		if k > 0:
-			line[0].w = -line[0].w          # (a new sign: no thread runs over from the last one)
-		all.append_array(line)
-	_set_line(mat, all)
+static func paths(signs: Array) -> Array:
+	return signs.filter(func(s: String) -> bool: return s != "").map(func(s: String) -> PackedVector2Array: return GlyphBank.canonical_path(s))
 
 
 # ------------------------------------------------------------------------------------------------ what can be pressed
 
-## Nine pieces of a picture drawn at the page's scale (StyleBoxTexture would draw its margins in pixels).
+## Nine pieces of a picture drawn at the page's scale (StyleBoxTexture would draw its margins in pixels); what lies between the
+## corners is repeated every three cells, so that no cell is stretched out of shape.
 class PlateBox extends StyleBox:
 	var tex: Texture2D
-	var per := 1.0
-	var keep := [0, 0, 0, 0]
-	var reach := [0, 0, 0, 0]
+	var keep := 30.0
+	var reach := 18.0
 	var tint := Color.WHITE
 	var shift := Vector2.ZERO
 
 	func _draw(to: RID, rect: Rect2) -> void:
-		var r := Rect2(rect.position - Vector2(reach[0], reach[1]) + shift, rect.size + Vector2(reach[0] + reach[2], reach[1] + reach[3]))
-		var whole := tex.get_size()
-		var k := minf(1.0, minf(r.size.x / (keep[0] + keep[2] + 1.0), r.size.y / (keep[1] + keep[3] + 1.0)))
-		var xs := [r.position.x, r.position.x + keep[0] * k, r.end.x - keep[2] * k, r.end.x]
-		var ys := [r.position.y, r.position.y + keep[1] * k, r.end.y - keep[3] * k, r.end.y]
-		var us := [0.0, keep[0] * per, whole.x - keep[2] * per, whole.x]
-		var vs := [0.0, keep[1] * per, whole.y - keep[3] * per, whole.y]
-		for i in 3:
-			for j in 3:
-				var a := Vector2(xs[i], ys[j])
-				var b := Vector2(us[i], vs[j])
-				RenderingServer.canvas_item_add_texture_rect_region(to, Rect2(a, Vector2(xs[i + 1], ys[j + 1]) - a), tex.get_rid(),
-					Rect2(b, Vector2(us[i + 1], vs[j + 1]) - b), tint)
+		var r := rect.grow(reach)
+		r.position += shift
+		var whole := tex.get_size() / SHARP
+		var xs := _cut(r.position.x, r.size.x, whole.x)
+		var ys := _cut(r.position.y, r.size.y, whole.y)
+		for x: Array in xs:
+			for y: Array in ys:
+				RenderingServer.canvas_item_add_texture_rect_region(to, Rect2(x[0], y[0], x[1], y[1]), tex.get_rid(),
+					Rect2(x[2] * SHARP, y[2] * SHARP, x[3] * SHARP, y[3] * SHARP), tint)
+
+	## [from, length, from in the picture, length there] of every piece along one side.
+	func _cut(from: float, long: float, whole: float) -> Array:
+		var k := minf(keep, long * 0.5)
+		var out := [[from, k, 0.0, k]]
+		var middle := long - k * 2.0
+		var n := maxi(1, roundi(middle / REPEAT)) if middle > 0.5 else 0
+		for i in n:
+			out.append([from + k + middle * i / n, middle / n, keep, minf(REPEAT, middle)])
+		out.append([from + long - k, k, whole - k, k])
+		return out
+
+	const SHARP := 1.5          # (pixels a unit in the pictures)
+	const REPEAT := 18.0
 
 
 static func skin(kind: String, tint := Color.WHITE, shift := Vector2.ZERO) -> PlateBox:
 	var s := PlateBox.new()
 	var row: Array = SKINS[kind]
 	s.tex = picture(row[0])
-	s.per = row[1]
-	s.keep = row[2]
-	s.reach = row[3]
+	s.keep = row[1]
+	s.reach = row[2]
 	s.tint = tint
 	s.shift = shift
 	s.content_margin_left = 12.0
@@ -328,16 +208,15 @@ static func skin(kind: String, tint := Color.WHITE, shift := Vector2.ZERO) -> Pl
 
 ## Dress a button: brass (what the page wants you to do), tab (another part of the book), slip (small things), entry (a line of the list).
 static func dress(b: Button, kind: String, chosen := false) -> void:
-	var gold := Color("e7a94f")
 	match kind:
 		"entry":
-			b.add_theme_stylebox_override("normal", skin("entry", Color(gold, 0.62)) if chosen else StyleBoxEmpty.new())
-			b.add_theme_stylebox_override("hover", skin("entry", Color(gold, 0.74 if chosen else 0.36)))
-			b.add_theme_stylebox_override("pressed", skin("entry", Color("c07f34", 0.72)))
+			b.add_theme_stylebox_override("normal", skin("entry") if chosen else StyleBoxEmpty.new())
+			b.add_theme_stylebox_override("hover", skin("entry", Color(1.05, 1.04, 1.0) if chosen else Color(1, 1, 1, 0.50)))
+			b.add_theme_stylebox_override("pressed", skin("entry", Color(0.88, 0.84, 0.80), Vector2(0, 1.5)))
 		_:
-			b.add_theme_stylebox_override("normal", skin(kind, Color("ffe2ae") if chosen else Color.WHITE))
-			b.add_theme_stylebox_override("hover", skin(kind, Color(1.16, 1.14, 1.06) if kind != "slip" else Color("ffe9bd"), Vector2(0, -1)))
-			b.add_theme_stylebox_override("pressed", skin(kind, Color(0.84, 0.81, 0.77), Vector2(0, 1.5)))
+			b.add_theme_stylebox_override("normal", skin(kind, Color(1.35, 1.35, 1.25) if chosen else Color.WHITE))
+			b.add_theme_stylebox_override("hover", skin(kind, Color(1.14, 1.12, 1.04), Vector2(0, -1.5)))
+			b.add_theme_stylebox_override("pressed", skin(kind, Color(0.84, 0.81, 0.79), Vector2(0, 2.0)))
 	b.add_theme_stylebox_override("disabled", StyleBoxEmpty.new() if kind == "entry" else skin(kind, Color(1, 1, 1, 0.30)))
 	b.add_theme_stylebox_override("focus", skin("focus"))
 	var word := {"brass": Color("2b1506"), "tab": GILT}.get(kind, INK) as Color

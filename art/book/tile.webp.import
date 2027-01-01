@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://duqdxq6qatqgy"
-path="res://.godot/imported/seal.webp-0fa1a8d2df0fa2fff6cd3d9e6351da7e.ctex"
+uid="uid://30ey6y1ehgxx"
+path="res://.godot/imported/tile.webp-defb0b6ec6aceae3fc1f7d70b88e5410.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/book/seal.webp"
-dest_files=["res://.godot/imported/seal.webp-0fa1a8d2df0fa2fff6cd3d9e6351da7e.ctex"]
+source_file="res://art/book/tile.webp"
+dest_files=["res://.godot/imported/tile.webp-defb0b6ec6aceae3fc1f7d70b88e5410.ctex"]
 
 [params]
 

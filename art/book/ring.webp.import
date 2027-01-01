@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://buoy0bu7mtb8w"
-path="res://.godot/imported/astrolabe.webp-4ff9f5ef9e41e7383df9167be01f1029.ctex"
+uid="uid://boc685u5ntssb"
+path="res://.godot/imported/ring.webp-4a557fa9e24b45b1024133050d49db1d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/book/astrolabe.webp"
-dest_files=["res://.godot/imported/astrolabe.webp-4ff9f5ef9e41e7383df9167be01f1029.ctex"]
+source_file="res://art/book/ring.webp"
+dest_files=["res://.godot/imported/ring.webp-4a557fa9e24b45b1024133050d49db1d.ctex"]
 
 [params]
 

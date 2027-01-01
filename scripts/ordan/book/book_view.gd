@@ -44,9 +44,9 @@ var sheet: Control
 var glyphs := []
 var primer := false
 var _title: Font
+var _desk: Control
 var _note: Label
 var _ring := [Vector2(1080, 312), 0.94]            # the astrolabe on the right leaf: its middle and its size
-var _sealed := false                               # a red seal on the ring: this spell is known
 var _headed := false
 var _rules: Array[Rect2] = []                      # thin lines under what is listed
 var _running: Array = []                           # [the drawing's ink, how long the light has been under way]
@@ -56,11 +56,11 @@ func _ready() -> void:
 	name = "Spellbook"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# The room behind it: dark, a little warm where the lamp stands over the book.
+	# The desk it lies on goes dark away from the lamp.
 	var lamp := GradientTexture2D.new()
 	lamp.gradient = Gradient.new()
-	lamp.gradient.set_color(0, Color(0.150, 0.088, 0.055, 0.90))
-	lamp.gradient.set_color(1, Color(0.016, 0.018, 0.036, 0.94))
+	lamp.gradient.set_color(0, Color(0.05, 0.03, 0.08, 0.10))
+	lamp.gradient.set_color(1, Color(0.030, 0.028, 0.075, 0.90))
 	lamp.fill = GradientTexture2D.FILL_RADIAL
 	lamp.fill_from = Vector2(0.42, 0.40)
 	lamp.fill_to = Vector2(1.08, 0.92)
@@ -70,6 +70,11 @@ func _ready() -> void:
 	shade.texture = lamp
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shade.mouse_filter = MOUSE_FILTER_STOP
+	_desk = Control.new()
+	_desk.mouse_filter = MOUSE_FILTER_IGNORE
+	_desk.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_desk.draw.connect(_paint_desk)
+	add_child(_desk)
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_title = load("res://art/fonts/Cinzel.ttf")
@@ -87,6 +92,18 @@ func _fit() -> void:
 	var k := minf(size.x / 1600.0, size.y / 900.0)
 	sheet.scale = Vector2(k, k)
 	sheet.position = (size - SIZE * k) * 0.5
+	_desk.queue_redraw()
+
+
+func _paint_desk() -> void:
+	var step := Look.DESK * sheet.scale
+	var from := sheet.position + (SIZE * 0.5 - Look.DESK * 0.5) * sheet.scale
+	var wood := Look.picture("desk")
+	for x in range(-2, 3):
+		for y in range(-1, 2):
+			var r := Rect2(from + Vector2(x, y) * step, step)
+			if r.intersects(Rect2(Vector2.ZERO, size)):
+				_desk.draw_texture_rect(wood, r, false)
 
 
 func _reload() -> void:
@@ -119,7 +136,6 @@ func _clear() -> void:
 	glyphs.clear()
 	_rules.clear()
 	_running.clear()
-	_sealed = false
 	_headed = false
 	_ring = [Vector2(1080, 320), 1.08]
 
@@ -129,9 +145,7 @@ func _process(dt: float) -> void:
 	if _running.is_empty() or not is_instance_valid(_running[0]):
 		return
 	_running[1] += dt
-	var ink: ColorRect = _running[0]
-	var k := Look.light_at(_running[1])
-	(ink.material as ShaderMaterial).set_shader_parameter("head", k * float(ink.get_meta("long")) if k >= 0.0 else -1.0)
+	((_running[0] as ColorRect).material as ShaderMaterial).set_shader_parameter("head", Look.light_at(_running[1]))
 
 
 func _select(index: int) -> void:
@@ -159,11 +173,11 @@ func _select(index: int) -> void:
 		var said := ""
 		if not primer:
 			said = Loc.t("New glyph") if r.anew != "" else (Loc.t("Field notes") if filed else (Loc.t(STATE[r.state]) if r.state != "known" else ""))
-		_label(title, 172, y + 9, 462 if said == "" else 318, 43, 29, INK, false, false)
-		_label(subtitle, 172, y + 50, 440, 30, 21, TEAL, false, false)
+		_label(title, 182, y + 9, 452 if said == "" else 308, 43, 29, INK, false, false)
+		_label(subtitle, 182, y + 50, 430, 30, 21, TEAL, false, false)
 		if said != "":
 			_label(said, 498, y + 14, 138, 33, 20, RUST, filed and r.anew == "")
-		_ink(r, Vector2(117, y + 46), 56)
+		_ink(r, Vector2(117, y + 46), false)
 	if rows.size() > PAGE:
 		var prev := _button(Loc.t("Previous"), 74, 695, 150, 46, _select.bind(first - PAGE))
 		prev.disabled = first == 0
@@ -179,9 +193,8 @@ func _select(index: int) -> void:
 		_label(EndingHelp.comparison(), 793, 136, 574, 27, 19, TEAL)
 	var notes := [] if primer else Book.observations(row)
 	var annotated := not notes.is_empty()
-	_ring = [Vector2(1080, 272 if compare else 264), 0.62 if compare else 0.69] if annotated else [Vector2(1080, 319 if compare else 311), 0.89 if compare else 0.94]
-	_sealed = not primer and row.state == "known"
-	_ink(row, _ring[0], 168.0 * _ring[1], true)
+	_ring = [Vector2(1080, 272 if compare else 264), 0.62 if compare else 0.69] if annotated else [Vector2(1080, 316 if compare else 307), 0.89 if compare else 0.94]
+	_ink(row, _ring[0], _ring_big(), true)
 	if annotated:
 		var copied := Scrolls.copied(row.subject)
 		_note = _label(Loc.t(NOTES[notes[0]]), 826, 380, 508, 56 if copied else 78, 23, RUST, false, true, true)
@@ -225,7 +238,7 @@ func _award_button(back: Callable) -> void:
 
 ## The other parts of the book stand out over its head, as leather tabs.
 func _tab(slot: int, line: String, action: Callable) -> Button:
-	var b := _button(line, 88 + slot * (TAB_W + 8), -29, TAB_W, 48, action)
+	var b := _button(line, 88 + slot * (TAB_W + 8), -34, TAB_W, 54, action)
 	Look.dress(b, "tab")
 	return b
 
@@ -543,25 +556,36 @@ func _button(line: String, x: int, y: int, w: int, h: int, action: Callable, dar
 	return b
 
 
-## The stroke a page keeps, as ink. big: the drawing on the right leaf, with the way its ending flies; the others are vignettes.
-func _ink(row: Dictionary, centre: Vector2, scale_px: float, big := false) -> void:
+## The stroke a page keeps, as blocks of ink. big: the drawing on the right leaf, with the way its ending flies; the others are
+## small pictures of it on a tile of its school's colour.
+func _ink(row: Dictionary, centre: Vector2, big_ring: bool, big := false) -> void:
 	var points := PackedVector2Array()
 	for point in row.trace:
-		var v: Vector2 = point if point is Vector2 else Vector2(point[0], point[1])
-		points.append(centre + (v - Vector2.ONE * 0.5) * scale_px)
+		points.append(point if point is Vector2 else Vector2(point[0], point[1]))
 	if points.size() < 2:
 		return
 	var hue := Caster.school_color(row.subject)
-	glyphs.append([points, hue, big, centre, scale_px])
-	var width := clampf(scale_px * 0.058, 5.0, 9.5) if big else 4.6
-	var opts := {"bead": width * 0.98 if big else 3.9, "seed": glyphs.size()}
+	if not big:
+		var tile := TextureRect.new()
+		tile.texture = Look.picture("tile")
+		tile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tile.mouse_filter = MOUSE_FILTER_IGNORE
+		tile.self_modulate = hue.lerp(Color("ffe9c4"), 0.55)
+		tile.position = Look.snap(centre) - Vector2(60, 60)
+		tile.size = Vector2(126, 126)
+		_hold(tile)
+	glyphs.append([points, hue, big, centre])
+	var opts := {"bead": true}
 	if big and row.get("form", "") in Look.TAILED:
-		opts.barbs = Look.barbs(points[-1], points[-1] - points[maxi(0, points.size() - 5)], width * 2.3)
-		opts.barb_w = width * 0.40
-	var ink := Look.ink(points, width, hue, opts)
+		opts.way = points[-1] - points[maxi(0, points.size() - 5)]
+	var ink := Look.ink(points, centre, (25 if big_ring else 18) if big else 13, 2 if big else 1, Look.pigment(hue), opts)
 	_hold(ink)
 	if big:
 		_running = [] if Look.still() else [ink, Look.RUN_S + 0.4]
+
+
+func _ring_big() -> bool:
+	return _ring[1] > 0.8
 
 
 func _hold(node: Node) -> void:
@@ -570,33 +594,36 @@ func _hold(node: Node) -> void:
 
 func _paint() -> void:
 	sheet.draw_texture_rect(Look.picture("open_book"), Look.PLATE, false)
-	var rule := Look.picture("rule")
 	if _headed:
-		sheet.draw_texture_rect(rule, Rect2(118, 102, 480, 17), false)
-	sheet.draw_texture_rect(rule, Rect2(800, 671, 560, 20), false)
-	for r in _rules:
-		sheet.draw_line(r.position, Vector2(r.end.x, r.position.y), Color(Look.SEPIA, 0.30), 1.1, true)
-		for px: float in [r.position.x, r.end.x]:
-			sheet.draw_circle(Vector2(px, r.position.y), 1.9, Color(Look.SEPIA, 0.42), true, -1.0, true)
-	# thin paint under every drawing, in its school's colour
-	var blot := Look.picture("wash")
-	for i in glyphs.size():
-		var g: Array = glyphs[i]
-		var big: bool = g[2]
-		var half: float = 124.0 * _ring[1] if big else 47.0
-		var hue: Color = g[1]
-		sheet.draw_texture_rect_region(blot, Rect2(g[3] - Vector2.ONE * half, Vector2.ONE * half * 2.0), Rect2((i * 2 % 3) * 256, 0, 256, 256),
-			Color(hue.lerp(Color("7a5a30"), 0.30), 0.34 if big else 0.52))
-	var centre: Vector2 = _ring[0]
-	var k: float = _ring[1]
-	var annotated := is_instance_valid(_note) and _note.visible
-	if annotated:
-		sheet.draw_texture_rect(Look.picture("brush"), Rect2(790, 376, 580, _note.size.y + 8), false, Color(0.80, 0.55, 0.25, 0.42))
-	sheet.draw_texture_rect(Look.picture("astrolabe"), Rect2(centre - Vector2.ONE * 170.0 * k, Vector2.ONE * 340.0 * k), false)
-	if _sealed:
-		var at := centre + Vector2.from_angle(0.86) * 137.0 * k
-		sheet.draw_texture_rect(Look.picture("seal"), Rect2(at - Vector2.ONE * 29.0, Vector2.ONE * 58.0), false)
+		_ornament(358, 110, 36)
+	_ornament(1080, 680, 42)
+	for r in _rules:          # (a row of stitches under what is listed)
+		var y := Look.snap(Vector2(0, r.position.y)).y
+		var n := floori(r.size.x / 12.0)
+		for i in n:
+			sheet.draw_rect(Rect2(r.position.x + i * 12.0, y, 6, 6), Look.LINE)
+	var centre := Look.snap(_ring[0]) + Vector2(3, 3)
+	var k := "" if _ring_big() else "_small"
+	for g: Array in glyphs:
+		if g[2]:
+			var face := Look.picture("disc" + k)
+			var half := face.get_size() / 3.0
+			sheet.draw_texture_rect(face, Rect2(centre - half, half * 2.0), false, Color((g[1] as Color).lerp(Color("ffe9c4"), 0.62), 0.55))
+	if is_instance_valid(_note) and _note.visible:
+		Look.skin("slip").draw(sheet.get_canvas_item(), Rect2(800, 377, 560, _note.size.y + 6))
+	var ring := Look.picture("ring" + k)
+	sheet.draw_texture_rect(ring, Rect2(centre - ring.get_size() / 3.0, ring.get_size() / 1.5), false)
 	if _show_seal:
 		_seal_ink(centre)
 	elif _medal >= 0:
 		AwardInk.paint(sheet, centre, _medals, _medal)
+
+
+## A line of single cells with a small diamond in its middle.
+func _ornament(x: int, y: int, cells: int) -> void:
+	var at := Look.snap(Vector2(x, y))
+	for i in range(3, cells):
+		for side: float in [-1.0, 1.0]:
+			sheet.draw_rect(Rect2(at + Vector2(side * i * 6.0 - 3.0, -3.0), Vector2(6, 6)), Look.LINE)
+	for p: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+		sheet.draw_rect(Rect2(at + Vector2(p) * 6.0 - Vector2(3, 3), Vector2(6, 6)), Look.Cells.GOLD_DARK if p != Vector2i.ZERO else Look.Cells.GOLD)

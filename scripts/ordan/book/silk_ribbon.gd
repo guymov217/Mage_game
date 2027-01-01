@@ -7,10 +7,10 @@ var _mat: ShaderMaterial
 var _tween: Tween
 
 
-func _init(cloth: Vector2, colour: Color, signs: Array, at: float, px: float, phase := 0.0) -> void:
-	full = cloth
+func _init(cells: Vector2i, colour: Color, signs: Array, high: int, tails := 1, phase := 0.0) -> void:
+	full = Vector2(cells) * Look.CELL
 	mesh = Look.grid()
-	_mat = Look.silk("silk_page", cloth, colour, signs, at, px, phase)
+	_mat = Look.silk(cells, colour, signs, high, tails, phase)
 	material = _mat
 
 
@@ -25,11 +25,10 @@ func hang(held: float, droop := 0.30) -> MeshInstance2D:
 	return self
 
 
-## It lies flat on the page; loose: both of its ends are seen.
-func lie(loose: bool) -> MeshInstance2D:
+## It lies flat on the page.
+func lie() -> MeshInstance2D:
 	put("free_at", full.x * 2.0)
-	put("loose", 1.0 if loose else 0.0)
-	put("pulled", 0.0 if loose else 1.0)
+	put("tucked", 0.0)
 	return self
 
 

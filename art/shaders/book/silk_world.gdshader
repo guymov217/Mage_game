@@ -1,24 +1,26 @@
 shader_type spatial;
-// A ribbon of the book in the hand. Same cloth; the night is dark, so it carries a little light of its own.
-render_mode cull_disabled, specular_disabled, shadows_disabled;
-#include "res://art/shaders/book/silk.gdshaderinc"
-uniform float unit = 0.00109;    // metres per page unit
-uniform float glow = 0.5;
-varying vec2 at;
-varying float lean;
+// A ribbon of the book in the hand: its cells are blocks (x 0 at the tail), bent as the cloth hangs.
+render_mode specular_disabled, shadows_disabled, cull_disabled;
+#include "res://art/shaders/book/silk_bend.gdshaderinc"
+uniform float cell = 18.0;
+uniform float metre = 0.00053;   // metres per page unit
+uniform float own = 0.7;
+varying float light;
+varying vec3 nrm;
 
 void vertex() {
-	at = (UV * (cloth + 2.0 * pad) - vec2(pad, pad + cloth.y * 0.5));
+	vec2 at = vec2(cloth.x - VERTEX.x * cell, -VERTEX.y * cell);
 	float bent;
 	vec2 q = silk_place(at, bent);
-	lean = bent;
-	VERTEX = vec3(-q.x * unit, -q.y * unit, VERTEX.z - 0.012 * smoothstep(free_at - 6.0, free_at + 30.0, at.x - slide));
+	light = silk_light(at.x - 0.01, bent, cell, 1.0);
+	nrm = NORMAL;
+	VERTEX = vec3(-q.x * metre, -q.y * metre, VERTEX.z * cell * metre - 0.012 * smoothstep(free_at - 6.0, free_at + 60.0, at.x - slide));
 }
 
 void fragment() {
-	vec4 c = silk_here(at, lean, max(length(fwidth(at)) * 0.55, 0.02), 0.0);
-	if (c.a < 0.5) { discard; }
-	c.rgb = pow(max(c.rgb, vec3(0.0)), vec3(2.2));          // (the sums are sRGB, as on the page)
-	ALBEDO = c.rgb * 0.55;
-	EMISSION = c.rgb * glow;
+	float face = abs(nrm.z) > 0.5 ? 1.0 : (nrm.y > 0.5 ? 0.75 : 0.45);
+	vec3 c = pow(COLOR.rgb * light, vec3(2.2)) * face;
+	ALBEDO = c * (1.0 - own * 0.6);
+	EMISSION = c * own * (1.0 + 0.3 * lit);
+	ROUGHNESS = 0.95;
 }

@@ -7,10 +7,10 @@ const Silk := preload("res://scripts/ordan/book/silk_ribbon.gd")
 const LIMIT := 4
 const SAYS := {"what": "Hold F in battle to open the ribbons", "in": "Put a ribbon in", "out": "Take ribbon out", "no": "Not now",
 	"full": "All four ribbons are in use. Which one comes out?"}
-const SLIT_X := 31.0                               # the slits sit on the left leaf's edge ..
-const HELD := 58.0                                 # .. and the cover ends this far from them
-const SILK := Vector2(162, 56)
-const TAG := Vector2(196, 44)
+const SLIT_X := 33.0                               # the slits sit on the left leaf's edge ..
+const HELD := 57.0                                 # .. and the cover ends this far from them
+const SILK := Vector2i(27, 11)                      # cells
+const TAG := Vector2i(33, 7)
 signal ribbons_changed(keys: Array)
 var favourites: Array = []                         # (Grimoire keys, in the ribbons' order)
 var asking := ""                                   # (the key that wants a fifth ribbon)
@@ -90,7 +90,7 @@ func _select(index: int) -> void:
 		_button(says.no, 1216, 165, 170, 44, _toggle).name = "RibbonButton"
 		return
 	var inside: bool = row.key in favourites
-	_tag = Silk.new(TAG, colour(row), [], 0.0, 10.0, 0.4).lie(not inside)
+	_tag = Silk.new(TAG, colour(row), [], 5, 1 if inside else 2, 0.4).lie()
 	_tag.position = Vector2(1402, 187) if inside else Vector2(1394, 183)
 	_tag.rotation = 0.0 if inside else 0.055
 	_hold(_tag)
@@ -136,7 +136,7 @@ func _dress_edge() -> void:
 			var row := _of(key)
 			if row.is_empty():
 				continue
-			var r: Silk = Silk.new(SILK, colour(row), signs(row), HELD + 41.0, 33.0, i * 1.7).hang(HELD)
+			var r: Silk = Silk.new(SILK, colour(row), signs(row), 7, 1, i * 1.7).hang(HELD)
 			r.key = key
 			r.position = spot
 			r.set_meta("stays", true)
@@ -156,7 +156,7 @@ func _dress_edge() -> void:
 
 
 func _slot_y(i: int) -> float:
-	return ROW_Y + i * ROW_H + (ROW_H - 9) * 0.5
+	return Look.snap(Vector2(0, ROW_Y + i * ROW_H + (ROW_H - 9) * 0.5)).y + 3.0
 
 
 func _clear() -> void:
@@ -205,10 +205,10 @@ func _details(row: Dictionary) -> void:
 		b.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 		b.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
 		b.name = "Out%d" % i
-		var silk: Silk = Silk.new(Vector2(128, 54), colour(r), signs(r), 64.0, 34.0, i * 1.7).lie(true)
-		silk.position = Vector2(x + 133, 561)
+		var silk: Silk = Silk.new(Vector2i(22, 11), colour(r), signs(r), 7, 2, i * 1.7).lie()
+		silk.position = Vector2(x + 135, 559)
 		_hold(silk)
-		_label(Book.title(r), x - 1, 594, 141, 56, 21, INK, false, true, true)
+		_label(Book.title(r), x - 1, 599, 141, 56, 21, INK, false, true, true)
 		_glow(b, [silk, _silks.get(favourites[i])])
 
 
@@ -217,4 +217,4 @@ func _paint() -> void:
 	if primer or _medal >= 0 or _show_seal or not _headed:
 		return
 	for i in LIMIT:
-		sheet.draw_texture_rect(Look.picture("slit"), Rect2(SLIT_X - 12.5, _slot_y(i) - 37, 26, 76), false)
+		sheet.draw_texture_rect(Look.picture("slit"), Rect2(SLIT_X - 33, _slot_y(i) - 57, 66, 114), false)
