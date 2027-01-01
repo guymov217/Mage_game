@@ -40,7 +40,7 @@ func _run() -> void:
 	seed(12)
 	# thing: 0 the angel, 1.. the tombs, in the order the map places them. side: of the flight, the camera's. from: he to it.
 	shots = [{"thing": 1, "in": Goods.BONES, "by": 0, "side": -1.0, "from": 2.5, "for": 5.4}, {"thing": 4, "in": Goods.BODY, "by": 1, "side": 1.0, "from": 2.5, "for": 4.0},
-		{"thing": 6, "in": Goods.EMPTY, "by": 1, "side": 1.0, "cam": -1.0, "from": 2.5, "for": 4.2}]
+		{"thing": 6, "in": Goods.EMPTY, "by": 1, "side": 1.0, "cam": -1.0, "from": 2.5, "for": 5.4}]
 	if scene == "angel":
 		shots = [{"thing": 0, "in": Goods.BONES, "by": 0, "side": 1.0, "from": 2.7, "aside": 0.3, "for": 7.5}, {"thing": 1, "in": Goods.BONES, "by": 1, "side": -1.0, "from": 2.5, "for": 4.9}]
 	var fill := []
@@ -221,7 +221,7 @@ func _look(dt: float) -> void:
 		if int(shot["in"]) == Goods.BODY and age < 1.7:
 			quick = 5.0
 			spot = m.wizard(1 - int(shot.by)).f.head.global_position + Vector3.UP * 0.1
-			eye = spot + s * 2.3 - d * 0.5 + Vector3.UP * 0.6
+			eye = spot + s * 2.9 - d * 0.5 + Vector3.UP * 0.75
 		if int(shot["in"]) == Goods.EMPTY:      # (down into the niche: nobody in it)
 			quick = 4.0
 			spot = foot + d * 0.2 + Vector3.UP * lerpf(0.45, 0.85, smoothstep(1.7, 2.3, age))
@@ -244,8 +244,8 @@ func _look(dt: float) -> void:
 		if age > 2.15:
 			# (A cut.) The stone face, and the hand out of the hole that finds it.
 			quick = 1.0
-			eye = foot - d * 2.0 + s * 2.2 + Vector3.UP * 1.05
-			spot = foot - d * 1.2 + s * 0.1 + Vector3.UP * 0.6
+			eye = foot - d * 1.95 + s * 2.0 + Vector3.UP * 1.45
+			spot = foot - d * 1.15 + s * 0.1 + Vector3.UP * 0.66
 			if _cut == 0:
 				_cut = 1
 				_eye = eye

@@ -53,7 +53,6 @@ var _over := {}                        # what this fall has already done on this
 var _sum := 0.0                        # (host) what the spells took from it on its foot
 var _last := -1.0                      # (host) the age of the step before
 var _hand := "L"                       # (host) the hand that will come out of the hole
-var _free := {}                        # (host) the arm that reaches, by its parts: what it touches otherwise
 var _feel := 0.0                       # (tests, films) how near his hand came to the stone face, m
 
 
@@ -238,7 +237,7 @@ func wing_at(age: float) -> Transform3D:
 func head_rest() -> Transform3D:
 	var o := out()
 	var side := Vector3.UP.cross(o)
-	var face := (side * 0.90 + Vector3.UP * 0.34 + o * 0.06).normalized()
+	var face := (side * 0.66 + Vector3.UP * 0.74 + o * 0.06).normalized()
 	return Transform3D(Basis.looking_at(-face, Vector3.UP - o * 0.2 + side * 0.1).orthonormalized(), o * num("head_m") + side * 0.06 + Vector3.UP * 0.47)
 
 
@@ -576,23 +575,8 @@ func step(age: float, dt: float) -> void:
 		_strike()
 	if age < minf(num("reach_s"), broken()) and _sum >= float(board.cfg().strong_J) and broken() == INF:
 		extra += UP_THERE * (1 + ceili(age * 30.0))
-	if not _grope(age, dt):
-		_solid_arm()
+	_grope(age, dt)
 	_last = age
-
-
-## The arm that feels its way out of the hole is not caught on the jagged edge, nor under himself.
-func _free_arm(q: VoxelPart) -> void:
-	if not _free.has(q):
-		_free[q] = q.collision_mask
-	q.collision_mask = 0
-
-
-func _solid_arm() -> void:
-	for q: Variant in _free:
-		if is_instance_valid(q) and not q.severed:
-			q.collision_mask |= int(_free[q])
-	_free.clear()
 
 
 ## It is down. Who stands where it strikes is felled and hurt; who is near is shaken; what stands there breaks.
@@ -648,13 +632,13 @@ func _crush(f: Fighter) -> void:
 
 ## Lying in there he puts an arm out of the hole, feels about on the step, and what rolls under his hand has a nose. First in the
 ## tomb's hold, then as he gets up; his own arm all the while.
-func _grope(age: float, dt: float) -> bool:
+func _grope(age: float, dt: float) -> void:
 	if not low() or not by_man() or seat < 0 or broken() < INF or age < num("grope_s") or age > num("grope_s") + num("grope_for_s"):
-		return false
+		return
 	var w: Wizard = board._match.wizard(seat)
 	var f := w.f
 	if not f.alive or not f.state in ["down", "rising"] or (f.torso.global_position - global_position).slide(Vector3.UP).length() > 1.3:
-		return false
+		return
 	if _last < num("grope_s"):
 		_hand = _far_hand(w)
 	var side := ""
@@ -663,7 +647,7 @@ func _grope(age: float, dt: float) -> bool:
 			side = s
 			break
 	if side == "":
-		return false
+		return
 	var since := age - num("grope_s")
 	var face := global_transform * head_rest()
 	# Up over the edge; about on the step, twice; then brow, nose and chin, a pat.
@@ -686,9 +670,9 @@ func _grope(age: float, dt: float) -> bool:
 			h.rel[q] = Transform3D(laid.basis, laid.origin + more)
 	# Firmly: his own arm is slack while he lies there, and draws in as he rises. His trunk takes the counterpart, as long as he
 	# lies: he reaches, he is not dragged out by his hand.
+	f.slack_arms(0.06, 0.15, 0.04)      # (a whole arm would draw back to where its own muscles want it)
 	var spots := _arm_to(f, side, goal)
 	for q: VoxelPart in spots:
-		_free_arm(q)
 		if laid_there and board.holds[id].rel.has(q):
 			board.holds[id].rel[q] = Transform3D((board.holds[id].rel[q] as Transform3D).basis, global_transform.affine_inverse() * (spots[q] as Vector3))
 		var pull := (((spots[q] as Vector3) - q.global_position) * 20.0).limit_length(5.0) - q.linear_velocity
@@ -696,7 +680,6 @@ func _grope(age: float, dt: float) -> bool:
 		q.apply_central_impulse(push)
 		if f.state == "down":
 			f.torso.apply_central_impulse(-push)
-	return true
 
 
 ## The hand whose shoulder lies farther from the stone face: that arm comes across to it. The near one would have to reach up past
@@ -749,7 +732,6 @@ func bite(at: Vector3, J: float, dir: Vector3) -> void:
 
 func mend() -> void:
 	_over.clear()
-	_solid_arm()
 	for c: Node in get_children():
 		if c.has_meta("corner"):
 			c.queue_free()
