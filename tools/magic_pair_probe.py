@@ -1,5 +1,5 @@
 """Two real instances of a friends' room over loopback: do the host and his guest see the same of the academy's spells?
-Set GODOT to a Godot 4.7.2 executable. See tests/friends_probe.gd."""
+Set GODOT to a Godot 4.7.2 executable. See tests/magic_pair_probe.gd."""
 import argparse
 import json
 import os
@@ -28,7 +28,7 @@ def main():
             user = logs / role
             user.mkdir(parents=True, exist_ok=True)
             env = dict(os.environ, APPDATA=str(user), ORDAN_DUEL_RESULTS=str(user / "reports"), XDG_DATA_HOME=str(user), XDG_CONFIG_HOME=str(user))
-            command = [env.get("GODOT", "godot"), "--path", str(root), "--headless", "--max-fps", "120", "--", "--probe", "friends_probe",
+            command = [env.get("GODOT", "godot"), "--path", str(root), "--headless", "--max-fps", "120", "--", "--probe", "magic_pair_probe",
                        role, str(args.port), str(args.rtt), str(plan)] + (["--rejoin"] if args.rejoin else [])
             log = user / "run.log"
             with log.open("wb") as dst:

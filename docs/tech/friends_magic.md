@@ -46,6 +46,6 @@ Not open yet: the other marks, the Air and Nature tethers, ordered pairs with an
 
 ## Checks
 
-`tests/test_friends_*.gd`, and `tools/friends_probe.py` (two real instances, 120 ms, `--rejoin`).
+`tests/test_friends_*.gd`, and `tools/magic_pair_probe.py` (two real instances, 120 ms, `--rejoin`).
 
 Films: `-- --probe film_friends pillar boots doors stall march` (and `guest`, through a guest's own eyes).
