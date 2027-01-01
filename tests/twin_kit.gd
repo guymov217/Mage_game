@@ -9,12 +9,14 @@ func stool(m: DuelMatch,at: Vector3) -> Breakable:
 	return b
 
 
+## A real longsword on the open floor at his other side, further from him than the stool behind him and not under it: laid
+## through the stool it was pressed into the floor, and the stool hid it from the hand that called it.
 func fresh_edge(m: DuelMatch) -> Weapon:
 	var w := Weapon.new()
 	w.setup(Data.preset("longsword").duplicate(true))
 	m.court.add_child(w)
-	w.global_position = foot_of(m.wizard(0).f)+Vector3.BACK*0.89+UP*0.22
-	w.global_basis = Basis(Vector3.RIGHT,PI*0.5)
+	w.global_position = foot_of(m.wizard(0).f)+Vector3.FORWARD*1.62+UP*0.22
+	w.global_basis = Basis(Vector3.RIGHT,-PI*0.5)
 	Combat.current.loose_weapons.append(w)
 	return w
 
