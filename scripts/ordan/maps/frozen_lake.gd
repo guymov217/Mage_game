@@ -268,13 +268,19 @@ func _plates() -> Array:
 
 
 ## An ice patch at each corner and halfway down each bank leaves eight
-## dry, widely separated pads even after every exposed floe has melted.
+## dry, widely separated pads even after every exposed floe has melted. In the open arena the pad of each bank lies on the free
+## side of the starting line there: on the other one stands that seat's table (party_furnish.gd).
 func _shore_footing(cell: Vector2i, count: Vector2i) -> bool:
 	var edge_x := cell.x < 2 or cell.x >= count.x - 2
 	var edge_z := cell.y < 2 or cell.y >= count.y - 2
 	var middle := Vector2i(Vector2(count) * 0.5)
-	return (edge_x and edge_z) or (edge_x and cell.y in [middle.y, middle.y + 1]) \
-		or (edge_z and cell.x in [middle.x, middle.x + 1])
+	var along := cell
+	if open_arena and cell.x >= middle.x:
+		along.y = count.y - 1 - cell.y
+	if open_arena and cell.y < middle.y:
+		along.x = count.x - 1 - cell.x
+	return (edge_x and edge_z) or (edge_x and along.y in [middle.y, middle.y + 1]) \
+		or (edge_z and along.x in [middle.x, middle.x + 1])
 
 
 func _changed(cell: Vector2i, frozen: bool) -> void:

@@ -45,6 +45,7 @@ var _read := 0.0
 var _last := -1.0
 var _under: Array = []                            # (host) whoever is being moved clear of it: {f, out, until, spot, thru}
 var _looking := {}
+var _found := {}                                  # (host) slot -> so many times running he was found in it
 var _picked := false
 
 
@@ -537,7 +538,8 @@ func _soak(f: Fighter) -> void:
 			ClothLayer.soak(f, q, q.global_position, 1.0)
 
 
-## Whoever is caught in something of it that has just become solid is moved clear of it. One of them every 0.05 s.
+## Whoever is caught in something of it that has just become solid is moved clear of it. One of them every 0.05 s. In its ruin too,
+## as long as it stands; there he must be found in it three times running (who is thrown against a slab is for a moment).
 func _free_people(age: float) -> void:
 	if age < num("land_s") or Engine.get_physics_frames() % 6 != 0:
 		return
@@ -546,7 +548,9 @@ func _free_people(age: float) -> void:
 	if not f.alive or f.torso == null or _under.any(func(u: Dictionary) -> bool: return is_same(u.f, f)):
 		return
 	var i := _caught(f)
-	if i >= 0:
+	_found[f.slot] = int(_found.get(f.slot, 0)) + 1 if i >= 0 else 0
+	if i >= 0 and (age < num("end_s") + 1.5 or int(_found[f.slot]) >= 3):
+		_found[f.slot] = 0
 		_let_through(f, Vector3.ZERO, shells[i], 0.0)
 
 
@@ -579,7 +583,8 @@ func _let_through(f: Fighter, out: Vector3, b: Breakable, least := 0.5) -> void:
 			u.out = out
 			u.until = maxf(u.until, board.age_of(self) + least)
 			return
-	_under.append({"f": f, "out": out, "until": board.age_of(self) + least, "spot": null, "late": 0.0, "thru": [b]})
+	board.log_.append({"what": "in_ice", "slot": f.slot, "t": board._match.clock, "shell": shells.find(b), "how": f.state})
+	_under.append({"f": f, "out": out, "until": board.age_of(self) + least, "spot": null, "late": 0.0, "set": false, "tried": [], "thru": [b]})
 	board._through(f, b, true)
 
 
@@ -593,12 +598,17 @@ func _clear_under(dt: float) -> void:
 			continue
 		var out: Vector3 = u.out
 		if board.age_of(self) >= float(u.until) or not state == ACTIVE:
-			if ask and _caught(f, 0.85 if float(u.late) < num("free_s") * 0.5 else 0.5) < 0:
+			# (Free is he whom nothing of it touches any more, or who stands on the free spot and only brushes it: let go half in the
+			# ice he would be pushed back into it.)
+			var there: bool = u.set or (u.spot != null and ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).length() < 0.3)
+			if ask and _caught(f, 0.6 if there else 0.95) < 0:
+				board.log_.append({"what": "out_of_ice", "slot": f.slot, "t": board._match.clock, "late": u.late, "how": f.state})
 				_solid_again(u)
 				_under.remove_at(k)
 				continue
 			if u.spot == null:
-				u.spot = _spot_for(f, out)
+				u.spot = _spot_for(f, out, u.tried)
+				board._apart = board._apart.filter(func(a: Array) -> bool: return not is_same(a[0], f))   # (from here on it is this that lets him through)
 				for b: Breakable in shells:
 					if b.standing() and not b in u.thru:
 						u.thru.append(b)
@@ -609,8 +619,12 @@ func _clear_under(dt: float) -> void:
 			if float(u.late) > num("free_s"):
 				board.log_.append({"what": "set_free", "slot": f.slot, "t": board._match.clock})
 				f.teleport((u.spot as Vector3) * Vector3(1, 0, 1) + Vector3.UP * global_position.y, f.state == "stand")
+				# (Wedged there too: the next nearest.)
+				if u.set:
+					u.tried.append(u.spot)
+					u.spot = null
+				u.set = not u.set
 				u.late = 0.0
-				u.spot = null
 				continue
 		# (Out of a hole first: its edge holds his boots.)
 		var low := u.spot != null and ["shinL", "shinR"].any(func(n: String) -> bool:
@@ -626,7 +640,7 @@ func _clear_under(dt: float) -> void:
 
 func _solid_again(u: Dictionary) -> void:
 	if is_instance_valid(u.f):
-		for b: Variant in u.thru:
+		for b: Variant in shells:
 			if is_instance_valid(b):
 				board._through(u.f, b, false)
 
@@ -635,15 +649,24 @@ func _forget_people() -> void:
 	for u: Dictionary in _under:
 		_solid_again(u)
 	_under.clear()
+	_found.clear()
 
 
-## The nearest place in a lane where nothing of it stands and nothing else does; of two as near, that on the side `toward`.
-func _spot_for(f: Fighter, toward: Vector3) -> Vector3:
+## The nearest place in a lane where nothing of it stands, head high, and nothing and nobody else does; of two as near, that on
+## the side `toward`.
+func _spot_for(f: Fighter, toward: Vector3, tried: Array) -> Vector3:
 	var at := f.torso.global_position
 	var last := piece(INF).origin if state in [ACTIVE, SPENT] and board.age_of(self) > num("pick_s") else Vector3.INF
 	var ask := PhysicsShapeQueryParameters3D.new()
-	ask.shape = box(Vector3(0.85, 1.0, 0.85))
+	ask.shape = box(Vector3(0.95, 1.6, 0.95))
 	ask.collision_mask = VoxelPart.LAYER_WORLD
+	var taken := tried.duplicate()
+	for w: Wizard in board.court.wizards:
+		if not is_same(w.f, f) and w.f.torso != null:
+			taken.append(w.f.torso.global_position)
+	for u: Dictionary in _under:
+		if u.spot != null and not is_same(u.f, f):
+			taken.append(u.spot)
 	var best := INF
 	var to := at
 	for k in cracks.size():
@@ -653,9 +676,9 @@ func _spot_for(f: Fighter, toward: Vector3) -> Vector3:
 				continue
 			var q := to_global(p)
 			var cost := (q - at).slide(Vector3.UP).length() - 0.25 * (q - at).slide(Vector3.UP).normalized().dot(toward)
-			if cost >= best:
+			if cost >= best or taken.any(func(p_: Vector3) -> bool: return (q - p_).slide(Vector3.UP).length() < 0.75):
 				continue
-			ask.transform = Transform3D(Basis(Vector3.UP, float(cracks[k]) + lane), q + Vector3.UP * 0.75)
+			ask.transform = Transform3D(Basis(Vector3.UP, float(cracks[k]) + lane), q + Vector3.UP * 1.05)
 			if get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty():
 				best = cost
 				to = q
@@ -686,8 +709,7 @@ func _physics_process(dt: float) -> void:
 	if state in [ACTIVE, SPENT] and not held_up():
 		_sweep(board.age_of(self))
 	if state == SPENT and not board._replica:
-		if board.age_of(self) < num("end_s") + 1.5:
-			_free_people(board.age_of(self))
+		_free_people(board.age_of(self))
 		_clear_under(dt)
 
 

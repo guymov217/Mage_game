@@ -59,6 +59,12 @@ func _told(m: DuelMatch, cords: Dictionary, what: Array) -> void:
 		cords[w.slot] = now
 
 
+## What was done with him who is found in it: so that a failure says why.
+func _story(m: DuelMatch, slot: int) -> void:
+	var th: Variant = m.court.things
+	print("   in the ice: slot %d at age %.2f, %s" % [slot, th.age_of(Ices.of(m)), th.log_.filter(func(e: Dictionary) -> bool: return e.slot == slot)])
+
+
 func _whole(f: Fighter) -> String:
 	if not f.alive:
 		return "dead"
@@ -132,6 +138,7 @@ func test_many_throws() -> void:
 					hurt.append([seats, i, s, _whole(f)])
 				for k: int in [b._caught(f)]:
 					if k >= 0:
+						_story(m, s)
 						inside.append([seats, i, s, k, snappedf(f.torso.global_position.y, 0.01), f.state, (b.shells[k].global_transform.affine_inverse() * f.torso.global_position).snappedf(0.01)])
 		print("   room of %d: %d of %d set it off, missed [from m, degrees]: %s" % [seats, here, n, missed])
 		await Kit.close(self, m)
@@ -218,6 +225,7 @@ func test_slabs_rise_under_people() -> void:
 					hurt.append([seats, i, s, _whole(f)])
 				for k: int in [b._caught(f)]:
 					if k >= 0:
+						_story(m, s)
 						inside.append([seats, i, s, k, on[s], f.state, (b.shells[k].global_transform.affine_inverse() * f.torso.global_position).snappedf(0.01)])
 			th.log_.clear()
 		await Kit.close(self, m)
