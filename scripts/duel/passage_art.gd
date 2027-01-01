@@ -160,8 +160,8 @@ func tick(dt: float, rush: float) -> void:
 		var e := cam.global_position
 		for i in 2:
 			rim_mat[i].set_shader_parameter("clear_at", Vector4(e.x, e.y, e.z, 0.7))
-		# A player's own eye under the far mouth: what would hang between him and the crosshair is left out.
-		var own: bool = cam is MagisterCam and where[UPPER].y > e.y - 0.4 and (e - (where[UPPER] as Vector3)).slide(UP).length() < 6.5
+		# A player's own eye near the far mouth, under it or a little over it: what would hang between him and the crosshair is left out.
+		var own: bool = cam is MagisterCam and (e - (where[UPPER] as Vector3)).slide(UP).length() < 6.5
 		var way := -cam.global_basis.z
 		rim_mat[UPPER].set_shader_parameter("window", Vector4(way.x, way.y, way.z, cos(deg_to_rad(cam.fov * 0.24)) if own else 0.0))
 
