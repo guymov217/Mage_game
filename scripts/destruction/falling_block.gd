@@ -8,6 +8,8 @@ extends RigidBody3D
 ## under it takes ONE blunt blow per fall through HitQueue (its speed x masonry.fall_hit_kg, held to
 ## masonry.fall_hit_J_max, above Breakable.J_MIN). At rest it fixes itself as Breakable.Piece does (1 s still, 7 s most).
 
+const Smash := preload("res://scripts/duel/party_smash.gd")
+
 signal landed(fb: FallingBlock, burst: bool)
 
 var model := ""
@@ -25,6 +27,7 @@ var land_at := Vector3.INF
 var crushed := {}             # fighter instance id -> the blow it took
 var alive_idx: Array = []     # the template's pieces still on it
 var _holder: Node = null
+var _layers := 1               # the light it stood in (Breakable.lit_layers)
 
 
 static func make(b: Breakable, _cause: int) -> FallingBlock:
@@ -85,7 +88,9 @@ static func make(b: Breakable, _cause: int) -> FallingBlock:
 		else:
 			var mi := MasonryDraw.whole_mesh(b.model)
 			if mi != null:
+				mi.layers = b.lit_layers()
 				fb.add_child(mi)
+	fb._layers = b.lit_layers()
 	Riders.move_to(b, fb)
 	Debris.count(fb)
 	return fb
@@ -154,8 +159,11 @@ func _crush(state: PhysicsDirectBodyState3D, part: VoxelPart, at: Vector3) -> vo
 	var J := minf(v.length() * Tuning.f("masonry.fall_hit_kg"), Tuning.f("masonry.fall_hit_J_max"))
 	if J < Breakable.J_MIN:
 		return
-	crushed[f.get_instance_id()] = J
 	var ev := HitEvent.new()
+	J = Smash.under(ev, f, part, J)
+	crushed[f.get_instance_id()] = J
+	if J <= 0.0:
+		return
 	ev.kind = "blunt"
 	ev.set_meta(&"wreck", preload("res://scripts/duel/party_smash.gd").thrown(f))
 	ev.part = String(part.part_name)
@@ -217,6 +225,7 @@ func _land() -> void:
 		p.global_transform = xf * Transform3D(Basis(), c)
 		if not Breakable.quiet:
 			var mi := Breakable.piece_mesh(t, i)
+			mi.layers = _layers
 			p.add_child(mi)
 			mi.transform = Transform3D(Basis(), -c) * (t.xf as Array)[i]
 		var cs := CollisionShape3D.new()

@@ -1098,6 +1098,7 @@ static func _throw(k: Knockback, f: Fighter, v: Vector3, info: Dictionary, parts
 				v += drift
 				flight.v = v
 				flight.launch = v
+				PartySmash.done(flight)   # (thrown again before he was up from the last)
 				flight.smash = {"things": 0}
 				PartySmash.launch(f, v, info.get("by"))
 				k.smashed.emit("snap", at, v.normalized(), v.length())
@@ -1168,6 +1169,8 @@ func _grips(dt: float) -> void:
 		var hold := String(g.mode) == "hold"
 		if g.has("thrower") and PartySmash.on() and float(g.t) <= float(PartySmash.cfg().wind_s) and PartyThrow.eligible(DuelMatch.current, g.thrower, f):
 			PartySmash.wind(f, PartyThrow.aimed(DuelMatch.current, g.thrower, 1.0), float(g.t), dt)
+		elif g.has("thrower") and PartySmash.on() and PartyThrow.eligible(DuelMatch.current, g.thrower, f):
+			PartySmash.warm(f, g, PartyThrow.aimed(DuelMatch.current, g.thrower, (g.v as Vector3).length()))
 		if g.has("part") and _by_part(g, f, up, rate, dt):
 			keep.append(g)
 			continue
@@ -1369,7 +1372,7 @@ func _flights(dt: float) -> void:
 			if not risers.has(fid):
 				risers[fid] = PartyRise.new(f)
 		elif fl.has("smash") and not gripped(f):
-			PartySmash.up(f, fl)
+			PartySmash.up(f, fl, dt)
 			if f.state == "rising" and not risers.has(fid):
 				risers[fid] = PartyRise.new(f)   # (it is PartySmash that got him up, against a wall or on a heap: he is followed all the same)
 		var recent := false
@@ -1439,7 +1442,10 @@ func _flights(dt: float) -> void:
 		if speed > 1.0:
 			fl.v = vel
 		_tame_loose(f, fl)
+		if fl.has("smash"):
+			PartySmash.fence(f, fl, dt)
 		if float(fl.t) <= 0.0:
+			PartySmash.done(fl)
 			for q: VoxelPart in f.parts:
 				if is_instance_valid(q):
 					q.continuous_cd = false
@@ -1685,7 +1691,10 @@ func _strike_wizards(f: Fighter, fl: Dictionary, vel: Vector3) -> void:
 				c.chip(at, dir, hurt, "", "", Vector3.ZERO, false, false, false)
 			CreatureKnock.receive(self, null, c, receiver, momentum, dir, at, false, at)
 		else:
+			var kept := PartySmash.mark(of)
 			of.apply_hit(receiver, {"impulse": hurt, "type": "blunt", "hardness": 0.5, "sharpness": 0.0, "point": at, "dir": dir, "nosever": true})
+			if fl.has("smash"):
+				PartySmash.spare(of, kept)   # (whoever he is thrown against gets up again too)
 			# A man flying into another takes him off his feet (Wrecksmith's flying_hits).
 			if (of.state == "stand" or of.state == "rising") and not guarded(of):
 				of.fall(float(Tuning.arr("knockback.down_s")[0]), true)

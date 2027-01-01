@@ -28,6 +28,7 @@ var _sinking: Array = []    # {n, t, y0}
 var _clock := 0.0           # its own time (s): when each body was first seen lying
 var _lying_since := {}      # instance id -> _clock
 const UNDER_N := 3          # lying pieces looked under a time (`_look_under`)
+static var smashes := false # only where an aimed throw of the social rooms has smashed something (PartySmash.show)
 var _turn_p := 0
 var _turn_m := 0
 var _moved := {}            # a piece's instance id -> the heap that holds its solids now
@@ -42,6 +43,7 @@ static func attach(holder: Node) -> Debris:
 
 func _ready() -> void:
 	current = self
+	smashes = false
 	process_physics_priority = 13
 	# (What will be seen of a break is made with the court, not in the first blow.)
 	(func() -> void: Breakable.Smash.SmashMatter.prepare(get_parent() as Node3D)).call_deferred()
@@ -349,7 +351,8 @@ func _physics_process(dt: float) -> void:
 	_clock += dt
 	if Engine.get_physics_frames() % 12 == 0:
 		_wake()
-		_look_under()
+		if smashes:
+			_look_under()
 	_prune()
 	if live.size() > Tuning.i("debris.live_max"):
 		_enforce_live()

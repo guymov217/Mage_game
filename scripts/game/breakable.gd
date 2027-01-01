@@ -269,8 +269,26 @@ static func piece_mesh(t: Dictionary, i: int) -> MeshInstance3D:
 	mi.lod_bias = 128.0
 	return mi
 
-static func _shape_of(mi: MeshInstance3D) -> Shape3D:
-	return _shape_of_mesh(mi.mesh)
+## The shape of piece `i` of a model, worked out once.
+static func piece_shape(model_: String, i: int) -> Shape3D:
+	var key := "%s:%d" % [model_, i]
+	var sh: Shape3D = _shapes.get(key)
+	if sh == null:
+		sh = _shape_of_mesh((template(model_).meshes as Array)[i])
+		_shapes[key] = sh
+	return sh
+
+
+## Works out the pieces of a model until `until` (Time.get_ticks_usec); true once there is nothing left to do.
+static func warm_some(model_: String, until: int) -> bool:
+	var t := template(model_)
+	for i in ((t.meshes as Array).size() if not t.is_empty() else 0):
+		if not _shapes.has("%s:%d" % [model_, i]):
+			if Time.get_ticks_usec() >= until:
+				return false
+			piece_shape(model_, i)
+	return true
+
 
 static func _shape_of_mesh(mesh: Mesh) -> Shape3D:
 	var sh: Shape3D = mesh.create_convex_shape(true, true)
@@ -527,10 +545,25 @@ func reach() -> float:
 
 # ---------------------------------------------------------------------------------------------- the pieces
 
+## The render layers the whole is drawn on: its pieces stand, fly and lie in the same light it stood in. (In the courtyard and the
+## library the scenery has a layer of its own, past the lamps that pick out the wizards: on the common one a struck stone turned
+## white in a dark wall.)
+var _layers := 1
+func lit_layers() -> int:
+	if not _assembled and is_instance_valid(visual):
+		if visual is VisualInstance3D:
+			return (visual as VisualInstance3D).layers
+		for g: Node in visual.find_children("*", "GeometryInstance3D", true, false):
+			return (g as VisualInstance3D).layers
+	elif not _assembled and structure != null and is_instance_valid(structure) and structure.draw != null:
+		return structure.draw.layers_of(node)
+	return _layers
+
 ## The whole model is swapped for its pieces, each with its own shape: from now the prop is a set of lumps that can come off one by one.
 func _assemble() -> void:
 	if _assembled:
 		return
+	_layers = lit_layers()
 	_assembled = true
 	if not has_chunk_model:
 		return
@@ -546,6 +579,7 @@ func _assemble() -> void:
 		visual = null
 	for i in (t.names as Array).size():
 		var mi := piece_mesh(t, i)
+		mi.layers = _layers
 		_root.add_child(mi)
 		_chunks.append({"node": mi, "c": (t.c as Array)[i], "alive": true, "ground": (t.ground as Array)[i], "nb": (t.nb as Array)[i], "litres": (t.litres as Array)[i], "shape": null})
 	# The whole shape gives way to the pieces' own.
@@ -553,13 +587,8 @@ func _assemble() -> void:
 		whole_shape.queue_free()
 		whole_shape = null
 	for i in _chunks.size():
-		var key := "%s:%d" % [model, i]
-		var sh: Shape3D = _shapes.get(key)
-		if sh == null:
-			sh = _shape_of(_chunks[i].node as MeshInstance3D)
-			_shapes[key] = sh
 		var cs := CollisionShape3D.new()
-		cs.shape = sh
+		cs.shape = piece_shape(model, i)
 		add_child(cs)
 		_chunks[i].shape = cs
 

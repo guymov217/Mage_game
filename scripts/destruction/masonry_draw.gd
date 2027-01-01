@@ -113,7 +113,7 @@ func build() -> void:
 		for i in list.size():
 			var e: Array = list[i]
 			mm.set_instance_transform(i, e[1])
-			_of[e[0]] = [mm, i]
+			_of[e[0]] = [mm, i, mmi]
 			_xf[e[0]] = e[1]
 			var wb: AABB = (e[1] as Transform3D) * mesh.get_aabb()
 			aabb = wb if i == 0 else aabb.merge(wb)
@@ -181,14 +181,21 @@ func unbatch(n: int, b: Breakable) -> void:
 		return
 	_out[n] = true
 	_open_cell(n)
+	var lay := layers_of(n)
 	hide_block(n)
 	if b != null and is_instance_valid(b) and not b._assembled and not is_instance_valid(b.visual):
 		var mi := whole_mesh(b.model)
 		if mi != null:
-			if _cell_of.has(n):
-				mi.layers = (_cells[int(_cell_of[n])][0] as MeshInstance3D).layers
+			mi.layers = lay
 			b.add_child(mi)
 			b.visual = mi
+
+
+## The render layers node `n` is drawn on where it stands.
+func layers_of(n: int) -> int:
+	if _cell_of.has(n):
+		return (_cells[int(_cell_of[n])][0] as MeshInstance3D).layers
+	return (_of[n][2] as MultiMeshInstance3D).layers if _of.has(n) else 1
 
 
 func hide_block(n: int) -> void:

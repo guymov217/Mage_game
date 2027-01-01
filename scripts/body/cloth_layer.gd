@@ -622,6 +622,11 @@ func _drop(f: Fighter, o: Dictionary) -> int:
 
 
 func _ring(surf: ClothSurface, v: PackedInt32Array) -> int:
+	return surf.open_all(ring_cells(surf, v))
+
+
+## The cells of `surf` within the ring of the removed voxels `v`.
+static func ring_cells(surf: ClothSurface, v: PackedInt32Array) -> PackedInt32Array:
 	var L := surf.lay
 	var p := surf.p
 	var r := L.fsz * Tuning.f("cloth.wound_frame_cells") + p.vf * p.part_scale * 0.5
@@ -648,6 +653,7 @@ func _ring(surf: ClothSurface, v: PackedInt32Array) -> int:
 	arr.sort()
 	var keep := PackedInt32Array()
 	var lps := p.local_positions()
+	var far := r + p.vf * p.part_scale * 1.8   # (a block's corners are 1.74 voxels apart)
 	for s in arr:
 		if gone.has(L.par[s]):
 			keep.append(s)
@@ -659,9 +665,19 @@ func _ring(surf: ClothSurface, v: PackedInt32Array) -> int:
 					found = true
 					break
 			if found:
-				keep.append(s)
 				break
-	return surf.open_all(keep)
+		if not found:   # (a block whose own search stopped short of this cell: its far corner may still be near enough)
+			for key: Vector3i in blocks:
+				if L.pos[s].distance_squared_to(lps[blocks[key][0]]) <= far * far:
+					for i in blocks[key]:
+						if L.pos[s].distance_squared_to(lps[i]) <= r * r:
+							found = true
+							break
+				if found:
+					break
+		if found:
+			keep.append(s)
+	return keep
 
 
 func _shatter(f: Fighter, surf: ClothSurface, o: Dictionary) -> int:

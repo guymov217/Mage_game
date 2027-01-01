@@ -127,6 +127,18 @@ static func _load(name_: String) -> Node3D:
 		mi.lod_bias = 128.0
 	return root
 
+## The file model `name_` is read from, and whether it has been read already (PartySmash.warm reads what is about to break ahead).
+static func path_of(name_: String) -> String:
+	if not name_.contains(":"):
+		return DIR + name_ + ".glb"
+	var node := name_.get_slice(":", 1)
+	return DIR + name_.get_slice(":", 0) + ("_chunks" if node.ends_with("_chunks") else ("_cells" if node.begins_with("cell") else "_blocks")) + ".glb"
+
+
+static func has_read(name_: String) -> bool:
+	return _templates.has(name_) or _files.has(path_of(name_).get_file().get_basename())
+
+
 ## (Ordan) A part of a sliced asset (see _files): a Node3D holding copies of the part's nodes.
 static func _load_part(name_: String) -> Node3D:
 	var asset := name_.get_slice(":", 0)

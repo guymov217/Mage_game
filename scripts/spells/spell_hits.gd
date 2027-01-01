@@ -306,6 +306,12 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		# The local academy trial already combined and capped both movement stages.
 		if not ev.has_meta(&"school_trial"):
 			Knockback.on_hit(ev, f, part, push_J, h.point, way)
+	# (The Bolt that has just gripped him to throw him is one move with the throw: it takes nothing off him and not his legs.)
+	var gripping := PartySmash.grips(ev, f)
+	if gripping:
+		h["nosever"] = true
+		if PartySmash.spent(f, part, true):
+			h.impulse = 0.0
 	# This edge forms inside the cloth. Keep the normal hit, team scale, bleed,
 	# attribution and skin chips. It must stay below even the fighter's nick
 	# threshold so only the single surface layer in HitChips can open.
@@ -345,7 +351,7 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 			h[&"ord_plate_ticket"] = ev
 		var kept := PartySmash.mark(f)
 		res = f.apply_hit(part, h)
-		if ev.get_meta(&"wreck", false):   # (what a throw or a special thing brings down on him: a wound, never his legs for good)
+		if gripping or ev.get_meta(&"wreck", false):
 			PartySmash.spare(f, kept)
 		if h.has(&"ord_plate_ticket"):
 			h.erase(&"ord_plate_ticket")

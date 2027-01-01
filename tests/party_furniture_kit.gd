@@ -104,6 +104,13 @@ func _throw(m: DuelMatch, prop: Breakable, stand: Vector3, yaw: float, back := V
 		if flew and i > 90 and f.state == "stand":
 			row.stood = i
 			break
+	# (He is up before the last small thing is down: what is still in the air gets its second.)
+	for i in (90 if row.has("mess") else 0):
+		if not is_instance_valid(row.mess) or _cue(row, "land cup") > 0.0:
+			break
+		await Kit.steps(self, 1)
+		if is_instance_valid(row.mess):
+			row.cues = row.mess.cues.duplicate()
 	row.alive = f.alive
 	row.flight_hits = knock.hits.filter(func(h): return h.get("f") == f and h.get("furniture", false))
 	row.slams = knock.hits.filter(func(h): return h.get("f") == f and h.get("slam", false)).size()

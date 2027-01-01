@@ -19,6 +19,8 @@ extends RigidBody3D
 
 signal landed(shaft: FallingShaft, pieces: Array)
 
+const Smash := preload("res://scripts/duel/party_smash.gd")
+
 var prop_model := ""
 var prop_kind := ""
 var pid := -1
@@ -206,6 +208,7 @@ static func fell_stack(blocks: Array, at: Vector3, dir: Vector3, J: float) -> Fa
 		var xf_rel := Transform3D(Basis(), -com) * b.global_transform
 		var mi := MasonryDraw.whole_mesh(b.model)
 		if mi != null:
+			mi.layers = b.lit_layers()
 			s.add_child(mi)
 			mi.transform = xf_rel
 		var cs := CollisionShape3D.new()
@@ -374,9 +377,12 @@ func _crush(state: PhysicsDirectBodyState3D, part: VoxelPart, at: Vector3, lv0: 
 	var J := minf(raw, Tuning.f("cover.topple_hit_J_max"))
 	if J < Breakable.J_MIN:
 		return
+	var ev := HitEvent.new()
+	J = Smash.under(ev, f, part, J)
 	crushed[f.get_instance_id()] = J
 	crush_raw[f.get_instance_id()] = raw
-	var ev := HitEvent.new()
+	if J <= 0.0:
+		return
 	ev.kind = "blunt"
 	ev.set_meta(&"wreck", preload("res://scripts/duel/party_smash.gd").thrown(f))
 	ev.part = String(part.part_name)
