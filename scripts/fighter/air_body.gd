@@ -528,9 +528,12 @@ func fall_vy(trunk_vy: float) -> float:
 
 
 ## Where the floor meets that shin (a landing's wound is there): its own sole, however he holds the leg. (Fighter takes it straight under a
-## shin that hangs with its knee a little bent, 0.2: the same place on it here.)
-func sole(q: VoxelPart) -> Variant:
-	return q.global_transform * (Quaternion(X, -0.2) * Vector3(0, -q.half_ext.y * 0.9, 0)) if k > 0.02 or land_t >= 0.0 else null
+## shin that hangs with its knee a little bent, 0.2: the same place on it here, and the same way into it.) [where, which way], or [].
+func sole(q: VoxelPart) -> Array:
+	if k <= 0.02 and land_t < 0.0:
+		return []
+	var down := PD.quat_of(q) * (Quaternion(X, -0.2) * Vector3.DOWN)
+	return [q.global_position + down * q.half_ext.y * 0.9, down]
 
 
 ## How far down his hips go into the landing (Fighter.land_sag's own line).
@@ -740,7 +743,7 @@ func drive_arm(side: String, dt: float) -> bool:
 	bend = move_toward(float(_rel[side][1]), bend, float(c.bend_rps) * dt)
 	_rel[side] = [rel, bend]
 	f.motor_rel(up, f.torso, rel, hz * sqrt(af), float(c.arm_nm) * af * f.MS * f.S, dt, 0.6)
-	f.motor_rel(fo, up, Quaternion(Vector3(-1, 0, 0), bend), hz * sqrt(af), float(c.arm_nm) * 0.5 * af * f.MS * f.S, dt, 0.6)
+	f.motor_rel(fo, up, Quaternion(Vector3(-1, 0, 0), bend), hz * sqrt(af), float(c.fore_nm) * af * f.MS * f.S, dt, 0.6)
 	var wand: Weapon = f.weapons[side]
 	if wand != null and is_instance_valid(wand):
 		var err := PD.dir_error(PD.quat_of(wand) * UP, PD.quat_of(fo) * Vector3(0, -0.55, 1.0).normalized())
