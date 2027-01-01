@@ -18,6 +18,7 @@ const ARMS_ONLY := 1 << 28             # the layer of the stone head while he fe
 const PALM := 0.045                    # the middle of his hand lies so far off what it lies on
 const ELBOW := &"elbow"
 const HAND := &"hand"
+static var RIM := _rim()               # points on a part's skin, in halves of its box: a limb is a rod along its own y
 const WING_M := 1.9                    # nearer than this to the middle of the wing that stays nobody shall come to lie
 const SOLIDS := 15                     # tomb, statue, two wings, eight sides, what lies, the planted wing, the head
 
@@ -62,6 +63,7 @@ var _sum := 0.0                        # (host) what the spells took from it on 
 var _last := -1.0                      # (host) the age of the step before
 var _cheek: StaticBody3D               # (host) the stone head for his forearms
 var _hand := "L"                       # (host) the hand that will come out of the hole
+var _deep := 0.0                       # (host) how deep anything of him but his forearms was in the stone head a step ago, m
 var _feel := 0.0                       # (tests, films) how near his hand came to the stone face, m
 
 
@@ -252,12 +254,13 @@ func wing_at(age: float) -> Transform3D:
 	return at * Transform3D(Basis(Vector3.BACK, 0.06 * exp(-6.0 * after) * sin(after * 24.0) * signf(after)), Vector3.ZERO)
 
 
-## Where its head comes to rest: on its neck, leaning, on the step beside the hole, its face where a hand out of the hole finds it.
+## Where its head comes to rest: on its back hair on the step before the hole, its face up and in over the edge, where a hand out of
+## the hole finds it and he himself has room behind it.
 func head_rest() -> Transform3D:
 	var o := out()
 	var side := Vector3.UP.cross(o)
-	var face := (side * 0.66 + Vector3.UP * 0.74 + o * 0.06).normalized()
-	return Transform3D(Basis.looking_at(-face, Vector3.UP - o * 0.2 + side * 0.1).orthonormalized(), o * num("head_m") + side * 0.06 + Vector3.UP * 0.47)
+	var face := (Vector3.UP * 0.86 - o * 0.44 + side * 0.24).normalized()
+	return Transform3D(Basis.looking_at(-face, Vector3.UP * 0.4 - side).orthonormalized(), o * num("head_m") + Vector3.UP * 0.47)
 
 
 func head_at(age: float) -> Transform3D:
@@ -516,6 +519,7 @@ func _head_rolls_free() -> void:
 func armed(hit: Dictionary) -> void:
 	_sum = 0.0
 	_last = -1.0
+	_deep = 0.0
 	_feel = INF
 	var from := global_basis.inverse() * ((hit.at as Vector3) - global_position).slide(Vector3.UP)
 	var back := global_basis.inverse() * -way()
@@ -715,12 +719,21 @@ func _grope(age: float, dt: float) -> void:
 		var up: VoxelPart = f.arm[side].upper
 		if up.parent_part != null:
 			var short := (up.parent_part.global_transform * up.pa).distance_to(nose()) - 0.58
-			h["far"] = clampf(float(h.get("far", 0.0)) + short * dt * 8.0, 0.0, 0.22)
-		var to := (global_transform.affine_inverse() * nose() - out() * 0.74).slide(Vector3.UP).normalized()
-		var more := (out() * 0.32 + Vector3.UP * 0.05) * smoothstep(0.0, 0.24, since) + to * float(h.get("far", 0.0))
+			if _deep > 0.0:
+				short = -_deep * 2.0
+			h["far"] = clampf(float(h.get("far", 0.0)) + short * dt * 8.0, -0.14, 0.14)
+		var k := smoothstep(0.0, 0.24, since)
+		var more := out() * (0.13 * k + float(h.get("far", 0.0))) + Vector3.UP * 0.08 * k
+		# (His own head beside that arm and no farther out than this: behind it lies the stone one.)
+		var across := Vector3.UP.cross(out())
+		var tuck := across * -0.14 * signf((h.lay[up].origin as Vector3).dot(across)) * k if h.lay.has(up) else Vector3.ZERO
 		for q: VoxelPart in h.rel:
 			var laid: Transform3D = h.lay[q]
-			h.rel[q] = Transform3D(laid.basis, laid.origin + more)
+			var spot := laid.origin + more
+			if q == f.head:
+				spot += tuck
+				spot -= out() * maxf(0.0, spot.dot(out()) - (num("head_m") - 0.47))
+			h.rel[q] = Transform3D(laid.basis, spot)
 	# Firmly: his own arm is slack while he lies there, and draws in as he rises. His trunk takes the counterpart, as long as he
 	# lies: he reaches, he is not dragged out by his hand.
 	f.slack_arms(0.06, 0.15, 0.04)      # (a whole arm would draw back to where its own muscles want it)
@@ -782,7 +795,9 @@ func _off_the_stone(age: float) -> void:
 	if not low() or not by_man() or seat < 0 or age < land_s() or broken() < INF:
 		return
 	var f: Fighter = board._match.wizard(seat).f
-	var feels := age >= land_s() + num("roll_s") and f.state in ["down", "rising"] and (_cheek.collision_layer != 0 or _feels_it(f))
+	var laid := age >= land_s() + num("roll_s") and age < play_s() - 0.05
+	# (Once on it, as long as that arm is over it: also when he is on his feet already.)
+	var feels := laid and (_near_it(f) if _cheek.collision_layer != 0 else f.state in ["down", "rising"] and _feels_it(f))
 	if (_cheek.collision_layer != 0) != feels:
 		_cheek.transform = head_rest()
 		_cheek.collision_layer = ARMS_ONLY if feels else 0
@@ -792,6 +807,7 @@ func _off_the_stone(age: float) -> void:
 			q.collision_mask ^= ARMS_ONLY
 	var rolls := age < land_s() + num("roll_s")
 	var faces := [global_transform * head_rest(), global_transform * head_at(age)] if rolls else [global_transform * head_rest()]
+	_body_off(f, faces)
 	for side: String in ["L", "R"]:
 		var fore: VoxelPart = f.arm[side].fore
 		if not is_instance_valid(fore) or fore.severed or fore.missing or not fore.is_inside_tree() or faces.all(func(x: Transform3D) -> bool: return fore.global_position.distance_to(x.origin) > 0.9):
@@ -823,6 +839,60 @@ func _off_the_stone(age: float) -> void:
 				w += r.cross(push) * turn
 		s.linear_velocity = v
 		s.angular_velocity = w
+
+
+## His head, trunk, upper arms and legs are no solid's: he is moved off the stone. Held in there, each part back into the tomb; else
+## that part and all of him with it, away from it along the floor: so it neither turns him over nor holds him down.
+func _body_off(f: Fighter, faces: Array) -> void:
+	_deep = 0.0
+	if not f.alive:
+		return
+	var kept: bool = board.held(f)
+	for q: VoxelPart in f.parts:
+		if not is_instance_valid(q) or q.severed or q.missing or String(q.part_name).begins_with("forearm"):
+			continue
+		var deep := 0.0
+		for face: Transform3D in faces:
+			if q.global_position.distance_to(face.origin) > (0.62 if q == f.head else 1.0):
+				continue
+			var into := face.affine_inverse() * q.global_transform
+			var points := RIM
+			if q == f.head:      # (his face is the one thing everybody looks at: its own voxels, every 13th)
+				points = range(0, q.alive.size(), 13).filter(func(i: int) -> bool: return q.alive[i] != 0).map(func(i: int) -> Vector3: return q.local_of(i) / q.half_ext)
+			for p: Vector3 in points:
+				var at := into * (p * q.half_ext)
+				if at.length() < 0.55:
+					deep = maxf(deep, Art.head_depth(at))
+		if deep <= 0.0:
+			continue
+		_deep = maxf(_deep, deep)
+		if kept or q == f.head or f.state != "stand":      # (a foot that swings out as he rises, too)
+			var n := (global_basis * -out()).normalized() if kept else (q.global_position - (faces[0] as Transform3D).origin).slide(Vector3.UP).normalized()
+			q.linear_velocity += n * maxf(0.0, minf(deep * 30.0, 3.0) - q.linear_velocity.dot(n))
+	if _deep > 0.0 and not kept:
+		var all := (Knockback.com(f) - (faces[0] as Transform3D).origin).slide(Vector3.UP).normalized()
+		var more := maxf(0.0, minf(_deep * 15.0, 2.0) - Knockback.com_velocity(f).dot(all))
+		for q: VoxelPart in f.parts:
+			if is_instance_valid(q) and not q.severed:
+				q.linear_velocity += all * more
+
+
+## Some of either forearm still over the stone head, or beside it.
+func _near_it(f: Fighter) -> bool:
+	var at := global_transform * head_rest().origin
+	for side: String in ["L", "R"]:
+		var q: VoxelPart = f.arm[side].fore
+		if is_instance_valid(q) and not q.severed and Geometry3D.get_closest_point_to_segment(at, q.global_transform * q.ca, f.hand_world(side)).distance_to(at) < 0.56:
+			return true
+	return false
+
+
+static func _rim() -> Array:
+	var all := [Vector3.ZERO]
+	for h: float in [-0.9, -0.45, 0.0, 0.45, 0.9]:
+		for i in 8:
+			all.append(Vector3(0, h, (0.7 if absf(h) > 0.8 else 0.95)).rotated(Vector3.UP, TAU * i / 8.0))
+	return all
 
 
 ## Whether his hand is before the stone face, or some of that forearm in the stone: but no more of it than the solid itself pushes

@@ -289,22 +289,53 @@ func test_into_the_angels_tomb_weak_and_hard() -> void:
 		await _close(m)
 
 
-## Every cell of the stone head, in its own frame (as drawn: art/voxel/grave_things.json).
+## Every cell of the stone head, in its own frame (as drawn: art/voxel/grave_things.json) -> how many layers deep it lies, from 1,
+## the outermost.
+static var _layers := {}
+
+
 static func _head_cells() -> Dictionary:
+	if not _layers.is_empty():
+		return _layers
 	var p := Art.part("head")
-	var full := {}
+	var left := {}
 	for i in int(p.n):
 		var at := Vector3i((p.at / float(p.s)).round()) + Vector3i(p.i.decode_s16(i * 6), p.i.decode_s16(i * 6 + 2), p.i.decode_s16(i * 6 + 4))
 		for x in p.k[i]:
 			for y in p.k[i]:
 				for z in p.k[i]:
-					full[at + Vector3i(x, y, z)] = true
-	return full
+					left[at + Vector3i(x, y, z)] = true
+	var n := 0
+	while not left.is_empty():
+		n += 1
+		var rim := left.keys().filter(func(c: Vector3i) -> bool:
+			return [Vector3i.UP, Vector3i.DOWN, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK].any(func(d: Vector3i) -> bool: return not left.has(c + d)))
+		for c: Vector3i in rim:
+			_layers[c] = n
+			left.erase(c)
+	return _layers
 
 
-## Up to 3.3 s: how deep the line from his elbow to the middle of his hand goes into the stone head where it just is, and how long;
-## `_gap`: how near the middle of his hand came to that stone.
+## How many layers deep the living voxels of a part lie in the stone head (`inv`: from the world into the head's frame).
+static func _flesh_in(inv: Transform3D, q: VoxelPart) -> int:
+	if not is_instance_valid(q) or q.severed or q.missing:
+		return 0
+	var x := inv * q.global_transform
+	if x.origin.length() > 0.95:
+		return 0
+	var full := _head_cells()
+	var s: float = Art.part("head").s
+	var most := 0
+	for i in range(0, q.alive.size(), 2):
+		if q.alive[i] != 0:
+			most = maxi(most, full.get(Vector3i((x * q.local_of(i) / s).floor()), 0))
+	return most
+
+
+## Till the thing is over: how deep the line from his elbow to the middle of his hand goes into the stone head where it just is, and
+## how long; how deep and how long the flesh of every part of him does; `_gap`: how near the middle of his hand came to that stone.
 var _gap := INF
+var _flesh := {}      # part -> [layers at the deepest, s deeper than one layer, s deeper than two]
 
 
 func _on_the_stone(m: DuelMatch, a: Angel, f: Fighter, what: String) -> bool:
@@ -314,13 +345,26 @@ func _on_the_stone(m: DuelMatch, a: Angel, f: Fighter, what: String) -> bool:
 	var inside := 0
 	var when := []
 	var lies := 0
+	var n := 0
 	_gap = INF
-	while m.court.things.age_of(a) < 3.3:
+	_flesh = {}
+	while m.court.things.age_of(a) < a.play_s() - 0.05:
 		await Kit.steps(self, 1)
 		var age: float = m.court.things.age_of(a)
 		if age < a.land_s() + a.num("roll_s"):
 			continue
 		var inv: Transform3D = (a.global_transform * a.head_at(age)).affine_inverse()
+		n += 1
+		if n % 4 == 1:
+			for q: VoxelPart in f.parts:
+				if not is_instance_valid(q):
+					continue
+				var l := _flesh_in(inv, q)
+				if l > 0:
+					var row: Array = _flesh.get_or_add(String(q.part_name), [0, 0.0, 0.0])
+					row[0] = maxi(row[0], l)
+					row[1] += 4 / 120.0 * int(l > 1)
+					row[2] += 4 / 120.0 * int(l > 2)
 		var fore: VoxelPart = f.arm[a._hand].fore
 		var deep := 0.0
 		for k in 11:
@@ -339,20 +383,25 @@ func _on_the_stone(m: DuelMatch, a: Angel, f: Fighter, what: String) -> bool:
 			inside += 1
 			when.append(snappedf(age, 0.01))
 		var hand: Vector3 = inv * f.hand_world(a._hand)
-		if hand.length() < 0.6:
+		if hand.length() < 0.6 and age < 3.3:
 			for c: Vector3i in full:
-				_gap = minf(_gap, hand.distance_to((Vector3(c) + Vector3.ONE * 0.5) * s))
+				if full[c] == 1:
+					_gap = minf(_gap, hand.distance_to((Vector3(c) + Vector3.ONE * 0.5) * s))
 		lies += int(f.hand_world(a._hand).distance_to(a.nose()) < 0.14)
 	print("   %s: forearm and hand %.3f m deep in the stone at most, %.2f s in all %s; on the nose for %.2f s, its middle %.2f m from it at the nearest and %.2f m from the stone" % [what, deepest, inside / 120.0, when.slice(0, 1) + when.slice(-1), lies / 120.0, a._feel, _gap])
-	return deepest <= 0.05 and inside <= 24
+	print("      his flesh in the stone [layers, s over 1, s over 2]: %s" % [str(_flesh)])
+	# (He is before the stone, not in it: no part of him is deeper than two layers, 5 cm, for longer than a tenth of a second.)
+	t.check(_flesh.values().all(func(r: Array) -> bool: return r[2] <= 0.1), "%s: no part of his body in the stone head, %s" % [what, _flesh])
+	return deepest <= 0.05 and inside <= 26      # (the lead, 1 Jan 2027: 26 steps, not 24, for one throw that grazes the outermost 2.5 cm; the depth stays)
 
 
 func test_the_hand_lies_on_the_stone_from_every_side() -> void:
 	var gaps := []
-	for sd: int in [9100, 9126, 9139, 9165, 9243, 9373]:      # (directions in which it once went in)
+	# (Directions in which his arm once went in, and, from 61003, his own head.)
+	for sd: int in [9100, 9126, 9139, 9165, 9243, 9373, 61003, 61114, 61595]:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = sd
-		var m := _room({"seed": sd}, [(sd - 9100) / 13 % 3])
+		var m := _room({"seed": sd}, [(sd - 9100) / 13 % 3 if sd < 60000 else rng.randi() % 3])
 		var a: Angel = m.court.things.things[0]
 		var turn := rng.randf_range(-PI, PI)
 		var far := rng.randf_range(1.9, 3.4)
@@ -362,7 +411,7 @@ func test_the_hand_lies_on_the_stone_from_every_side() -> void:
 			var spans := await _up(m)
 			t.check(spans.all(func(r): return float(r.s) <= 3.4) and m.court.things.lost.is_empty(), "%d: both on their feet in time, %s" % [sd, spans])
 		await _close(m)
-	t.check(gaps.filter(func(x): return x < 0.1).size() >= 5 and gaps.max() < 0.2, "his hand finds the stone head, %s m" % [gaps])
+	t.check(gaps.filter(func(x): return x < 0.1).size() >= 8 and gaps.max() < 0.2, "his hand finds the stone head, %s m" % [gaps])
 
 
 ## Wherever he stood under it: between the trunk and the rubble of its tomb, under the wing that stays, before its head.

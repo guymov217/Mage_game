@@ -80,13 +80,18 @@ Numbers: `party.things` in `data/tuning.json`. Checks: `test_map_things`; `-- --
   its own muscles want it and never arrives. It feels about on the step, goes up high while the head rolls in under it, and comes
   down on brow, nose and chin; from behind or beside it goes round before the face first.
 - **On the stone, never in it** (`_off_the_stone`): while the head rolls, his forearms are pushed out of the place where it will lie;
-  from when his hand is before the face, the head is a solid for his forearms alone (`ARMS_ONLY`, one hull). A solid for all of
-  him could hold him down in there. 43 throws from all sides, eleven points from elbow to hand against the head's real cells: 34
-  never in it, eight in its outermost layer of cells (2.5 cm) for 0.01 to 0.06 s, and one, when the head rolls in upon his elbow,
-  in that layer for 0.21 s: over the 0.2 s `test_thing_grave` allows, so that throw (seed 9165) still fails there. The middle of
-  his hand came within 0.14 m of the nose in 40 of them; where his arm is too short it lies on brow or cheek.
-- **His arm is turned as well as drawn** to where it should be, and he is carried farther to the hole when his shoulder is too far from
-  the face (`far`): with a push at the middles alone the forearm lagged and the hand hung beside the stone.
+  from when his hand is before the face, the head is a solid for his forearms alone (`ARMS_ONLY`, one hull), and it stays one as
+  long as a forearm is over it, also when he is on his feet. A solid for all of him could hold him down in there.
+- **His body behind the stone, never in it** (`head_rest`, `_grope`, `_body_off`): the stone face looks up and in over the edge, so his
+  hand reaches it although he lies well back; his own head is laid beside the reaching arm, 0.47 m short of the stone one. What of
+  head, trunk, upper arms or legs still comes into the stone is moved off it: in the hold each part back into the tomb, else all of
+  him along the floor. He is carried nearer (`far`) only while nothing of him is in the stone.
+  Measured on his living voxels against the head's real cells, 26 throws from all sides and 6 dashes: trunk and upper arms never in
+  it, his head at the most in its third layer (2.5 cm each) for 0.07 s, his forearms in the second for 0.07 s, a shin in the third for
+  0.03 s. The middle of his hand came within 0.1 m of the stone in 24 of the 26 throws, within 0.19 m in all. Five who jumped free
+  before or while the head came: nothing of them deeper than 5 cm for longer than 0.07 s.
+- **His arm is turned as well as drawn** to where it should be: with a push at the middles alone the forearm lagged and the hand hung
+  beside the stone.
 - **Whom it strikes** (`_strike`) is thrown out from under the trunk, and he who stands by its head before it, never back under it; the
   wing that stays comes down on the side where nobody is about to lie (`OTHER` in `extra`); the rubble about him is let through
   him till he stands and is clear of it (`GraveGoods.unburden`). 36 men struck 2.9 to 4.3 m out: up after 2.27 to 2.91 s.

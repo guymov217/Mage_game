@@ -14,6 +14,7 @@ static var _hulls := {}
 static var _lists := {}
 static var _mats := {}
 static var _full := {}
+static var _deep := {}            # cell -> depth, of the stone head, the only part anybody asks this of
 
 
 static func part(id: String) -> Dictionary:
@@ -139,6 +140,15 @@ static func depth(id: String, p: Vector3) -> float:
 		if in_.has(Vector3i(((p + way * d) / s).floor())):
 			out = d + s * 0.5
 	return out
+
+
+## The same from the middle of the cell `p` lies in; each cell is walked from once only. For many points in a step.
+static func head_depth(p: Vector3) -> float:
+	var s: float = part("head").s
+	var cell := Vector3i((p / s).floor())
+	if not _deep.has(cell):
+		_deep[cell] = depth("head", (Vector3(cell) + Vector3.ONE * 0.5) * s)
+	return _deep[cell]
 
 
 ## One hull round the whole part, in the part's own frame.
