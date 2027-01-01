@@ -4,7 +4,7 @@ extends "res://tests/pair_duel_kit.gd"
 ##   -- --probe film_book same [bare]                                    headless: the same duel with shut books and without
 ##   -- --probe film_book battle                                         the film: under fire, leaf, draw, hit, struck shut
 const Book := preload("res://scripts/ordan/book/grimoire.gd")
-const PAGES := [["fire", "water", "bolt"], ["earth", "fire", "wall"], ["earth", "", "bolt"], ["ice", "water", "beam"]]
+const PAGES := [["earth", "", "bolt"], ["earth", "fire", "wall"], ["fire", "water", "bolt"], ["ice", "water", "beam"]]
 var m: DuelMatch
 var args: PackedStringArray
 var chase := true
@@ -210,30 +210,33 @@ func roll() -> void:
 
 func _battle() -> void:
 	get_viewport().disable_3d = true
-	await _open("graveyard" if has("dark") else "library")
+	await _open("graveyard" if has("dark") else "bell_market")
 	var hits := [0]
 	m.wizard(1).f.hit_taken.connect(func(_f: Fighter, _r: Dictionary): hits[0] += 1)
 	for i in 2:
-		m.wizard(i).f.teleport(Vector3((i - 0.5) * 8.4, 0, 0.5 * i), true)
+		m.wizard(i).f.teleport([Vector3(-4.5, 0, 2.6), Vector3(1.7, 0, 0.5)][i], true)
 	await Kit.steps(self, 120)
 	get_viewport().disable_3d = false
 	strafe = 1.0
 	print("FILM start ", Engine.get_frames_drawn())
 	rival(["M"], Vector3(0.0, 0.25, 1.5))
-	keys(KEY_A, true)
-	await Kit.steps(self, 60)
-	keys(KEY_F, true)                       # open, under fire
-	await Kit.steps(self, 90)
-	keys(KEY_A, false)
-	keys(KEY_D, true)
-	await roll()
-	await Kit.steps(self, 100)
-	rival(["wave"], Vector3(0.0, 0.2, -1.5))
-	await roll()
-	await Kit.steps(self, 110)
-	keys(KEY_D, false)
-	keys(KEY_F, false)
 	await Kit.steps(self, 50)
+	keys(KEY_A, true)
+	await Kit.steps(self, 40)
+	keys(KEY_F, true)                       # open, under fire
+	await Kit.steps(self, 60)
+	keys(KEY_A, false)
+	await Kit.steps(self, 110)
+	await roll()
+	rival(["wave"], Vector3(0.0, 0.2, -1.5))
+	await Kit.steps(self, 70)
+	keys(KEY_D, true)
+	await Kit.steps(self, 120)
+	await roll()
+	keys(KEY_D, false)
+	await Kit.steps(self, 200)
+	keys(KEY_F, false)
+	await Kit.steps(self, 60)
 	var card: Dictionary = DuelMatch.Glance.of(m.court).cards[DuelMatch.Glance.of(m.court).page]
 	print("FILM page ", card.name)
 	chase = false
@@ -252,18 +255,18 @@ func _battle() -> void:
 	check(hits[0] > 0, "the rival was hit")
 	# From the side: the whole man with his book, and the blow.
 	strafe = 0.3
-	rival(["M"], Vector3.ZERO)
 	side_cam = Camera3D.new()
 	side_cam.fov = 38.0
 	m.court.add_child(side_cam)
 	var me := m.wizard(0).f.torso.global_position
 	var fwd: Vector3 = m.inputs[0].cam.flat_forward()
-	side_cam.global_position = me + fwd * 2.3 - fwd.cross(UP) * 3.1 + UP * 0.35
+	side_cam.global_position = me + fwd * 3.3 - fwd.cross(UP) * 1.3 + UP * 0.35
 	side_cam.look_at(me + fwd * 0.2 - UP * 0.15)
 	side_cam.current = true
 	await Kit.steps(self, 24)
 	keys(KEY_F, true)
-	await Kit.steps(self, 60)
+	rival(["M"], Vector3.ZERO)
+	await Kit.steps(self, 90)
 	await roll()
 	keys(KEY_F, false)
 	for i in 300:
@@ -271,5 +274,5 @@ func _battle() -> void:
 		if not DuelMatch.Book.is_open(m.wizard(0)):
 			break
 	print("FILM shut by ", DuelMatch.Book.of(m.wizard(0)).last)
-	await Kit.steps(self, 280)
+	await Kit.steps(self, 200)
 	print("FILM end ", Engine.get_frames_drawn())

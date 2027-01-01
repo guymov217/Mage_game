@@ -26,6 +26,8 @@ const GLYPH_MOST := 0.205
 const PAGE_W := 0.315        # what a line may take of a page's width
 
 static var _sets := {}       # every piece of the book and every symbol already drawn: one MultiMesh each, shared by all books
+static var _pages := {}      # every page's ink: smooth meshes, for the symbol is writing and not a thing made of voxels
+static var _wet: StandardMaterial3D
 static var _grips := {}      # the holding hand's three pieces, by its size and side
 
 var reader: MagisterCam          ## whose own book this is, on his own screen
@@ -33,7 +35,7 @@ var reading := false             ## held up close (the key is down)
 var open := false
 var _wizard: Wizard
 var _boards: Array[MultiMeshInstance3D] = []
-var _inks: Array[MultiMeshInstance3D] = []
+var _inks: Array[MeshInstance3D] = []
 var _scrawls: Array[MultiMeshInstance3D] = []
 var _nibs: Array[MultiMeshInstance3D] = []
 var _heads: Array[Label3D] = []
@@ -71,7 +73,7 @@ func _init() -> void:
 	for side: float in [-1.0, 1.0]:
 		var board := _piece(self, "LeftBoard" if side < 0.0 else "RightBoard", _board_cells.bind(side))
 		_boards.append(board)
-		_inks.append(_piece(board, "Ink"))
+		_inks.append(_sheet(board))
 		_scrawls.append(_piece(board, "Scrawl%d" % int(side), _scrawl_cells.bind(side)))
 		var cx := side * HALF * 0.5
 		_heads.append(_line(board, Vector3(cx, 0.165, 0.011)))
@@ -198,7 +200,7 @@ func set_recipe(card: Dictionary) -> void:
 	_ink_time = -_s("turn") if open else 0.0
 	if card.is_empty():
 		for i in 2:
-			_inks[i].multimesh = null
+			_inks[i].mesh = null
 			_routes[i] = PackedVector2Array()
 		_write(_heads[0], Loc.t("No spells yet"), 0.066, 2)
 		for label: Label3D in [_heads[1], _tails[0], _tails[1]]:
@@ -572,7 +574,7 @@ func _board_cells(side: float) -> Array:
 	for j in 4:
 		var tone := Color("b4723c") if j % 2 == 0 else Color("e6b568")
 		_block(cells, cx, 0, -0.034 + j * 0.009, 0.362, 0.469, 0.009, tone, 0.54)
-	_block(cells, cx, 0, -0.001, 0.355, 0.463, 0.009, PAPER, 0.94)
+	_block(cells, cx, 0, -0.001, 0.355, 0.463, 0.009, PAPER, 0.74)
 	_block(cells, side * 0.029, 0, 0.004, 0.018, 0.46, 0.004, Color("bd7d43"), 0.70)
 	for end: float in [-1.0, 1.0]:
 		_block(cells, side * 0.385, end * 0.211, -0.030, 0.024, 0.092, 0.079, GOLD, 0.75)
@@ -592,7 +594,7 @@ func _spine_cells() -> Array:
 
 func _leaf_cells() -> Array:
 	var cells := []
-	_block(cells, 0.18, 0, 0, 0.36, 0.46, 0.004, PAPER, 0.96)
+	_block(cells, 0.18, 0, 0, 0.36, 0.46, 0.004, PAPER, 0.76)
 	for i in 9:
 		for face: float in [0.003, -0.003]:
 			_block(cells, 0.17, 0.156 - 0.038 * i, face, 0.205 + 0.03 * (i % 3), 0.009, 0.004, SCRAWL, 0.72)
@@ -635,75 +637,130 @@ func _ink_page(i: int, path: PackedVector2Array, ink: Color, form: String, first
 	var laid := _laid(i, path, form)
 	var line: PackedVector2Array = laid.line
 	var tip: Vector2 = laid.tip
-	if not _sets.has(key):
-		_sets[key] = _set_of(_ink_cells(laid, ink, first, next))
-	_inks[i].multimesh = _sets[key]
+	if not _pages.has(key):
+		_pages[key] = _ink_mesh(laid, ink, first, next)
+	_inks[i].mesh = _pages[key]
 	_routes[i] = line + PackedVector2Array([tip]) if tip != Vector2.INF else line
 
 
-func _ink_cells(laid: Dictionary, ink: Color, first: bool, next := {}) -> Array:
-	var cells := []
+func _sheet(board: Node3D) -> MeshInstance3D:
+	if _wet == null:
+		_wet = StandardMaterial3D.new()
+		_wet.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_wet.vertex_color_use_as_albedo = true
+		_wet.vertex_color_is_srgb = true
+		_wet.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var node := MeshInstance3D.new()
+	node.name = "Ink"
+	node.material_override = _wet
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	board.add_child(node)
+	return node
+
+
+static func _ink_mesh(laid: Dictionary, ink: Color, first: bool, next := {}) -> ArrayMesh:
 	var line: PackedVector2Array = laid.line
 	if line.is_empty():
-		return cells
-	_draw_sign(cells, line, ink)
+		return null
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_draw_sign(st, line, ink)
 	if not next.is_empty():
-		_draw_link(cells, line, next.line)
+		_draw_link(st, line, next.line)
 	if laid.tip != Vector2.INF:
-		_draw_arrow(cells, line[-1], laid.tip)
+		_draw_arrow(st, line[-1], laid.tip)
 	if first:
-		_draw_start(cells, line[0])
-	return cells
+		_draw_start(st, line[0])
+	return st.commit()
 
 
-func _draw_sign(cells: Array, line: PackedVector2Array, ink: Color) -> void:
-	for p: Vector2 in _dabs(line, 0.009):
-		_block(cells, p.x, p.y, 0.008, 0.033, 0.033, 0.007, PEN, 0.24)
-		_block(cells, p.x, p.y, 0.014, 0.018, 0.018, 0.006, ink.darkened(0.20), 0.86)
+## Dark edge, the school's colour in it.
+static func _draw_sign(st: SurfaceTool, line: PackedVector2Array, ink: Color) -> void:
+	var sharp := _cornered(line)
+	_band(st, sharp, 0.037, 0.0085, PEN)
+	_band(st, sharp, 0.022, 0.0115, ink.darkened(0.22))
 
 
 ## The one place where the pen goes down.
-func _draw_start(cells: Array, at: Vector2) -> void:
-	for turn in 3:
-		cells.append([Transform3D(Basis(Vector3.BACK, PI * turn / 6.0) * Basis.from_scale(Vector3(0.038, 0.038, 0.005)), Vector3(at.x, at.y, 0.019)), RED, 0.95])
+static func _draw_start(st: SurfaceTool, at: Vector2) -> void:
+	_dot(st, at, 0.026, 0.0165, PEN)
+	_dot(st, at, 0.021, 0.0185, RED)
 
 
-func _draw_arrow(cells: Array, from: Vector2, tip: Vector2) -> void:
+static func _draw_arrow(st: SurfaceTool, from: Vector2, tip: Vector2) -> void:
 	var way := (tip - from).normalized()
-	for bar: Array in [[from + way * 0.018, tip], [tip, tip - way.rotated(0.62) * 0.05], [tip, tip - way.rotated(-0.62) * 0.05]]:
-		for p: Vector2 in _dabs(PackedVector2Array(bar), 0.005):
-			_block(cells, p.x, p.y, 0.019, 0.017, 0.017, 0.005, RED, 0.95)
+	var root := tip - way * 0.045
+	_band(st, PackedVector2Array([from, root + way * 0.004]), 0.019, 0.0145, RED)
+	_three(st, tip + way * 0.008, root + way.orthogonal() * 0.032, root - way.orthogonal() * 0.032, 0.0145, RED)
 
 
-## From where the line leaves the first symbol's side to where the second begins: small dabs over both pages' inner edges and
-## the gutter, and a point at the end.
-func _draw_link(cells: Array, line: PackedVector2Array, next: PackedVector2Array) -> void:
+## From where the line leaves the first symbol's side to where the second begins, quiet: dots, and a small point at the end.
+static func _draw_link(st: SurfaceTool, line: PackedVector2Array, next: PackedVector2Array) -> void:
 	var right := -INF
 	for p in line:
 		right = maxf(right, p.x)
-	var from := Vector2(right + 0.03, line[-1].y)
-	var to := next[0] - Vector2(0.03, 0.0)
+	var from := Vector2(right + 0.032, line[-1].y)
+	var to := next[0] - Vector2(0.024, 0.0)
+	var way := (to - from).normalized()
 	if to.x - from.x < 0.03:
 		return
-	var faint := RED.lerp(PAPER, 0.35)
-	var n := maxi(2, roundi(from.distance_to(to) / 0.021))
-	for k in n + 1:
-		var p := from.lerp(to, float(k) / n)
-		_block(cells, p.x, p.y, 0.012, 0.011, 0.011, 0.005, faint, 0.9)
-	var way := (to - from).normalized()
-	for turn: float in [-0.7, 0.7]:
-		for p: Vector2 in _dabs(PackedVector2Array([to, to - way.rotated(turn) * 0.027]), 0.006):
-			_block(cells, p.x, p.y, 0.012, 0.011, 0.011, 0.005, faint, 0.9)
+	var faint := RED.lerp(PAPER, 0.3)
+	var n := maxi(1, roundi((from.distance_to(to) - 0.03) / 0.024))
+	for k in n:
+		_dot(st, from.lerp(to - way * 0.03, float(k) / n), 0.0055, 0.0125, faint)
+	_three(st, to, to - way.rotated(0.5) * 0.028, to - way.rotated(-0.5) * 0.028, 0.0125, faint)
 
 
-## The voxels a line passes, on a grid of `step`.
-static func _dabs(line: PackedVector2Array, step: float) -> Array:
-	var seen := {}
-	for j in range(1, line.size()):
-		var steps := maxi(1, ceili(line[j - 1].distance_to(line[j]) / step * 2.0))
-		for k in steps + 1:
-			seen[Vector2i((line[j - 1].lerp(line[j], float(k) / steps) / step).round())] = true
-	return seen.keys().map(func(c: Vector2i) -> Vector2: return Vector2(c) * step)
+## The bank's strokes are evenly spaced points, which cut a corner that falls between two of them: it is drawn whole again.
+static func _cornered(line: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in line.size():
+		out.append(line[i])
+		if i < 1 or i + 2 >= line.size():
+			continue
+		var a := line[i] - line[i - 1]
+		var b := line[i + 2] - line[i + 1]
+		if absf(a.angle_to(b)) < 0.6:
+			continue
+		var at: Variant = Geometry2D.line_intersects_line(line[i], a.normalized(), line[i + 1], b.normalized())
+		if at is Vector2 and maxf(at.distance_to(line[i]), at.distance_to(line[i + 1])) < 1.5 * maxf(a.length(), b.length()) and (at - line[i]).dot(a) > 0.0:
+			out.append(at)
+	return out
+
+
+static func _band(st: SurfaceTool, line: PackedVector2Array, wide: float, z: float, tint: Color) -> void:
+	var half := wide * 0.5
+	var before := Vector2.ZERO
+	for i in range(1, line.size()):
+		var way := (line[i] - line[i - 1]).normalized()
+		if way == Vector2.ZERO:
+			continue
+		var n := way.orthogonal() * half
+		_three(st, line[i - 1] + n, line[i] + n, line[i] - n, z, tint)
+		_three(st, line[i - 1] + n, line[i] - n, line[i - 1] - n, z, tint)
+		if before != Vector2.ZERO:
+			# The outside of the turn, out to its point.
+			var turn := before.angle_to(way)
+			var one := before.rotated(PI * 0.5) * (-signf(turn)) * half
+			var two := way.rotated(PI * 0.5) * (-signf(turn)) * half
+			var at := line[i - 1]
+			_three(st, at, at + one, at + two, z, tint)
+			if absf(turn) < 2.5 and absf(turn) > 0.02:
+				_three(st, at + one, at + (one + two).normalized() * half / cos(turn * 0.5), at + two, z, tint)
+		before = way
+	_dot(st, line[0], half, z, tint)
+	_dot(st, line[-1], half, z, tint)
+
+
+static func _dot(st: SurfaceTool, at: Vector2, radius: float, z: float, tint: Color) -> void:
+	for k in 20:
+		_three(st, at, at + Vector2.from_angle(TAU * k / 20.0) * radius, at + Vector2.from_angle(TAU * (k + 1) / 20.0) * radius, z, tint)
+
+
+static func _three(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, z: float, tint: Color) -> void:
+	for p: Vector2 in [a, b, c]:
+		st.set_color(tint)
+		st.add_vertex(Vector3(p.x, p.y, z))
 
 
 ## A part of the book under `parent`, sharing its voxels with every other book that has it.

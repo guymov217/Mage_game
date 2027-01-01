@@ -345,9 +345,10 @@ func test_opening_it_costs_less_than_a_frame() -> void:
 func test_the_drawing_is_one_line() -> void:
 	var v: Node3D = Volume.new()
 	add_child(v)
-	var dots := func(line: PackedVector2Array, first: bool) -> int:   # (the page's own cells: a headless MultiMesh gives none back)
-		var cells: Array = v._ink_cells({"line": line, "tip": Vector2.INF}, Color.WHITE, first)
-		return cells.filter(func(c: Array) -> bool: return c[1] == Volume.RED).size()
+	# The red dot: the page's ink with it and without it.
+	var dots := func(line: PackedVector2Array, first: bool) -> int:
+		var mesh: ArrayMesh = Volume._ink_mesh({"line": line, "tip": Vector2.INF}, Color.WHITE, first)
+		return Array(mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]).filter(func(c: Color) -> bool: return c.r > 0.6 and c.g < 0.3).size()
 	for form: String in ["bolt", "beam", "wall", "rune", "raise", "burst", "nova", "imbue"]:
 		for two: String in ["", "wave"]:
 			v.set_recipe({"name": "x", "form": form, "a": "triangle" if GlyphBank.canonical_path("triangle").size() > 0 else "M", "b": two, "school_a": "ice", "school_b": "water"})
@@ -494,7 +495,7 @@ func test_a_friends_room_of_four() -> void:
 	t.check(Book.of(r.host.wizard(2)).open and mine.open, "his own, over the packets")
 	var other := Book.of(r.guest.wizard(3))
 	t.check(other.open and other.volume.visible, "the third man's book is open on his screen")
-	t.check(_inks(other.volume).all(func(s: String) -> bool: return s == "") and other.volume._inks.all(func(i: Node3D) -> bool: return not i.visible or i.multimesh == null), "and there is nothing to read in it")
+	t.check(_inks(other.volume).all(func(s: String) -> bool: return s == "") and other.volume._inks.all(func(i: Node3D) -> bool: return not i.visible or i.mesh == null), "and there is nothing to read in it")
 	t.check(not Book.of(r.guest.wizard(0)).open and not Book.of(r.guest.wizard(1)).open, "nobody else's")
 	t.check(DuelMatch.Glance.of(r.host.court) == null, "a server has no reader")
 	r.host.inputs[3].book(false)
