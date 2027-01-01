@@ -238,7 +238,7 @@ func test_one_loss_of_control_at_a_time() -> void:
 ## Coming down from a thing's throw, or under a thing's ruin, tears at his spine and never takes his legs: not then, and not at the
 ## next scratch there either. A rival's own cut takes them as ever.
 func test_his_landing_never_cuts_his_spine() -> void:
-	for how: String in ["landing", "ruin"]:
+	for how: String in ["landing", "strip", "ruin"]:       # (strip: what hangs off his back is out of it and told only later)
 		var m := _room()
 		var b := _block(m)
 		var f := m.wizard(1).f
@@ -248,10 +248,10 @@ func test_his_landing_never_cuts_his_spine() -> void:
 				levels.get_or_add(f.torso.fy[i], []).append(i)
 		var rows: Array = levels.values().filter(func(r: Array) -> bool: return r.size() >= 4)
 		await Kit.steps(self, 20)
-		if how == "landing":
+		if how != "ruin":
 			m.court.things._lose(f, "block")
-			f.torso.remove_voxels(rows[2].slice(0, 3))
-			t.check(f.cord_legs == 0.0, "the blow alone would have taken his legs")
+			f.torso.remove_voxels(rows[2].slice(0, 3), true, how == "landing")
+			t.check(f.cord_legs == (0.0 if how == "landing" else 1.0), "the blow alone would have taken his legs")
 			m.court.knock.impact.emit(f, null, 30.0)
 			m.court.things.lost.clear()
 		else:
@@ -272,9 +272,36 @@ func test_his_landing_never_cuts_his_spine() -> void:
 		if not left.is_empty():
 			f.torso.remove_voxels(left.slice(0, 1))
 			t.check(f.cord_legs >= 0.79, "%s: a scratch in the same place is a scratch: %.2f" % [how, f.cord_legs])
+		f.torso.remove_voxels(rows[3].filter(func(i: int) -> bool: return f.torso.alive[i]))
+		t.check(f.cord_legs >= 0.59, "%s: a blade through the hole weakens them, no more: %.2f" % [how, f.cord_legs])
 		f.torso.remove_voxels(rows[-1].filter(func(i: int) -> bool: return f.torso.alive[i]))
 		t.check(f.cord_legs == 0.0, "%s: a rival's cut through it elsewhere takes them: %.2f" % [how, f.cord_legs])
 		await _close(m)
+
+
+## Any thing that carries somebody as the last round of a match ends: he is let go and stands in time, and its clock never runs back.
+func test_the_match_ends_while_it_carries_him() -> void:
+	var m := _room({"max_rounds": 1}, {"lasts": 3.0, "rides": true})
+	var b := _block(m)
+	var th: Variant = m.court.things
+	var who: int = await _throw(m)
+	var f := m.wizard(1).f
+	await Kit.steps(self, 24)
+	t.check(who >= 0 and th.held(f), "it carries him")
+	var was: float = th.age_of(b)
+	var t0: float = th.now() - float(th.lost[f.get_instance_id()].t0)
+	m.court.rules.time_up()
+	var steady := true
+	var up := -1.0
+	for tick in 480:
+		await Kit.steps(self, 1)
+		steady = steady and th.age_of(b) > was
+		was = th.age_of(b)
+		if up < 0.0 and f.state == "stand" and not th.held(f):
+			up = t0 + (tick + 1) / 120.0
+	t.check(m.phase == "match_over" and steady and was > 3.5, "its time went on through the end: %.2f s" % was)
+	t.check(not th.held(f) and th.lost.is_empty() and up > 0.0 and up <= 3.41, "he is let go and on his feet after %.2f s" % up)
+	await _close(m)
 
 
 ## On a guest too the thing goes on after the round and the match are over, by his own time: no more poses come then.

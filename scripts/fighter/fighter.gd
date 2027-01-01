@@ -12470,10 +12470,13 @@ func cord_mark() -> Vector3:
 	return Vector3(cord_legs, cord_arms, cord_torn.size())
 
 ## What tore his spine since `mark` was a wound that may not take his legs (coming down from a special thing's throw, a falling
-## ruin): the cord carries what it did, and what was torn out then never counts, at the next wound there either.
+## ruin): the cord carries what it did, and the next wound in the same hole does not take them either.
 func cord_back(mark: Vector3) -> void:
-	for k in range(int(mark.z), cord_torn.size()):
-		cord_spared[cord_torn[k]] = true
+	# (All that is gone by now and was not told before: a strip of his back that still hangs on him is out of it, and told only as it drops.)
+	var before := cord_torn.slice(0, int(mark.z))
+	for i in torso.organ.size():
+		if torso.organ[i] == Anatomy.SPINE and not torso.alive[i] and not before.has(i):
+			cord_spared[i] = true
 	cord_legs = mark.x
 	cord_arms = mark.y
 
@@ -12485,10 +12488,16 @@ func _read_cord() -> void:
 	for i in torso.organ.size():
 		if torso.organ[i] == Anatomy.SPINE and not torso.alive[i] and not cord_spared.has(i):
 			levels[torso.fy[i]] = int(levels.get(torso.fy[i], 0)) + 1
+	# (Ordan) A blade that meets the hole a spared blow left goes on from its floor, right through the spine beside it: there it
+	# weakens what is below, as two voxels gone do, and never takes it (cord_back).
+	var open := {}
+	for i in cord_spared:
+		for y in [-1, 0, 1]:
+			open[torso.fy[i] + y] = true
 	var legs := 1.0
 	var arms := 1.0
 	for y in levels:
-		var gone: int = levels[y]
+		var gone: int = mini(levels[y], 2) if open.has(y) else levels[y]
 		if gone >= 3:
 			legs = 0.0
 			if y >= 16:
