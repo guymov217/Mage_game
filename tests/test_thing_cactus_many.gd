@@ -1,7 +1,7 @@
 extends "res://tests/duel_a_kit.gd"
 ## The old cactus (scripts/ordan/maps/things/cactus.gd) many times: sixty throws into it from everywhere in rooms of 2, 4 and 6
 ## seats, its top on people who walk, stand and lie, and a round that ends in the middle, the last one of the match as well.
-## THROWS=n: so many in each room. The rest of it: test_thing_cactus.gd.
+## THROWS=n: so many in each room; LANDINGS=n. The rest of it: test_thing_cactus.gd.
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Bells := preload("res://tests/bell_throw_kit.gd")
 const One := preload("res://tests/test_thing_cactus.gd")
@@ -93,7 +93,7 @@ func test_sixty_throws() -> void:
 
 ## Its top comes down on people: who walks, who stands, who lies there already.
 func test_twenty_times_on_people() -> void:
-	var n := int(OS.get_environment("THROWS")) if OS.get_environment("THROWS") != "" else 21
+	var n := int(OS.get_environment("LANDINGS")) if OS.get_environment("LANDINGS") != "" else 21
 	var all := []
 	var hurt := []
 	var inside := []
@@ -114,7 +114,7 @@ func test_twenty_times_on_people() -> void:
 		var f := m.wizard(1).f
 		m.protected_until[1] = 0.0
 		f.untouchable = false
-		await One.until(self, m, 1.5)
+		await One.until(self, m, float(Cactus.num("land_s")) - 0.56)
 		if how == "walks":
 			var from := b.way().cross(Vector3.UP) * 1.1
 			f.teleport(spot + from, true)

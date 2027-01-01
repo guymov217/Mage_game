@@ -103,5 +103,5 @@ nobody on it. A dash sticks as well.
 `extra` carries the side he is sent to, back or chest, burnt, the flower's head and who has needles (see the constants in `cactus.gd`).
 All of it stands in one curve of 25 points (`spine(age)`); the shader bends the voxels along it, and `at(y, age)`, `top(age)` and `piece(i, age)` say where
 any height, the falling top and each round are, for host, guest and picture alike. A point in the world goes back to the upright stem by `cactus_view._straight`.
-Checks: `test_thing_cactus`, `test_thing_cactus_many` (throws and landings, `THROWS=n`; the round's and the match's end). Film: `-- --probe film_cactus`
+Checks: `test_thing_cactus`, `test_thing_cactus_many` (throws and landings, `THROWS=n`, `LANDINGS=n`; the round's and the match's end). Film: `-- --probe film_cactus`
 (`STILLS=folder AT=ages`, `VIEWS`, `HAND=1` thrown by hand).
