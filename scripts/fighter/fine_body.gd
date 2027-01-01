@@ -1935,11 +1935,7 @@ static func fill_at(p: VoxelPart, i: int) -> Transform3D:
 	t.basis = t.basis * Basis.from_scale(size)
 	return t
 
-## Which voxels of the part may be drawn behind a wound (worked out once a build, a part and a size): those his own skin or robe
-## closes in, outward from his middle, and at the part's ends along it. At a shoulder the trunk's own voxels lie under the sleeve of
-## the arm, mapped anywhere: drawn, they stood out through it.
-static var _fill_maps := {}
-## (A voxel deep in him with no voxel of the part beside it: the face the next part is jointed on, no skin of this one over it.)
+## A voxel deep in him with no voxel of the part beside it: the face the next part is jointed on, no skin of this one over it.
 static func _at_joint(p: VoxelPart, i: int) -> bool:
 	for dd in VoxelPart.AO_FACES:
 		var q: Vector3i = Vector3i(p.fx[i], p.fy[i], p.fz[i]) + (dd[0] as Vector3i)
@@ -1947,6 +1943,10 @@ static func _at_joint(p: VoxelPart, i: int) -> bool:
 			return true
 	return false
 
+## Which voxels of the part may be drawn behind a wound (worked out once a build, a part and a size): those his own skin or robe
+## closes in, outward from his middle, and at the part's ends along it. At a shoulder the trunk's own voxels lie under the sleeve of
+## the arm, mapped anywhere: drawn, they stood out through it.
+static var _fill_maps := {}
 static func _fill_map(p: VoxelPart) -> PackedByteArray:
 	var fine: Dictionary = p.fine
 	var key := "%s|%s|%s" % [String(fine.build).get_slice("~", 0), p.part_name, snappedf(p.vf * p.part_scale, 0.00001)]
