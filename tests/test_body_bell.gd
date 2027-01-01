@@ -239,6 +239,92 @@ func test_a_guest_in_the_middle_sees_the_same_countdown() -> void:
 	await Kit.close(self, m)
 
 
+## Whom his parts pass through that is not himself.
+func _passes(f: Fighter) -> Array:
+	var out := []
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q) and not q.severed:
+			out.append_array(q.get_collision_exceptions().filter(func(o): return is_instance_valid(o) and not (o is VoxelPart and o.fighter == f)))
+	return out
+
+
+## The last round of the match ends between its two tolls. It does not hang there in mid-swing under the result: it tolls and
+## comes apart in its own time, and throws nobody (the round is decided). Who rang it is held by nothing, passes through nothing
+## and is on his feet.
+func test_the_match_ends_between_its_tolls() -> void:
+	var m := _room(2, false, {"max_rounds": 1})
+	var r: Variant = m.court.relics
+	var p := Bells.bell(m)
+	var view: Variant = View.new()
+	p.body.add_child(view)
+	view.setup("bell", p.radius)
+	p.view = view
+	await Bells.stand(self, m, p, 0, 1)
+	var f := m.wizard(1).f
+	var before := _passes(f)
+	t.check(await Bells.throw_at(self, m, p, 0, 1) >= 0, "rung")
+	var rang := m.clock
+	await Kit.steps(self, 24)
+	m.clock = m.round_s() - 0.001          # (the very last moment: the packet has to carry what comes after it)
+	p.due = m.clock + Tuning.f("relics.guard_s") - 0.2
+	m.court.rules.time_up()
+	await Kit.steps(self, 2)
+	t.check(p.state == r.ACTIVE and m.phase in ["over", "match_over"], "over, and the bell is between its tolls")
+	var spent := -1.0
+	var up := -1.0
+	var high := -INF
+	var carried := true
+	for tick in 600:
+		await Kit.steps(self, 1)
+		carried = carried and r.valid(r.capture())
+		if spent < 0.0 and p.state == r.SPENT:
+			spent = tick / 120.0
+		if spent >= 0.0 and tick / 120.0 < spent + 0.2:
+			high = maxf(high, Knockback.com_velocity(m.wizard(0).f).y)
+		if view.active:
+			view.update_effect(p.state, p.due - r.now(), p.duration)
+		if up < 0.0 and f.state == "stand":
+			up = tick / 120.0
+	print("   after the end: second toll at %.2f s, he stands at %.2f s, his thrower rose at %.2f m/s" % [spent, up, high])
+	t.check(m.phase == "match_over" and absf(spent - (Tuning.f("relics.guard_s") - 0.2)) < 0.06, "it tolls in its own time")
+	t.check(is_instance_valid(view._wreck) and not view.active and not view._base.visible, "it has come apart and its gold is gone")
+	t.check(high < 0.5 and Bells.rows(m, "hazard").is_empty(), "and throws nobody any more")
+	t.check(carried, "every row of it is a good one for a guest")
+	t.check(up >= 0.0 and up + 0.2 <= 3.41 and f.state == "stand", "he is on his feet")
+	var knock: Knockback = m.court.knock
+	t.check(not knock.gripped(f) and not knock.flights.has(f.get_instance_id()) and not knock.risers.has(f.get_instance_id()), "held by nothing, in no flight")
+	t.eq(_passes(f), before, "and passes through nothing he did not before")
+	await Kit.close(self, m)
+
+
+## A guest hears no more of the host once the match is over: his bell comes to its end by itself, and a row that is a moment
+## late does not ring it again.
+func test_a_guests_bell_comes_to_its_end() -> void:
+	var m := _room()
+	var p := Bells.bell(m)
+	await Bells.stand(self, m, p, 0, 1)
+	t.check(await Bells.throw_at(self, m, p, 0, 1) >= 0, "rung")
+	await Kit.steps(self, 40)
+	var sent: PackedFloat32Array = m.court.relics.capture()
+	var clock := m.clock
+	await Kit.close(self, m)
+	m = _room(2, true)
+	m.clock = clock
+	p = Bells.bell(m)
+	var r: Variant = m.court.relics
+	r.restore(sent)
+	t.check(p.state == r.ACTIVE, "rung here too")
+	m._set_phase("over")
+	await Kit.steps(self, 30)
+	t.check(p.state == r.ACTIVE, "not before its time")
+	m._set_phase("match_over")
+	await Kit.steps(self, 110)
+	t.check(p.state == r.SPENT, "it has come apart")
+	r.restore(sent)
+	t.check(p.state == r.SPENT, "and stays so")
+	await Kit.close(self, m)
+
+
 ## The meter of the plan (tests/fun_meter.gd) on a throw we know: it must count what we just saw, once.
 func test_the_meter_counts_this_throw_once() -> void:
 	var m := _room()

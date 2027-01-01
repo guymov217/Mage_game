@@ -81,6 +81,8 @@ func capture(m: DuelMatch, recipient: int = 1, batch: BodyBatch = null) -> Dicti
 			frame.coop = m.coop_rules.capture()
 	if m.court.relics != null:
 		frame.relics = m.court.relics.capture()
+	if m.court.things != null:
+		frame.things = m.court.things.capture()
 	return frame
 
 
@@ -199,6 +201,11 @@ func valid_beasts(m: DuelMatch, snap: Dictionary) -> bool:
 			return false
 	elif snap.has("relics"):
 		return false
+	if m.court.things != null:
+		if not m.court.things.valid(snap.get("things")):
+			return false
+	elif snap.has("things"):
+		return false
 	if not m.opts.coop and snap.has("coop"):
 		return false
 	if m.open_rules == null:
@@ -277,6 +284,8 @@ func apply(m: DuelMatch, snap: Dictionary) -> bool:
 	_restore(m, _local_slot, fighters[_local_slot])
 	if m.court.relics != null:
 		m.court.relics.restore(snap.relics)
+	if m.court.things != null:
+		m.court.things.restore(snap.things)
 	if m.open_rules != null:
 		if m.opts.coop:
 			m.coop_rules.sync(snap.coop)

@@ -43,6 +43,7 @@ const GripFx := preload("res://scripts/ordan/vfx/grip_fx.gd")
 const PartyRise := preload("res://scripts/duel/party_rise.gd")
 const CrashWounds := preload("res://scripts/spells/crash_wounds.gd")
 const PartySmash := preload("res://scripts/duel/party_smash.gd")   # (the aimed throw of the social rooms, and nothing else)
+const MapThings := preload("res://scripts/ordan/maps/map_things.gd")
 signal wall_slam(at: Vector3, normal: Vector3, speed: float)
 signal slammed(f: Fighter, hit: Dictionary, thrower: int)   ## the same slam for the referee: who met which wall (PartyThrow.contact), thrown by which seat
 signal smashed(what: String, at: Vector3, dir: Vector3, mps: float)   # an aimed throw of the social rooms: what PartySmash.show draws here and on every guest
@@ -1380,6 +1381,9 @@ func _flights(dt: float) -> void:
 				fl.launch = before
 				fl.approach = fl.age
 				recent = true
+		# The map's special thing before all (map_things.gd): whoever flies into it sets it off, however he was thrown.
+		if not gripped(f) and MapThings.meet(self, f, fl, fl.launch if recent else before):
+			continue
 		# Furniture first: what he breaks is not a wall to bounce off. (And a man come back off a wall may still come down on a table.)
 		if not gripped(f) and _meet_furniture(f, fl, fl.launch if recent else before, dt):
 			continue
@@ -1623,7 +1627,8 @@ func _strike_props(f: Fighter, fl: Dictionary, vel: Vector3, before: Vector3) ->
 	for r: Dictionary in found:
 		var b = r.get("collider")
 		if not (b is Breakable) or (b as Breakable).broken or (fl.struck as Dictionary).has((b as Breakable).get_instance_id()) \
-				or (b as Breakable).is_in_group(PartyThrow.FURNITURE):   # (its own contact rule: _meet_furniture)
+				or (b as Breakable).is_in_group(PartyThrow.FURNITURE) \
+				or (b as Breakable).has_meta(&"map_thing"):   # (their own contact rules: _meet_furniture, MapThings.meet)
 			continue
 		(fl.struck as Dictionary)[(b as Breakable).get_instance_id()] = true
 		if fl.has("smash") and (b as Breakable).family != "tile":
@@ -1750,12 +1755,15 @@ func _land(f: Fighter, drop: float, pv: Vector3) -> void:
 		if is_instance_valid(ballast):
 			J *= float(ballast.landing_factor(f,drop))
 	var dir: Vector3 = -pv.normalized() if pv.length_squared() > 1e-4 else Vector3.DOWN
+	var kept := PartySmash.mark(f)
 	for pk in [[f.torso, 1.0], [f.head, HEAD_SHARE]]:
 		var part: VoxelPart = pk[0]
 		if part == null or not is_instance_valid(part) or part.severed or not f.alive:
 			continue
 		var point := Social.landing_point(part, dir)
 		f.apply_hit(part, {"impulse": J * float(pk[1]), "type": "blunt", "hardness": 0.6, "sharpness": 0.0, "point": point, "dir": dir, "nosever": true})
+	if flights.get(f.get_instance_id(), {}).has("smash"):
+		PartySmash.spare(f, kept)   # (on a back hollowed by earlier throws the floor cut his spine, and he lay there for good)
 	hits.append({"f": f, "what": null, "J": J})
 	Sfx.play("thud", f.torso.global_position, clampf(J / 40.0, 0.3, 1.0))   # (the landing)
 	impact.emit(f, null, J)

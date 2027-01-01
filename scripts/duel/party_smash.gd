@@ -27,6 +27,17 @@ static func thrown(f: Fighter) -> bool:
 	return is_instance_valid(m) and is_instance_valid(m.court) and is_instance_valid(m.court.knock) and m.court.knock.flights.get(f.get_instance_id(), {}).has("smash")
 
 
+## Before a blow of a throw (the crash, the floor, what it brings down on him) and after it: it hurts as ever, but his spine carries
+## what it did, for good and not only until the next scratch there. The one rule for it is Fighter.cord_mark / cord_back, the
+## special things' too (map_things.gd).
+static func mark(f: Fighter) -> Array:
+	return [f.cord_mark()]
+
+
+static func spare(f: Fighter, kept: Array) -> void:
+	f.cord_back(kept[0])
+
+
 static func on() -> bool:
 	return bool(cfg().on)
 

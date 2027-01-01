@@ -15,6 +15,7 @@ extends RefCounted
 ## blows go through HitQueue (at most one Fighter.apply_hit per fighter per physics step).
 
 ## A HitEvent's kind as Wrecksmith's blow type.
+const PartySmash := preload("res://scripts/duel/party_smash.gd")
 const TYPE_OF := {"stab": "point", "cut": "edge", "blunt": "blunt", "push": "blunt", "burn": "blunt"}
 
 
@@ -342,11 +343,10 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		Chunk.style = style.duplicate()
 		if ev.get_meta(&"pair","")=="metal+arcane" and ev.has_meta(&"ord_plate_bore"):
 			h[&"ord_plate_ticket"] = ev
-		var cord := Vector2(f.cord_legs, f.cord_arms)
+		var kept := PartySmash.mark(f)
 		res = f.apply_hit(part, h)
-		if ev.get_meta(&"wreck", false):
-			f.cord_legs = cord.x
-			f.cord_arms = cord.y
+		if ev.get_meta(&"wreck", false):   # (what a throw or a special thing brings down on him: a wound, never his legs for good)
+			PartySmash.spare(f, kept)
 		if h.has(&"ord_plate_ticket"):
 			h.erase(&"ord_plate_ticket")
 		Chunk.style = {}

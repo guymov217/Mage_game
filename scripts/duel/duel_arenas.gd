@@ -1,7 +1,7 @@
 extends RefCounted
 ## All network arena IDs are data, never resource paths supplied by a peer.
 ## First-time lake play is casual while the environmental rule is playtested.
-const VERSION := 15 # A market bell tells how hard, which way and how high a body rang it, and an aimed throw smashes ("smash" on the wire, DuelWorld): an older room would refuse both. (11 to 14 were single branches.)
+const VERSION := 16 # Joined: a market bell tells how hard, which way and how high a body rang it, an aimed throw smashes ("smash" on the wire, DuelWorld; 15), and each social map has its special thing (maps/map_things.gd, "things" in the pose; 14). 11 to 15 were single branches: an older room would refuse them.
 const COOP_WAVES := 10
 const COLLEGES := ["alchemy_lab", "greenhouse", "graveyard"]
 const EXHIBITS := COLLEGES + ["bell_market"]
@@ -67,6 +67,8 @@ static func layout(c: Courtyard) -> int:
 	var values := [c.build_seed, c.ward.x0, c.ward.x1, c.ward.z0, c.ward.z1]
 	if c.relics != null:
 		values.append(c.relics.layout)
+	if c.things != null:
+		values.append(c.things.layout())
 	# Only co-op rooms with a different wave roster need a new fingerprint.
 	if c.has_meta(&"coop_boss_roster"):
 		values.append(c.get_meta(&"coop_boss_roster"))

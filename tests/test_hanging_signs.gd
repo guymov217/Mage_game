@@ -3,6 +3,7 @@ const Kit := preload("res://tests/duel_c_kit.gd")
 const Board := preload("res://scripts/ordan/maps/hanging_sign.gd")
 const View := preload("res://scripts/ordan/maps/hanging_sign_art.gd")
 const Pose := preload("res://scripts/duel/duel_pose.gd")
+const Sight := preload("res://tests/sign_sight_kit.gd")
 
 
 func _room(theme: String, guest := false, count := 2) -> DuelMatch:
@@ -141,3 +142,37 @@ func test_crest_art_is_batched_and_shuts_off_after_breakage() -> void:
 		art.show_pose(pose, false, false, true, Vector3.ZERO, 0.58, -1.0)
 		t.check(not art._fx.visible and not art._face.visible and not art._glow.visible, "no lingering visual")
 		art.queue_free()
+
+
+## A special thing (map_things.gd) is seen whole by everybody: from every seat no sign is between his own camera and it, as it
+## stands or on its first metres up, and from anywhere else as far off one looks at it under the signs. They still drop and give cover.
+func test_signs_leave_the_sight_of_a_special_thing() -> void:
+	var eye := MagisterCam.new()
+	for seats: int in [2, 3, 4, 5, 6, 8]:              # (from five on: the open arena)
+		var m := Kit.start(self, {"arena": "alchemy_lab", "mode": "net", "party": true, "players": seats, "open_arena": seats > 4, "dedicated": true, "round_s": 85.0, "final_test_at_s": 80.0, "local_slot": 1})
+		m._fight()
+		await Kit.steps(self, 4)
+		if not t.check(m.court.things != null and not m.court.things.things.is_empty(), "%d seats: the thing stands" % seats):
+			await Kit.close(self, m)
+			continue
+		var b: Node3D = m.court.things.things[0]
+		t.eq(m.court.spawns.size(), seats, "as many seats as asked for")
+		var near := {}
+		for s: Marker3D in m.court.spawns:
+			var hid := Sight.hidden(m, b, s.position, eye)
+			t.check(hid.stands == 0.0 and hid.climbs == 0.0, "%d seats, from %s: %s" % [seats, s.position, hid])
+			near[snappedf(m.court.relics.signs.map(func(g: Board) -> float: return g.home.distance_to(s.position)).min(), 0.01)] = true
+		t.eq(near.size(), 1, "%d seats, the same sign for each: %s" % [seats, near.keys()])
+		if seats > 2:
+			var worst := 0.0
+			for deg in range(0, 360, 5):
+				worst = maxf(worst, Sight.hidden(m, b, (m.court.spawns[0].position - b.position).rotated(Vector3.UP, deg_to_rad(deg)) + b.position, eye).stands)
+			t.check(worst == 0.0, "%d seats, from all round: %.2f of it hidden at worst" % [seats, worst])
+			t.eq(m.court.relics.signs.size(), seats, "none was taken away")
+			for p: Board in m.court.relics.signs:
+				t.check(p.body.position.y > Board.HEIGHT + 1.0 and m.court.relics.contact(p.body, "blades", 0), "cut down from up there")
+			await Kit.steps(self, ceili(m.court.relics.signs[0].flight_s() * 120.0) + 6)
+			for p: Board in m.court.relics.signs:
+				t.check(p.state == Board.COVER and _blocked(m, p), "%d seats: and it stands as cover like any other" % seats)
+		await Kit.close(self, m)
+	eye.free()

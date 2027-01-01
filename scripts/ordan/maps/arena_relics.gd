@@ -7,6 +7,7 @@ const SIZES := {"bell": Vector3(1.45, 1.85, 1.45), "seed": Vector3(2.6, 0.7, 0.8
 	"glass": Vector3(3, 0.18, 3), "tomb": Vector3(1.5, 1.9, 0.65),
 	"oil": Vector3(1.26, 1.3, 1.26), "acid": Vector3(1.26, 1.3, 1.26), "flask": Vector3(0.96, 1.3, 0.96)}
 const PULSE = preload("res://scripts/duel/party_rules.gd")
+const Things := preload("res://scripts/ordan/maps/map_things.gd")
 var fog := 0.0
 var layout := []
 var props := []
@@ -16,6 +17,7 @@ var _court: Courtyard
 var _match: DuelMatch
 var _replica := false
 var _waves := []
+var _after := 0.0             # seconds since the round was decided: the match's own clock stands from then on
 ## The fastest slam PartyThrow.contact reports; no packet may claim more.
 const BLOW_MAX := 12.0
 const BELL_ROW := 3           # a bell's own numbers in the packet: the blow (x, z) and the height of the face that met it
@@ -94,6 +96,37 @@ func hang(at: Vector3, yaw: float, theme: String) -> void:
 	layout.append(["sign", signboard.transform])
 
 
+## Before anybody has counted them (map_things.gd, while the court is built): the sign that hangs where a special thing stands.
+func take_down(at: Vector3, r: float) -> void:
+	for board: Sign in signs.duplicate():
+		if board.home.slide(Vector3.UP).distance_to(at) > r:
+			continue
+		for i in layout.size():
+			if layout[i][0] is String and layout[i][0] == "sign" and layout[i][1].origin.distance_to(board.position) < 0.01:
+				layout.remove_at(i)
+				break
+		signs.erase(board)
+		remove_child(board)
+		board.queue_free()
+	for i in signs.size():
+		signs[i].body.set_meta("hanging_sign", i)
+
+
+## Before anybody has counted them, too: the signs within `reach`[1] of a special thing hang `up` higher, over the sight of it,
+## and those within `reach`[0] edge-on to it besides.
+func make_way(at: Vector3, reach: Array, up: float) -> void:
+	for board: Sign in signs:
+		var to := (at - board.home).slide(Vector3.UP)
+		if to.length() > float(reach[1]) or to.length() < 0.1:
+			continue
+		for row: Array in layout:
+			if row[0] is String and row[0] == "sign" and (row[1] as Transform3D).is_equal_approx(board.transform):
+				board.rehang(atan2(to.x, to.z) + PI * 0.5 if to.length() <= float(reach[0]) else board.yaw, up)
+				row[1] = board.transform
+				row.append(up)      # (a build that hangs them elsewhere is refused)
+				break
+
+
 func safe(at: Vector3) -> bool:
 	for board in signs:
 		if not board.safe(at):
@@ -104,13 +137,34 @@ func safe(at: Vector3) -> bool:
 	return true
 
 
+## The round's clock; once the round is decided, or the match, it runs on by itself (as the special things' does, map_things.gd),
+## so that a bell is not left in mid-swing under its gold, nor a glass roof in the air, for as long as the result stands.
+func now() -> float:
+	return _match.clock + _after if is_instance_valid(_match) else 0.0
+
+
+func over() -> bool:
+	return is_instance_valid(_match) and _match.phase in Things.ENDED
+
+
+## The round is over: what was set off plays to its end on every machine by itself (the host sends no more once the match is
+## over). It is seen and heard, and nobody is struck or thrown by it: the round is decided.
+func _physics_process(dt: float) -> void:
+	if not over():
+		return
+	_after += dt
+	for p: Dictionary in props:
+		if p.state == ACTIVE and now() >= p.due:
+			_end(p)
+
+
 func _process(_dt: float) -> void:
 	if not is_instance_valid(_match):
 		return
 	for p: Dictionary in props:
 		if p.state == ACTIVE or (p.state == SPENT and p.view.active):
 			p.view.calm = _court.prefers_reduced_motion()
-			p.view.update_effect(p.state, p.due - _match.clock, p.duration)
+			p.view.update_effect(p.state, p.due - now(), p.duration)
 
 
 func _stage(p: Dictionary, state: int, due: float, owner: int) -> void:
@@ -283,10 +337,7 @@ func _toll_mps(p: Dictionary, f: Fighter, reach: float) -> float:
 	var speed := Tuning.f("relics.guard_mps") * sqrt(reach)
 	if p.blow == Vector3.ZERO or not Knockback.guarded(f):
 		return speed
-	var tiers := Tuning.arr("knockback.tier_dv")
-	if f.state == "down" or f.state == "rising":
-		return minf(speed, float(tiers[0]) * Tuning.f("knockback.lying_k"))
-	return minf(speed, float(tiers[1]) * Tuning.f("knockback.tier_edge_k"))
+	return Things.gentle(f, speed)
 
 
 func _piece(piece: SolidPieces.Piece, hit: Dictionary) -> void:
@@ -376,7 +427,18 @@ func _clear(p: Dictionary, a: Vector3, b: Vector3) -> bool:
 
 
 func _spend(p: Dictionary) -> void:
-	_stage(p, SPENT, _match.clock + Tuning.f("relics.rearm_s"), -1)
+	_stage(p, SPENT, now() + Tuning.f("relics.rearm_s"), -1)
+
+
+## What was set off has come to its end: the seed is a hedge where there is room for it, everything else is spent.
+func _end(p: Dictionary) -> void:
+	if p.kind != "seed":
+		_spend(p)
+	# Never raise a collider through a wizard standing on the pot.
+	elif _room_for(p, SIZES.hedge):
+		_stage(p, GROWN, 0, p.owner)
+	else:
+		_stage(p, READY, 0, -1)
 
 
 func _room_for(p: Dictionary, size: Vector3) -> bool:
@@ -398,34 +460,28 @@ func advance() -> void:
 			_waves.remove_at(i)
 	for board in signs:
 		board.advance(_match)
-	var now := _match.clock
+	var clock := _match.clock
 	for p: Dictionary in props:
 		if p.state == READY or p.state == GROWN:
 			continue
 		_late_face(p)
 		if p.state == SPENT:
-			if now >= p.due and _match.opts.open_arena:
+			if clock >= p.due and _match.opts.open_arena:
 				if p.kind == "glass" or _room_for(p, SIZES[p.kind]):
 					_stage(p, READY, 0, -1)
 				else:
-					p.due = now + 1.0
+					p.due = clock + 1.0
 			continue
 		if p.kind in ["oil", "acid"]:
-			if now >= p.due:
-				_spend(p)
-			elif now >= p.tick:
+			if clock >= p.due:
+				_end(p)
+			elif clock >= p.tick:
 				_strike(p)
-				p.tick = now + Tuning.f("relics.tick_s")
-		elif now >= p.due:
-			if p.kind == "seed":
-				# Never raise a collider through a wizard standing on the pot.
-				if _room_for(p, SIZES.hedge):
-					_stage(p, GROWN, 0, p.owner)
-				else:
-					_stage(p, READY, 0, -1)
-			else:
+				p.tick = clock + Tuning.f("relics.tick_s")
+		elif clock >= p.due:
+			if p.kind != "seed":
 				_strike(p)
-				_spend(p)
+			_end(p)
 
 
 func _strike(p: Dictionary) -> void:
@@ -529,7 +585,7 @@ func valid(values: Variant) -> bool:
 		var owner: float = values[i * 3 + 2]
 		if not is_finite(state) or state != floorf(state) or state < READY or state > GROWN \
 				or (state == GROWN and props[i].kind != "seed") or not is_finite(due) \
-				or due < 0 or due > _match.round_s() + Tuning.f("relics.rearm_s") + 1.0 \
+				or due < 0 or due > _match.round_s() + float(props[i].duration) + Tuning.f("relics.rearm_s") + 1.0 \
 				or not is_finite(owner) or owner != floorf(owner) or owner < -1 or owner >= _match.score.size():
 			return false
 	return true
@@ -546,4 +602,6 @@ func restore(values: PackedFloat32Array) -> void:
 			props[i].blow = Vector3(values[at], 0, values[at + 1])
 			props[i].face = values[at + 2]
 			at += BELL_ROW
+		if over() and props[i].state == SPENT and int(values[3*i]) == ACTIVE:
+			continue       # (it came to its end here a moment before the host's row says so)
 		_stage(props[i], int(values[3*i]), values[3*i + 1], int(values[3*i + 2]))
