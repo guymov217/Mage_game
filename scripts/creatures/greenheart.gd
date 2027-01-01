@@ -798,6 +798,22 @@ static func _lane(a: Creature) -> Vector3:
 	return hit.get("position", end)
 
 
+## He stands in a lane of roots that glows now and will strike there: one of the floor's own, or the heave of its paired roots.
+static func in_lane(a: Creature) -> bool:
+	var m := a.memory
+	var p: Vector3 = a.director.player()
+	for h: Dictionary in Ground.of(a).list:
+		if h.phase in ["tell","live"] and h.shape in ["lane","arm"] and float(h.J) > 0.0 and Ground.inside(h,p,0.3,Ground.eta(h)):
+			return true
+	if m.phase_move != "root_heave":
+		return false
+	var feet := _floor_point(p)
+	var base := _floor_point(m.crown)
+	var start: Vector3 = base + m.line * float(_data.attacks.root_heave.range_m[0])
+	return feet.distance_to(Geometry3D.get_closest_point_to_segment(feet,start,_lane(a))) < float(_data.attacks.root_heave.push.radius_m)+0.2 \
+		and _obstruction(a,base,feet).is_empty()
+
+
 static func _heave(a: Creature) -> void:
 	var d = a.director
 	var m := a.memory

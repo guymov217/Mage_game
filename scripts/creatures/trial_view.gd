@@ -1509,8 +1509,10 @@ func _alert() -> String:
 				line = Loc.t("Stay on the stone bridge!") if m.page == "earth" else Loc.t("Step off the glowing page!")
 	if _boss():
 		var move: String = _boss().memory.get("phase_move","")
-		if move in ["thorn_volley","root_heave"]:
-			line = Loc.t("Thorns! Ward or sidestep." if move=="thorn_volley" else "Roots! Leave the gold lane.")
+		if move=="thorn_volley":
+			line = Loc.t("Thorns! Ward or sidestep.")
+		elif d.Boss.Green.in_lane(_boss()):   # (said only while a lane that will strike glows under him)
+			line = Loc.t("Roots! Leave the glowing lane.")
 		else:
 			var hint := _sap_hint(_boss())
 			if not hint.is_empty():
@@ -1747,7 +1749,8 @@ func _page(size: Vector2, title: String, lines: Array, goal: String, how: String
 	var inner := PAGE_W-48.0
 	var glyph := _lesson.has("school")
 	var rows := [[lines[0],19,Color("c3cbe6")],[lines[1],23,WHITE],[goal,23,WHITE],[how,18,MINT],[keys,16,Color("c3cbe6")]]
-	var height := 74.0+(128.0 if glyph else 0.0)+(48.0 if ready != "" else 6.0)
+	var above := 34.0 if glyph and (lines[0] != "" or lines[1] != "") else 0.0   # (the flick of the pen goes up past the glyph)
+	var height := 74.0+(128.0+above if glyph else 0.0)+(48.0 if ready != "" else 6.0)
 	for row: Array in rows:
 		if row[0] != "":
 			height += _tall(row[0],inner,row[1])+14.0
@@ -1759,6 +1762,7 @@ func _page(size: Vector2, title: String, lines: Array, goal: String, how: String
 	var y := at.y+66.0
 	for i in rows.size():
 		if i == 2 and glyph:
+			y += above
 			_glyph_row(Vector2(at.x+84.0,y+58.0),1.9)
 			var name_x := 178.0+(125.0 if _lesson.get("combo",false) else 0.0)
 			_block(TrialGuide.label_of(_lesson),Vector2(at.x+name_x,y+42.0),PAGE_W-name_x-16.0,24 if name_x<200.0 else 19,GOLD)
