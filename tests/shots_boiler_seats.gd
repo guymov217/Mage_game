@@ -2,6 +2,7 @@ extends Node
 ## Pictures of a special thing from every seat's own camera (main.gd -- --probe shots_boiler_seats). Not in the gate.
 ## HALL=seats (five and more: the open arena, as in the game) STILLS=folder AT=ages after the touch, s (negative: before it). BETWEEN=1: from halfway between each seat and the next too.
 ## NEAR=m: those between stand so far from it, not as far as the seats.
+## ARENA=lake (and so on): another map's thing.
 ## LOW=1: the signs as high as all the others (what they hid before party.things signs_up_m).
 const Sight := preload("res://tests/sign_sight_kit.gd")
 var m: DuelMatch
@@ -19,7 +20,7 @@ func _ready() -> void:
 func _run() -> void:
 	seed(12)
 	var hall := int(OS.get_environment("HALL"))
-	m = DuelMatch.start(self, {"mode": "bot", "foe": "bot", "training": true, "party": true, "players": hall, "open_arena": hall > 4, "arena": "alchemy_lab", "seed": 12,
+	m = DuelMatch.start(self, {"mode": "bot", "foe": "bot", "training": true, "party": true, "players": hall, "open_arena": hall > 4, "arena": OS.get_environment("ARENA") if OS.get_environment("ARENA") != "" else "alchemy_lab", "seed": 12,
 		"round_s": 45.0, "max_rounds": 1, "probe": true, "headless": DisplayServer.get_name() == "headless"})
 	for bot: DuelBot in m.training_bots:
 		bot.set_physics_process(false)
@@ -68,7 +69,7 @@ func _run() -> void:
 				stand = b.position + (stand - b.position).rotated(Vector3.UP, PI / seats.size())
 				if OS.get_environment("NEAR") != "":
 					stand = b.position + (stand - b.position).normalized() * float(OS.get_environment("NEAR"))
-			var spot: Vector3 = b.to_global(b.pot(m.court.things.age_of(b)).origin) + Vector3.UP * 1.5
+			var spot: Vector3 = (b.to_global(b.pot(m.court.things.age_of(b)).origin) if b.has_method("pot") else b.position) + Vector3.UP * 1.5
 			cam.global_transform = Sight.eyes(m.cams[q], stand, spot)
 			var pivot := Vector3(stand.x, Tuning.f("camera.pivot_h_m"), stand.z)
 			m.cams[q].arm_k = m.cams[q].clear_k(pivot, cam.global_position)   # (furniture behind him pulls it in, as in play)
