@@ -67,7 +67,9 @@ Numbers: `party.things` in `data/tuning.json`. Checks: `test_map_things`; `-- --
 - **Rubble and the man in it**: lumps and bones do not press on him who came in till he stands (`GraveGoods.spare`, `spare_s`).
   Else he lies on a heap in there, his hand does not reach, and he comes up too late.
 - **`extra`**: the side that burst (0-7), + 8 the side was struck and not the statue, + 16 a man came in, + 32 x (1 + thirtieths
-  of a second) it was broken on its foot by a strong spell; then only rubble falls and there is no danger.
+  of a second) it was broken on its foot by a strong spell; then only rubble falls and there is no danger. + 1024 the wing that
+  stays comes down on the other side, + 2048 x (0 never opened before, then 1 and 2 by turns). A tomb: 1 a man came in, + 2 x the
+  same count. So a guest who comes after a tomb was opened and stood again finds in it what the host finds.
 - **Which way it falls**: struck at the side, back towards him who threw; struck at the statue itself, on the way he flew.
 - **The dead** are real wizards (`Wizard.spawn`), dead before the fight, unseen and out of the simulation until their tomb opens.
   They are in `Combat.current.fighters` (so spells, blasts and grips find them) and in no list of the round's rules.
@@ -75,9 +77,16 @@ Numbers: `party.things` in `data/tuning.json`. Checks: `test_map_things`; `-- --
   and the two pass each other until the living one stands. So nobody is late on his feet because of the body on him.
 - **Nobody at home**: one old moth (`GraveGoods.Moth`, only for the eye, each machine its own) comes up and sits on his head.
 - **The hand on the stone face** (`_grope`): the empty hand, his arms slack meanwhile (`slack_arms`): a whole arm pulls back to where
-  its own muscles want it and never arrives. Elbow
-  over the brow, and from behind first over the brow: never through the stone. Nine throws from 2.5 to 2.9 m: within 0.08 m of the nose
-  each time, on it for 0.5 to 0.9 s, the forearm never nearer than 0.21 m to the head's middle.
+  its own muscles want it and never arrives. It feels about on the step, goes up high while the head rolls in under it, and comes
+  down on brow, nose and chin; from behind or beside it goes round before the face first.
+- **On the stone, never in it** (`_off_the_stone`): while the head rolls, his forearms are pushed out of the place where it will lie;
+  from when his hand is before the face, the head is a solid for his forearms alone (`ARMS_ONLY`, one hull). A solid for all of
+  him could hold him down in there. 26 throws from all sides, eleven points from elbow to hand against the head's real cells: 23
+  never in it, three skimmed it with up to three points for 0.14 to 0.18 s as it rolled in. His hand came within 0.26 m of the
+  nose each time, within 0.14 m in 22 of them; where his arm is too short it lies on the brow or the cheek.
+- **Whom it strikes** (`_strike`) is thrown out from under the trunk, and he who stands by its head before it, never back under it; the
+  wing that stays comes down on the side where nobody is about to lie (`OTHER` in `extra`); the rubble about him is let through
+  him till he stands and is clear of it (`GraveGoods.unburden`). 36 men struck 2.9 to 4.3 m out: up after 2.27 to 2.91 s.
 - **Raw stone is dark**: a face of a lump that was inside the whole part is drawn at `GraveArt.FRESH` of its colour; bones are not.
 - **Events are once only**: `pose()` and `look()` both come to `_events()` in the step it is set off; `_over` is emptied only
   when the thing stands again.

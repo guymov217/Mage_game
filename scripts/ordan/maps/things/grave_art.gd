@@ -141,6 +141,18 @@ static func depth(id: String, p: Vector3) -> float:
 	return out
 
 
+## One hull round the whole part, in the part's own frame.
+static func husk(id: String) -> ConvexPolygonShape3D:
+	if not _hulls.has(id):
+		var points := PackedVector3Array()
+		for row: Dictionary in part(id).lumps:
+			for i in range(0, row.h.size(), 3):
+				points.append(Vector3(row.h[i], row.h[i + 1], row.h[i + 2]))
+		_hulls[id] = ConvexPolygonShape3D.new()
+		_hulls[id].points = points
+	return _hulls[id]
+
+
 ## The same part in cells that can be bitten out, without the lumps `less`.
 static func bitten(id: String, less := []) -> Cells:
 	if not _lists.has(id):

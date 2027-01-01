@@ -14,6 +14,7 @@ const MAN := 16                        #          + MAN: somebody came in
 const UP_THERE := 32                   #          + UP_THERE x (1 + thirtieths of a second): it was broken up there
 const OTHER := 1024                    #          + OTHER: the wing that stays comes down on the other side (somebody lies on this one)
 const USED := 2048                     #          + USED x (0 never opened before, 1 and 2 by turns): GraveGoods.inside
+const ARMS_ONLY := 1 << 28             # the layer of the stone head while he feels it: his forearms meet it, the rest of him does not
 const PALM := 0.045                    # the middle of his hand lies so far off what it lies on
 const ELBOW := &"elbow"
 const HAND := &"hand"
@@ -59,6 +60,7 @@ var shade: MeshInstance3D
 var _over := {}                        # what this fall has already done on this machine
 var _sum := 0.0                        # (host) what the spells took from it on its foot
 var _last := -1.0                      # (host) the age of the step before
+var _cheek: StaticBody3D               # (host) the stone head for his forearms
 var _hand := "L"                       # (host) the hand that will come out of the hole
 var _feel := 0.0                       # (tests, films) how near his hand came to the stone face, m
 
@@ -85,6 +87,13 @@ func build() -> void:
 	if drawn:
 		_draw_all()
 	Art.depth("head", Vector3.ZERO)      # (read now, not in the fight)
+	_cheek = StaticBody3D.new()
+	_cheek.collision_layer = 0
+	_cheek.collision_mask = 0
+	var skin := CollisionShape3D.new()
+	skin.shape = Art.husk("head")
+	_cheek.add_child(skin)
+	add_child(_cheek)
 	stand(true)
 
 
@@ -681,15 +690,16 @@ func _grope(age: float, dt: float) -> void:
 		return
 	var since := age - num("grope_s")
 	var face := global_transform * head_rest()
-	# Up over the edge; about on the step, twice; then brow, nose and chin, a pat.
+	# Up over the edge; about on the step, twice; high up, as the head rolls in where it was; then brow, nose and chin, a pat.
 	var over := global_transform * (out() * 1.05 + Vector3.UP * 0.86)
 	var step_ := global_transform * (out() * 1.26 + Vector3.UP.cross(out()) * (0.25 + 0.2 * sin(since * 17.0)) + Vector3.UP * (0.66 + 0.07 * cos(since * 34.0)))
 	var on_it := face * _skin(Vector3(0.05 * sin(since * 19.0), 0.09 * cos(since * 14.0) - 0.02, 0.24), PALM + 0.03 * absf(sin(since * 24.0)))
 	var there := land_s() + num("roll_s") - num("grope_s")
-	var goal := over.lerp(step_, smoothstep(0.12, 0.30, since)).lerp(on_it, smoothstep(there - 0.06, there + 0.10, since))
+	var high := global_transform * (out() * 1.0 + Vector3.UP.cross(out()) * 0.16 + Vector3.UP * 1.05)
+	var goal := over.lerp(step_, smoothstep(0.12, 0.30, since)).lerp(high, smoothstep(there - 0.24, there - 0.14, since)).lerp(on_it, smoothstep(there, there + 0.12, since))
 	# (Round it, never through it: a hand that is still behind the face, or beside it, comes over the brow first.)
 	var now := face.affine_inverse() * f.hand_world(side)
-	var behind := smoothstep(0.24, 0.10, now.z) if since > there else 0.0
+	var behind := maxf(smoothstep(0.24, 0.10, now.z), smoothstep(0.30, 0.44, Vector2(now.x, now.y).length())) if since > there else 0.0
 	goal = goal.lerp(face * Vector3(0, 0.20, 0.46) + Vector3.UP * 0.06, behind)
 	_feel = minf(_feel, f.hand_world(side).distance_to(face * Vector3(0, 0, 0.27)))
 	var id := f.get_instance_id()
@@ -711,7 +721,7 @@ func _grope(age: float, dt: float) -> void:
 	var bow := face.basis.z * 0.30 + Vector3.UP * 0.22      # (his elbow over the brow)
 	var spots := _arm_to(f, side, goal, bow)
 	for i in 3:      # (and so far out that no part of the forearm would lie in the stone)
-		if spots.is_empty() or since < there - 0.06:
+		if spots.is_empty() or since < there:
 			break
 		var off := Vector3.ZERO
 		for k in 5:
@@ -720,8 +730,10 @@ func _grope(age: float, dt: float) -> void:
 				off = d
 		if off == Vector3.ZERO:
 			break
-		goal += off * 0.6
 		bow += off * 1.2
+		# (A straight arm has no elbow to give way with: then the hand goes aside.)
+		if (spots[HAND] as Vector3).distance_to(goal) > 0.03:
+			goal += off
 		spots = _arm_to(f, side, goal, bow)
 	spots.erase(ELBOW)
 	spots.erase(HAND)
@@ -746,16 +758,26 @@ static func _into(face: Transform3D, at: Vector3) -> Vector3:
 	return face.basis * p.normalized() * Art.depth("head", p - p.normalized() * minf(PALM, p.length() * 0.5))
 
 
-## His forearms lie on the stone head, never in it, wherever he, or it, is just going: as a contact would do it, but without a solid
-## that could hold him down in there.
+## His forearms lie on the stone head, never in it, wherever he, or it, is just going. From when his hand is before its face it is a
+## solid for them alone (one for all of him could hold him down in there); till then a forearm is pushed off it, and, while it rolls,
+## out of the place where it will lie: a head that rolls in upon his arm has his arm in it.
 func _off_the_stone(age: float) -> void:
 	if not low() or not by_man() or seat < 0 or age < land_s() or broken() < INF:
 		return
 	var f: Fighter = board._match.wizard(seat).f
-	var face := global_transform * head_at(age)
+	var feels := age >= land_s() + num("roll_s") and f.state in ["down", "rising"] and (_cheek.collision_layer != 0 or _before_it(f))
+	if (_cheek.collision_layer != 0) != feels:
+		_cheek.transform = head_rest()
+		_cheek.collision_layer = ARMS_ONLY if feels else 0
+	for side: String in ["L", "R"]:
+		var q: VoxelPart = f.arm[side].fore
+		if is_instance_valid(q) and not q.severed and (q.collision_mask & ARMS_ONLY != 0) != feels:
+			q.collision_mask ^= ARMS_ONLY
+	var rolls := age < land_s() + num("roll_s")
+	var faces := [global_transform * head_rest(), global_transform * head_at(age)] if rolls else [global_transform * head_rest()]
 	for side: String in ["L", "R"]:
 		var fore: VoxelPart = f.arm[side].fore
-		if not is_instance_valid(fore) or fore.severed or fore.missing or not fore.is_inside_tree() or fore.global_position.distance_to(face.origin) > 0.9:
+		if not is_instance_valid(fore) or fore.severed or fore.missing or not fore.is_inside_tree() or faces.all(func(x: Transform3D) -> bool: return fore.global_position.distance_to(x.origin) > 0.9):
 			continue
 		var s := PhysicsServer3D.body_get_direct_state(fore.get_rid())
 		var long := maxf(0.05, (f.hand_point - fore.ca).length())
@@ -764,10 +786,16 @@ func _off_the_stone(age: float) -> void:
 		var mid := fore.global_position
 		for k in 6:
 			var at := (fore.global_transform * fore.ca).lerp(f.hand_world(side), 0.1 + 0.19 * k)
-			var off := _into(face, at)
+			var off := Vector3.ZERO
+			for face: Transform3D in faces:
+				var d := _into(face, at)
+				if d.length() > off.length():
+					off = d
 			if off == Vector3.ZERO:
 				continue
 			var n := off.normalized()
+			if rolls:
+				n = (n + (faces[0] as Transform3D).basis.z * 0.8).normalized()      # (to where its face will look: up and aside)
 			var r := at - mid
 			var more := minf(off.length() * 25.0, 3.5) - (v + w.cross(r)).dot(n)
 			if more > 0.0:
@@ -778,6 +806,19 @@ func _off_the_stone(age: float) -> void:
 				w += r.cross(push) * turn
 		s.linear_velocity = v
 		s.angular_velocity = w
+
+
+## Whether his hand is before the stone face, and nothing of that forearm in the stone.
+func _before_it(f: Fighter) -> bool:
+	var fore: VoxelPart = f.arm[_hand].fore
+	if not is_instance_valid(fore) or fore.severed or fore.missing:
+		return false
+	var in_ := (global_transform * head_rest()).affine_inverse()
+	var hand := in_ * f.hand_world(_hand)
+	for k in 6:
+		if Art.depth("head", (in_ * (fore.global_transform * fore.ca)).lerp(hand, 0.2 * k)) > 0.0:
+			return false
+	return hand.z > 0.28 and absf(hand.x) < 0.26 and absf(hand.y) < 0.28
 
 
 ## The empty hand, if he has it: a wand would only poke about in that face.
@@ -823,6 +864,7 @@ func bite(at: Vector3, J: float, dir: Vector3) -> void:
 
 func mend() -> void:
 	_over.clear()
+	_cheek.collision_layer = 0
 	for c: Node in get_children():
 		if c.has_meta("corner"):
 			c.queue_free()

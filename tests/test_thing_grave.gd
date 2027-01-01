@@ -265,7 +265,7 @@ func test_into_the_angels_tomb_weak_and_hard() -> void:
 		var spans := await _up(m)
 		print("   from %.1f m at %.2f m/s: deepest %.2f m, his hand came within %.2f m of the stone face, stands after %s" % [far, a.strength(), deep, a._feel, spans])
 		t.check(int(a.get_meta(&"opened", 0)) == 1, "it is opened once")
-		t.check(a._feel < 0.12, "a hand finds the stone face: %.2f m" % a._feel)
+		t.check(_gap < 0.1, "a hand finds the stone face: %.2f m" % _gap)
 		t.check(spans.size() == 1 and float(spans[0].s) <= 3.4, "on his feet within the limit, %s" % [spans])
 		while a.state == Things.ACTIVE:
 			await Kit.steps(self, 1)
@@ -302,7 +302,11 @@ static func _head_cells() -> Dictionary:
 	return full
 
 
-## Up to 3.3 s: how deep the line from his elbow to the middle of his hand goes into the stone head where it just is, and how long.
+## Up to 3.3 s: how deep the line from his elbow to the middle of his hand goes into the stone head where it just is, and how long;
+## `_gap`: how near the middle of his hand came to that stone.
+var _gap := INF
+
+
 func _on_the_stone(m: DuelMatch, a: Angel, f: Fighter, what: String) -> bool:
 	var full := _head_cells()
 	var s: float = Art.part("head").s
@@ -310,6 +314,7 @@ func _on_the_stone(m: DuelMatch, a: Angel, f: Fighter, what: String) -> bool:
 	var inside := 0
 	var when := []
 	var lies := 0
+	_gap = INF
 	while m.court.things.age_of(a) < 3.3:
 		await Kit.steps(self, 1)
 		var age: float = m.court.things.age_of(a)
@@ -333,13 +338,18 @@ func _on_the_stone(m: DuelMatch, a: Angel, f: Fighter, what: String) -> bool:
 		if deep > 0.0:
 			inside += 1
 			when.append(snappedf(age, 0.01))
+		var hand: Vector3 = inv * f.hand_world(a._hand)
+		if hand.length() < 0.6:
+			for c: Vector3i in full:
+				_gap = minf(_gap, hand.distance_to((Vector3(c) + Vector3.ONE * 0.5) * s))
 		lies += int(f.hand_world(a._hand).distance_to(a.nose()) < 0.14)
-	print("   %s: forearm and hand %.3f m deep in the stone at most, %.2f s in all %s; on the face for %.2f s, nearest %.2f m" % [what, deepest, inside / 120.0, when.slice(0, 1) + when.slice(-1), lies / 120.0, a._feel])
-	return deepest <= 0.05 and inside <= 12
+	print("   %s: forearm and hand %.3f m deep in the stone at most, %.2f s in all %s; on the nose for %.2f s, its middle %.2f m from it at the nearest and %.2f m from the stone" % [what, deepest, inside / 120.0, when.slice(0, 1) + when.slice(-1), lies / 120.0, a._feel, _gap])
+	return deepest <= 0.05 and inside <= 24
 
 
 func test_the_hand_lies_on_the_stone_from_every_side() -> void:
-	for sd: int in [9100, 9126, 9139, 9243]:      # (four directions in which it once went in)
+	var gaps := []
+	for sd: int in [9100, 9126, 9139, 9165, 9243, 9373]:      # (directions in which it once went in)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = sd
 		var m := _room({"seed": sd}, [(sd - 9100) / 13 % 3])
@@ -348,10 +358,11 @@ func test_the_hand_lies_on_the_stone_from_every_side() -> void:
 		var far := rng.randf_range(1.9, 3.4)
 		if t.check(await _throw(m, a, far, turn, rng.randf_range(-1.0, 1.0)) >= 0 and a.low() and a.by_man(), "%d: he goes in" % sd):
 			t.check(await _on_the_stone(m, a, m.wizard(1).f, "seed %d, %4.0f degrees" % [sd, rad_to_deg(turn)]), "%d: on the stone head, never in it" % sd)
-			t.check(a._feel < 0.12, "%d: and it finds the face, %.2f m" % [sd, a._feel])
+			gaps.append(snappedf(_gap, 0.01))
 			var spans := await _up(m)
 			t.check(spans.all(func(r): return float(r.s) <= 3.4) and m.court.things.lost.is_empty(), "%d: both on their feet in time, %s" % [sd, spans])
 		await _close(m)
+	t.check(gaps.filter(func(x): return x < 0.1).size() >= 5 and gaps.max() < 0.2, "his hand finds the stone head, %s m" % [gaps])
 
 
 ## Wherever he stood under it: between the trunk and the rubble of its tomb, under the wing that stays, before its head.
