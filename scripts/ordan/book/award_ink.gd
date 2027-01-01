@@ -7,9 +7,9 @@ const BRASS := Color("a57941")
 const IVORY := Color("fff5ce")
 const TEAL := Color("135251")
 const WAX := Color("943e27")
-const FAINT := Color("978465")
-const ETCH := Color("776451")
-const PARCHMENT := Color("ead9b1")
+const FAINT := Color("6f6c8c")
+const ETCH := Color("b9b2c8")
+const PARCHMENT := Color("2b3058")
 const X := Vector2.RIGHT
 const Y := Vector2.DOWN
 

@@ -87,14 +87,14 @@ func _select(index: int) -> void:
 	if primer or row.state != "known":
 		return
 	if asking != "":
-		_button(says.no, 1216, 165, 170, 44, _toggle).name = "RibbonButton"
+		_button(says.no, 1210, 78, 164, 40, _toggle).name = "RibbonButton"
 		return
 	var inside: bool = row.key in favourites
 	_tag = Silk.new(TAG, colour(row), [], 1 if inside else 2, 0.4).lie()
-	_tag.position = Vector2(1402, 187) if inside else Vector2(1394, 183)
+	_tag.position = Vector2(1410, 121) if inside else Vector2(1404, 117)
 	_tag.rotation = 0.0 if inside else 0.055
 	_hold(_tag)
-	var b := _button(says.out if inside else says["in"], 1216, 184, 172, 44, _toggle)
+	var b := _button(says.out if inside else says["in"], 1216, 118, 172, 44, _toggle)
 	b.name = "RibbonButton"
 	b.rotation = _tag.rotation
 	b.position = _tag.position + Vector2(-180.0, -22.0).rotated(b.rotation)
@@ -195,6 +195,7 @@ func _details(row: Dictionary) -> void:
 	if asking == "" or row.key != asking:
 		super(row)
 		return
+	_strip = Rect2()
 	_label(says.full, 792, 480, 576, 38, 25, RUST)
 	for i in LIMIT:
 		var r := _of(favourites[i])

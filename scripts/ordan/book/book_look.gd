@@ -9,19 +9,22 @@ const Cells := preload("res://scripts/ordan/book/book_cells.gd")
 const CELL := 6.0                                  # page units
 const PLATE := Rect2(-108, -71, 1656, 942)         # the open book's picture on the 1440 x 800 sheet
 const DESK := Vector2(1980, 1200)
-const INK := Color("2c1f33")
-const SEPIA := Color("6a3b20")
-const LINE := Cells.PAPER_LINE
+const INK := Color("fdf1d9")                       # what is written on the wall: pale, inlaid ..
+const MIST := Color("a8dcd8")                      # .. quieter things, and what the lamp falls on
+const AMBER := Color("ffc76e")
+const SEPIA := Color("a8702f")
+const LINE := Cells.GOLD_DARK
 const GILT := Color("ffe6ac")
 const THREAD := Cells.CREAM
-const SKINS := {     # its picture; how much of it, seen from its edge, does not stretch; how far it reaches out of its button
-	"brass": ["button_brass", 42, 18],
+const SKINS := {     # its picture; how much of it, seen from its edge, does not stretch; how far it reaches out of its button; what repeats
+	"brass": ["button_brass", 36, 18],
 	"tab": ["button_tab", 36, 18],
-	"slip": ["button_slip", 30, 18],
+	"slip": ["button_slip", 36, 18],
 	"entry": ["entry", 36, 18],
 	"focus": ["focus", 30, 24],
-	"field": ["field", 42, 18],                     # the calm ground a spell is drawn on
-	"card": ["card", 24, 18],                       # the same, small, in the list
+	"field": ["field", 90, 18, Vector2(90, 84)],    # the great niche a spell is lit in
+	"card": ["card", 36, 18, Vector2(18, 18)],      # the same, small, in the list
+	"strip": ["strip", 36, 18],                     # a shallow dark band
 }
 
 static var _tex := {}
@@ -53,9 +56,9 @@ static func luma(c: Color) -> float:
 
 ## A school's colour as dyed silk: light thread must stand out on it.
 static func dye(school: Color) -> Color:
-	var c := school.lerp(Color("3a1a20"), 0.34)
+	var c := school.lerp(Color("1b1e48"), 0.34)
 	var l := luma(c)
-	var k := clampf(l, 0.20, 0.335) / maxf(l, 0.01)
+	var k := clampf(l, 0.20, 0.33) / maxf(l, 0.01)
 	return Color(minf(c.r * k, 0.9), minf(c.g * k, 0.9), minf(c.b * k, 0.9))
 
 
@@ -63,16 +66,17 @@ static func dye(school: Color) -> Color:
 
 const Line := preload("res://scripts/ordan/book/spell_line.gd")
 const Ink := preload("res://scripts/ordan/book/ink_line.gd")
+const Light := preload("res://scripts/ordan/book/light_line.gd")
 
 
-## A spell's line on the page: crisp, each part its own colour, its middle in the middle of `room`. Returns the node; its parts, as laid
-## out, are its meta "parts". opts: see Ink.spell; most: no larger than this.
-static func drawing(parts: Array, room: Rect2, width: float, colours: Array, opts := {}, most := INF) -> MeshInstance2D:
-	var there: Array = Ink.laid(Ink.apart(parts), room, width, most)
-	var ink := Ink.new(width)
-	ink.lip = opts.get("lip", 0.0)
-	ink.spell(there, colours, opts)
-	var node := line(ink)
+## A spell's line on the page, as light: its middle in the middle of `room`, what it throws on the wall reaches over `area`. Returns
+## the node; its parts, as laid out, are its meta "parts". opts: see light_line.gd; most: no larger than this.
+static func drawing(parts: Array, room: Rect2, width: float, opts := {}, most := INF, area := Rect2()) -> MeshInstance2D:
+	var there: Array = Ink.laid(Ink.apart(parts), room, width, most, opts.get("star", 1.0), opts.get("end", true))
+	var made := Light.sheet(there, area if area.has_area() else room.grow(width * 2.0), width, opts)
+	var node := MeshInstance2D.new()
+	node.mesh = made[0]
+	node.material = made[1]
 	node.set_meta("parts", there)
 	return node
 
@@ -82,15 +86,8 @@ static func line(ink: Ink) -> MeshInstance2D:
 	node.mesh = ink.mesh()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://art/shaders/book/line_page.gdshader")
-	mat.set_shader_parameter("trail", maxf(40.0, ink.length * 0.22))
-	mat.set_shader_parameter("rim", ink.wide * 0.20)
 	node.material = mat
 	return node
-
-
-## The colours of a spell's three parts (first sign, second sign, ending).
-static func hues(subject: String, payload: String) -> Array:
-	return Ink.colours(subject, payload)
 
 
 # ------------------------------------------------------------------------------------------------ silk
@@ -141,7 +138,8 @@ static func silk(cells: Vector2i, colour: Color, tails := 1, phase := 0.0) -> Sh
 ## One or two signs in light thread, `high` units high, for a ribbon `cloth` units large that runs to the left from x = 0.
 static func threads(schools: Array, cloth: Vector2, high: float, width: float, loose: bool, on_page := true) -> Ink:
 	var ink := Ink.new(width, on_page)
-	var signs := schools.filter(func(id: String) -> bool: return id != "").map(func(id: String) -> PackedVector2Array: return Line.sign_of(id))
+	var signed := schools.filter(func(id: String) -> bool: return id != "")
+	var signs := signed.map(func(id: String) -> PackedVector2Array: return Line.sign_of(id))
 	var cell := cloth.y / 11.0
 	var gap := high * 0.24
 	var wide := -gap
@@ -160,7 +158,7 @@ static func threads(schools: Array, cloth: Vector2, high: float, width: float, l
 		var out := PackedVector2Array()
 		for p: Vector2 in signs[i]:
 			out.append((p - box.position) * k + Vector2(x + width * 0.5, -box.size.y * k * 0.5))
-		ink.stroke(out, THREAD)
+		ink.stroke(out, Light.spine(signed[i]))
 		x += box.size.x * k + width + gap
 	return ink
 
@@ -173,33 +171,36 @@ class PlateBox extends StyleBox:
 	var tex: Texture2D
 	var keep := 30.0
 	var reach := 18.0
+	var every := Vector2(18, 18)
+	var spare := 0.0                                # (the niche of a line of the list stays free)
 	var tint := Color.WHITE
 	var shift := Vector2.ZERO
 
 	func _draw(to: RID, rect: Rect2) -> void:
 		var r := rect.grow(reach)
+		r.position.x += spare
+		r.size.x -= spare
 		r.position += shift
 		var whole := tex.get_size() / SHARP
-		var xs := _cut(r.position.x, r.size.x, whole.x)
-		var ys := _cut(r.position.y, r.size.y, whole.y)
+		var xs := _cut(r.position.x, r.size.x, whole.x, every.x)
+		var ys := _cut(r.position.y, r.size.y, whole.y, every.y)
 		for x: Array in xs:
 			for y: Array in ys:
 				RenderingServer.canvas_item_add_texture_rect_region(to, Rect2(x[0], y[0], x[1], y[1]), tex.get_rid(),
 					Rect2(x[2] * SHARP, y[2] * SHARP, x[3] * SHARP, y[3] * SHARP), tint)
 
 	## [from, length, from in the picture, length there] of every piece along one side.
-	func _cut(from: float, long: float, whole: float) -> Array:
+	func _cut(from: float, long: float, whole: float, again: float) -> Array:
 		var k := minf(keep, long * 0.5)
 		var out := [[from, k, 0.0, k]]
 		var middle := long - k * 2.0
-		var n := maxi(1, roundi(middle / REPEAT)) if middle > 0.5 else 0
+		var n := maxi(1, roundi(middle / again)) if middle > 0.5 else 0
 		for i in n:
-			out.append([from + k + middle * i / n, middle / n, keep, minf(REPEAT, middle)])
+			out.append([from + k + middle * i / n, middle / n, keep, minf(again, middle)])
 		out.append([from + long - k, k, whole - k, k])
 		return out
 
 	const SHARP := 1.5          # (pixels a unit in the pictures)
-	const REPEAT := 18.0
 
 
 static func skin(kind: String, tint := Color.WHITE, shift := Vector2.ZERO) -> PlateBox:
@@ -208,6 +209,8 @@ static func skin(kind: String, tint := Color.WHITE, shift := Vector2.ZERO) -> Pl
 	s.tex = picture(row[0])
 	s.keep = row[1]
 	s.reach = row[2]
+	if row.size() > 3:
+		s.every = row[3]
 	s.tint = tint
 	s.shift = shift
 	s.content_margin_left = 12.0
@@ -218,23 +221,24 @@ static func skin(kind: String, tint := Color.WHITE, shift := Vector2.ZERO) -> Pl
 
 
 ## Dress a button: brass (what the page wants you to do), tab (another part of the book), slip (small things), entry (a line of the list).
-static func dress(b: Button, kind: String, chosen := false) -> void:
+static func dress(b: Button, kind: String, chosen := false, spare := 0.0) -> void:
 	match kind:
 		"entry":
-			b.add_theme_stylebox_override("normal", skin("entry") if chosen else StyleBoxEmpty.new())
-			b.add_theme_stylebox_override("hover", skin("entry", Color(1.05, 1.04, 1.0) if chosen else Color(1, 1, 1, 0.50)))
-			b.add_theme_stylebox_override("pressed", skin("entry", Color(0.88, 0.84, 0.80), Vector2(0, 1.5)))
+			for state: Array in [["normal", Color.WHITE if chosen else Color(1, 1, 1, 0), 0.0], ["hover", Color(1.12, 1.10, 1.06) if chosen else Color(1, 1, 1, 0.55), 0.0],
+					["pressed", Color(0.88, 0.84, 0.80), 1.5]]:
+				var s := skin("entry", state[1], Vector2(0, state[2]))
+				s.spare = spare
+				b.add_theme_stylebox_override(state[0], s)
 		_:
 			b.add_theme_stylebox_override("normal", skin(kind, Color(1.35, 1.35, 1.25) if chosen else Color.WHITE))
-			b.add_theme_stylebox_override("hover", skin(kind, Color(1.14, 1.12, 1.04), Vector2(0, -1.5)))
+			b.add_theme_stylebox_override("hover", skin(kind, Color(1.22, 1.20, 1.14), Vector2(0, -1.5)))
 			b.add_theme_stylebox_override("pressed", skin(kind, Color(0.84, 0.81, 0.79), Vector2(0, 2.0)))
-	b.add_theme_stylebox_override("disabled", StyleBoxEmpty.new() if kind == "entry" else skin(kind, Color(1, 1, 1, 0.30)))
+	b.add_theme_stylebox_override("disabled", StyleBoxEmpty.new() if kind == "entry" else skin(kind, Color(1, 1, 1, 0.35)))
 	b.add_theme_stylebox_override("focus", skin("focus"))
-	var word := {"brass": Color("2b1506"), "tab": GILT}.get(kind, INK) as Color
+	var word := {"brass": Color("ffdf9a"), "tab": GILT}.get(kind, INK) as Color
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(k, word)
 	b.add_theme_color_override("font_disabled_color", Color(word, 0.38))
-	if kind in ["brass", "tab"]:          # (cut into the metal; stamped in gold)
-		b.add_theme_color_override("font_shadow_color", Color(1.0, 0.92, 0.66, 0.55) if kind == "brass" else Color(0, 0.05, 0.05, 0.8))
-		b.add_theme_constant_override("shadow_offset_x", 0)
-		b.add_theme_constant_override("shadow_offset_y", 1)
+	b.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.07, 0.85))
+	b.add_theme_constant_override("shadow_offset_x", 0)
+	b.add_theme_constant_override("shadow_offset_y", 2)

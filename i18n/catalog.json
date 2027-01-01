@@ -393,6 +393,9 @@
   "scripts/ordan/book/book_view.gd:101",
   "scripts/ordan/hub/tower_lesson.gd"
  ],
+ "Start at the golden star": [
+  "scripts/ordan/book/book_view.gd"
+ ],
  "Trace and release for a Burst. For a Bolt, flick diagonally, release, aim and click.": [
   "scripts/ordan/book/book_view.gd:104"
  ],

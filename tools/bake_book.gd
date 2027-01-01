@@ -20,23 +20,15 @@ func _bake() -> void:
 	_stand()
 	var only := OS.get_cmdline_user_args()
 	var all := {
-		"book": func() -> void: await _shoot("open_book", Cells.book(6), Vector3(124, 70.5, 9), 8, 0.62, 15, 90),
+		"book": func() -> void: await _shoot("open_book", Cells.book(6), Vector3(124, 70.5, 9), 8, 0.70, 18, 90),
 		"desk": func() -> void: await _shoot("desk", Cells.desk(330, 200), Vector3(165, 100, 1), 0, 0.0, 15, 84, 1.0),
-		"ring": func() -> void: await _shoot("ring", Cells.ring(22), Vector3(27.5, 27.5, 0), 4, 0.40, 4),
-		"field": func() -> void:
-			var v: RefCounted = Cells.plate(26, 26, 1, Color("fdf1d3"), Cells.GOLD_DARK, Cells.PAPER_LINE, 0, 1, 2)
-			for x: int in [0, 25]:          # (brass at its corners)
-				for y: int in [0, 25]:
-					for k in 4:
-						v.block(Vector3i(absi(x - k), y, 0), Vector3i(absi(x - k), y, 1), Cells.GOLD, 0.03)
-						v.block(Vector3i(x, absi(y - k), 0), Vector3i(x, absi(y - k), 1), Cells.GOLD, 0.03)
-					v.put(x, y, 2, Cells.GOLD_LIGHT, 0.0)
-			await _shoot("field", v, Vector3(13, 13, 0), 3, 0.30, 4),
-		"card": func() -> void: await _shoot("card", Cells.plate(18, 14, 1, Color("fdf1d3"), Cells.PAPER_LINE), Vector3(9, 7, 0), 3, 0.30, 4),
-		"brass": func() -> void: await _shoot("button_brass", _brass(), Vector3(12, 5, 0), 3, 0.5, 4),
-		"tab": func() -> void: await _shoot("button_tab", Cells.plate(24, 11, 2, Cells.TEAL, Cells.TEAL_DARK, Cells.GOLD, 3, 1, 1), Vector3(12, 5.5, 0), 3, 0.45, 4),
-		"slip": func() -> void: await _shoot("button_slip", Cells.plate(24, 10, 2, Cells.CREAM, Color("b98a5c")), Vector3(12, 5, 0), 3, 0.45, 4),
-		"entry": func() -> void: await _shoot("entry", Cells.plate(24, 15, 1, Color("f8dca0"), Color("e3b56c"), Color(0, 0, 0, 0), 0, 2), Vector3(12, 7.5, 0), 3, 0.30, 3),
+		"field": func() -> void: await _shoot("field", Cells.niche(45, 44, 12, 3, true), Vector3(22.5, 22, 6), 3, 0.45, 4),
+		"card": func() -> void: await _shoot("card", Cells.niche(15, 15, 4, 1, false, 3), Vector3(7.5, 7.5, 4), 3, 0.35, 3),
+		"strip": func() -> void: await _shoot("strip", _strip(), Vector3(12, 5, 1), 3, 0.0, 3),
+		"brass": func() -> void: await _shoot("button_brass", _slab(24, 10, Color("57452f"), Cells.GOLD, Cells.GOLD_LIGHT), Vector3(12, 5, 0), 3, 0.5, 4),
+		"tab": func() -> void: await _shoot("button_tab", _slab(24, 11, Cells.ENAMEL, Cells.GOLD_DARK, Cells.GOLD), Vector3(12, 5.5, 0), 3, 0.45, 4),
+		"slip": func() -> void: await _shoot("button_slip", _slab(24, 10, Color("2b3058"), Color("7d7a98"), Cells.MARBLE), Vector3(12, 5, 0), 3, 0.45, 4),
+		"entry": func() -> void: await _shoot("entry", _slab(24, 15, Color("4c3f45"), Cells.GOLD_DARK, Cells.GOLD_LIGHT), Vector3(12, 7.5, 0), 3, 0.40, 3),
 		"focus": func() -> void: await _shoot("focus", _frame(24, 12), Vector3(12, 6, 0), 3, 0.5, 3),
 		"slit": func() -> void: await _shoot("slit", Cells.slit(13), Vector3(2.5, 6.5, 0), 3, 0.4, 3),
 		"hand": _hand,
@@ -47,13 +39,35 @@ func _bake() -> void:
 	quit()
 
 
-func _brass() -> RefCounted:
-	var v := Cells.plate(24, 10, 3, Cells.GOLD, Cells.GOLD_DARK)
-	for x: int in [2, 21]:
-		for y: int in [4, 5]:
-			v.put(x, y, 3, Cells.GOLD_LIGHT, 0.0)
-	for x in range(1, 23):
-		v.put(x, 1, 2, Cells.GOLD_LIGHT, 0.0)
+## A slab let into the wall: one cell of edge, a brighter cell in each corner.
+func _slab(w: int, h: int, c: Color, edge: Color, stud: Color) -> RefCounted:
+	var v: RefCounted = Cells.new(w, h, 3)
+	for y in h:
+		for x in w:
+			var ex := mini(x, w - 1 - x)
+			var ey := mini(y, h - 1 - y)
+			if ex + ey == 0:
+				continue
+			var rim := ex == 0 or ey == 0
+			for z in 2 if rim else 1:
+				v.put(x, y, z, edge if rim else c, 0.0)
+			if ex + ey == 1 or ex == 1 and ey == 1:
+				v.put(x, y, 1, stud, 0.0)
+	return v
+
+
+## A shallow dark band in the wall.
+func _strip() -> RefCounted:
+	var v: RefCounted = Cells.new(24, 10, 2)
+	for y in 10:
+		for x in 24:
+			var ex := mini(x, 23 - x)
+			var ey := mini(y, 9 - y)
+			if ex + ey == 0:
+				continue
+			v.put(x, y, 0, Cells.DEEP, 0.0)
+			if ex == 0 or ey == 0:
+				v.put(x, y, 1, Cells.MARBLE_DARK if y == 9 else Cells.JOINT, 0.0)
 	return v
 
 
@@ -73,14 +87,18 @@ func _hand() -> void:
 	var mid := Vector3(0, cut.tall * 0.5, cut.page)
 	ResourceSaver.save(Cells.half(18, -1).mesh(Vector3(cut.half, mid.y, mid.z)), OUT + "hand_left.res", ResourceSaver.FLAG_COMPRESS)
 	ResourceSaver.save(Cells.half(18, 1).mesh(mid), OUT + "hand_right.res", ResourceSaver.FLAG_COMPRESS)
-	var spine: RefCounted = Cells.new(6, cut.tall, 3)
+	var spine: RefCounted = Cells.new(6, cut.tall, 5)
 	for y: int in cut.tall:
 		for x in 6:
-			var band := y in [1, 2, 12, 23, 34, 44, 45]
-			spine.block(Vector3i(x, y, 0 if band else 1), Vector3i(x, y, 2), (Cells.GOLD_DARK if band else Cells.COVER_DARK), 0.05)
-	ResourceSaver.save(spine.mesh(Vector3(3, mid.y, 3)), OUT + "hand_spine.res", ResourceSaver.FLAG_COMPRESS)
+			var band := posmod(y - 4, 12) < 4
+			spine.block(Vector3i(x, y, 0 if band else 1), Vector3i(x, y, 3), (Cells.GOLD if band else Cells.ENAMEL_DARK), 0.05)
+			if band and x in [1, 2, 3, 4]:
+				spine.put(x, y, 4, Cells.GOLD_LIGHT if posmod(y - 4, 12) == 1 else Cells.GOLD, 0.05)
+	ResourceSaver.save(spine.mesh(Vector3(3, mid.y, 4)), OUT + "hand_spine.res", ResourceSaver.FLAG_COMPRESS)
 	var leaf: RefCounted = Cells.new(36, 41, 1)
-	leaf.block(Vector3i.ZERO, Vector3i(35, 40, 0), Cells.PAPER, 0.012)
+	for y in 41:
+		for x in 36:
+			leaf.put(x, y, 0, Cells.wall(x, y, Cells.CUTS[18].brick), 0.03)
 	ResourceSaver.save(leaf.mesh(Vector3(0, 20.5, 0.5)), OUT + "hand_leaf.res", ResourceSaver.FLAG_COMPRESS)
 	for key in ["left", "right", "spine", "leaf"]:
 		print("BAKED hand_", key, " ", (load(OUT + "hand_%s.res" % key) as ArrayMesh).surface_get_array_len(0), " corners")
@@ -99,13 +117,13 @@ func _stand() -> void:
 	env.environment.background_mode = Environment.BG_COLOR
 	env.environment.background_color = Color.BLACK
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color("8f98c0")          # (night from everywhere, a warm lamp from the upper left)
+	env.environment.ambient_light_color = Color("949ccc")          # (night from everywhere, the moon from the upper left; the lamps are painted into the cells)
 	env.environment.ambient_light_energy = 0.62
 	env.environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	_view.add_child(env)
 	var lamp := DirectionalLight3D.new()
-	lamp.light_color = Color("fff3dc")
-	lamp.light_energy = 1.10
+	lamp.light_color = Color("eef0ff")
+	lamp.light_energy = 0.95
 	lamp.shadow_enabled = true
 	lamp.shadow_bias = 0.02
 	lamp.shadow_normal_bias = 0.4

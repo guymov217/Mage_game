@@ -111,7 +111,7 @@ const TWELVE := [["fire", "", "burst"], ["space", "", "bolt"], ["time", "", "wal
 	["lightning", "water", "rune"], ["earth", "fire", "wall"], ["ice", "water", "beam"], ["light", "", "nova"], ["nature", "", "mark"], ["air", "blood", "bolt"]]
 
 
-## Twelve lines as the open page shows them, in one picture. covered: without their names, for who has to say what he would draw.
+## Twelve spells as the open page shows them, in one picture. covered: without their names, for who has to say what he would draw.
 func _symbols() -> void:
 	for covered: bool in [false, true]:
 		var page := Control.new()
@@ -123,26 +123,32 @@ func _symbols() -> void:
 		sheet.scale = Vector2(k, k)
 		sheet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		page.add_child(sheet)
+		var wall := Look.Cells.new(322, 182, 1)
+		for y in 182:
+			for x in 322:
+				wall.put(x, y, 0, Look.Cells.wall(x + 7, y + 3, Look.Cells.CUTS[6].brick).darkened(0.12))
+		var behind: ImageTexture = wall.picture()
 		var fields := []
 		sheet.draw.connect(func() -> void:
-			sheet.draw_rect(Rect2(0, 0, 1920, 1080), Look.Cells.PAPER)
-			for f: Rect2 in fields:
-				Look.skin("field").draw(sheet.get_canvas_item(), f))
+			sheet.draw_texture_rect(behind, Rect2(-6, -5, 324 * 6, 184 * 6), false)
+			for f: Array in fields:
+				Look.skin("field").draw(sheet.get_canvas_item(), f[0])
+				if not covered:
+					Look.skin("strip").draw(sheet.get_canvas_item(), f[1]))
 		var hand := View.new()
 		hand.sheet = sheet
 		for i in TWELVE.size():
 			var e: Array = TWELVE[i]
 			var row := {"subject": e[0], "payload": e[1], "form": e[2], "trace": [Vector2.ZERO, Vector2.ONE]}
-			var f := Rect2(36 + 468 * (i % 4), 34 + 352 * floori(i / 4.0), 444, 276)
-			fields.append(f)
+			var f := Rect2(18 + 474 * (i % 4), 19 + 354 * floori(i / 4.0), 450, 264)
+			var below := Rect2(f.position.x + 6, f.end.y + 6, 438, 54)
+			fields.append([f, below])
 			hand._field = f
 			hand._big_line(row)
-			if hand._running.size() > 3:
-				hand._running[3].free()
 			if covered:
 				hand._label(str(i + 1), int(f.position.x) + 8, int(f.end.y) + 4, 428, 40, 28, Look.INK)
 			else:
-				hand._told_apart(row, Rect2(f.position.x + 8, f.end.y + 4, 428, 40), 27)
+				hand._steps(row, below)
 		sheet.queue_redraw()
 		await shot("symbols" + ("_covered" if covered else ""), 6)
 		hand.free()

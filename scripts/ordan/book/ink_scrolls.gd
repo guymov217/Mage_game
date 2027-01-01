@@ -21,11 +21,11 @@ const CLUES := {
 	"light": "Dispel a decoy", "illusion": "Leave a false target", "psychic": "Read a rival’s aim",
 	"time": "Undo momentum", "arcane": "A forward shove", "chaos": "Six possible effects"
 }
-const INK := Color("233446")
-const RUST := Color("853927")
+const INK := Color("d8dcf0")
+const RUST := Color("ffc24d")
 const BRASS := Color("a9814d")
-const TEAL := Color("195354")
-const PAPER := Color("f0e2bf")
+const TEAL := Color("8fe6dc")
+const PAPER := Color("12162c")
 signal finished(ok: bool)
 var scope := ""
 var pen := MOUSE_BUTTON_LEFT
@@ -229,7 +229,7 @@ func prepare(id: String) -> void:
 	if prefs is Dictionary and prefs.get("swap_buttons") == true:
 		pen = MOUSE_BUTTON_RIGHT
 	set_process(not (prefs is Dictionary and prefs.get("camera_motion") in ["reduced", "off"]))
-	color = GlyphBank.color_of(Grammar.school(id).symbol).lerp(INK, 0.50)
+	color = GlyphBank.color_of(Grammar.school(id).symbol).lerp(INK, 0.30)
 	mouse_default_cursor_shape = CURSOR_CROSS
 	for p in _unit(pattern(id)):
 		stencil.append(size * 0.5 + p * 190.0)

@@ -3,13 +3,14 @@ extends Node3D
 ## meshes of art/book/ by tools/bake_book.gd). Nothing here knows of hands, wizards or keys: whoever carries it sets its transform.
 ## +Z is the reading side, the spine is the local Y axis, the sizes are those of HeldVolume before zoom (0.79 x 0.45 m, open).
 ##   show_spell(card)     {a, b: symbol ids, school_a, school_b, form, name}: the line of the academy's page (spell_line.gd), crisp and
-##                        in the same colours and proportions: one sign on each leaf, the ending with the last one
+##                        in the same light and proportions: one sign in each leaf's niche, the ending with the last one
 ##   set_ribbons(cards, page)     up to four silk ribbons out of the left edge, the open page's one lit and longer
 ##   unfold(k)            0 shut .. 1 open            turn_page()          tick(dt) every frame while it is open
 const Look := preload("res://scripts/ordan/book/book_look.gd")
 const Cells := preload("res://scripts/ordan/book/book_cells.gd")
 const Line := Look.Line
 const Ink := Look.Ink
+const Light := Look.Light
 const FONT := preload("res://art/fonts/AlegreyaSans-Bold.ttf")
 const LEFT := preload("res://art/book/hand_left.res")
 const RIGHT := preload("res://art/book/hand_right.res")
@@ -21,9 +22,10 @@ const FOLD := 0.105
 const TURN_S := 0.38
 const LEAF := Vector2i(36, 41)                     # cells of an open leaf, and how many of them lie in the gutter's shade
 const GUTTER := 3
-const ROOM := Vector2(32, 29)                      # what a sign may take of a leaf together with its ending, in cells
-const PEN := 2.6
-const TITLE := 0.084
+const NICHE := Rect2(-14, -15, 28, 30)            # the hollow of a leaf round its middle, in cells, and where that middle is
+const NICHE_AT := Vector2(19, 2.5)
+const PEN := 2.1
+const TITLE := 0.080
 const TITLE_Y := 16.4
 var left: Node3D
 var right: Node3D
@@ -31,7 +33,6 @@ var _turn: Node3D
 var _inks: Array[MeshInstance3D] = []
 var _names: Array[Label3D] = []
 var _hold: Label3D
-var _spark: MeshInstance3D
 var _ribbons: Array[MeshInstance3D] = []
 var _clock := 0.0
 var _parts := [[], []]                              # what lies on each leaf
@@ -39,6 +40,7 @@ var _times := []
 var _turning := -1.0
 var _still := false
 static var _matter: ShaderMaterial
+var _walls: Array[ShaderMaterial] = []             # each leaf is lit by its own sign
 
 
 func _init() -> void:
@@ -46,8 +48,7 @@ func _init() -> void:
 	if _matter == null:
 		_matter = ShaderMaterial.new()
 		_matter.shader = load("res://art/shaders/book/cells.gdshader")
-		_matter.set_shader_parameter("own", 0.42)
-		_matter.set_shader_parameter("calm", 0.34)
+		_matter.set_shader_parameter("own", 0.50)
 	left = _half(-1.0)
 	right = _half(1.0)
 	var spine := _solid(SPINE, self)
@@ -57,16 +58,6 @@ func _init() -> void:
 	_turn.position.z = 0.014
 	_turn.visible = false
 	add_child(_turn)
-	var light := Ink.new(1.0, false)
-	light.dot(Vector2.ZERO, 2.1, Color("ffb01f"))
-	light.dot(Vector2.ZERO, 1.4, Color("fffbe6"))
-	_spark = MeshInstance3D.new()
-	_spark.mesh = light.mesh()
-	_spark.material_override = _line_matter()
-	_spark.scale = Vector3.ONE * CELL
-	_spark.visible = false
-	_plain(_spark)
-	right.add_child(_spark)
 	_still = Look.still()
 
 
@@ -89,18 +80,20 @@ func _half(side: float) -> Node3D:
 	hinge.name = "Left" if side < 0.0 else "Right"
 	hinge.rotation.y = -side * FOLD
 	add_child(hinge)
-	_solid(LEFT if side < 0.0 else RIGHT, hinge)
+	var leaf := _solid(LEFT if side < 0.0 else RIGHT, hinge)
+	leaf.material_override = _matter.duplicate()
+	_walls.append(leaf.material_override)
 	var ink := MeshInstance3D.new()
 	ink.name = "Ink"
 	ink.scale = Vector3.ONE * CELL
-	ink.position.z = CELL * 0.22
+	ink.position.z = CELL * -1.6          # (it hangs in the niche, before its dark wall)
 	_plain(ink)
 	hinge.add_child(ink)
 	_inks.append(ink)
 	var x := side * (LEAF.x + GUTTER) * 0.5 * CELL
 	_names.append(_line(hinge, Vector3(x, TITLE_Y * CELL, 0.004)))
 	if side > 0.0:
-		_hold = _line(hinge, Vector3(x, -16.4 * CELL, 0.004))
+		_hold = _line(hinge, Vector3(x, -14.6 * CELL, 0.004))
 	return hinge
 
 
@@ -109,7 +102,8 @@ static func _line(leaf: Node3D, at: Vector3) -> Label3D:
 	l.position = at
 	l.font = FONT
 	l.font_size = 128
-	l.outline_size = 0
+	l.outline_size = 26
+	l.outline_modulate = Color(Cells.DEEP, 0.9)
 	l.modulate = Look.INK
 	l.shaded = false
 	l.double_sided = false
@@ -148,36 +142,39 @@ func show_spell(card: Dictionary) -> void:
 	_names[1].position = Vector3(-x, -0.055, 0.004) if one else Vector3(x, TITLE_Y * CELL, 0.004)
 	var beam: bool = card.get("form", "") == "beam" and not all.is_empty()
 	_write(_hold, "hold" if beam else "", 0.074)          # (a Ray is the same flick, held)
-	var hues := Look.hues(card.get("school_a", ""), card.get("school_b", ""))
 	_parts = [all.slice(0, 0 if one else 1), all.slice(0 if one else 1)]
 	var k := INF          # (the signs are about as large as each other, as they are drawn)
 	var rooms := []
+	var holes := []
 	for i in 2:
-		rooms.append(Rect2(Vector2((GUTTER + (LEAF.x - GUTTER) * 0.5) * (i * 2 - 1) - ROOM.x * 0.5, 3.0 - ROOM.y * 0.5),
-			ROOM - Vector2(0, 4.5 if beam and i == 1 else 0.0)))
+		var hole := Rect2(NICHE.position + Vector2(NICHE_AT.x * (i * 2 - 1), NICHE_AT.y), NICHE.size)
+		holes.append(hole)
+		rooms.append(hole.grow_individual(-1.6, -1.6, -1.6, -(6.5 if beam and i == 1 else 2.0)))
 		if not _parts[i].is_empty():
-			var at := Ink.laid(_parts[i], rooms[i], PEN)
+			var at := Ink.laid(_parts[i], rooms[i], PEN, INF, 0.9 if i == 0 or one else 0.0, i == 1)
 			k = minf(k, Line.bounds(at[0].points).size.length() / Line.bounds(_parts[i][0].points).size.length())
 	for i in 2:
 		_inks[i].visible = not _parts[i].is_empty()
+		_walls[i].set_shader_parameter("lamp", Vector4.ZERO)
 		if _parts[i].is_empty():
 			continue
-		_parts[i] = Ink.laid(_parts[i], rooms[i], PEN, k * 1.3)
-		var ink := Ink.new(PEN, false)
-		ink.lip = PEN * 0.22
-		ink.spell(_parts[i], hues, {"dot": 0.82 if i == 0 or one else 0.0, "end": i == 1, "signs": _still})
-		_inks[i].mesh = ink.mesh()
-		_inks[i].material_override = _line_matter()
-		_inks[i].set_meta("long", ink.length)
+		var star := 0.9 if i == 0 or one else 0.0
+		_parts[i] = Ink.laid(_parts[i], rooms[i], PEN, k * 1.3, star, i == 1)
+		var made := Light.sheet(_parts[i], holes[i], PEN, {"world": true, "cell": 1.0, "grid_at": Vector2(0, 0.5), "star": star, "end": i == 1, "still": _still,
+			"ground": 0.5, "halo": 0.9})
+		_inks[i].mesh = made[0]
+		_inks[i].material_override = made[1]
+		_inks[i].set_meta("long", _parts[i].reduce(func(sum: float, part: Dictionary) -> float: return sum + Ink.long(part.points), 0.0))
+		var mid := Line.bounds(Line.whole(_parts[i])).get_center()
+		_walls[i].set_shader_parameter("lamp", Vector4(mid.x, -mid.y, 1.5, 1.6 if _parts[i][0].school != "air" else 0.7))
+		var c := Light.tone(_parts[i][0].school).srgb_to_linear()
+		_walls[i].set_shader_parameter("lamp_colour", Vector3(c.r, c.g, c.b))
 	_times = Ink.timeline(_parts[0] + _parts[1]) if not all.is_empty() else []
-	_spark.visible = false
 
 
-static func _line_matter() -> ShaderMaterial:
+static func _thread_matter() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://art/shaders/book/line_world.gdshader")
-	mat.set_shader_parameter("trail", 9.0)
-	mat.set_shader_parameter("rim", PEN * 0.20)
 	return mat
 
 
@@ -210,7 +207,7 @@ func set_ribbons(cards: Array, page: int) -> void:
 			r.material_override.shader = load("res://art/shaders/book/silk_world.gdshader")
 			var thread := MeshInstance3D.new()
 			thread.mesh = Look.threads([card.school_a, card.get("school_b", "") if card.get("b", "") != "" else ""], cloth, cloth.y * 0.68, 15.0, false, false).mesh()
-			thread.material_override = _line_matter()
+			thread.material_override = _thread_matter()
 			thread.extra_cull_margin = 0.5
 			_plain(thread)
 			thread.custom_aabb = AABB(Vector3(-0.4, -0.2, -0.05), Vector3(0.5, 0.4, 0.1))
@@ -234,8 +231,6 @@ func set_ribbons(cards: Array, page: int) -> void:
 func unfold(k: float) -> void:
 	left.rotation.y = lerpf(1.5, FOLD, k)
 	right.rotation.y = -lerpf(1.5, FOLD, k)
-	if k < 0.95:
-		_spark.visible = false
 
 
 func turn_page() -> void:
@@ -257,13 +252,6 @@ func tick(dt: float) -> void:
 			var mat := _inks[i].material_override as ShaderMaterial
 			mat.set_shader_parameter("head", now.x - first)
 			mat.set_shader_parameter("glow", now.y)
-			if now.x >= first and (now.x <= first + long or i == 1):
-				var hinge := left if i == 0 else right
-				if _spark.get_parent() != hinge:
-					_spark.reparent(hinge, false)
-				var p := Ink.spot(_parts[i], now.x - first)
-				_spark.position = Vector3(p.x, -p.y, 0.45) * CELL
-				_spark.visible = now.y > 0.3
 			first += long
 	if _turning >= 0.0:
 		_turning += dt
