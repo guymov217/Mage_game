@@ -7,8 +7,9 @@ extends Node
 var t
 
 ## Ordan's own model prefixes (tools/gen_*_art.py): ac_ courtyard, lib_ Great Library, env_ environment dressing,
-## sp_ spell walls, ms_ masonry, dr_ the destruction test room, hub_ the academy hub (tools/gen_hub_art.py).
-const KITS := ["ac_", "lib_", "env_", "sp_", "ms_", "dr_", "hub_"]
+## sp_ spell walls, ms_ masonry, dr_ the destruction test room, hub_ the academy hub (tools/gen_hub_art.py),
+## party_ the social maps' furniture (tools/gen_furniture_art.py), grave_ what lies in the tombs (tools/gen_grave_art.py).
+const KITS := ["ac_", "lib_", "env_", "sp_", "ms_", "dr_", "hub_", "party_", "grave_"]
 
 static func _ours(f: String) -> bool:
 	for k in KITS:
