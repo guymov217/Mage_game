@@ -8,10 +8,10 @@ const Heave := preload("res://scripts/duel/party_heave.gd")
 ## with the thing (0-1), what the rival does ("" stands, "ward", "rides", "grips": takes the thrower the same way while his table hangs), seconds after the burst, a further turn of the
 ## thrower's look (degrees, up)
 const SCENES := [
-	["table", "courtyard", [0, 3.9], [-3.6, 4.9], [3.2, 5.0], [5.2, 1.7, 7.2], [1.4, 1.05, 4.2], 56.0, 0.3, "", 1.9, 0.0],
+	["table", "courtyard", [0, 3.9], [-2.5, 2.5], [4.6, 1.0], [2.2, 1.7, 7.3], [1.5, 1.1, 2.3], 56.0, 0.15, "", 1.9, 0.0],
 	["cabinet", "courtyard", [4.9, 3.9], [2.0, 4.7], [6.9, 3.1], [4.6, 1.8, 7.5], [3.9, 1.2, 3.6], 58.0, 0.3, "", 1.9, 0.0],
 	["ward", "courtyard", [0, 3.9], [-2.5, 2.5], [2.2, 2.3], [0.9, 1.5, 7.2], [0.5, 1.1, 2.8], 54.0, 0.35, "ward", 1.3, 0.0],
-	["wrong", "courtyard", [0, 3.9], [-3.0, 5.2], [2.2, 5.3], [3.6, 1.8, 7.4], [-1.0, 1.1, 4.6], 56.0, 0.1, "grips", 2.6, 0.0],
+	["wrong", "courtyard", [0, 3.9], [-2.5, 2.5], [2.2, 2.3], [0.6, 1.6, 7.3], [-0.5, 1.2, 2.8], 56.0, 0.1, "grips", 2.8, 0.0],
 ]
 
 
@@ -114,10 +114,12 @@ func _play(row: Array) -> void:
 	for k in 900:
 		await Kit.steps(self, 1)
 		if row[9] == "grips" and k < 200:
-			var back: Vector3 = (m.wizard(0).f.torso.global_position if m.court.knock.grips.is_empty() and k < 90 else Vector3(-4.9, 1.2, 3.9)) - his.cam.global_position
+			var back := m.wizard(0).f.torso.global_position - his.cam.global_position
+			if not m.court.knock.grips.is_empty():
+				back = Vector3(0.87, 1.3, 0.49)   # (up, and over to where his table came down)
 			his.cam.yaw = atan2(back.x, back.z)
 			his.cam.pitch = atan2(back.y, Vector2(back.x, back.z).length())
-			if k == 46:
+			if k == 12:
 				print("FILM he answers, charged ", his.charged())
 				his.press(his.wand_hand())
 				his.unpress(his.wand_hand())
@@ -141,5 +143,6 @@ func _play(row: Array) -> void:
 		if broke < 0 and k > 520:
 			break
 	_roll(false)
+	print("FILM things ", heave.log.slice(n), " he ", m.wizard(0).f.state, " at ", m.wizard(0).f.torso.global_position.snappedf(0.1), " ", m.wizard(0).f.alive)
 	print("FILM end ", f.state, " alive ", f.alive, " wounds ", m.court.knock.crash.log.map(func(w): return [w.part, snappedf(w.J, 0.1), w.took]))
 	await Kit.close(self, m)
