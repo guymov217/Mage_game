@@ -62,7 +62,8 @@ func test_the_caster_rides_his_own_arch() -> void:
 	if light_paid(c, "rainbow", "raise") and t.check(await until(2 * HZ, func(): return not c.arches.is_empty()), "an arch before me"):
 		var marks: Dictionary = c.told
 		m.inputs[0].move_axis = Vector2(0.0, 1.0)
-		t.check(await until(6 * HZ, func(): return marks.has("over")), "I run up it and over: %s" % [marks.keys()])
+		t.check(await until(6 * HZ, func(): return marks.has("over")), "I run up it and over: %s at %.2f of it, %.2f m up, %.2f s after it stood" % [marks.keys(),
+				c.arches[0].along(me.torso.global_position) if is_instance_valid(c) and not c.arches.is_empty() else -1.0, me.torso.global_position.y, c.age if is_instance_valid(c) else -1.0])
 		m.inputs[0].move_axis = Vector2.ZERO
 		t.check(float(marks.get("ride_top", 0.0)) > 1.6, "%.2f m up" % float(marks.get("ride_top", 0.0)))
 	await Kit.close(self, m)

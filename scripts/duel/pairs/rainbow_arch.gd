@@ -57,6 +57,15 @@ func along(p: Vector3) -> float:
 	return (p - a).slide(UP).dot(_along) / _span
 
 
+## How long the way over it is from u to the far foot, m. A steep one is twice as long as it is wide.
+func way_left(u: float, way: float) -> float:
+	var u_end := 1.0 if way > 0.0 else 0.0
+	var sum := 0.0
+	for i in 12:
+		sum += point(lerpf(clampf(u, 0.0, 1.0), u_end, i / 12.0)).distance_to(point(lerpf(clampf(u, 0.0, 1.0), u_end, (i + 1) / 12.0)))
+	return sum
+
+
 func beside(p: Vector3) -> float:
 	return (p - a).slide(UP).dot(_along.cross(UP))
 
@@ -319,7 +328,11 @@ func _board(f: Fighter) -> void:
 	if f != c.source and not c.friend(f) and not c.may_ride(f):
 		rest[id] = c.age + 0.6
 		return
-	riders[id] = {"f": f, "way": signf(go), "hip": clampf(p.y - _soles(f), 0.55 * f.S, 1.2 * f.S) if f.state == "stand" else 0.45, "jump": f.jump_t, "until": c.age + float(cfg.ride_s) * 1.25, "from": c.age, "mps": clampf(absf(go), 2.5, float(cfg.ride_mps))}
+	# (A foe is held no longer than the one control he was asked for. Who rides of his own will has the time the way takes.)
+	var longest := float(cfg.ride_s) * 1.25
+	if f == c.source or c.friend(f):
+		longest = maxf(longest, way_left(u, signf(go)) / (float(cfg.ride_mps) * 0.6))
+	riders[id] = {"f": f, "way": signf(go), "hip": clampf(p.y - _soles(f), 0.55 * f.S, 1.2 * f.S) if f.state == "stand" else 0.45, "jump": f.jump_t, "until": c.age + longest, "from": c.age, "mps": clampf(absf(go), 2.5, float(cfg.ride_mps))}
 	_pass_all(f, true)
 	c.note("ride", id)
 	c.cue("snow_wind", p)

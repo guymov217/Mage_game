@@ -22384,6 +22384,8 @@
       "rim_J": 3.0,
       "cloth_s": 1.0,
       "fan_mps": 3.4,
+      "throw_m": 1.7,
+      "throw_mps": 5.0,
       "ram_mps": 3.0,
       "smash_J": 42,
       "beside_m": 1.2,

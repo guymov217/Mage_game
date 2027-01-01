@@ -4,6 +4,7 @@ extends "res://scripts/duel/pairs/false_lens.gd"
 ## He crouches behind a table: gild it, and the next shot at it goes up in his face. On a man it leaves a brittle patch instead.
 const Gilt := preload("res://scripts/duel/pairs/gilt.gd")
 const Brass := preload("res://scripts/duel/pairs/pyrite_patch.gd")
+const Push := preload("res://scripts/duel/pairs/true_push.gd")
 const EDGE_KEY := &"ord_fool_edge"
 var patina := Brass.new()
 var receipts := {}
@@ -258,14 +259,15 @@ func under(f: Fighter, at: Vector3) -> void:
 
 func goes_off(g: Gilt, at: Vector3, way: Vector3) -> void:
 	note("went_off", at)
-	_fan(at, way, g.reach, g.host if is_instance_valid(g.host) else null)
+	_fan(at, way, g.reach, g.host if is_instance_valid(g.host) else null, true)
 	for other: Gilt in gilts:
 		if other != g and not other.gone and other.true_ and other.mid.distance_to(at) <= g.reach:
 			other.light_fuse(0.22)
 
 
-## A fountain of sparks and golden splinters. It asks nobody whose it is: whoever stands too near is in it, he who made it too.
-func _fan(at: Vector3, way: Vector3, reach: float, host: Breakable) -> void:
+## A fountain of sparks and golden splinters. It asks nobody whose it is: whoever stands too near is in it, he who made it too;
+## `whole`: a whole thing went up, and who stood right at it is thrown off his feet.
+func _fan(at: Vector3, way: Vector3, reach: float, host: Breakable, whole := false) -> void:
 	cue("wildfire_blast", at)
 	cue("shard_out", at)
 	cue("impact_stone", at)
@@ -306,7 +308,14 @@ func _fan(at: Vector3, way: Vector3, reach: float, host: Breakable) -> void:
 		if f == source:
 			note("own_shower")
 		var flat := d.slide(UP).normalized()
-		pay_off(f, flat if not flat.is_zero_approx() else flat_aim(), float(cfg.fan_mps) * (0.45 + 0.55 * k) / maxf(0.1, Tuning.f("knockback.gain_hit")), Art.pay(false), "alchemy")
+		if flat.is_zero_approx():
+			flat = flat_aim()
+		var flies: bool = whole and gap <= float(cfg.throw_m) and not f is Creature and not Knockback.guarded(f) and home.room.yields(f) > 0.0 and RuneTrap.claim_control(f, float(cfg.fall_s))
+		if flies:
+			flies = Push.launch(self, f, (flat + UP * 0.6).normalized() * float(cfg.throw_mps), float(cfg.fall_s))
+		if flies:
+			note("thrown", f.get_instance_id())
+		pay_off(f, flat, (0.2 if flies else float(cfg.fan_mps) * (0.45 + 0.55 * k)) / maxf(0.1, Tuning.f("knockback.gain_hit")), Art.pay(false), "alchemy")
 
 
 func _damp(f: Fighter, at: Vector3) -> bool:

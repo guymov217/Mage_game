@@ -229,8 +229,12 @@ func test_his_cover_goes_off_whole() -> void:
 			await Kit.steps(self,4)
 			t.check(notes.has("went_off") and (not is_instance_valid(b) or b.broken),"the first hard blow sets the whole of it off")
 			t.check(notes.get("showered",-1)==f.get_instance_id() and _voxels(f)<whole,"he behind it is in the shower")
+			t.check(notes.get("thrown",-1)==f.get_instance_id() and f.state=="down","and off his feet")
 			t.check(_voxels(me)==own and not notes.has("own_shower"),"I stand far enough")
 			t.check(float(c._given.get(f.get_instance_id(),0.0))<=c.budget+0.01,"inside the budget of one cast")
+			await until(3*HZ,func():return f.state=="stand")
+			var back := (f.torso.global_position-spot).slide(Vector3.UP).length()
+			t.check(f.state=="stand" and back>1.9,"he lands behind it and is up again within three seconds: %s, %.2f m"%[f.state,back])
 	await Kit.close(self,m)
 
 
