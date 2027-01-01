@@ -44,7 +44,7 @@ func _dress() -> void:
 	glass = Clear.at(self)
 	glass.top_level = false
 	glass.transform = Transform3D.IDENTITY      # (leaving the top level keeps the place in the world: he stands in the ice, not beside it)
-	glass.bend = 0.7
+	glass.bend = 0.2        # (bent more, the bones in it are broken to pieces)
 	bone = VoxelShape.new()
 	bone.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(bone)

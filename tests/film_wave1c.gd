@@ -265,18 +265,20 @@ func scene_disc_saw() -> void:
 ## Square to the plane: table, cabinet and man, one line at one height; a second of nothing; then all of it slides.
 func scene_pure_edge() -> void:
 	var g := glyphs("blades", "arcane")
-	await stage(g, Vector3(X, 0, 4.2), Vector3(X + 0.5, 0, -3.2))
+	await stage(g, Vector3(X, 0, 4.2), Vector3(X + 0.3, 0, -2.5))
 	prop("casket", Vector3(X - 0.1, 0, 0.9), PI * 0.5)
 	prop("study", Vector3(X + 0.1, 0, -0.7), PI * 0.5)
 	await load_spell(g)
 	await frames(30)
-	look(Vector3(X + 4.4, 1.3, -1.5), Vector3(X, 1.05, -1.5), 58.0)
+	look(Vector3(X + 4.3, 1.3, -1.1), Vector3(X, 1.05, -1.25), 57.0)
 	roll(true)
 	await secs(0.4)
 	# (a level line: it is aimed at the front of the first thing, at the height of his own wand)
-	aim_at(m, Vector3(X + 0.2, 1.35, 1.15))
-	await frames(12)
-	var high: float = m.wizard(0).tip().y - 0.02
+	var high := 1.3
+	for i in 2:
+		aim_at(m, Vector3(X + 0.2, high, 1.15))
+		await frames(14)
+		high = m.wizard(0).tip().y + 0.02
 	var c := await fire(Vector3(X + 0.2, high, 1.15))
 	var facts: Dictionary = c.told if c != null else {}
 	await until_(func() -> bool: return c == null or c.told.has("standing"), 1.5)
@@ -301,52 +303,37 @@ func scene_even_current() -> void:
 	await stage(g, Vector3(X, 0, 4.4), Vector3(X, 0, -3.4))
 	var foe := m.wizard(1).f
 	# two square marble pillars, one on each side: the line goes from the one to the other and then through him
-	for at: Vector3 in [Vector3(X - 2.2, 0, 2.3), Vector3(X + 2.2, 0, -0.9)]:
-		var hull := BoxShape3D.new()
-		hull.size = Vector3(0.64, 4.5, 0.9)
-		Breakable.make(m.court, "ac_column", "marble", at, 0.0, hull, Vector3(0, 2.25, 0), [], {}, true, 1.0)
+	_pillar(Vector3(X - 2.2, 0, 2.3))
 	await frames(10)
 	await load_spell(g)
-	# the way with the most legs that comes past at a man's height
-	var ask := {"home": pairs_of(m), "source": m.wizard(0).f}
-	var from := m.wizard(0).tip()
-	var best := {"n": 0}
 	var probe: Node3D = (load("res://tests/film_wave1c_probe.gd") as GDScript).new()
 	add_child(probe)
-	probe.home = ask.home
-	probe.source = ask.source
+	probe.home = pairs_of(m)
+	probe.source = m.wizard(0).f
 	probe.set_process(false)
-	for turn in range(20, 76):
-		for pitch in [0]:
-			var d := Vector3(0, 0, -1).rotated(UP, deg_to_rad(turn))
-			var way: Array = Bank.route(probe, from, d, 4, 26.0)
-			for i in range(1, way.size()):
-				var a: Vector3 = way[i].a
-				var b: Vector3 = way[i].b
-				for k in 9:
-					var at := a.lerp(b, (k + 1) / 10.0)
-					if at.y > 0.8 and at.y < 1.5 and i == 2 and absf(at.x - X) < 1.2 and at.z < -2.0 and at.z > -4.2:
-						var score := 50.0 - absf(at.x - X) - absf(at.z + 3.0)
-						if score > float(best.n):
-							best = {"n": score, "d": d, "at": at, "way": way}
-	print("WAY ", best)
-	var corner: Vector3 = best.way[0].b if best.has("d") else Vector3(X - 1.9, 1.2, 1.9)
-	# (his wand moves as he turns: the way is read again from where it is when he aims at the first corner)
-	aim_at(m, corner)
-	await frames(20)
-	corner.y = m.wizard(0).tip().y
-	aim_at(m, corner)
-	await frames(6)
-	from = m.wizard(0).tip()
-	var way_: Array = Bank.route(probe, from, (corner - from).normalized(), 4, 26.0)
-	if way_.size() > 2:
-		var leg: Dictionary = way_[2]
-		var on_: Vector3 = (leg.a as Vector3).lerp(leg.b, clampf((leg.a.z + 2.7) / maxf(0.01, leg.a.z - leg.b.z), 0.1, 0.9))
+	# (his wand moves as he turns: the way is read from where it is when he aims at the corner)
+	var corner := Vector3(X - 1.88, 1.2, 2.1)
+	for i in 2:
+		aim_at(m, corner)
+		await frames(20)
+		corner.y = m.wizard(0).tip().y
+	var from := m.wizard(0).tip()
+	var way: Array = Bank.route(probe, from, (corner - from).normalized(), 4, 26.0)
+	if way.size() > 1:
+		var d: Vector3 = ((way[1].b as Vector3) - way[1].a).normalized()
+		var hit: Vector3 = way[1].a + d * ((X + 1.88 - way[1].a.x) / d.x)
+		_pillar(Vector3(X + 2.2, 0, hit.z))
+		await frames(10)
+		way = Bank.route(probe, from, (corner - from).normalized(), 4, 26.0)
+	if way.size() > 2:
+		var d: Vector3 = ((way[2].b as Vector3) - way[2].a).normalized()
+		var on_: Vector3 = way[2].a + d * ((X + 0.1 - way[2].a.x) / d.x)
 		foe.teleport(Vector3(on_.x, 0, on_.z), true)
 		await frames(20)
-	print("LEGS ", way_.map(func(l): return [l.a, l.b]), " he ", foe.torso.global_position)
-	var to := Vector3(X - 0.1, 0.95, -0.3)
-	look(free_eye([Vector3(X + 1.5, 2.5, -5.3), Vector3(X - 1.3, 2.5, -5.3), Vector3(X + 1.7, 2.5, -6.0), Vector3(X - 1.6, 2.5, -6.0), Vector3(X + 0.9, 2.7, -5.0)], [to, foe.torso.global_position, Vector3(X - 1.8, 1.2, 1.9), Vector3(X + 1.8, 1.2, -0.7)]), to, 60.0)
+	print("LEGS ", way.map(func(l): return [l.a, l.b]), " he ", foe.torso.global_position)
+	var him := foe.torso.global_position
+	var to := Vector3(X - 0.1, 0.95, him.z + 2.6)
+	look(free_eye([Vector3(X + 1.5, 2.3, him.z - 2.5), Vector3(X - 1.3, 2.3, him.z - 2.5), Vector3(X + 1.0, 2.4, him.z - 2.0), Vector3(X - 1.0, 2.4, him.z - 2.0)], [to, him, Vector3(X - 1.7, 1.2, 1.9), Vector3(X + 1.7, 1.2, him.z + 1.4)]), to, 64.0)
 	roll(true)
 	await secs(0.4)
 	var c := await fire(corner)
@@ -359,8 +346,14 @@ func scene_even_current() -> void:
 	await snap("after")
 	if is_instance_valid(c):
 		print("TOLD ", c.told)
-	await secs(1.0)
+	await secs(0.9)
 	roll(false)
+
+
+func _pillar(at: Vector3) -> void:
+	var hull := BoxShape3D.new()
+	hull.size = Vector3(0.64, 4.5, 0.9)
+	Breakable.make(m.court, "ac_column", "marble", at, 0.0, hull, Vector3(0, 2.25, 0), [], {}, true, 1.0)
 
 
 ## Both in one picture: the pillar on the left, he on the right.
@@ -448,6 +441,12 @@ func scene_poppet() -> void:
 		var chest: Vector3 = q.image.chest()
 		shot("earth", chest + Vector3(0.05, 0.12, 2.4), chest, 16.0, 16.0, 0)
 		await until_(func() -> bool: return c.told.has("shoved"), 0.6)
+		var eye := [Vector3(X + 3.7, 1.3, -0.9), Vector3(X, 0.95, -1.5)]
+		pan = func() -> Array:             # (it goes with him, and the doll stays in the picture)
+			var z := clampf(foe.torso.global_position.z + 1.1, -3.3, -1.5)
+			eye[0] = (eye[0] as Vector3).lerp(Vector3(X + 4.0, 1.35, z + 0.4), 0.09)
+			eye[1] = (eye[1] as Vector3).lerp(Vector3(X, 0.9, z), 0.09)
+			return [eye[0], eye[1], 62.0 if eye[1].z < -2.0 else 58.0 + 4.0 * clampf((-1.5 - eye[1].z) / 0.5, 0.0, 1.0)]
 		await secs(0.12)
 		await snap("hit")
 		await secs(0.25)

@@ -1,5 +1,5 @@
 extends RefCounted
-## HIS WAND IS A FISH. Two seconds long the thing in his fist is wet, silver and alive: it squirts up, he snatches it out of the air,
+## HIS WAND IS A FISH. Two and a half seconds long the thing in his fist is wet, silver and alive: it squirts up, he snatches it out of the air,
 ## it squirts again, and in the end it is on the floor and going away from him in jumps. It is the same Weapon the whole time: let go by
 ## the hand (as Pry and the wet grip do it), hidden, and given back whole. What he was drawing or had waiting at the tip waits too.
 ## A row: {id, f, w, side, pen, saved, from, born, phase, at, v, way, twist, stroke, charge, ...}
@@ -124,7 +124,7 @@ func _one(q: Dictionary, dt: float) -> void:
 			_skid(q, dt)
 			_reach(f, q.side, q.at, dt * 0.5)
 			var gap: Vector3 = (q.at - f.torso.global_position).slide(UP)
-			if t > 1.75 and float(q.v.length()) < 1.4 and gap.length() < float(c.cfg.pick_m):
+			if q.down and gap.length() < float(c.cfg.pick_m):
 				c.note("picked_up", q.at)
 				give_back(q)
 				return
@@ -142,7 +142,7 @@ func _drop(q: Dictionary) -> void:
 	q.phase = "floor"
 	var f: Fighter = q.f
 	var d := _front(f).rotated(UP, 0.7 if q.side == "R" else -0.7)
-	q.v = d * float(c.cfg.skid_mps) + UP * 1.6
+	q.v = d * float(c.cfg.skid_mps) + Vector3.DOWN * 0.8   # (it has just been up three times: now it goes down)
 	q["down"] = false
 	c.note("fell", q.at)
 

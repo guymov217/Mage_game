@@ -171,7 +171,8 @@ func test_the_bitten_wand_is_a_fish_and_comes_back() -> void:
 							f.teleport(Vector3(q.at.x,foot_of(f).y,q.at.z),true)
 							t.check(await until(HZ/2,func(): return notes.has("picked_up") or notes.has("wand_back")),"he walks to it and has it")
 				_:
-					t.check(await until(HZ*5/2,func(): return notes.has("wand_back")),"after two seconds it is a wand")
+					t.check(await until(HZ*3,func(): return notes.has("wand_back")),"after two and a half seconds it is a wand")
+					t.check(notes.has("slap"),"it was on the floor before that")
 					t.check(float(notes.get("skid_m",9.0))<=1.55,"never far from him")
 			t.check(wiz.held_wand()==wand and wand.visible and not wand.freeze and not f.has_meta(&"ord_wand_fish"),"the same wand is back in his hand ("+how+")")
 		await Kit.close(self,m)
