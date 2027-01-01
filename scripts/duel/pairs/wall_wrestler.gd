@@ -399,12 +399,20 @@ func _cage(out: Array, c: Dictionary) -> void:
 				last = p
 	Skull.draw(out, back + spine * 0.80 - front * 0.05, front, 0.74, 0.35 + 0.4 * u)
 	if c.phase == "brace":
-		_hand(out, mid - front * 0.7 * (1.0 - u), spine, front, lerpf(0.05, 0.8, u), 0.8)
+		if not c.has("near"):
+			c["near"] = _near_side(mid, spine, front)
+		_hand(out, mid - front * 0.7 * (1.0 - u), spine * float(c.near), front, lerpf(0.05, 0.8, u), 0.8)
+
+
+## Which way round him the fingers go: by the side the looker stands on (picture only), so that he sees fingers close, not a wrist.
+func _near_side(mid: Vector3, spine: Vector3, front: Vector3) -> float:
+	var cam := get_viewport().get_camera_3d()
+	return -1.0 if cam != null and spine.cross(-front).dot(cam.global_position - mid) > 0.0 else 1.0
 
 
 ## The large hand stands behind them, its back to where they came from, and its fingers go round them both.
 func _hand(out: Array, mid: Vector3, spine: Vector3, front: Vector3, curl: float, power: float) -> void:
-	HandArt.cubes(out, HandArt.round_limb(mid, spine, -front, 0.42, HAND_M), HAND_M, curl, power)
+	HandArt.cubes(out, HandArt.round_limb(mid, spine, -front, 0.27, HAND_M), HAND_M, curl, power)
 
 
 func paint(out: Array) -> void:
@@ -413,6 +421,8 @@ func paint(out: Array) -> void:
 		_cage(out, c)
 	for o: Dictionary in opened:
 		var u := (age - float(o.t)) / 0.4
-		_hand(out, (o.at as Vector3) + (o.way as Vector3) * 0.9 * sqrt(u), UP, o.way, 0.7 * (1.0 - minf(1.0, u * 3.0)), 0.8 * (1.0 - u))
+		if not o.has("near"):
+			o["near"] = _near_side(o.at, UP, o.way)
+		_hand(out, (o.at as Vector3) + (o.way as Vector3) * 0.9 * sqrt(u), UP * float(o.near), o.way, 0.7 * (1.0 - minf(1.0, u * 3.0)), 0.8 * (1.0 - u))
 	for s: Dictionary in spills:
 		Art.relic(out, s.piece.pos)
