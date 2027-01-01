@@ -25,11 +25,11 @@ void fragment() {
 	edge -= 9.0 * smoothstep(0.70, 0.86, n(s * 0.012 + 40.0));
 	float cloud = fbm(s * 0.010 + vec2(3.0, 9.0));
 	float fibre = n(vec2(s.x * 0.9, s.y * 0.07)) * 0.5 + n(vec2(s.x * 0.06, s.y * 0.8) + 5.0) * 0.5;
-	vec3 c = mix(vec3(0.840, 0.700, 0.465), vec3(0.935, 0.810, 0.580), smoothstep(0.20, 0.80, cloud));
+	vec3 c = mix(vec3(0.900, 0.765, 0.525), vec3(0.965, 0.850, 0.625), smoothstep(0.20, 0.80, cloud));
 	c *= 0.95 + 0.10 * fibre;
 	c *= 1.0 - 0.09 * smoothstep(0.58, 0.76, fbm(s * 0.019 + 31.0));
 	float pool = length((UV - lamp) * vec2(0.95, 0.90));          // the candle
-	c *= mix(vec3(1.07, 1.05, 1.00), vec3(0.68, 0.57, 0.53), smoothstep(0.10, 0.82, pool));
+	c *= mix(vec3(1.06, 1.04, 1.00), vec3(0.66, 0.54, 0.48), smoothstep(0.22, 0.95, pool));
 	float burn = smoothstep(74.0, 0.0, edge + 22.0 * (fbm(s * 0.028 + 4.0) - 0.5));
 	c = mix(c, vec3(0.34, 0.185, 0.09), burn * 0.72);
 	c = mix(c, vec3(0.10, 0.05, 0.03), smoothstep(8.0, 0.0, edge) * 0.9);

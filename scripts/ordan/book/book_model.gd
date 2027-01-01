@@ -22,12 +22,12 @@ const FOLD := 0.105
 const TURN_S := 0.38
 const LEAF := Vector2i(36, 41)                     # cells of an open leaf, and how many of them lie in the gutter's shade
 const GUTTER := 3
-const GROUND := Vector2(30.5, 30.5)                # the night a sign shines on, in cells, and how far below the leaf's middle it lies
-const LOW := 3.4
-const RIM := 4.2                                   # what of it stays free round the sign
+const GROUND := Vector2(32, 31.5)                # the night a sign shines on, in cells, and how far below the leaf's middle it lies
+const LOW := 3.6
+const RIM := 2.9                                   # what of it stays free round the sign
 const K := 0.2                                     # a page unit here
 const LEAVES := ["leaf_left", "leaf_right"]
-const PEN := 2.6
+const PEN := 2.3
 const TITLE := 0.084
 const TITLE_Y := 16.4
 var left: Node3D
@@ -63,8 +63,8 @@ func _init() -> void:
 	_turn.visible = false
 	add_child(_turn)
 	var light := Ink.new(1.0, false)
-	light.dot(Vector2.ZERO, 2.0, Color(1.0, 0.78, 0.36, 0.5))
-	light.dot(Vector2.ZERO, 1.4, Color(1, 1, 1, 0.5))
+	light.dot(Vector2.ZERO, 1.5, Color(1.0, 0.78, 0.36, 0.5))
+	light.dot(Vector2.ZERO, 1.05, Color(1, 1, 1, 0.5))
 	_spark = MeshInstance3D.new()
 	_spark.mesh = light.mesh()
 	_spark.material_override = _line_matter()
@@ -175,7 +175,7 @@ func show_spell(card: Dictionary) -> void:
 		_inks[i].visible = not _parts[i].is_empty()
 		if _parts[i].is_empty():
 			continue
-		_parts[i] = Ink.laid(_parts[i], rooms[i].grow(-RIM), PEN, k * 1.3)
+		_parts[i] = Ink.laid(_parts[i], rooms[i].grow(-RIM), PEN, k * 1.5)
 		var ground := Seal.world(rooms[i], _parts[i], hues, {"k": K * 1.25, "cell": 0.62, "script": false, "halo": 0.9, "band": 0.7, "still": _still})
 		ground.material_override.render_priority = -1
 		ground.position = ground.position * CELL + Vector3(0, 0, CELL * 0.16)
@@ -183,7 +183,7 @@ func show_spell(card: Dictionary) -> void:
 		_inks[i].get_parent().add_child(ground)
 		_grounds[i] = ground
 		var ink := Ink.new(PEN, false)
-		ink.spell(_parts[i], hues, {"star": 0.9 if i == 0 or one else 0.0, "end": i == 1})
+		ink.spell(_parts[i], hues, {"star": 0.8 if i == 0 or one else 0.0, "end": i == 1})
 		_inks[i].mesh = ink.mesh()
 		_inks[i].material_override = _line_matter()
 		_inks[i].set_meta("long", ink.length)

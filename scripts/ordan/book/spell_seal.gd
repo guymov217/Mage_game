@@ -3,7 +3,7 @@ extends RefCounted
 ## and round it the band of the floor sigils (docs/style/rune_sigils.md): broken cuts and script made of cells of light, in the colours
 ## of the spell's own schools. art/shaders/book/seal_ground.gdshaderinc draws it; here are the two small pictures it needs.
 ##   page(room, parts, hues, opts) -> ColorRect on the page     world(room, parts, hues, opts) -> MeshInstance3D on a leaf, in its units
-##   opts: k (a page unit here, 1), cell (3.5), script (on), halo (1.0), band (0.62)
+##   opts: k (a page unit here, 1), cell (4.4), script (on), halo (1.0), band (0.72)
 const Ink := preload("res://scripts/ordan/book/ink_line.gd")
 const AROUND := 34.0                               # page units that are singed round it
 static var _bands := {}
@@ -39,7 +39,7 @@ static func world(room: Rect2, parts: Array, hues: Array, opts := {}) -> MeshIns
 
 
 static func _dress(mat: ShaderMaterial, room: Rect2, parts: Array, hues: Array, opts: Dictionary) -> void:
-	var cell: float = opts.get("cell", 3.5)
+	var cell: float = opts.get("cell", 4.4)
 	var grid := Vector2i((room.size / cell).round())
 	mat.set_shader_parameter("room", room.size)
 	mat.set_shader_parameter("around", AROUND * float(opts.get("k", 1.0)))
@@ -47,7 +47,7 @@ static func _dress(mat: ShaderMaterial, room: Rect2, parts: Array, hues: Array, 
 	mat.set_shader_parameter("cell", cell)
 	mat.set_shader_parameter("grid", Vector2(grid))
 	mat.set_shader_parameter("band", band(grid, opts.get("script", true)))
-	mat.set_shader_parameter("band_light", opts.get("band", 0.62))
+	mat.set_shader_parameter("band_light", opts.get("band", 0.72))
 	mat.set_shader_parameter("halo_light", opts.get("halo", 1.0))
 	mat.set_shader_parameter("breath", 0.0 if opts.get("still", false) else 1.0)
 	var signs := parts.filter(func(part: Dictionary) -> bool: return part.role != "ending")
@@ -84,7 +84,7 @@ static func _halo(room: Rect2, parts: Array, hues: Array) -> ImageTexture:
 	return ImageTexture.create_from_image(im)
 
 
-## The band, one pixel a cell: an outer cut in dashes, script of three cells, and a point inward in the middle of each side.
+## The band, one pixel a cell: an outer cut in dashes, script of three cells, and a point inward in the middle of three sides.
 static func band(grid: Vector2i, script := true) -> ImageTexture:
 	var key := Vector3i(grid.x, grid.y, int(script))
 	if _bands.has(key):
@@ -113,10 +113,10 @@ static func band(grid: Vector2i, script := true) -> ImageTexture:
 			elif script and deep >= cut + 3 and deep <= cut + 5:          # (letters, three cells by three)
 				var letter := floori(s / 4.0)
 				var col := floori(s - letter * 4.0)
-				if col < 3 and _chance(letter, 99) > 0.16 and _chance(letter * 7 + col, deep) < 0.46:
+				if col < 3 and _chance(letter, 99) > 0.22 and _chance(letter * 7 + col, deep) < 0.52:
 					on = 0.55
 			# the points: open wedges, as the floor sigils have them
-			for side: Array in [[absf(p.x), half.y - absf(p.y)], [absf(p.y), half.x - absf(p.x)]]:
+			for side: Array in [[absf(p.x), half.y + p.y], [absf(p.y), half.x - absf(p.x)]]:          # (none below: the words stand there)
 				var v := floori(side[1]) - (cut + (7 if script else 2))
 				if side[0] < 5.0 and deep > cut and v >= -1 and v < (4 if script else 2):
 					on = 0.0

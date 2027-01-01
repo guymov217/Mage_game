@@ -195,7 +195,7 @@ func _select(index: int) -> void:
 		_label(page_count(), 262, 695, 192, 46, 23, RUST)
 	_award_button(_select.bind(active))
 	var heading := Loc.t(String(row.subject).capitalize()) if primer else Book.title(row)
-	_label(heading, 788, 46, 584, 60, 43 if heading.length() < 21 else 30, INK, true)
+	_label(heading, 788, 36, 584, 60, 43 if heading.length() < 21 else 30, INK, true)
 	var compare: bool = not primer and row.form in ["bolt", "beam"]
 	var notes := [] if primer else Book.observations(row)
 	var annotated := not notes.is_empty()
@@ -497,7 +497,7 @@ func _details(row: Dictionary) -> void:
 	edit.add_theme_color_override("font_placeholder_color", Color(INK, 0.7))
 	edit.add_theme_color_override("caret_color", RUST)
 	var line := StyleBoxFlat.new()          # (a line to write on)
-	line.bg_color = Color(1.0, 0.97, 0.86, 0.42)
+	line.bg_color = Color(0.26, 0.13, 0.05, 0.10)
 	line.border_color = Color(Look.SEPIA, 0.75)
 	line.border_width_bottom = 2
 	line.content_margin_left = 10.0
@@ -635,7 +635,7 @@ func _big_line(row: Dictionary, covered := false) -> void:
 	var parts := _parts(row)
 	var hues := Look.hues(row.subject, row.get("payload", ""))
 	var named: bool = not primer and not covered and not parts.is_empty()
-	var room := _field.grow_individual(-44.0, -40.0, -44.0, -76.0 if named else -40.0)
+	var room := _field.grow_individual(-44.0, -40.0, -44.0, -88.0 if named else -40.0)
 	var made := Look.spell(parts, _field, room, 13.0, hues, {"end": not primer}, 330.0)
 	_hold(made[0])
 	_running = []
@@ -643,7 +643,7 @@ func _big_line(row: Dictionary, covered := false) -> void:
 		return
 	_hold(made[1])
 	if named:
-		_told_apart(row, Rect2(_field.position.x + 46.0, _field.end.y - 70.0, _field.size.x - 92.0, 36.0), 25)
+		_told_apart(row, Rect2(_field.position.x + 50.0, _field.end.y - 84.0, _field.size.x - 100.0, 36.0), 25)
 	if Look.still():
 		return
 	var ink := Ink.new(1.0)

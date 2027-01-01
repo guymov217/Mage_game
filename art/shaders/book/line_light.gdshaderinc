@@ -1,29 +1,38 @@
-// A line of light (ink_line.gd): the school's colour, glowing white along its middle, and in that middle darts of light that fly
-// the way the hand goes. The outer edge stays as sharp as a letter's. COLOR.a says what it is: 1 a line that is drawn,
-// 0.8 a shape of light (star, spear), 0.5 flat.
+// A line of light (ink_line.gd), cut as the floor sigils are cut (docs/style/rune_sigils.md): two flat faces that meet in a ridge, the one
+// towards the lamp pale, the other in the school's full colour. Along it the light lies in blocks, no two quite alike, and runs in waves
+// the way the hand goes, the brightest block in front. The outer edge stays as sharp as a letter's. COLOR.a says what it is: 1 a line
+// that is drawn, 0.8 a cut shape (spear, ring), 0.5 flat.
 uniform float half_ = 7.0;       // half the line's width
 uniform float head = 0.0;        // where the hand's light is on its way along the line, in the line's own units
 uniform float glow = 0.0;        // 0: there is none
 uniform float trail = 90.0;
-uniform float flow = 0.0;        // how many darts pass a place in a second
+uniform float flow = 0.0;        // how many waves pass a place in a second
 
 vec4 light_at(vec4 edge, vec4 tint, float time) {
 	vec3 in_ = clamp(0.5 - edge.xyz / max(fwidth(edge.xyz), vec3(1e-4)), 0.0, 1.0);
 	float cover = min(in_.x, min(in_.y, in_.z));
 	vec3 c = tint.rgb;
 	if (tint.a > 0.65) {
-		float t = -max(edge.x, max(edge.y, edge.z)) / half_;
-		float soft = max(fwidth(t), 1e-3);
-		c = mix(c * 0.72, c, smoothstep(0.05, 0.34, t));
-		c = mix(c, mix(c, vec3(1.0), 0.45), smoothstep(0.35, 1.0, t));
+		float deep = max(edge.x, max(edge.y, edge.z));
+		float t = -deep / half_;
+		vec2 out_ = vec2(dFdx(deep), dFdy(deep));
+		float face = dot(out_ / max(length(out_), 1e-5), normalize(vec2(-0.55, -0.83)));
+		vec3 pale = mix(c, vec3(1.0), 0.52);
+		vec3 full = c * 0.90;
+		float lit = smoothstep(-0.12, 0.12, face);
+		c = mix(full, pale, lit);
+		c = mix(c, tint.rgb * 0.62, (1.0 - smoothstep(0.10, 0.24, t)) * (1.0 - lit));          // (the foot of the dark face)
 		if (tint.a > 0.9 && edge.w > -500.0) {
-			float f = fract(edge.w / (half_ * 9.0) - time * flow);
-			float wide = f < 0.80 ? mix(0.06, 0.52, f / 0.80) : 0.52 * (1.0 - f) / 0.20;
-			float dart = clamp(0.5 + (t - 1.0 + wide) / soft, 0.0, 1.0) * smoothstep(0.0, 0.35, f);
-			c = mix(c, mix(tint.rgb, vec3(1.0), 0.88), dart);
+			float long = half_ * 1.55;
+			float b = floor(edge.w / long);
+			float n = fract(sin(b * 12.9898 + 4.0) * 43758.5453);
+			c *= 0.90 + 0.16 * n;
+			float wave = fract(b / 8.0 - floor(time * flow * 8.0) / 8.0 + 0.001);
+			wave = wave * wave;
+			c = mix(c, mix(tint.rgb, vec3(1.0), mix(0.55, 0.96, lit)), wave * 0.88);
 			float back = head - edge.w;
 			if (glow > 0.0 && back >= 0.0) {
-				c = mix(c, vec3(1.0, 0.97, 0.86), glow * exp(-back / trail) * smoothstep(0.10, 0.5, t));
+				c = mix(c, vec3(1.0, 0.97, 0.86), glow * exp(-back / trail) * 0.9);
 			}
 		}
 	}

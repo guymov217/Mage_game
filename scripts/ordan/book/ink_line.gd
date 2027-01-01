@@ -94,21 +94,22 @@ func _finish(part: Dictionary) -> void:
 		ring(at, wide * 1.85, wide * 0.34, _shape(GOLD), UNLIT)
 		hourglass(at, _flat(GLEAM), 1.12)
 		return
+	if part.form == "rune":          # (the seal it strikes, lying on the floor)
+		for i in 16:
+			var q := Vector2.from_angle(TAU * i / 16.0) * Vector2(3.3, 1.25) * wide
+			if i % 4:
+				square(tip + way * wide * 1.9 + q, wide * 0.34, _flat(GOLD.lerp(GROOVE, 0.10 + 0.25 * _dice(i))))
 	spear(tip, way)
 	match part.form:
 		"bolt":
 			for i in 3:
 				square(tip + way * wide * (3.35 + i * 0.95), wide * (0.30 - i * 0.07), _flat(GOLD.lerp(GROOVE, i * 0.22)))
-		"wall":
-			var long_ := long(part.points)
-			var n := maxi(3, int(long_ / (wide * 1.5)))
-			var up := Vector2.UP
-			for i in n:
-				square(tip - way * (long_ * (i + 0.5) / n) + up * wide * (1.35 if i % 2 else 1.55), wide * 0.36, _flat(GOLD.lerp(GROOVE, 0.25 + 0.06 * i)))
-		"rune":
-			for i in 12:
-				var q := Vector2.from_angle(TAU * i / 12.0) * Vector2(2.7, 1.0) * wide
-				square(tip + way * wide * 1.7 + q, wide * (0.27 if i % 3 else 0.38), _flat(GOLD.lerp(GROOVE, 0.15)))
+		"wall":          # (what he sweeps out to stands there in stones)
+			for row in 5:
+				for col in 2:
+					if row == 4 and col == 1 or row == 0 and col == 0:
+						continue
+					square(tip + way * wide * (3.15 + col * 0.92) + Vector2.UP * wide * (row - 2 + 0.5 * (col % 2)) * 0.92, wide * 0.40, _flat(GOLD.lerp(GROOVE, 0.12 + 0.22 * _dice(row * 2 + col))))
 		"raise":
 			for i in 3:
 				for s: float in [-1.0, 1.0]:
@@ -119,6 +120,10 @@ func _finish(part: Dictionary) -> void:
 				square(tip + way * wide * 1.0 + q * wide * 2.3, wide * 0.24, _flat(GOLD))
 		"mark":
 			star(tip + way * wide * 3.5, wide * 1.1, GOLD)
+
+
+static func _dice(n: int) -> float:
+	return fposmod(sin(n * 12.9898 + 1.0) * 43758.5453, 1.0)
 
 
 ## A slender head of light, sharp in front, drawn out behind.
@@ -195,14 +200,15 @@ static func moved(parts: Array, k: float, by: Vector2) -> Array:
 static func reach(parts: Array, k: float, width: float) -> Rect2:
 	var all := Line.bounds(Line.whole(parts))
 	var out := Rect2(all.position * k, all.size * k).grow(width * 0.6)
-	out = out.merge(Rect2(parts[0].points[0] * k, Vector2.ZERO).grow(width * 1.9))
+	if parts[0].role == "first":
+		out = out.merge(Rect2(parts[0].points[0] * k, Vector2.ZERO).grow(width * 1.7))
 	var last: Dictionary = parts[-1]
-	var far: float = {"bolt": 5.2, "beam": 2.0, "mark": 4.2, "rune": 2.6}.get(last.form, 2.6)
+	var far: float = {"bolt": 5.2, "beam": 2.0, "mark": 4.2, "wall": 4.5}.get(last.form, 2.5)
 	if last.role == "ending":
 		var tip: Vector2 = last.points[-1] * k + _heading(last.points) * width * far
 		out = out.merge(Rect2(tip, Vector2.ZERO).grow(width * (2.1 if last.form == "beam" else 0.4)))
 		if last.form == "rune":
-			out = out.merge(Rect2(last.points[-1] * k, Vector2.ZERO).grow_individual(width * 2.9, 0, width * 2.9, width * 2.6))
+			out = out.merge(Rect2(last.points[-1] * k, Vector2.ZERO).grow_individual(width * 3.6, 0, width * 3.6, width * 3.4))
 	elif last.form == "burst":
 		out = out.merge(Rect2(last.points[-1] * k, Vector2.ZERO).grow(width * 2.8))
 	return out

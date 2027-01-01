@@ -91,7 +91,7 @@ func _select(index: int) -> void:
 		return
 	var inside: bool = row.key in favourites
 	_tag = Silk.new(TAG, colour(row), [], 1 if inside else 2, 0.4).lie()
-	_tag.position = Vector2(1408, 128) if inside else Vector2(1400, 124)
+	_tag.position = Vector2(1412, 116) if inside else Vector2(1404, 112)
 	_tag.rotation = 0.0 if inside else 0.055
 	_hold(_tag)
 	var b := _button(says.out if inside else says["in"], 1216, 184, 172, 44, _toggle)
