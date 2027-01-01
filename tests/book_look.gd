@@ -91,6 +91,15 @@ func _plain() -> void:
 	await shot("scrolls", 6)
 	view._open_awards(view._select.bind(0))
 	await shot("awards", 6)
+	view._medals[3].merge({"earned": true, "count": view._medals[3].total}, true)
+	view._award_page(3)
+	await shot("award", 6)
+	view._medal = -1
+	view._show_seal = true
+	view._clear()
+	view._seal_ink()
+	view.sheet.queue_redraw()
+	await shot("seal", 6)
 	Save.set_value(Book.SAVE_KEY, [])
 	await open([], View.SAYS)
 	await shot("primer", 40)

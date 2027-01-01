@@ -21,6 +21,6 @@ void fragment() {
 	float face = abs(nrm.z) > 0.5 ? 1.0 : (nrm.y > 0.5 ? 0.75 : 0.45);
 	vec3 c = pow(COLOR.rgb * light, vec3(2.2)) * face;
 	ALBEDO = c * (1.0 - own * 0.6);
-	EMISSION = c * own * (1.0 + 0.3 * lit);
+	EMISSION = c * own * (1.0 + 0.1 * lit);
 	ROUGHNESS = 0.95;
 }

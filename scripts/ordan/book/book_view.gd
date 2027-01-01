@@ -17,7 +17,6 @@ const SIZE := Vector2(1440, 800)
 const INK := Look.INK
 const TEAL := Color("24484a")
 const RUST := Color("7d2f1c")
-const RULE := Color("8a5f2e")
 const ROW_Y := 168                                 # the list: its first line and how far the lines stand apart
 const ROW_H := 101
 const TAB_W := 188
@@ -289,6 +288,8 @@ func _award_page(index: int) -> void:
 	_label("%d   /   %d" % [selected_row.count,selected_row.total],802,607,556,50,30,TEAL,true)
 	_button(Loc.t("Close the book")+"   [B]",790,693,260,50,closed.emit)
 	_button(Loc.t("Back"),1071,693,295,50,_back_from_awards,true)
+	var centre: Vector2 = Look.snap(_ring[0]) + Vector2(3, 3)
+	_in_cells(Rect2(centre - Vector2(150, 150), Vector2(300, 318)), func(c: Control) -> void: AwardInk.paint(c, centre, _medals, index))
 	sheet.queue_redraw()
 
 
@@ -404,6 +405,7 @@ func _seal_page() -> void:
 	_medal = -1
 	_show_seal = true
 	_clear()
+	_seal_ink()
 	_label(Loc.t("Academy seal"),74,55,574,80,45,INK,true)
 	_label(Loc.t("Academy trials")+"    ·    8 / 8",74,135,574,46,25,TEAL)
 	for i in Course.TITLES.size():
@@ -421,24 +423,33 @@ func _seal_page() -> void:
 	sheet.queue_redraw()
 
 
-func _seal_ink(centre: Vector2) -> void:
-	var marks := GlyphShapes.all_symbols().duplicate()
-	marks.erase("infinity")
-	for j in marks.size()+1:
-		var middle := j==marks.size()
-		var symbol: String = "infinity" if middle else marks[j]
-		var point := centre if middle else centre+Vector2.from_angle(j*TAU/marks.size()-PI*0.5)*107.0
-		var path := GlyphShapes.build(symbol)
-		var bounds := Rect2(path[0],Vector2.ZERO)
-		for p in path:
-			bounds=bounds.expand(p)
-		var trace := PackedVector2Array()
-		var k := (112.0 if middle else 15.0)/maxf(0.01,maxf(bounds.size.x,bounds.size.y))
-		for p in path:
-			trace.append(point+(p-bounds.get_center())*k)
-		sheet.draw_polyline(trace,RUST if middle else GlyphBank.color_of(symbol).lerp(INK,0.53),5.0 if middle else 2.0,true)
-	for r in [76,81,126]:
-		sheet.draw_arc(centre,r,0,TAU,144,RULE,1.6,true)
+## The last seal: infinity within a wreath, one cell in the colour of every sign there is.
+func _seal_ink() -> void:
+	_hold(Look.ink(GlyphShapes.build("infinity"), _ring[0], 25, 2, RUST))
+
+
+## What `paint` draws within `part` of the page, as cells: a picture with one pixel a cell, drawn once.
+func _in_cells(part: Rect2, paint: Callable) -> void:
+	var port := SubViewport.new()
+	port.size = Vector2i((part.size / Look.CELL).ceil())
+	port.transparent_bg = true
+	port.disable_3d = true
+	port.render_target_update_mode = SubViewport.UPDATE_ONCE
+	port.canvas_transform = Transform2D(0.0, Vector2.ONE / Look.CELL, 0.0, -part.position / Look.CELL)
+	var c := Control.new()
+	c.draw.connect(paint.bind(c))
+	port.add_child(c)
+	var r := ColorRect.new()
+	r.mouse_filter = MOUSE_FILTER_IGNORE
+	r.position = part.position
+	r.size = Vector2(port.size) * Look.CELL
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://art/shaders/book/ink_page.gdshader")
+	mat.set_shader_parameter("grid", Vector2(port.size))
+	r.add_child(port)
+	_hold(r)
+	mat.set_shader_parameter("cells", port.get_texture())
+	r.material = mat
 
 
 func _filter() -> void:
@@ -571,14 +582,18 @@ func _ink(row: Dictionary, centre: Vector2, big_ring: bool, big := false) -> voi
 		tile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tile.mouse_filter = MOUSE_FILTER_IGNORE
 		tile.self_modulate = hue.lerp(Color("ffe9c4"), 0.55)
-		tile.position = Look.snap(centre) - Vector2(60, 60)
+		tile.position = Look.snap(centre) - Vector2(66, 66)
 		tile.size = Vector2(126, 126)
 		_hold(tile)
 	glyphs.append([points, hue, big, centre])
 	var opts := {"bead": true}
 	if big and row.get("form", "") in Look.TAILED:
-		opts.way = points[-1] - points[maxi(0, points.size() - 5)]
-	var ink := Look.ink(points, centre, (25 if big_ring else 18) if big else 13, 2 if big else 1, Look.pigment(hue), opts)
+		var k := points.size() - 2          # (where the last stretch of the line came from)
+		while k > 0 and points[k].distance_to(points[-1]) < 0.05 * Look.bounds(points).size.length():
+			k -= 1
+		opts.way = points[-1] - points[k]
+		opts.barb = 4.5
+	var ink := Look.ink(points, centre, (25 if big_ring else 18) if big else 12, 2 if big else 1, Look.pigment(hue), opts)
 	_hold(ink)
 	if big:
 		_running = [] if Look.still() else [ink, Look.RUN_S + 0.4]
@@ -614,9 +629,13 @@ func _paint() -> void:
 	var ring := Look.picture("ring" + k)
 	sheet.draw_texture_rect(ring, Rect2(centre - ring.get_size() / 3.0, ring.get_size() / 1.5), false)
 	if _show_seal:
-		_seal_ink(centre)
+		var marks := GlyphShapes.all_symbols()
+		for i in marks.size():
+			var at := Look.snap(centre + Vector2.from_angle(i * TAU / marks.size() - PI * 0.5) * 104.0)
+			sheet.draw_rect(Rect2(at, Vector2(6, 6)), GlyphBank.color_of(marks[i]).lerp(INK, 0.35))
 	elif _medal >= 0:
-		AwardInk.paint(sheet, centre, _medals, _medal)
+		for i in _medals.size():
+			AwardInk.small(sheet, Look.snap(Vector2(86, 166 + i * 62)), _medals[i].earned)
 
 
 ## A line of single cells with a small diamond in its middle.

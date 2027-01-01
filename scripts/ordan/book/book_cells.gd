@@ -179,19 +179,18 @@ static func half(unit: int, side: int) -> RefCounted:
 	return v
 
 
-## A quiet line round the leaf, with a small stepped knot in its upper corners.
+## A quiet line round both leaves together: open towards the spine, with a small stepped knot in its corners.
 static func _page_frame(v: RefCounted, X: Callable, reach: int, top: int, foot: int) -> void:
-	var a := 10
+	var a := 13                                                   # (from where the leaf lies flat)
 	var b := reach - 5
 	var t := top + 3
 	var f := foot - 3
-	for d in range(a + 4, b - 3):
+	for d in range(a, b - 3):
 		v.paint(X.call(d), t, PAPER_LINE, 0.02)
 		v.paint(X.call(d), f, PAPER_LINE, 0.02)
 	for y in range(t + 4, f - 3):
-		v.paint(X.call(a), y, PAPER_LINE, 0.02)
 		v.paint(X.call(b), y, PAPER_LINE, 0.02)
-	for c: Array in [[a, 1, t, 1], [b, -1, t, 1], [a, 1, f, -1], [b, -1, f, -1]]:
+	for c: Array in [[b, -1, t, 1], [b, -1, f, -1]]:
 		for p: Vector2i in [Vector2i(3, 1), Vector2i(3, 2), Vector2i(3, 3), Vector2i(2, 3), Vector2i(1, 3)]:
 			v.paint(X.call(c[0] + c[1] * p.x), c[2] + c[3] * p.y, PAPER_LINE, 0.02)
 		v.paint(X.call(c[0] + c[1]), c[2] + c[3], GOLD_DARK, 0.02)
@@ -336,6 +335,12 @@ static func line_cells(line: PackedVector2Array, wide := 1, mid := Vector2.ZERO,
 	var corners: Array[Vector2i] = []
 	for p in _corners(line, fit):
 		var c := _cell(p, mid)
+		if not corners.is_empty():          # (what is all but level or upright is meant to be)
+			var run := (c - corners[-1]).abs()
+			if run.x == 1 and run.y > 6:
+				c.x = corners[-1].x
+			elif run.y == 1 and run.x > 6:
+				c.y = corners[-1].y
 		if corners.is_empty() or c != corners[-1]:
 			corners.append(c)
 	var walk: Array[Vector2i] = [corners[0]]
@@ -372,7 +377,7 @@ static func ink(points: PackedVector2Array, most: int, wide: int, colour: Color,
 	var path: Array[Vector2i] = s.path
 	var mid := Vector2i.ONE * (wide / 2)
 	if opts.has("way"):
-		var way := (opts.way as Vector2).normalized()
+		var way := Vector2.from_angle(roundf((opts.way as Vector2).angle() / (PI / 4.0)) * PI / 4.0)          # (an even arrow: eight ways)
 		var tip := Vector2(path[-1])
 		var thin := maxi(1, wide - 1) if wide > 2 else wide
 		if thin < wide:
@@ -386,13 +391,15 @@ static func ink(points: PackedVector2Array, most: int, wide: int, colour: Color,
 		for turn: float in [-PI / 4.0, PI / 4.0]:
 			for c: Vector2i in line_cells_at(PackedVector2Array([tip, tip - way.rotated(turn) * barb]), thin):
 				red[c] = true
+	var dot := {}
 	if opts.get("bead", false):
 		var big := wide + 2 if wide > 1 else 2
 		for y in big:
 			for x in big:
 				if big > 3 and (x == 0 or x == big - 1) and (y == 0 or y == big - 1):
 					continue
-				red[path[0] + mid + Vector2i(x - big / 2, y - big / 2)] = true
+				dot[path[0] + mid + Vector2i(x - big / 2, y - big / 2)] = true
+		red.merge(dot)
 	var lo := Vector2i.ZERO
 	var hi: Vector2i = s.size - Vector2i.ONE
 	for c: Vector2i in red:
@@ -409,6 +416,13 @@ static func ink(points: PackedVector2Array, most: int, wide: int, colour: Color,
 		v.order[c.x - lo.x + v.size.x * (c.y - lo.y)] = 0.0 if c.distance_squared_to(path[0]) < c.distance_squared_to(path[-1]) else 1.0
 	v.set_meta("zero", -lo)          # (where the drawing's own first cell, upper left, lies)
 	v.set_meta("drawn", s.size)
+	var gap := 99.0          # (between the start and the arrow)
+	if opts.has("way") and opts.get("bead", false):
+		for c: Vector2i in red:
+			if c not in dot:
+				for o: Vector2i in dot:
+					gap = minf(gap, Vector2(c).distance_to(o))
+	v.set_meta("gap", gap)
 	v.set_meta("start", path[0] + mid - lo)
 	v.set_meta("end", path[-1] + mid - lo)
 	return v

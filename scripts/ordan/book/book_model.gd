@@ -161,8 +161,13 @@ func _lay(i: int, sign: String, school: Color, form: String, first: bool) -> Dic
 		opts.shaft = roundi(tail.length() * most) - PEN - 1
 		opts.barb = 6.0
 	var c := school.lerp(Look.INK, 0.16)
-	c *= clampf(0.34 / maxf(Look.luma(c), 0.05), 1.0, 2.0)
-	var v: RefCounted = Cells.ink(path, most, PEN, Color(minf(c.r, 1.0), minf(c.g, 1.0), minf(c.b, 1.0)), opts)
+	c *= clampf(0.34 / maxf(Look.luma(c), 0.05), 1.0, 2.0) * clampf(0.52 / maxf(Look.luma(c), 0.05), 0.7, 1.0)          # (clear of the dark and of the page)
+	c = Color(minf(c.r, 1.0), minf(c.g, 1.0), minf(c.b, 1.0))
+	var v: RefCounted = Cells.ink(path, most, PEN, c, opts)
+	while v.get_meta("gap") < 4.0 and opts.barb > 4.0:          # (a C begins where its arrow would fly: a smaller arrow)
+		opts.barb -= 0.5
+		opts.shaft = maxi(1, opts.shaft - 1)
+		v = Cells.ink(path, most, PEN, c, opts)
 	# its middle on the leaf: a little under the name
 	var leaf := Vector2(GUTTER + (LEAF.x - GUTTER) * 0.5 + 0.5, -1.0 if form == "beam" else -3.0)
 	var corner := Vector2((leaf.x if i == 1 else -leaf.x) - v.size.x * 0.5, leaf.y + v.size.y * 0.5).round()          # (upper left)
@@ -194,11 +199,6 @@ func _trail(from: Dictionary, to: Dictionary) -> void:
 			spots.append(way[i].lerp(way[i + 1], ahead / maxf(long, 0.01)))
 			ahead += 2.0
 		ahead -= long
-	var last := (way[-1] - way[-2]).normalized()
-	for turn: float in [-0.8, 0.8]:          # (its head)
-		for k: float in [1.3, 2.5]:
-			spots.append(b - last.rotated(turn) * k)
-	spots.append(b)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var cube := BoxMesh.new()
@@ -269,7 +269,7 @@ func set_ribbons(cards: Array, page: int) -> void:
 			mat.set_shader_parameter("sway", 0.0 if Look.still() else 0.07)
 			mat.set_shader_parameter("phase", i * 1.7)
 			mat.set_shader_parameter("lit", 1.0 if open else 0.0)
-			mat.set_shader_parameter("own", 0.95 if open else 0.72)
+			mat.set_shader_parameter("own", 0.80 if open else 0.72)
 			r.material_override = mat
 		r.position = Vector3(-(LEAF.x - 0.5) * CELL, (16.5 - 11.0 * i) * CELL, (0.8 if open else -0.2) * CELL)
 

@@ -34,5 +34,5 @@ float silk_light(float along, float lean, float cell, float tucked) {
 	float o = 1.0 + 0.07 * sin(x * 0.10 + phase * 3.0) - 0.45 * max(sin(lean), 0.0) + 0.2 * max(-sin(lean), 0.0);
 	o = mix(o, o * mix(0.42, 1.0, smoothstep(-2.0, 20.0, s)), tucked);
 	o *= 1.0 + tucked * (0.10 * exp(-pow((s - free_at + 5.0) / 6.0, 2.0)) - 0.30 * exp(-pow((s - free_at - 5.0) / 7.0, 2.0)));
-	return o * (1.0 + 0.24 * lit);
+	return o * (1.0 + 0.12 * lit);
 }
