@@ -35,16 +35,15 @@ static func off(b: Ice, from: Vector3, J := 90.0) -> void:
 	b.shells[0].struck(b.position + Basis(Vector3.UP, b.yaw) * (from.normalized() * 0.6) + Vector3.UP * 1.6, J, -(Basis(Vector3.UP, b.yaw) * from.normalized()))
 
 
-static func clear_of(m: DuelMatch, who: Array, r := 5.4) -> void:
-	# (Everybody else down a lane, where nothing rises; the lake ends 5.8 m south of it with two seats.)
+static func clear_of(m: DuelMatch, who: Array, r := 5.4, turn := 0.0) -> void:
+	# (Everybody else down a lane of his own, where nothing rises, those next to `turn` last: two wands in one lane wound each
+	# other. The lake ends 5.8 m south of it with two seats.)
 	var b := of(m)
-	var k := 0
+	var lanes: Array = b.cracks.map(func(a: float) -> float: return a + b.lane)
+	lanes.sort_custom(func(p: float, q: float) -> bool: return absf(angle_difference(p, turn)) > absf(angle_difference(q, turn)))
 	for w: Wizard in m.court.wizards:
 		if not w.slot in who:
-			var a: float = float(b.cracks[(k * 2 + 1) % b.cracks.size()]) + b.lane
-			# (Two never in the same place: they would cut each other open.)
-			w.f.teleport(b.position + Ice.dir(a) * (r + 1.1 * (k * 2 / b.cracks.size())), true)
-			k += 1
+			w.f.teleport(b.position + Ice.dir(lanes.pop_front()) * r, true)
 
 
 ## Nothing but the thing itself stands where she and he are set down, nor on his way.
@@ -73,7 +72,7 @@ static func open(m: DuelMatch, far: float, turn: float) -> bool:
 static func throw(holder: Node, m: DuelMatch, by := 0, who := 1, far := 2.8, turn := 0.07, cast := 820000, off_deg := 0.0) -> bool:
 	var b := of(m)
 	var n := Ice.dir(turn)
-	clear_of(m, [by, who])
+	clear_of(m, [by, who], 5.4, turn)
 	m.wizard(who).f.teleport(b.position + n * far, true)
 	m.wizard(by).f.teleport(b.position + n * (far + 0.6) + n.cross(Vector3.UP) * 1.9, true)
 	await Kit.steps(holder, 36)

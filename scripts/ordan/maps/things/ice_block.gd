@@ -550,8 +550,9 @@ func _free_people(age: float) -> void:
 		_let_through(f, Vector3.ZERO, shells[i], 0.0)
 
 
-## Which solid of it he is in, or -1: `share` of a part's width and more (who leans on a slab, or holds his arm to it, is not in it).
-func _caught(f: Fighter, share := 0.75) -> int:
+## Which solid of it he is in, or -1: it reaches into the inner half (`share`) of a part of him. Who leans on a slab, or has a
+## foot on its edge, is not in it.
+func _caught(f: Fighter, share := 0.5) -> int:
 	var space := get_world_3d().direct_space_state
 	var ask := PhysicsShapeQueryParameters3D.new()
 	ask.collision_mask = VoxelPart.LAYER_WORLD
@@ -592,7 +593,7 @@ func _clear_under(dt: float) -> void:
 			continue
 		var out: Vector3 = u.out
 		if board.age_of(self) >= float(u.until) or not state == ACTIVE:
-			if ask and _caught(f, 0.9 if float(u.late) < num("free_s") * 0.5 else 0.75) < 0:
+			if ask and _caught(f, 0.85 if float(u.late) < num("free_s") * 0.5 else 0.5) < 0:
 				_solid_again(u)
 				_under.remove_at(k)
 				continue
