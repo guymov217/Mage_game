@@ -17698,10 +17698,22 @@
       "patch_s": 3.24,
       "flop_s": 2.74,
       "nudge_mps": 3.83,
-      "facet_m": 0.161
+      "facet_m": 0.161,
+      "fish_s": 2.0,
+      "leap_m": 0.4,
+      "skid_mps": 1.9,
+      "skid_m": 1.5,
+      "pick_m": 0.75,
+      "fish_m": 0.58,
+      "leap_reach_m": 1.5,
+      "raise_k": 1.4,
+      "raise_s": 8.0,
+      "snap_m": 1.15,
+      "trip_s": 0.45,
+      "slip_mps": 2.6
     },
     "impl": true,
-    "doc": "A foldling makes the bitten plate soft and slippery. The same skin sheds grabs and spoils attraction to metal."
+    "doc": "The beast runs to the wand hand (leap_reach_m from its jaw) and bites once; the wand is a fish for fish_s: three leaps of leap_m, then the floor, skid_m at most, taken up again within pick_m of him. The bitten plate is soft and slippery and sheds grabs and magnets."
   },
   "combo.fish.grip_mult": {
     "value": 0.16,

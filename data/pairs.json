@@ -17881,7 +17881,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Fan out biting jaws against a rush."
+        "why": "Three mouths at the hand that is about to strike."
       },
       {
         "form": "wall",
@@ -17891,7 +17891,7 @@
           "on_floor",
           "no_ward"
         ],
-        "why": "Eat a gap in the runner's cover."
+        "why": "Put a guard in the lane he runs."
       },
       {
         "form": "beam",
@@ -17900,7 +17900,7 @@
           "still",
           "no_ward"
         ],
-        "why": "Guide the bite at a planted rival."
+        "why": "He stands and draws: take the wand out of his hand."
       },
       {
         "form": "bolt",
@@ -17908,7 +17908,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Send a foldling to soften distant armour."
+        "why": "It runs the distance by itself; he must look at it and not at me."
       }
     ]
   },
