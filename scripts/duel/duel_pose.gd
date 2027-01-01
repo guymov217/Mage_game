@@ -174,8 +174,8 @@ func _fighter(m: DuelMatch, s: int, recipient: int, batch: BodyBatch) -> Diction
 		var held := m.court.knock.held_by(f)
 		if not held.is_empty():
 			data.held = held
-	if f.has_meta(DuelMatch.HatHand.META):
-		data.cuff = f.get_meta(DuelMatch.HatHand.META).cuff()
+	if f.has_meta(DuelMatch.HatHand.CUFF):
+		data.cuff = f.get_meta(DuelMatch.HatHand.CUFF).cuff()
 	if cs.charge != null:
 		var ch := cs.charge
 		var spec := ch.ev.spec

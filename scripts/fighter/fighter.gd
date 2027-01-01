@@ -672,6 +672,7 @@ func _ease_mark(side: String, hp: Dictionary, dt: float) -> Dictionary:
 	out.x = tx
 	out.y = ty
 	return out
+var hand_on_head := {"R": false, "L": false}   # (ORDAN, HatGesture) this hand is laid on his own bare head: not kept out of it
 var power_now := false                     # the swing button, this step (for the hand's target)
 var low_hand := 0.0
 var shoulder := {"R": SHOULDER_R, "L": SHOULDER_L}
@@ -7242,6 +7243,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 		return
 	var w: Weapon = weapons[side]
 	power_now = power
+	hand_on_head[side] = w == null and state == "stand" and (inp.get("main" if side == two_side else "off", {}) as Dictionary).has("on_head")
 	# The normal blade drives keep the weapon ahead of the shoulders.
 	# Only the caught wand takes the outside path, up to the swap or thaw.
 	var cold_arm: bool = w != null and state == "stand" and has_meta(&"cold_twist") and side == get_meta(&"cold_twist").side
@@ -7256,7 +7258,8 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 		if w != null and not w.is_shield:
 			if (not two_handed or (side == two_side and Greedy.two_ok)) and _drive_blade_plain(side, inp, w, upper, fore, e_was, af, af_now, power, stam_f, blood_f, t_pos, t_rot, yaw_q, dt, keep_dt):
 				return
-		elif not two_handed and (w != null or state != "stand" or not ((inp.get("jabAt") is Vector3) or (inp.get("grabAt") is Vector3 and inp.get("grab", false)))):
+		elif not two_handed and (w != null or state != "stand" or not ((inp.get("jabAt") is Vector3) or (inp.get("grabAt") is Vector3 and inp.get("grab", false)) \
+				or hand_on_head[side])):
 			var nc_f := Greedy.nc
 			if nc_f != null:
 				var sc_f = _trunk_sculpt(side)
@@ -7402,6 +7405,11 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 		target = target.lerp(shoulder[side] + offset * S, float(lock.turn))
 	if throw_mark != null:
 		target = shoulder[side] + (throw_mark as Vector3)
+	# (ORDAN, HatGesture: the empty hand laid on his own bare head. Where it goes and which way his elbow points, from the
+	# shoulder in the yaw frame; every other mark is kept out in front of the head.)
+	var on_head: Array = hp_used.get("on_head", []) if hand_on_head[side] else []
+	if not on_head.is_empty():
+		target = shoulder[side] + (on_head[0] as Vector3)
 	# Whether its owner is swinging this empty hand himself (the mouse, a bot's aim): how fast he
 	# sends its mark over his body, not how fast the hand goes (an arm knocked aside by a blow
 	# moves fast, and its mark not at all; nor is a mark shaken by a knock on the head, or moved
@@ -7476,7 +7484,8 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 	# there whatever pushed it (user: never behind the back): after a moment it passes through
 	# them, straight to its mark in front, and is solid again once out in front.
 	_unwedge(side, dt, yaw_q, t_pos)
-	target = _clear_body(target, yaw_q, t_pos, side)
+	if on_head.is_empty():
+		target = _clear_body(target, yaw_q, t_pos, side)
 	var target_w := t_pos + yaw_q * target
 	# The other fist's punch turns the trunk (jab_twist_was): an empty hand not itself thrown goes
 	# round with its shoulder, held where it was on him. (Left where it was before him, the guard
@@ -7857,7 +7866,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 		# (Its bones and the hand's pull in one call of the C++ core, to the bit what follows here and below: VoxelCore.arm_plain,
 		# docs/PERF_RESEARCH.md section 20.)
 		var nc_arm := Greedy.core()
-		if nc_arm != null and Greedy.arm_drive_ok and thrust_line[side] == null:
+		if nc_arm != null and Greedy.arm_drive_ok and thrust_line[side] == null and on_head.is_empty():
 			var sc_n = _trunk_sculpt(side)
 			var on_n: bool = sc_n != null
 			var rec_n: Array = _arm_rec(side) if on_n else _NO_REC
@@ -7900,6 +7909,8 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 		var sculpt = _trunk_sculpt(side)
 		if sculpt != null:
 			e_dir = _elbow_off_trunk(side, sculpt, shoulder_w, e_dir, lu)
+		if not on_head.is_empty():
+			e_dir = yaw_q * (on_head[1] as Vector3)
 		var elbow = shoulder_w + e_dir * lu
 		var f_dir = (target_w - elbow).normalized() if (target_w - elbow).length_squared() > 1e-6 else dir
 		# A fist on its way home from a punch is folded back into the guard as briskly as it
@@ -7907,10 +7918,10 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 		# way the guard wants it (the punch rolls the straight arm about its length, and left to
 		# the guard's own pace the hand, pulled up to its mark, swung the straight arm up with it,
 		# and the elbow bent the wrong way, up and out, or stayed jammed straight).
-		var home := 2.5 if fist_home[side] > 0.0 else 1.0
+		var home := 2.5 if fist_home[side] > 0.0 or not on_head.is_empty() else 1.0
 		pd_axis(upper, Vector3(0, -1, 0), e_dir, 14.0 * home, 0.8, 90.0 * home * af * MS * S, dt)
 		pd_axis(fore, Vector3(0, -1, 0), f_dir, 10.0 * home, 0.8, 60.0 * home * af * MS * S, dt)
-		if fist_home[side] > 0.0:
+		if fist_home[side] > 0.0 or not on_head.is_empty():
 			_twist_to(upper, f_dir, 30.0 * MS, 1.4 * MS, 90.0 * MS, dt)
 		else:
 			pd_twist(upper, torso, 1.5 * MS, 0.25 * MS, 12.0 * MS, dt)
@@ -7957,6 +7968,8 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 const ARM_OUT_K := 900.0
 const UPPER_OUT := 4.0   # the upper arm's middle pushed out of the drawn trunk this much harder
 func _keep_arm_out(side: String, dt: float) -> void:
+	if hand_on_head[side]:
+		return
 	var nc := Greedy.core()
 	if nc != null and Greedy.arm_ok:
 		_keep_arm_out_nc(nc, side, dt)
