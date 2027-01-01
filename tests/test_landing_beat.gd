@@ -164,7 +164,7 @@ func test_a_lethal_throw_is_seen_to_hit_the_wall() -> void:
 func test_everybody_else_keeps_todays_clock() -> void:
 	var m := Kit.start(self, PARTY)
 	t.check(m.beat != null and Beat.social(m), "a party duel for two, offline")
-	for key: String in ["ranked", "cup", "teams", "coop", "open_arena", "replica"]:
+	for key: String in ["ranked", "cup", "teams", "coop", "open_arena", "replica", "public"]:
 		m.opts[key] = true
 		t.check(not Beat.social(m), "not " + key)
 		m.opts[key] = false
@@ -175,7 +175,7 @@ func test_everybody_else_keeps_todays_clock() -> void:
 	t.check(not m.beat.waits(), "a headless run does not wait unless it asks")
 	await Kit.close(self, m)
 	# The same knockout in the air: at once after the beat, whatever the room was asked for.
-	for o: Dictionary in [{"party": false}, {"party": false, "ranked": true}, {"mode": "net", "ranked": true, "party": false, "dedicated": true}, {"mode": "net", "dedicated": true}]:
+	for o: Dictionary in [{"party": false}, {"party": false, "ranked": true}, {"mode": "net", "ranked": true, "party": false, "dedicated": true}, {"mode": "net", "dedicated": true, "public": true}]:
 		m = await _start(o)
 		var fs := m._feel()
 		t.check(m.beat == null, "no landing beat: %s" % str(o))

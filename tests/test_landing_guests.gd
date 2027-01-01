@@ -87,7 +87,7 @@ func test_a_man_who_never_settles_is_not_waited_for() -> void:
 
 
 func test_ranked_and_the_public_queue_keep_todays_clock() -> void:
-	for o: Dictionary in [{"party": false, "ranked": true, "dedicated": true}, {"party": false, "dedicated": true}]:
+	for o: Dictionary in [{"party": false, "ranked": true, "dedicated": true}, {"party": false, "dedicated": true}, {"dedicated": true, "public": true}]:
 		var m := await _start(o)
 		t.check(m.beat == null, "no landing beat: %s" % str(o))
 		await _fling(m.wizard(1).f, Vector3(-3.4, 3.4, 0.0), 14)
@@ -135,7 +135,10 @@ func test_a_guests_eyes_stay_with_the_man_who_fell() -> void:
 	while s < 3.0 and Beat.guest_holds(m, 1, gone, 1.0 / 60.0):
 		s += 1.0 / 60.0
 	t.check(s < 0.5, "he lies still: %.2f s" % s)
-	m.opts.party = false
+	m.opts.public = true
 	gone.clear()
+	t.check(not Beat.guest_holds(m, 1, gone, 0.1), "not in the public queue")
+	m.opts.public = false
+	m.opts.party = false
 	t.check(not Beat.guest_holds(m, 1, gone, 0.1), "nowhere else")
 	await Kit.close(self, m)

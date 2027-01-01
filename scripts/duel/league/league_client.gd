@@ -500,7 +500,8 @@ func _start() -> void:
 		_theme.queue_free()
 		_theme = null
 	var opts := {"party": party, "teams": teams, "players": players, "arena": arena, "mode": "net", "seed": _options.seed, "ranked": ranked, "evaluate_maps": evaluate_maps, "replica": true,
-		"open_arena": open_arena, "room_looks": _room_looks, "wands": _wands.duplicate(), "doubles": doubles, "local_slot": local_seat, "coop": coop, "difficulty": difficulty}
+		"open_arena": open_arena, "room_looks": _room_looks, "wands": _wands.duplicate(), "doubles": doubles, "local_slot": local_seat, "coop": coop, "difficulty": difficulty,
+		"public": not _private_room()}     # (as the server has it: LeagueServer._start)
 	if coop:
 		opts.merge({"foe": "coop", "probe": _options.get("probe", false)})
 	else:

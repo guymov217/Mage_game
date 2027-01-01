@@ -55,7 +55,7 @@ static func join(b: DuelBot) -> RefCounted:
 static func room(d: DuelMatch) -> bool:
 	if not is_instance_valid(d) or not Rules._authority(d) or d.rector or not bool(Tuning.value("party.bots_throw").on):
 		return false
-	for key: String in ["cup", "teams", "coop", "school_lab", "scroll_trial", "rival_lesson"]:
+	for key: String in ["cup", "teams", "coop", "school_lab", "scroll_trial", "rival_lesson", "public"]:
 		if d.opts.get(key, false):
 			return false
 	return true

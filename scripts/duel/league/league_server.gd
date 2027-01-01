@@ -449,7 +449,8 @@ func _pair() -> void:
 
 func _start() -> void:
 	var opts := {"party": party, "teams": teams, "players": players, "arena": arena, "evaluate_maps": evaluate_maps, "dedicated": true, "mode": "net", "seed": randi(),
-		"open_arena": open_arena, "ranked": ranked, "room_looks": _looks, "wands": _wands, "doubles": doubles, "coop": coop, "difficulty": difficulty}
+		"open_arena": open_arena, "ranked": ranked, "room_looks": _looks, "wands": _wands, "doubles": doubles, "coop": coop, "difficulty": difficulty,
+		"public": not _private_room()}     # (the public lines stay as they are: LandingBeat, PartyFurnish)
 	if coop:
 		opts.merge({"foe": "coop", "probe": _probe})
 	else:

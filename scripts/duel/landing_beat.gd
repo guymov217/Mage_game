@@ -22,7 +22,7 @@ var slams: Array = []    ## [{slot, at, normal, speed}]: the walls a dead man wa
 static func social(d: DuelMatch) -> bool:
 	if not d.opts.get("party", false) or d.rector or (d.opts.get("dedicated", false) and not d.networked):
 		return false
-	for key in ["ranked", "cup", "teams", "coop", "open_arena", "replica"]:
+	for key in ["ranked", "cup", "teams", "coop", "open_arena", "replica", "public"]:
 		if d.opts.get(key, false):
 			return false
 	return true
@@ -172,7 +172,7 @@ func _watch(f: Fighter) -> void:
 ## The seats that went out, as a guest's roster sees them: slot -> [seconds since, seconds he has lain still, where he was].
 ## Nothing is decided here: only how long the view stays with him before it goes on to somebody who still plays (PartyRoster).
 static func guest_holds(d: DuelMatch, slot: int, gone: Dictionary, dt: float) -> bool:
-	if not d.opts.get("replica", false) or not d.opts.get("party", false) or d.opts.get("open_arena", false) or d.opts.get("teams", false) or not d.is_out(slot):
+	if not d.opts.get("replica", false) or not d.opts.get("party", false) or d.opts.get("open_arena", false) or d.opts.get("teams", false) or d.opts.get("public", false) or not d.is_out(slot):
 		return false
 	var w := d.wizard(slot)
 	if not is_instance_valid(w) or not is_instance_valid(w.f.torso):

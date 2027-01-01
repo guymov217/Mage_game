@@ -156,7 +156,7 @@ func test_a_bot_steps_out_of_the_line() -> void:
 func test_ranked_lessons_and_the_public_queue_stay_as_they_are() -> void:
 	var m := await _duel()
 	t.check(Throws.room(m), "a social room")
-	for key: String in ["ranked", "cup", "teams", "coop", "school_lab", "scroll_trial", "rival_lesson", "replica"]:
+	for key: String in ["ranked", "cup", "teams", "coop", "school_lab", "scroll_trial", "rival_lesson", "replica", "public"]:
 		m.opts[key] = true
 		t.check(not Throws.room(m), "not " + key)
 		m.opts[key] = false

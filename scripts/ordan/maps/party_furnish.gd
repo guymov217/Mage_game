@@ -48,8 +48,9 @@ const LIBRARY_STUDY := Vector2(2.5, -2.35)
 const LIBRARY_OPEN := Vector2(2.58, 0.0)
 
 
-## The specs of one room: [[kind, foot, yaw in radians], ...].
-static func places(court: Courtyard, arena: String) -> Array:
+## The specs of one room: [[kind, foot, yaw in radians], ...]. `open`: the public casual party queue, whose lake has nothing out
+## on its ice.
+static func places(court: Courtyard, arena: String, open := false) -> Array:
 	var out := []
 	var seats := court.spawns.size()
 	if arena == "library":
@@ -68,7 +69,7 @@ static func places(court: Courtyard, arena: String) -> Array:
 			var away := (post.position - n * post.position.dot(n)).normalized()   # (from the screen that stands beside the way there)
 			var front := n.rotated(Vector3.UP, n.signed_angle_to(away, Vector3.UP) * BEACON_TURN)
 			out.append(["tea", post.position + n * 0.33 + front * 0.7, atan2(front.x, front.z)])
-	if arena == "lake":
+	if arena == "lake" and not open:
 		out.append_array(_ice(court, seats))
 	return out
 
@@ -121,9 +122,9 @@ static func _library(court: Courtyard) -> Array:
 	return out
 
 
-static func populate(court: Courtyard, arena: String) -> Array:
+static func populate(court: Courtyard, arena: String, open := false) -> Array:
 	var out := []
-	for spec: Array in places(court, arena):
+	for spec: Array in places(court, arena, open):
 		var foot: Vector3 = spec[1]
 		var b := Furniture.build(court, spec[0], foot, spec[2], not court.headless)
 		_stands_on(court, foot, b)

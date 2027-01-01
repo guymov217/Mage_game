@@ -193,6 +193,14 @@ func test_out_on_the_ice_and_clear_of_its_middle() -> void:
 		t.check(free > 3.9, "lake for %d: %.2f m round the middle stay free" % [n, free])
 		t.check(out < 1.15, "and none of it lies behind the seats")
 		await Kit.close(self, m)
+	# The public casual queue's lake is the old one, for the server and for its guests.
+	for o: Dictionary in [{"dedicated": true}, {"replica": true, "local_slot": 1}]:
+		o.merge({"mode": "net", "foe": "dummy", "public": true, "arena": "lake"})
+		var m := Kit.start(self, OPTS.merged(o, true))
+		await Kit.wait_phase(self, m, "bow", 600)
+		var kinds := _all(m).map(func(b: Breakable) -> String: return b.model)
+		t.check(kinds.size() > 0 and not "party_sled" in kinds and not "party_bench" in kinds, "the public queue's ice stays bare: " + str(kinds))
+		await Kit.close(self, m)
 
 
 func test_through_the_sled_and_the_bench() -> void:
