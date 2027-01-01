@@ -49,6 +49,8 @@ var loose := {}                      # region -> {"cells": PackedInt32Array sort
 var region_bins := {}                # region -> how many bins it has cells in, on this part
 var cloth_n := 0
 var hat := false
+const UNDERSIDE_GAP := 2
+var _skirt_rest := PackedInt32Array()   # (lazy, rest_of_skirt; its first is -1)
 var _by_par := {}                    # (lazy, cells_over) body voxel -> Array of the cells over it
 
 
@@ -344,6 +346,17 @@ func slice_below(r: int, b: int, t0: int) -> PackedInt32Array:
 		if tq(cl[cells[k]]) >= t0:
 			out.append(cells[k])
 	return out
+
+
+## The skirt's cells that are not loose: lying on his leg, or its flat underside (told by how far off the leg they are).
+func rest_of_skirt() -> PackedInt32Array:
+	if _skirt_rest.is_empty():
+		_skirt_rest.append(-1)
+		for s in n:
+			var r := region(cl[s])
+			if (SKIRT_FAMILY.has(r) and cls(cl[s]) in [TIGHT, TRIM]) or (r in [R_LEG, R_SHAFT] and gap(cl[s]) >= UNDERSIDE_GAP):
+				_skirt_rest.append(s)
+	return _skirt_rest.slice(1)
 
 
 ## How hard the cloth of cell `s` is to open, against the robe's (trim, sash, leather, felt).

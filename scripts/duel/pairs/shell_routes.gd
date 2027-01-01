@@ -5,6 +5,9 @@ const Path := preload("res://scripts/duel/pairs/open_grave_exit.gd")
 const UP := Vector3.UP
 
 
+const MOUTH := 1.91                 # the far mouth over the height he used to appear at: his own length
+
+
 static func eligible(c: Node, f: Fighter) -> bool:
 	if not c.home.can_hit(f) or f.in_air() or DuelDodge.passing(f) or Knockback.guarded(f) or c.home.room.yields(f) <= 0.0:
 		return false
@@ -49,12 +52,14 @@ static func exits(c: Node, f: Fighter) -> Dictionary:
 	if index >= 4:
 		index = c.rng.randi_range(0, 3)
 		choices[index] = destination
-	return {"f": f, "base": base, "to": destination, "rise": rise, "bone": {},
+	# With room for the whole of him over the mouth he comes out of it part by part. The choice of the exit never asks.
+	var tall := not f is Creature and Path.clear(c, f, base, destination, rise + MOUTH)
+	return {"f": f, "base": base, "to": destination, "rise": rise, "bone": {}, "tall": tall,
 		"choices": choices, "index": index, "born": c.age, "passed": false}
 
 
 static func mouth(g: Dictionary, i: int) -> Vector3:
-	return g.choices[i] + UP * (float(g.rise) + 1.91)
+	return g.choices[i] + UP * (float(g.rise) + MOUTH)
 
 
 static func cross(c: Node, g: Dictionary) -> String:
@@ -68,5 +73,8 @@ static func cross(c: Node, g: Dictionary) -> String:
 		return "immune"
 	g.passed = true
 	g.born = c.age
-	Path.move(c, g)
+	if g.tall:
+		c.falls_out(g)
+	else:
+		Path.move(c, g)
 	return "blink" if f == c.source else "drop"

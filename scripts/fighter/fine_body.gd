@@ -1322,6 +1322,7 @@ static func _layout(p: VoxelPart, d: Dictionary, key: String, beast: bool) -> Di
 		far_out = maxi(far_out, out_of)
 	var pal: Array = d.get("palette", [])
 	var cloth: Array = d.get("cloth", [])
+	var cl: PackedInt32Array = d.get("cl", PackedInt32Array())
 	var smooth := key.contains("|smooth")
 	var skinned := key.contains("|geo")
 	var grain_k := FineSmooth.GRAIN if skinned else 1.0
@@ -1357,6 +1358,8 @@ static func _layout(p: VoxelPart, d: Dictionary, key: String, beast: bool) -> Di
 			k = int(cloth[3])
 		elif not beast and k >= 6:
 			k = 0
+		if k == 2 and s < cl.size() and _skirts_floor(cl[s]):
+			k = 8
 		var cu := VoxelPart.kind_data(0 if k == 1 else k, cells[o + 7], 0)
 		buf[b + 16] = cu.r
 		buf[b + 17] = cu.g
@@ -1678,6 +1681,12 @@ static func _color(p: VoxelPart, s: int, j: int) -> Color:
 static func lined(p: VoxelPart) -> bool:
 	return p.cloth_soak_reach > 0.0 and p.parent_part != null and not String(p.part_name).to_lower().ends_with("head")
 
+## (Ordan) The flat underside of a wizard's skirt round his boot is painted as the boot is, and far off the leg. It is drawn as the robe's
+## cloth, so the air he falls through takes it along with the hem: as leather it stayed behind, a striped disc round each ankle.
+static func _skirts_floor(v: int) -> bool:
+	return ClothLayout.region(v) == ClothLayout.R_SHAFT and ClothLayout.gap(v) >= ClothLayout.UNDERSIDE_GAP
+
+
 ## (Ordan) Whether fine voxel `s` of part `p` is painted as cloth (its build palette's kind 8: a wizard's robe).
 static func _cloth_cell(p: VoxelPart, s: int) -> bool:
 	var paint: int = (p.fine.cells as PackedInt32Array)[s * CELL + 8]
@@ -1704,6 +1713,9 @@ static func _custom(p: VoxelPart, s: int, j: int, g: Vector2) -> Color:
 		k = int(cloth[3])
 	elif not p.fine.get("beast", false) and k >= 6:
 		k = 0   # (a man's skin, over a voxel inside him)
+	var cl: PackedInt32Array = d.get("cl", PackedInt32Array())
+	if k == 2 and s < cl.size() and _skirts_floor(cl[s]):
+		k = 8
 	var c := VoxelPart.kind_data(0 if k == 1 else k, cells[s * CELL + 7], 0)
 	c.g = g.x
 	c.b = g.y
@@ -2452,6 +2464,8 @@ static func dangle_on(p: VoxelPart) -> void:
 	fine.ix = ix
 	fine.band_was = INF
 	fine.erase("wpack")   # (the wound's cells past this break: packed anew, _lay_wound)
+	if p.has_meta("cloth"):
+		p.get_meta("cloth").bent(true)
 
 ## Laid round the bend as the swing has it (VoxelPart._lay_bend): `g` the bend, `inv` the far
 ## piece's place undone, `nc` the C++ core (or null).
@@ -2483,6 +2497,8 @@ static func lay(p: VoxelPart, g: Array, inv: Transform3D, b: float, nc) -> void:
 			far.set_instance_transform(k, cxf[s] if sb >= b else inv * p._bent(cxf[s], g, layers))
 	fine.band_was = b
 	_lay_wound(p, g, nc)
+	if p.has_meta("cloth"):
+		p.get_meta("cloth").lay_linen(g, nc)
 
 ## The wound's cells past the break, bent with the limb: each set where the bend has its voxel
 ## (VoxelPart._bent), as _write_wound draws it. Only where they lie: written whole every frame the
@@ -2592,6 +2608,8 @@ static func dangle_off(p: VoxelPart) -> void:
 		fine.erase(k)
 	for i in fine.wound:
 		_write_wound(p, i)
+	if p.has_meta("cloth"):
+		p.get_meta("cloth").bent(false)
 
 # ---------- Armour on him ----------
 

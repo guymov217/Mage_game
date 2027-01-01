@@ -41,15 +41,15 @@ func test_the_one_advertised_dark_exit_actually_drops_him() -> void:
 		var g: Dictionary = c.gate
 		var dest: Vector3 = g.to
 		t.check(g.choices.size() == 4 and g.choices[g.index] == dest and not g.passed, "one dark hole among four visible choices")
-		var cubes := []
-		c.paint(cubes)
-		var full := cubes.size()
+		# (The doors of cubes are gone: each choice is a torn floor of its own now, scripts/duel/passage.gd.)
+		var lies: Array = c.holes.filter(func(p): return p.alone)
+		t.check(c.holes.size() == 4 and lies.size() == 3 and not c.holes[g.index].alone, "three of the four are pictures")
 		pairs_of(m).touch("light", "burn", Routes.mouth(g, (int(g.index) + 1) % 4))
-		cubes.clear()
-		c.paint(cubes)
-		t.check(marks.has("revealed") and cubes.size() + 170 < full and c.gate.to == dest, "light removes the three pictures without a reroll")
+		t.check(marks.has("revealed") and lies.all(func(p): return p.going >= 0.0) and c.holes[g.index].going < 0.0 and c.gate.to == dest, "light removes the three pictures without a reroll")
 		t.check(await until(HZ, func(): return marks.has("drop")), "actually crosses the portal: %s" % [marks.keys()])
-		t.check((f.torso.global_position - dest).slide(UP).length() < 0.45 and f.torso.global_position.y > dest.y + 1.42, "the attached body falls out over the correct mark")
+		t.check((f.torso.global_position - dest).slide(UP).length() < float(c.cfg.mouth_m) and f.torso.global_position.y > dest.y + 1.42, "the attached body falls out of the correct mouth")
+		t.check(await until(HZ, func(): return not is_instance_valid(c) or not c.gate.has("fall")), "he comes down")
+		t.check((f.torso.global_position - dest).slide(UP).length() < 0.45, "on the correct mark (%.2f m off)" % (f.torso.global_position - dest).slide(UP).length())
 		t.check(is_instance_valid(c) and blows.size() == 1 and c._given.get(f.get_instance_id(), INF) <= c.budget, "one paid impact within one Bolt budget")
 		t.check(not RuneTrap.claim_control(f, 0.1), "the drop shares the immunity clock")
 	await Kit.close(self, m)

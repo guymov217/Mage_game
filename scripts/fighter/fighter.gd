@@ -5,6 +5,7 @@ extends Node3D
 ## plant their feet and step with a two-bone solver, hands that follow the mouse on a pane in
 ## front of the body with a weapon welded in line with the forearm), wounded voxel by voxel.
 
+const BrokenLeg := preload("res://scripts/fighter/broken_leg.gd")
 const FineSmooth := preload("res://scripts/fighter/fine_smooth.gd")
 const V := 0.055
 const STAGE_VOXELS := 1200   # a part's voxels coloured a frame, built staged (build)
@@ -594,6 +595,8 @@ var ground_level := 0.0   # the sand under the fighter, from the stance ray
 var prev_vy := 0.0        # the torso's fall speed last step (a hard landing hurts)
 var land_sag := 0.0       # how far the knees are giving under his weight just now (a landing, a footfall)
 var air_time := 0.0       # how long his feet have been off the sand
+var lame := ""            # (ORDAN: the side of a wizard's broken leg while he stands on the other: he limps on it, BrokenLeg.dip, he does not hop)
+var air: RefCounted = null   # (ORDAN: AirBody, a wizard's: how he holds himself while something throws or lifts him, and how he lands)
 var jump_t := 0.0         # a jump of his own under way: the one time his feet leave the sand standing
 ## Standing, a foot is always on the sand (user: never in the air unless thrown): both soles this
 ## far over the ground under them and the hips are brought down at once.
@@ -3717,8 +3720,13 @@ func _land_hard(speed: float) -> void:
 			targets.append(low)
 	for q in targets:
 		var at: Vector3 = q.global_position - Vector3(0, q.half_ext.y * 0.9, 0)
+		var way := Vector3.DOWN
+		var own: Array = air.sole(q) if air != null else []
+		if not own.is_empty():
+			at = own[0]
+			way = own[1]
 		# (The blow is driven down into the sand, which holds him: the hurt without a bounce.)
-		var res: Dictionary = apply_hit(q, {"impulse": J / targets.size(), "type": "blunt", "hardness": 0.8, "sharpness": 0.0, "point": at, "dir": Vector3.DOWN, "heavy": 0.2, "crush": minf(0.08, 0.002 * J), "fall": true})
+		var res: Dictionary = apply_hit(q, {"impulse": J / targets.size(), "type": "blunt", "hardness": 0.8, "sharpness": 0.0, "point": at, "dir": way, "heavy": 0.2, "crush": minf(0.08, 0.002 * J), "fall": true})
 		if Combat.current:
 			Combat.current.hit.emit({"kind": "hit", "p": at, "dir": Vector3.DOWN, "J": J / targets.size(), "type": "blunt", "char": self, "part": q, "attacker": null, "res": res, "killed": not alive, "fall": true})
 	if J > 14.0 and state == "stand":
@@ -4291,15 +4299,22 @@ func arms_settled() -> bool:
 ## The ground under him and the height his hips ride at over it (control, with the sand or a body found under the trunk, `hit`): whether he stands on it (returned), the
 ## push that holds his weight up at that height, the give of his knees under a landing; `ground_level`, `stance_h`, `lowered` and `land_sag` are left as the step has them.
 ## Its own function so that the C++ core's one call for it (VoxelCore.ground_ride, in `control`) can be held to these lines, to the bit (tests/test_native.gd).
+## A jump under way, for the ride: with both soles off it his hips are brought down until one is on it, and a man who kicks in the
+## air, or sits on the floor or kneels on it after a fall (AirBody), was driven into the floor by that. The ride alone.
+func _ride_hop() -> float:
+	return maxf(jump_t, 0.01) if air != null and air.holds() else jump_t
+
+
 func _ground_ride(hit: Dictionary, t_pos: Vector3, t_rot: Quaternion, rising: bool, e2: float, walk_amt: float, crouch_h: float, one_leg: bool, support: float, bob: float, lv0: Vector3,
 		standing: bool, total_mass: float, dt: float) -> bool:
 	var dist = t_pos.y - hit.position.y
 	var ground_y: float = hit.position.y
+	var hop_t := _ride_hop()
 	# Stepping down off a ledge, the trunk goes out over the drop before the leading foot is
 	# down: the foot still planted up on the ledge carries him till it is (by the sand under
 	# the trunk he was in the air there, both legs let go, and he dropped).
 	var ledge_held := false
-	if state == "stand" and not rising and hop_phase <= 0.0 and jump_t <= 0.0:
+	if state == "stand" and not rising and hop_phase <= 0.0 and hop_t <= 0.0:
 		for sd in ["L", "R"]:
 			var ftp = feet[sd]
 			if ftp == null or ftp.swing or _legs[sd][1].severed or _legs[sd][0].severed:
@@ -4340,7 +4355,7 @@ func _ground_ride(hit: Dictionary, t_pos: Vector3, t_rot: Quaternion, rising: bo
 	# speed with the soles in the sand and the knees on it, then sprang up at the end (user: he
 	# smeared on the floor instead of bending like a man). The height is let down, and up, at a
 	# pace the legs keep up with.
-	if S >= 1.3 and state == "stand" and not rising and hop_phase <= 0.0 and jump_t <= 0.0 and not one_leg and (stoop > 0.02 or lowered >= 0.0):
+	if S >= 1.3 and state == "stand" and not rising and hop_phase <= 0.0 and hop_t <= 0.0 and not one_leg and (stoop > 0.02 or lowered >= 0.0):
 		if lowered < 0.0:
 			lowered = dist
 		lowered = clampf(move_toward(lowered, desired, STOOP_RATE * sqrt(S) * dt), dist - STOOP_LAG, dist + STOOP_LAG)
@@ -4376,7 +4391,7 @@ func _ground_ride(hit: Dictionary, t_pos: Vector3, t_rot: Quaternion, rising: bo
 				sole_planted = minf(sole_planted, sp.y - minf(float((ftp.anchor as Vector3).y), ground_y))
 		if sole_planted < -0.03 * S:
 			desired = maxf(desired, dist - sole_planted - 0.01 * S)
-		elif sole_lo < INF and sole_lo > FOOT_AIR * S and jump_t <= 0.0 and lowered < 0.0:
+		elif sole_lo < INF and sole_lo > FOOT_AIR * S and hop_t <= 0.0 and lowered < 0.0:
 			# Both soles off the sand (a blow, a step, a stride): the hips down until one is on
 			# it, and nothing more that lifts him (the spring's push and the blow's lift). (Not
 			# in a stoop: the heel comes up as the shin leans on over the foot, and that was read
@@ -4426,7 +4441,7 @@ func _ground_ride_native(hit: Dictionary, t_pos: Vector3, t_rot: Quaternion, ris
 	_ride_k[4] = 1.0 if state == "stand" else 0.0
 	_ride_k[5] = 1.0 if rising else 0.0
 	_ride_k[6] = hop_phase
-	_ride_k[7] = jump_t
+	_ride_k[7] = _ride_hop()
 	_ride_k[8] = walk_amt
 	_ride_k[9] = clampf(load_kg() / 25.0, 0.0, 1.0)
 	_ride_k[10] = torso_y
@@ -4893,6 +4908,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	# roll, his limb was wrenched off the teeth.)
 	var jolted := time - jolt_t < JOLT_GRACE or stagger > 0.25 or grabbed_by != null or torso.linear_velocity.length() > 5.0 or (has_meta("rolled_by") and is_instance_valid(get_meta("rolled_by"))) or (has_meta("beast_hold") and is_instance_valid(get_meta("beast_hold")))
 	var tipped := tilt_t > (0.45 if fresh else 0.2) or (tilt > 1.5 and (not fresh or tilt_t > 0.25))
+	if tipped and air != null and air.holds():
+		tipped = air.lost_it(t_rot)
 	if state == "stand" and ((tipped and (jolted or tilt_t > 2.5)) or not can_stand()):
 		fall(1.8 if can_stand() else 99.0, true)
 	if state == "down":
@@ -4934,6 +4951,12 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			# The rise is over and he is not up: held by something he cannot lift (a dead giant's leg across his shins held a man sat on the sand in "rising" for ever, user). The dead do
 			# not hold a man who is getting up (a man on his feet walks over them: set_standing), and a rise that still comes to nothing is begun again.
 			rise_stall += dt
+			if rise_stall > RISE_KNOT:
+				_limbs_pass(true)
+				# (On one good leg the last of it is more than it can do, a low wall at his shoulder is enough: he is steadied and stands.)
+				if air != null and (BrokenLeg.stands_up(self) or (rise_stall > air.stuck_s and torso.global_basis.y.y > 0.7)):
+					set_standing(true)
+					rise_stall = 0.0
 			if rise_stall > RISE_STALL and rise_stall - dt <= RISE_STALL:
 				_pass_the_dead()
 			elif rise_stall > RISE_STALL * 3.0:
@@ -4941,6 +4964,10 @@ func control(dt: float, inp_in: Dictionary) -> void:
 				fall(0.4)
 		if not can_stand():
 			fall(99.0)
+	if air != null and state in ["rising", "stand"] and BrokenLeg.unsteady(self):
+		BrokenLeg.steady(self)
+	elif air != null and state == "rising" and not kneeling and rise_stall > air.stuck_s:
+		air.work_loose(dt)
 	var rising := state == "rising"
 	var e1 := PD.smooth(0.0, 0.45, rise_t) if rising else 1.0
 	var e2 := PD.smooth(0.35, 1.0, rise_t) if rising else 1.0
@@ -5016,7 +5043,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	# on his own legs, and fell.)
 	if lv0.y < -3.0:
 		if stoop < 0.05 and holding == null:
-			prev_vy = minf(prev_vy, lv0.y)
+			prev_vy = minf(prev_vy, lv0.y if air == null else air.fall_vy(lv0.y))
 	elif prev_vy < -5.5 and lv0.y > -1.0:
 		if live:
 			_land_hard(-prev_vy)
@@ -5029,7 +5056,15 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	# the push moves him on. Standing on it he sways, catching his balance.
 	var hop_k := 0.0
 	var wants_move := Vector2(float(inp.get("mx", 0.0)), float(inp.get("mz", 0.0))).length_squared() > 0.05
-	if one_leg and standing and not rising and wants_move:
+	lame = BrokenLeg.lame_side(self) if one_leg and air != null and standing and not rising else ""
+	var limp_dip := BrokenLeg.dip(self) if lame != "" else 0.0
+	if lame != "":
+		# (Ordan: a broken leg is still there to lean on for a moment. He goes at the pace he hopped at, and as short of breath.)
+		hop_phase = 0.0
+		bob = BrokenLeg.ride(limp_dip) * S
+		if wants_move:
+			stamina_use += 4.0 * dt
+	elif one_leg and standing and not rising and wants_move:
 		hop_phase = fmod(hop_phase + dt * 2.3 * (0.6 + 0.4 * stamina / 100.0), 1.0)
 		hop_k = maxf(0.0, sin(hop_phase * TAU))
 		bob = 0.22 * S * hop_k
@@ -5040,15 +5075,24 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	var ground_y := 0.0
 	if hit:
 		ground_y = hit.position.y
+		# (Lame, with his hips already no higher than one leg holds them, his soles are off the ground because his legs are folded, not because he
+		# rides high: the rule for soles in the air pushed him down after them, stepping up out of a gap in the paving, till he sat on the floor.)
+		if lame != "" and t_pos.y - ground_y < torso_y * 0.836 * (0.7 + 0.3 * support) + maxf(bob, 0.0):
+			hop_phase = 1e-6
 		# (In one call of the C++ core where that is there: VoxelCore.ground_ride, held to _ground_ride's lines by tests/test_native.gd.)
 		if Greedy.ride_ok and Greedy.nc != null:
 			grounded = _ground_ride_native(hit, t_pos, t_rot, rising, e2, walk_amt, crouch_h, one_leg, support, bob, lv0, standing, total_mass, dt)
 		else:
 			grounded = _ground_ride(hit, t_pos, t_rot, rising, e2, walk_amt, crouch_h, one_leg, support, bob, lv0, standing, total_mass, dt)
+		if lame != "":
+			hop_phase = 0.0
 
 	air_time = 0.0 if grounded else air_time + dt
 	jump_t = maxf(0.0, jump_t - dt)
 	land_sag *= exp(-dt * 10.0)
+	if air != null:
+		air.step(dt, grounded, inp, ground_y, not hit.is_empty())
+		land_sag = maxf(land_sag, air.sink())
 	# Off the sand he comes down like the weight he is: a jump or a stumble off a ledge falls
 	# faster than a feather (gravity alone, with the legs held up by nothing, let him hang in
 	# the air and drift down: user). Only on his own feet: a man thrown, held or lying falls as
@@ -5118,6 +5162,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	pace_now = speed / (3.8 if sprint else 2.1)
 	var dir_f = (1.0 + 0.35 * move_local.z if move_local.z < 0.0 else 1.0) * (1.0 - 0.15 * abs(move_local.x))
 	var move_world = yaw_q * move_local * speed * dir_f
+	if lame != "":
+		move_world *= BrokenLeg.pace(move_local)
 	if has_meta(&"ord_rawhide_joint"):
 		var shrink: Variant = get_meta(&"ord_rawhide_joint")
 		if is_instance_valid(shrink):
@@ -5225,9 +5271,9 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	arm_slack_t = maxf(0.0, arm_slack_t - dt)
 	if grounded and standing:
 		# He moves himself by pushing off the sand: with no foot down there is next to nothing to push on.
-		var accel := (2.5 + 18.5 * minf(1, planted)) * stand_f * float(mods.accel) * (0.55 + 0.45 * heavy)
+		var accel := (2.5 + 18.5 * minf(1, planted if air == null else maxi(planted, air.footing()))) * stand_f * float(mods.accel) * (0.55 + 0.45 * heavy)
 		if one_leg:
-			accel *= (0.2 + 2.2 * hop_k) if hop_phase > 0.0 else 1.0
+			accel *= (0.2 + 2.2 * hop_k) if hop_phase > 0.0 else (1.0 if lame == "" else BrokenLeg.push(self, limp_dip))
 		var ix := Vector2(move_world.x - lv.x, move_world.z - lv.z).limit_length(6.0) * accel * total_mass * dt
 		torso.apply_central_impulse(Vector3(ix.x, 0, ix.y))
 		if sprint:
@@ -5238,6 +5284,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			torso.apply_central_impulse(Vector3(0, total_mass * JUMP_V * maxf(0.3, leg_avg), 0))
 			stamina -= 15.0
 			jump_t = 0.9
+			if air != null:
+				air.jumped()
 	# Down but alive: drag yourself along on your arms, slowly, slower still the worse you are.
 	crawling = false
 	if live and state == "down" and grounded and move_local.length_squared() > 0.05 and net_timer <= 0.0:
@@ -5259,8 +5307,11 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	# planted foot before the other came down, and both were off the sand (a runner's flight).
 	# Faster then is quicker steps.
 	var step_len: float = (minf(float(GAIT.run_stride), 0.3 + 0.17 * h_speed) if sprint else minf(float(GAIT.walk_stride), 0.28 + 0.12 * h_speed)) * S
-	if h_speed > 0.25:
-		gait_phase += dt * h_speed * PI / step_len
+	if lame != "" and wants_move and grounded:
+		# (He never stops in the middle of a step on the broken leg: with next to no push off it he stood on it for good.)
+		gait_phase += dt * maxf(h_speed, BrokenLeg.STEP_MPS) * PI / step_len * BrokenLeg.haste(self)
+	elif h_speed > 0.25:
+		gait_phase += dt * h_speed * PI / step_len * (1.0 if lame == "" else BrokenLeg.haste(self))
 
 	# ----- Upright balance -----
 	if standing:
@@ -5293,6 +5344,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		if h_speed < 0.4 and live:
 			var sway := 7.0 if one_leg else 1.0
 			lean = Quaternion(Vector3(0, 0, 1), 0.01 * sway * sin(time * 0.6 * sqrt(sway) + slot * 2)) * Quaternion(Vector3(1, 0, 0), 0.012 * sway * sin(time * 0.9 * sqrt(sway) + slot)) * lean
+		if lame != "":
+			lean = BrokenLeg.lean(self, limp_dip, h_speed) * lean
 		var twist := jab_twist
 		if reel_turn_t > 0.0 and reel_turn != 0.0:
 			twist += reel_turn * _env(reel_turn_t, reel_turn_s, reel_turn_rise / maxf(reel_turn_s, 0.001))   # (an off-centre push turns him at once and he comes back: reel)
@@ -5314,6 +5367,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		var desired_q := yaw_q * Quaternion(UP, twist) * lean
 		if reel_tilt_t > 0.0 and not rising and reel_tilt.length() > 0.001:
 			desired_q = Quaternion(reel_tilt.normalized(), reel_tilt.length() * _tilt_env()) * desired_q   # (a push leans him back and he comes upright: reel)
+		if air != null and not rising:
+			desired_q = air.trunk(desired_q)
 		if rising and rise_q0 != null:
 			desired_q = (rise_q0 as Quaternion).normalized().slerp(desired_q.normalized(), e1)
 		var err := PD.rot_error(desired_q, t_rot)
@@ -5360,6 +5415,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		lp += PUSH_HEAD * _push_lean()   # (a push kick: the trunk is leaning back, and the head stays on the man he kicks, not on the sky)
 		lp = clampf(lp, -0.4 - (0.3 if S >= 1.3 else 0.0), 0.45)
 		var look_q := Quaternion(UP, ly) * Quaternion(Vector3(1, 0, 0), -lp)
+		if air != null:
+			look_q = air.head(look_q, t_rot)
 		pd_relative(head, torso, look_q, 20.0 * neck, 0.95, 90.0 * neck * MS * S, dt)
 
 	# ----- Legs -----
@@ -5444,7 +5501,14 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		var hip := t_pos + t_rot * (thigh.pa)
 		var thigh_q := Quaternion.IDENTITY
 		var bend := 0.2
-		if kicking:
+		var mine: Array = air.leg(side, hip, t_rot, l1, l2) if air != null and not kicking and not rising and live else []
+		if not mine.is_empty():
+			thigh_q = mine[0]
+			bend = mine[1]
+			f = maxf(f, float(mine[2]) * maxf(0.15, leg_f)) if not leg_broken(side) else f
+			if feet[side]:
+				feet[side].swing = true
+		elif kicking:
 			var chamber := kick_timer > (STOMP_CHAMBER if stomp_at != null or punt_at != null else 0.3)
 			# A stamp follows the man under it while the knee is up: rolled or dragged aside, the
 			# foot comes down where he is now, not where he lay when the kick began.
@@ -5542,6 +5606,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			arm_skips += 1
 	else:
 		_arm_quiet = 0
+	if air != null and air.holds():
+		rest = false
 	for side in [two_side, two_off()]:
 		var weapon_arm: bool = weapons[side] != null and not weapons[side].is_shield
 		_arm_wait_drive[side] += dt
@@ -5550,7 +5616,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			var dd: float = _arm_wait_drive[side]
 			_arm_wait_drive[side] = 0.0
 			_arm_kept = false
-			_drive_arm(side, inp, live and not limp, power, stam_f, blood_f, t_pos, t_rot, yaw_q, dd, -1.0 if rest else float(_arm_wait_keep[side]))
+			if air == null or not live or not air.drive_arm(side, dd):
+				_drive_arm(side, inp, live and not limp, power, stam_f, blood_f, t_pos, t_rot, yaw_q, dd, -1.0 if rest else float(_arm_wait_keep[side]))
 		# The breath goes with the work of the swing while the button is down: how far the hand
 		# is sent across the pane and how sharply it is turned, more with a heavy weapon in it.
 		# Held still it costs little; whirled hard it winds him fast.
@@ -5578,7 +5645,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 				_arm_kept = false   # (kept out in the core's own call, after the drive: VoxelCore.arm_keep)
 			elif not arm[side].upper.severed:
 				_keep_arm_out(side, dk)
-				_keep_elbow_low(side, dk)
+				if air == null or not air.holds():
+					_keep_elbow_low(side, dk)
 	_arm_phase = false
 
 	# A blade whirled hard winds him: the swing's own speed, the weapon turning against his
@@ -5655,6 +5723,8 @@ func _process_frame(_dt: float) -> void:
 	_bend_drawing()
 	_foot_drawing()
 	_sway_hair(_dt)
+	if air != null:
+		air.draw(_dt)
 	_clip_arm_armor()
 
 ## A light hit along the sightline has almost no screen travel. The hips
@@ -9600,6 +9670,25 @@ func _orient_shield(w: Weapon, target_w: Vector3, t_pos: Vector3, yaw_q: Quatern
 
 ## A rise held where it is for this long (s) lets go of the dead (_pass_the_dead); held three times as long it is begun again.
 const RISE_STALL := 1.0
+## A rise that is over for this long (s) and has not brought him up: his own limbs are in a knot under him (a shin across the other leg, against his chest: after a hard fall he hung so
+## for five seconds, fell and began again). They pass each other until he stands or lies.
+const RISE_KNOT := 0.12
+var _unknotted := false
+
+func _limbs_pass(on: bool) -> void:
+	if on == _unknotted:
+		return
+	_unknotted = on
+	for a in parts:
+		if not _is_leg(a):
+			continue
+		for b in parts:
+			if b == a or a.parent_part == b or b.parent_part == a or (_is_leg(b) and String(a.part_name).right(1) == String(b.part_name).right(1)):
+				continue
+			if on:
+				a.add_collision_exception_with(b)
+			elif not _is_leg(b):
+				a.remove_collision_exception_with(b)   # (leg and leg: _legs_apart)
 
 ## What lies dead is no obstacle to him: his parts no longer meet the dead's layer (the sand and the living are as they were); lying down again (fall) he meets them as ever.
 func _pass_the_dead() -> void:
@@ -9611,6 +9700,7 @@ func set_standing(on: bool) -> void:
 	if on:
 		state = "stand"
 		stood_at = time
+	_limbs_pass(false)
 	_legs_touch_ground(not on)
 	_legs_apart(not on)
 	# Standing, he walks on over the dead (his feet on what is under them, a body's top among it):

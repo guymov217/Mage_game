@@ -606,9 +606,20 @@ func _drop(f: Fighter, o: Dictionary) -> int:
 						cells.append(s)
 						if ClothLayout.tq(surf.lay.cl[s]) < bt[q * 2 + 1] + row:
 							top.append(s)
+		var close := _skirt_rest(surf, bt) if fam == "skirt" else PackedInt32Array()
+		k += surf.open_all(close, false)
 		if cells.is_empty():
 			continue
-		var bodies := _piece_cells(surf, cells)
+		# (`scrap`, 0..255 of the skirt's hang: only so much of it below the cut flies as a piece, the rest goes in the dust.)
+		var fly := top if o.has("scrap") else cells
+		if o.has("scrap"):
+			fly = PackedInt32Array()
+			for s in cells:
+				for q in bt.size() / 2:
+					if bt[q * 2] == ClothLayout.bin(surf.lay.cl[s]) and ClothLayout.tq(surf.lay.cl[s]) < bt[q * 2 + 1] + int(o.scrap):
+						fly.append(s)
+						break
+		var bodies := _piece_cells(surf, fly)
 		k += surf.open_all(cells, false)
 		surf.rim(top)
 		_spawn_piece(f, surf, bodies, "burn" if bool(o.get("burn", false)) else "cloth")
@@ -619,6 +630,29 @@ func _drop(f: Fighter, o: Dictionary) -> int:
 			if nearest >= 0 and cells.has(nearest):
 				fr.t_left = 0.0
 	return k
+
+
+## What else is skirt below the cut: where it lies against his knee (the trousers show), and its flat underside round the boot, which has no
+## hang of its own (region: the leg below the hem, or the boot's, far off the leg). Left behind, a cuff sat on his knee and a disc hung at his ankle.
+func _skirt_rest(surf: ClothSurface, bt: PackedInt32Array) -> PackedInt32Array:
+	var L := surf.lay
+	var cut := {}
+	for q in bt.size() / 2:
+		cut[bt[q * 2]] = mini(int(cut.get(bt[q * 2], 256)), bt[q * 2 + 1])
+	var out := PackedInt32Array()
+	for s in L.rest_of_skirt():
+		var v := L.cl[s]
+		var flat := ClothLayout.region(v) in [ClothLayout.R_LEG, ClothLayout.R_SHAFT]
+		if (255 if flat else ClothLayout.tq(v)) < int(cut.get(ClothLayout.bin(v), 256)) or surf.opened(s):
+			continue
+		if flat:
+			surf.set_flag(s, ClothSurface.GONE)
+			if L.par[s] >= 0:
+				surf.lin_want[L.par[s]] = true
+				surf.lin_dirty = true
+		else:
+			out.append(s)
+	return out
 
 
 func _ring(surf: ClothSurface, v: PackedInt32Array) -> int:

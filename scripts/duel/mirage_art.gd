@@ -123,7 +123,16 @@ func _skin(source: GeometryInstance3D, image: GeometryInstance3D, shift: Vector3
 	for key: StringName in LOCAL:
 		var value: Variant = source.get_instance_shader_parameter(key)
 		if value!=null:
+			# (In a wizard's flight, AirBody.draw, joint_dir is a place in the world: his belt, his eyes.)
+			if key==&"joint_dir" and value is Vector4 and _in_wind(source):
+				value += Vector4(shift.x,shift.y,shift.z,0.0)
 			image.set_instance_shader_parameter(key,value)
+
+
+static func _in_wind(g: GeometryInstance3D) -> bool:
+	var at: Variant = g.get_instance_shader_parameter(&"joint_at")
+	var turn: Variant = g.get_instance_shader_parameter(&"joint_turn")
+	return at is Vector4 and turn is Vector4 and at.w==0.0 and turn.w>0.0
 
 
 # The wand's glow is part of its appearance. No shadow pass, spell emitter,

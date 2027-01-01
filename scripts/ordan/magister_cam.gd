@@ -137,6 +137,9 @@ func pivot() -> Vector3:
 	if wizard == null or wizard.f == null or wizard.f.torso == null:
 		return global_position
 	var tp := wizard.f.torso.global_position if frame_clock else wizard.f.torso.get_global_transform_interpolated().origin
+	# (Falling round and round between two mouths of a passage, his eye stays where he stood: he sees himself go by.)
+	if wizard.f.has_meta(&"passage_y"):
+		tp.y = float(wizard.f.get_meta(&"passage_y"))
 	var y := tp.y - wizard.f.torso_y * wizard.f.S + Tuning.f("camera.pivot_h_m")
 	# (The trunk bobs as he walks: the camera does not.)
 	_pivot_y = y if is_nan(_pivot_y) else lerpf(_pivot_y, y, 0.15)

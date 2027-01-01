@@ -3,7 +3,8 @@ extends RefCounted
 ## Round transitions and the local look direction belong to the connection.
 ## The guest displays host results without running a second combat simulation.
 
-const STRIDE := 10 # xyz, quaternion xyzw, body flags, remaining cells, part health
+const STRIDE := 10 # xyz, quaternion xyzw, body flags (with how a broken bone is bent: _bent), remaining cells, part health
+const BrokenLeg := preload("res://scripts/fighter/broken_leg.gd")
 const WOUNDS := 64 # indices per wizard per packet, swept cyclically to survive loss
 const POINTS := 48
 var _offset := {} # independent wound pages per (recipient, fighter)
@@ -118,7 +119,7 @@ func _fighter(m: DuelMatch, s: int, recipient: int, batch: BodyBatch) -> Diction
 			body[j + 4] = q.y
 			body[j + 5] = q.z
 			body[j + 6] = q.w
-			body[j + 7] = int(p.severed) | int(p.missing) << 1 | int(p.fractured) << 2 | int(not p.visible) << 3
+			body[j + 7] = int(p.severed) | int(p.missing) << 1 | int(p.fractured) << 2 | int(not p.visible) << 3 | _bent(p)
 			body[j + 8] = p.alive_count
 			body[j + 9] = p.hp
 		if p.alive_count < p.alive.size():
@@ -393,6 +394,43 @@ func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
 	_charge(cs, data.get("orb", []))
 
 
+## How a broken bone is bent, over the four flags of the same number (a float carries whole numbers to 2^24 exactly): whether it came out
+## through the skin (1 bit), how far it is bent (5), which way (8), and where along the bone (6).
+static func _bent(p: VoxelPart) -> int:
+	if not p.fractured or p.kink.is_empty():
+		return 0
+	var half := maxf(1e-4, p.half_ext[int(p.kink[0])])
+	return int(p.fracture >= 3) << 4 | clampi(roundi(float(p.kink[5]) / 1.4 * 31.0), 1, 31) << 5 | (int(p.kink[4]) & 255) << 10 \
+		| clampi(roundi((float(p.kink[1]) / half * 0.5 + 0.5) * 63.0), 0, 63) << 18
+
+
+## The host says that this bone is broken, or whole again: bent where it is bent there, and the first time it is seen and heard to go.
+func _bone(f: Fighter, p: VoxelPart, flags: int) -> void:
+	var is_ := (flags & 4) != 0
+	var bend := (flags >> 5) & 31
+	var level := (3 if flags & 16 else 2) if is_ and bend > 0 else (2 if is_ else mini(p.fracture, 1))
+	if is_ == p.fractured and (not is_ or level <= p.fracture):
+		return
+	var fresh := is_ and not p.fractured
+	p.fractured = is_
+	p.fracture = level
+	if not is_:
+		p.set_kink(Vector3.ZERO, 0.0, 0)
+		p.remove_meta("open_break")
+		return
+	if bend == 0 or p.severed or p.missing:
+		return
+	var at := Vector3.ZERO
+	var ax: int = p._root_axis()[0]
+	at[ax] = (float((flags >> 18) & 63) / 63.0 - 0.5) * 2.0 * p.half_ext[ax]
+	p.set_kink(at, float(bend) / 31.0 * 1.4, (flags >> 10) & 255)
+	if level == 3 and f.can_break_open(p):
+		p.set_meta("open_break", true)
+		p.show_bone(at)
+	if fresh and (String(p.part_name).begins_with("shin") or String(p.part_name).begins_with("thigh")):
+		BrokenLeg.show(f, p)
+
+
 func _parts(f: Fighter, a: PackedFloat32Array, scars: PackedInt32Array) -> void:
 	var cuts := {}
 	for code in scars:
@@ -413,7 +451,7 @@ func _parts(f: Fighter, a: PackedFloat32Array, scars: PackedInt32Array) -> void:
 		p.global_transform = Transform3D(Basis(q.normalized()), Vector3(a[j], a[j + 1], a[j + 2]))
 		p.severed = (flags & 1) != 0
 		p.missing = (flags & 2) != 0
-		p.fractured = (flags & 4) != 0
+		_bone(f, p, flags)
 		p.hp = a[j + 9]
 		if cuts.has(i):
 			# A previous count may include wounds not yet painted. Restore the

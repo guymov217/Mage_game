@@ -3477,7 +3477,13 @@ func break_exit() -> Array:
 	if n > 0:
 		at = sum / n
 		at[ax] = c
-	return [at, -kink_push(int(kink[4]))]
+	var out := -kink_push(int(kink[4]))
+	# (A leg flung right out to the side, further than any blow bends one (BrokenLeg.snap): the bone stands out on the outer side, where it
+	# is seen, never in between his legs. x is his left.)
+	var leg := String(part_name)
+	if float(kink[5]) > 1.0 and (leg.begins_with("shin") or leg.begins_with("thigh")) and out.x * (1.0 if leg.ends_with("L") else -1.0) < -0.25:
+		out = -out
+	return [at, out]
 
 ## Draws the part in shape `xf` (one Transform3D per voxel), or as plain cubes when empty; only
 ## the voxels in `only` drawn again when it is given.

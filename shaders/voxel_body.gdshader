@@ -377,6 +377,31 @@ void vertex() {
 			NORMAL = normalize(vec3(dot(m3[0], nw), dot(m3[1], nw), dot(m3[2], nw)));
 		}
 	}
+	if (joint_at.w == 0.0 && joint_turn.w > 0.0) {
+		// (Ordan: a wizard flying or falling, AirBody.draw. The air he goes through (joint_turn.xyz, world, metres) takes his loose
+		// cloth and his beard with it, the more the farther from where they hang: joint_dir.xyz. joint_at.xyz is his own way down.
+		// joint_dir.w over 0, his robe: from the belt to the hem, spread and rippling. Under 0, his head: the beard under the eyes'
+		// line, and the brows over it raised.)
+		vec3 rel = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - joint_dir.xyz;
+		float down = dot(rel, joint_at.xyz);
+		float len = length(rel);
+		vec3 d = vec3(0.0);
+		if (joint_dir.w > 0.0 && kind_f > 7.5 && kind_f < 8.5) {
+			float w = smoothstep(0.28, 0.95, len / joint_dir.w);
+			vec3 off = rel - joint_at.xyz * down;
+			float blow = length(joint_turn.xyz);
+			float way = atan(off.x, off.z);
+			d = joint_turn.xyz * w + off * min(1.0, 0.3 / max(length(off), 0.05)) * w * blow * 1.1;
+			d += normalize(off + vec3(0.0001)) * sin(len * 19.0 - joint_turn.w + way * 3.0) * w * min(blow, 0.2) * 0.22;
+		} else if (joint_dir.w < 0.0 && kind_f > 1.5 && kind_f < 2.5) {
+			d = joint_turn.xyz * smoothstep(0.07, 0.26, down) * 0.7;
+			d -= joint_at.xyz * 0.02 * (1.0 - smoothstep(0.06, 0.09, len)) * step(down, 0.0) * min(1.0, length(joint_turn.xyz) * 8.0);
+		}
+		if (d != vec3(0.0)) {
+			mat3 m3 = mat3(MODEL_MATRIX);
+			VERTEX += vec3(dot(m3[0], d) / dot(m3[0], m3[0]), dot(m3[1], d) / dot(m3[1], m3[1]), dot(m3[2], d) / dot(m3[2], m3[2]));
+		}
+	}
 	if (limb_a0.w > 0.0 || limb_b0.w > 0.0) {
 		vec3 mid = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 		if (in_limb(mid, limb_a0, limb_a1) || in_limb(mid, limb_b0, limb_b1)) {

@@ -922,6 +922,7 @@ func _note(f: Fighter, info: Dictionary, follow: bool) -> void:
 		else:
 			fl.t = Tuning.f("knockback.flight_s")
 			fl.dv = maxf(float(fl.get("dv", 0.0)), float(info.dv))
+		flights[fid].tk = info.get("tk", false) or info.get("school", "") == "telekinesis"   # (the last to throw him: AirBody)
 		downs[fid] = f
 	pushed.emit(f, info)
 

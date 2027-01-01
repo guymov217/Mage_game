@@ -531,6 +531,7 @@ test_blind_spot
 test_ossuary
 test_pairs_open_grave
 test_freefall
+test_passage
 test_snatch
 test_pairs_shell_game
 test_firewood
@@ -1524,6 +1525,7 @@ test_late_motion
 test_default_hands
 test_prompt_beside
 test_landing_beat
+test_air_body
 test_smash
 test_body_bell
 test_fun_gate
