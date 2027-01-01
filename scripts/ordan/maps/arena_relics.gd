@@ -127,6 +127,27 @@ func make_way(at: Vector3, reach: Array, up: float) -> void:
 				break
 
 
+## Before anybody has counted them, as `take_down`: every prop of `kind` goes, and where they stood is told. Social rooms put
+## their own breakable tombs in the place of the sentinel's (map_things.gd).
+func take_props(kind: String) -> Array:
+	var stood := []
+	for i in range(props.size() - 1, -1, -1):
+		var p: Dictionary = props[i]
+		if p.kind != kind:
+			continue
+		stood.push_front(p.body.transform)
+		for j in layout.size():
+			if layout[j][0] is String and layout[j][0] == kind and layout[j][1] == p.body.transform:
+				layout.remove_at(j)
+				break
+		props.remove_at(i)
+		remove_child(p.body)
+		p.body.queue_free()
+	for i in props.size():
+		props[i].body.set_meta("arena_id", i)
+	return stood
+
+
 func safe(at: Vector3) -> bool:
 	for board in signs:
 		if not board.safe(at):

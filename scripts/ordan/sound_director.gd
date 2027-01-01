@@ -946,7 +946,7 @@ func _pieces_step() -> void:
 		return
 	var seen := {}
 	for pc in Breakable.pieces:
-		if not (pc is RigidBody3D) or not is_instance_valid(pc):
+		if not is_instance_valid(pc) or not (pc is RigidBody3D):
 			continue
 		var rb := pc as RigidBody3D
 		var id := rb.get_instance_id()

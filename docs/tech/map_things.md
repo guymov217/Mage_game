@@ -8,7 +8,7 @@ One ordinary physical thing stands in each social map (Guy, 31 Dec 2026). The sh
 | `scripts/ordan/maps/map_thing.gd` | what a thing extends: its hooks, each with a doc line |
 | `scripts/ordan/maps/thing_shell.gd` | its solids (`add_shell`): a Breakable that is bitten, never broken; `stand(false)` takes it away |
 | `scripts/ordan/maps/thing_cells.gd` | its look in voxels: `set_cells`; a blow takes voxels where it landed, `mend` puts them back |
-| `scripts/ordan/maps/danger_mark.gd` | the chalk edge on the floor, from `danger()` |
+| `scripts/ordan/maps/danger_mark.gd` | the chalk edge on the floor, from `danger()`; the angel has none (Guy, 1 Jan 2027): its own shadow says where (`marks = false`) |
 | `tests/map_thing_block.gd` | the smallest whole example |
 
 ## Adding one
@@ -86,3 +86,55 @@ The dent is a wizard cut out as from dough (`boiler_view.gd` `_him`, a distance:
 copper: dark under its upper edges, bright on its lower ones. The crater of his own blow is left out, the dent is that. It is pressed in slices of 1100 voxels a
 frame, while he covers it. The moonbeam falls where the boiler will land, so its shadow is a black spot with a clear edge inside a lit one; it runs from 0.1 to 1.3 m.
 Checks: `test_thing_boiler`, `test_thing_boiler_land` (many landings, `LANDINGS=n`; a rise that starts again; the round's and the match's end). Film: `-- --probe film_boiler` (`STILLS=folder AT=ages` for single pictures, `HALL=4` in a hall of four).
+
+## The graveyard: the stone angel and the tombs
+
+| File | What |
+|---|---|
+| `things/tomb_angel.gd` | The angel on its chest-high tomb (`party.fun` `tomb_angel`, numbers in `party.tomb_angel`) |
+| `things/grave.gd` | Every other tomb of the map (`grave`, `party.graves`), where the social rooms had the sentinel's stones: `ArenaRelics.take_props("tomb")` hands over their places. With the switch off, and in ranked and team rooms, the old stones stand |
+| `things/grave_goods.gd` | What lies inside, dealt over all the tombs from the round's own seed; bones, dead wizards, and what a man comes up with |
+| `things/grave_art.gd`, `art/voxel/grave_things.json` | The stone and the bones, sculpted by `tools/gen_grave_art.py`: every part in cells, with the irregular lumps it breaks into and each lump's hull |
+
+- **The clock of the angel** (seconds since the blow): the side bursts at 0, he is inside at 0.24, it leans from 0.25, it is
+  off its foot at 1.15, down at 1.7; its head is beside the hole at 2.0; the hand is out from 1.45 to 2.7. All of it is
+  `figure_at`, `wing_at`, `head_at` of `age`.
+- **Rubble and the man in it**: lumps and bones do not press on him who came in till he stands (`GraveGoods.spare`, `spare_s`).
+  Else he lies on a heap in there, his hand does not reach, and he comes up too late.
+- **`extra`**: the side that burst (0-7), + 8 the side was struck and not the statue, + 16 a man came in, + 32 x (1 + thirtieths
+  of a second) it was broken on its foot by a strong spell; then only rubble falls and there is no danger. + 1024 the wing that
+  stays comes down on the other side, + 2048 x (0 never opened before, then 1 and 2 by turns). A tomb: 1 a man came in, + 2 x the
+  same count. So a guest who comes after a tomb was opened and stood again finds in it what the host finds.
+- **Which way it falls**: struck at the side, back towards him who threw; struck at the statue itself, on the way he flew.
+- **The dead** are real wizards (`Wizard.spawn`), dead before the fight, unseen and out of the simulation until their tomb opens.
+  They are in `Combat.current.fighters` (so spells, blasts and grips find them) and in no list of the round's rules.
+- **The dead wizard on him**: he folds down over him who came in, his head leads (`_nuzzle`); at `off_him_s` he is shrugged off
+  and the two pass each other until the living one stands. So nobody is late on his feet because of the body on him.
+- **Nobody at home**: one old moth (`GraveGoods.Moth`, only for the eye, each machine its own) comes up and sits on his head.
+- **The hand on the stone face** (`_grope`): the empty hand, his arms slack meanwhile (`slack_arms`): a whole arm pulls back to where
+  its own muscles want it and never arrives. It feels about on the step, goes up high while the head rolls in under it, and comes
+  down on brow, nose and chin; from behind or beside it goes round before the face first.
+- **On the stone, never in it** (`_off_the_stone`): while the head rolls, his forearms are pushed out of the place where it will lie;
+  from when his hand is before the face, the head is a solid for his forearms alone (`ARMS_ONLY`, one hull), and it stays one as
+  long as a forearm is over it, also when he is on his feet. A solid for all of him could hold him down in there.
+- **His body behind the stone, never in it** (`head_rest`, `_grope`, `_body_off`): the stone face looks up and in over the edge, so his
+  hand reaches it although he lies well back; his own head is laid beside the reaching arm, 0.47 m short of the stone one. What of
+  head, trunk, upper arms or legs still comes into the stone is moved off it: in the hold each part back into the tomb, else all of
+  him along the floor. He is carried nearer (`far`) only while nothing of him is in the stone.
+  Measured on his living voxels against the head's real cells, 26 throws from all sides and 6 dashes: trunk and upper arms never in
+  it, his head at the most in its third layer (2.5 cm each) for 0.07 s, his forearms in the second for 0.07 s, a shin in the third for
+  0.03 s. The middle of his hand came within 0.1 m of the stone in 24 of the 26 throws, within 0.19 m in all. Five who jumped free
+  before or while the head came: nothing of them deeper than 5 cm for longer than 0.07 s.
+- **His arm is turned as well as drawn** to where it should be: with a push at the middles alone the forearm lagged and the hand hung
+  beside the stone.
+- **Whom it strikes** (`_strike`) is thrown out from under the trunk, and he who stands by its head before it, never back under it; the
+  wing that stays comes down on the side where nobody is about to lie (`OTHER` in `extra`); the rubble about him is let through
+  him till he stands and is clear of it (`GraveGoods.unburden`). 36 men struck 2.9 to 4.3 m out: up after 2.27 to 2.91 s.
+- **Raw stone is dark**: a face of a lump that was inside the whole part is drawn at `GraveArt.FRESH` of its colour; bones are not.
+- **Events are once only**: `pose()` and `look()` both come to `_events()` in the step it is set off; `_over` is emptied only
+  when the thing stands again.
+- **Bones** are rubble (`Breakable.Piece`): counted, merged, blown about and thrown like all rubble, each machine its own. A jolt
+  over `snap_mps` breaks one in two.
+- **The skull or the arm** he comes up with is held by the tomb's own clock (`keep_from_s`, `skull_to_s`, `arm_to_s`), so every
+  machine sees the same; only the host lifts his hand (`Wizard.hauled`), and any step, stroke or blow comes first.
+- Suite `test_thing_grave`; film probe `film_graves` (`SCENE=angel` or `tombs`).
