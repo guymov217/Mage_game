@@ -265,7 +265,7 @@ func test_into_the_angels_tomb_weak_and_hard() -> void:
 		var spans := await _up(m)
 		print("   from %.1f m at %.2f m/s: deepest %.2f m, his hand came within %.2f m of the stone face, stands after %s" % [far, a.strength(), deep, a._feel, spans])
 		t.check(int(a.get_meta(&"opened", 0)) == 1, "it is opened once")
-		t.check(a._feel < 0.16, "a hand finds the stone face: %.2f m" % a._feel)
+		t.check(a._feel < 0.12, "a hand finds the stone face: %.2f m" % a._feel)
 		t.check(spans.size() == 1 and float(spans[0].s) <= 3.4, "on his feet within the limit, %s" % [spans])
 		while a.state == Things.ACTIVE:
 			await Kit.steps(self, 1)

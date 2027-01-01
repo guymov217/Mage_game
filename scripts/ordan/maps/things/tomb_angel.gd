@@ -422,8 +422,10 @@ func _burst_lid(quiet: bool) -> void:
 	for i in rows.size():
 		var c: Vector3 = rows[i].c
 		var away := Vector3(c.x, 0, c.z)
-		away = away.normalized() if away.length() > 0.15 else fall()
-		var push := global_basis * (away * (3.1 + 0.3 * sin(i * 5.0)) + fall() * 0.8) + Vector3.UP * (2.3 + 0.4 * sin(i * 3.0))
+		away = away.normalized() if away.length() > 0.15 else -fall()
+		if low():      # (and nothing of it onto the step before the hole, where the stone head comes to lie)
+			away = (away - fall() * (maxf(0.0, away.dot(fall())) + 0.35)).normalized()
+		var push := global_basis * (away * (3.1 + 0.3 * sin(i * 5.0)) + fall() * (0.0 if low() else 0.8)) + Vector3.UP * (2.3 + 0.4 * sin(i * 3.0))
 		var b := Art.fling(board.court, "lid", [i], global_transform * Transform3D(Basis.IDENTITY, Vector3(0, H - 0.06, 0)), Vector3.ZERO if quiet else push,
 			(global_basis * Vector3.UP.cross(away)) * 2.6, clampf(float(rows[i].v) * float(Tuning.value("party.graves").kg_per_l), 1.0, float(Tuning.value("party.graves").kg_most)))
 		goods.spare(b, self)
@@ -640,7 +642,7 @@ func _grope(age: float, dt: float) -> void:
 	if not f.alive or not f.state in ["down", "rising"] or (f.torso.global_position - global_position).slide(Vector3.UP).length() > 1.3:
 		return
 	if _last < num("grope_s"):
-		_hand = _far_hand(w)
+		_hand = _reaching_hand(w)
 	var side := ""
 	for s: String in [_hand, CastBody.other(_hand)]:
 		if CastBody.hand_there(w, s):
@@ -682,19 +684,12 @@ func _grope(age: float, dt: float) -> void:
 			f.torso.apply_central_impulse(-push)
 
 
-## The hand whose shoulder lies farther from the stone face: that arm comes across to it. The near one would have to reach up past
-## his own ear, and no shoulder turns so far.
-func _far_hand(w: Wizard) -> String:
-	var best := _hand
-	var most := -INF
-	for s: String in ["L", "R"]:
-		var up: VoxelPart = w.f.arm[s].upper
-		if CastBody.hand_there(w, s) and up.parent_part != null:
-			var d := (up.parent_part.global_transform * up.pa).distance_to(nose())
-			if d > most:
-				most = d
-				best = s
-	return best
+## The empty hand, if he has it: a wand would only poke about in that face.
+func _reaching_hand(w: Wizard) -> String:
+	var bare := CastBody.other(w.wand_side())
+	if CastBody.hand_there(w, bare):
+		return bare
+	return CastBody.other(bare)
 
 
 ## Where the middles of his upper arm and forearm are when his hand is at `goal`, or as near as they reach (Fighter._reach_arm).

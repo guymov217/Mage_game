@@ -74,6 +74,9 @@ Numbers: `party.things` in `data/tuning.json`. Checks: `test_map_things`; `-- --
 - **The dead wizard on him**: he folds down over him who came in, his head leads (`_nuzzle`); at `off_him_s` he is shrugged off
   and the two pass each other until the living one stands. So nobody is late on his feet because of the body on him.
 - **Nobody at home**: one old moth (`GraveGoods.Moth`, only for the eye, each machine its own) comes up and sits on his head.
+- **The hand on the stone face** (`_grope`): the empty hand, his arms slack meanwhile (`slack_arms`): a whole arm pulls back to where
+  its own muscles want it and never arrives. Twelve throws from 2.3 to 2.9 m: within 0.06 m of the nose each time, on it for 0.6 to 0.9 s.
+- **Raw stone is dark**: a face of a lump that was inside the whole part is drawn at `GraveArt.FRESH` of its colour; bones are not.
 - **Events are once only**: `pose()` and `look()` both come to `_events()` in the step it is set off; `_over` is emptied only
   when the thing stands again.
 - **Bones** are rubble (`Breakable.Piece`): counted, merged, blown about and thrown like all rubble, each machine its own. A jolt
