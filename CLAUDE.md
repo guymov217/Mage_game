@@ -123,6 +123,9 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   book without that hand, a blow flaps it shut. The rival sees that he reads, never what. No list of symbols on the screen.
 - FOUR FAVOURITES (Guy, 1 Jan 2027, after the pictures: "yes, but improve the look"): four coloured ribbons in the academy's book choose what the
   book in the hand shows. Never a limit: every other known symbol works. Both books must look far richer than the sketch (leather, paper, silk, ink).
+- BOTH BOOKS LOOK LIKE THE GAME (Guy, 1 Jan 2027, on the first pictures of a realistic leather book: "both the book the player holds in battle and
+  the book he opens must fit the character and the look of the game"): one voxel book, in the hand and large on the screen: matte cells, stepped
+  edges, painted light, rich but never photographic leather, metal or parchment. Letters stay a readable font. The same holds for every new screen.
 - LEAD'S RULINGS on that work (not Guy's words; he may overrule them): a full telekinetic throw may not cut off or break the spine, and only a long row of
   them may kill; a Ward softens the portal's landing only if it was up BEFORE the floor opened; a broken leg still walks (forward about half the pace);
   whoever is thrown stands within 3.4 s of the grip; the lake's beacons may break; the public casual queue keeps its old rules, the social chaos
