@@ -318,6 +318,7 @@ func advance(dt: float) -> void:
 			SPENT:
 				if _plays(t):
 					t.pose(age_of(t))
+					t.settle(age_of(t), dt)
 				if _match.opts.open_arena and _match.clock >= maxf(t.due, t.retry_t):
 					if _empty(t):
 						_stage(t, READY, 0.0)

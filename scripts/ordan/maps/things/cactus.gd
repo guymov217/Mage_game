@@ -36,7 +36,10 @@ var _last := -1.0                                  # (host) the age of the step 
 var _gone := {}                                    # (host) debris that stands: shell -> true
 var _spared := {}             # whom it has just struck -> [his spine as it was, so many steps more]
 var _flying := {}                                  # (host) him it sent home: {f, t, spin, met}
-var _clear: Array = []                             # (host) who is being moved out from under it: [f, way]
+var _clear: Array = []                             # (host) who is being moved out from under it: [f, way, seconds more]
+var _out := {}                                     # (host) who has a part of him where a round comes to lie: fighter id -> [place he goes to, look again in so many steps]
+var _lying: Array = []                             # (host) those places: [the other way round its frame, half its height, its radius]
+var _warned := false                               # (host) the round is over, and who stood under the top has been sent aside
 
 
 static func num(key: String) -> float:
@@ -396,6 +399,9 @@ func armed(hit: Dictionary) -> void:
 	_gone.clear()
 	_flying = {}
 	_clear.clear()
+	_out.clear()
+	_lying.clear()
+	_warned = false
 	extra = 7.0
 	if hit.by == "fire":
 		extra += BURNT
@@ -525,6 +531,7 @@ func step(age: float, dt: float) -> void:
 			extra += FLOWER * (who if who >= 0 else 15)
 	_fly_on(age, dt)
 	_move_away(dt)
+	_out_of_it(age, dt)
 	_last = age
 
 
@@ -685,6 +692,89 @@ func _move_away(dt: float) -> void:
 				q.apply_central_impulse((_clear[i][1] as Vector3) * maxf(0.0, 2.4 - q.linear_velocity.dot(_clear[i][1])) * minf(1.0, dt * 12.0) * q.mass)
 
 
+## Where the tub, the stump and the rounds are once all of it lies still. The arms are light: they lie against a shin, no more.
+func _places() -> Array:
+	if _lying.is_empty():
+		for part: Array in [[0.0, 0.6, 0.55], [0.6, PLOP, GIRTH]]:
+			_lying.append([(global_transform * Transform3D(Basis.IDENTITY, Vector3(0, (part[0] + part[1]) * 0.5, 0))).affine_inverse(), (part[1] - part[0]) * 0.5, part[2]])
+		for i in ROUNDS.size():
+			var mid: float = (ROUNDS[i][0] + ROUNDS[i][1]) * 0.5
+			_lying.append([(global_transform * piece(i, 99.0) * Transform3D(Basis.IDENTITY, Vector3(0, mid, 0))).affine_inverse(), (ROUNDS[i][1] - ROUNDS[i][0]) * 0.5, 0.37])
+	return _lying
+
+
+## Whether any part of him, as thick as it is, `by` further along the floor, is in one of those or nearer than `room_`.
+func _in_it(f: Fighter, by: Vector3, room_: float) -> bool:
+	for place: Array in _places():
+		var to: Transform3D = place[0]
+		for q: VoxelPart in f.parts:
+			if not is_instance_valid(q) or q.severed:
+				continue
+			var l: Vector3 = to * (q.global_position + by)
+			var thick := room_ + 0.9 * minf(q.half_ext.x, q.half_ext.z)
+			var r: float = float(place[2]) + thick
+			if absf(l.y) < float(place[1]) + thick and l.x * l.x + l.z * l.z < r * r:
+				return true
+	return false
+
+
+## Nobody stays in what fell off it. From the landing on whoever has a part of him where a round comes to lie (or in the tub: he was
+## let go in it) goes out of it by the nearest way: standing with a few quick steps of his own, lying along the floor.
+func _out_of_it(age: float, dt: float) -> void:
+	if burnt() or age < num("land_s"):
+		return
+	for w: Wizard in board.court.wizards:
+		var f := w.f
+		var id := f.get_instance_id()
+		if f.torso == null or not f.alive or board.held(f) or (f.torso.global_position - global_position).slide(Vector3.UP).length() > num("fall_to_m") + 1.0:
+			_out.erase(id)
+			continue
+		var row: Array = _out.get(id, [Vector3.INF, (w.slot * 3) % 8])
+		row[1] -= 1
+		if int(row[1]) < 0:
+			row[1] = 8
+			if not _in_it(f, Vector3.ZERO, num("out_m") * 0.2):
+				row[0] = Vector3.INF
+			else:
+				row[0] = _way_out(f, row[0])
+				if row[0] != Vector3.INF and f.state == "stand":
+					var go := ((row[0] as Vector3) - f.torso.global_position).slide(Vector3.UP)
+					f.reel(go.normalized() * clampf(go.length() * 5.0, num("out_mps") * 0.5, num("out_mps")), 0.2)
+		_out[id] = row
+		if row[0] == Vector3.INF or f.state == "stand":
+			continue
+		var way_ := ((row[0] as Vector3) - f.torso.global_position).slide(Vector3.UP).normalized()
+		for q: VoxelPart in f.parts:
+			if is_instance_valid(q) and not q.severed:
+				q.apply_central_impulse(way_ * maxf(0.0, num("out_mps") - q.linear_velocity.dot(way_)) * minf(1.0, dt * 12.0) * q.mass)
+
+
+## The nearest place where none of him, as he stands or lies now, is in any of it and no wall is in between; `was`: where he goes
+## already, kept as long as it is about as good.
+func _way_out(f: Fighter, was: Vector3) -> Vector3:
+	var at_ := f.torso.global_position
+	var best := Vector3.INF
+	var least := INF
+	var own: Array[RID] = []
+	for b: Variant in shells:
+		if is_instance_valid(b):
+			own.append((b as Breakable).get_rid())
+	for far: float in [0.15, 0.3, 0.5, 0.75, 1.0, 1.3, 1.7]:
+		if far - 0.25 > least:
+			break
+		for k in 12:
+			var d := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 12.0) * far
+			var cost := far + (0.3 * (at_ + d).distance_to(was) if was != Vector3.INF else 0.0)
+			if cost >= least or _in_it(f, d, num("out_m")):
+				continue
+			var ask := PhysicsRayQueryParameters3D.create(at_, at_ + d * (1.0 + 0.3 / far), VoxelPart.LAYER_WORLD, own)
+			if not f.get_world_3d().direct_space_state.intersect_ray(ask).is_empty():
+				continue
+			least = cost
+			best = at_ + d
+	return best
+
+
 ## The flower drifts to him it sent home, if he is anywhere near where it comes down; or else to a head right under it.
 func _who_gets_it() -> int:
 	var near := (global_transform * flower(num("flower_s"))).origin
@@ -707,10 +797,12 @@ func let_go(f: Fighter) -> void:
 	board.release(f, home_way() * 0.8)
 
 
-## The round is over and the top still comes down: whoever is under it is moved aside, and that is all.
-func aftermath(age: float, last: float, dt: float) -> void:
+## The round is over and the top still comes down: whoever is under it is moved aside, and that is all. However late the bell
+## rang, he is; and whoever did not get out in time goes out of the rounds as in the fight.
+func aftermath(age: float, _last_: float, dt: float) -> void:
 	_keep_spines()
-	if not burnt() and last < num("land_s") and age >= num("land_s") - 0.35 and last < num("land_s") - 0.35:
+	if not burnt() and not _warned and age >= num("land_s") - 0.35 and age < num("land_s"):
+		_warned = true
 		for w: Wizard in board.court.wizards:
 			if w.f.torso == null or w.f.untouchable:
 				continue
@@ -719,6 +811,11 @@ func aftermath(age: float, last: float, dt: float) -> void:
 				board.shove(w.f, out * 2.4)
 				_clear.append([w.f, out, 1.2])
 	_move_away(dt)
+	_out_of_it(age, dt)
+
+
+func settle(age: float, dt: float) -> void:
+	_out_of_it(age, dt)
 
 
 func ended() -> void:
@@ -744,6 +841,7 @@ func look(state_: int, old: int) -> void:
 	if state_ == READY:
 		_gone.clear()
 		_clear.clear()
+		_out.clear()
 		_flying = {}
 	if view != null:
 		view.look(state_, old)

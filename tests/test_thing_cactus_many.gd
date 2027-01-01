@@ -143,9 +143,9 @@ func test_twenty_times_on_people() -> void:
 		var h := _hurt(f)
 		if h != "":
 			hurt.append([i, how, h])
-		for s: Breakable in b.shells:
-			if th._inside(f, s):
-				inside.append([i, how, s.name])
+		for s in b.shells.size():
+			if th._inside(f, b.shells[s]):
+				inside.append([i, how, s])
 	all.sort()
 	print("   felled %s of %d each; %.2f / %.2f / %.2f s" % [felled, n / 3, all[0], all[all.size() / 2], all[-1]])
 	t.check(felled.values().all(func(k): return k * 2 >= n / 3), "it fells who is under it: %s" % [felled])
