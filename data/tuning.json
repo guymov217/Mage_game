@@ -1364,6 +1364,7 @@
   "cloth.trouser_k": {"value": 0.82, "impl": true, "doc": "הגוף והבגדים: the trousers are the shirt's linen this bright"},
   "cloth.linen_sink": {"value": 0.3, "impl": true, "doc": "הגוף והבגדים: the linen showing through a cut in tight cloth is drawn this much of a cell sunk under the robe's edge"},
   "cloth.linen_size": {"value": 0.86, "impl": true, "doc": "הגוף והבגדים: and this much smaller"},
+  "cloth.soak_inside_m": {"value": 0.12, "impl": true, "doc": "הגוף והבגדים: how far from a wound of the trunk the inside of the robe is wet with blood (m)"},
   "cloth.thread_light": {"value": 0.35, "impl": true, "doc": "הגוף והבגדים: a torn edge's frayed threads: the robe this much toward white (cloth edges, never a wound's red)"},
   "cloth.ember_glow": {"value": 0.55, "impl": true, "doc": "הגוף והבגדים: a burning edge's glow: a thin dim ember line, dimmer than any fire spell's trail on purpose"},
   "cloth.wet_dark": {"value": 0.42, "impl": true, "doc": "הגוף והבגדים: wet cloth darkens this much"},

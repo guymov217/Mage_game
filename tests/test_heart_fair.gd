@@ -55,6 +55,7 @@ func test_inside_the_ring_strikes() -> void:
 		await _close(d)
 
 
+const Eye := preload("res://tests/drawn_eye.gd")
 const UP_ := Vector3.UP
 
 
@@ -325,4 +326,30 @@ func test_blows_never_bore_through_him() -> void:
 	var through := all.keys().filter(func(c: Vector2i) -> bool: return all[c] >= 4 and left[c] == 0)
 	t.check(gone > 30,"each blow takes voxels where it lands (%d)" % gone)
 	t.eq(through.size(),0,"places where one could look clean through him")
+	# (And not only the voxels: what is drawn of him, seen from all round. The look into a wound ends on flesh, bone or linen.)
+	var saw: PackedInt32Array = Eye.new(d.wizard.f).round_him(trunk.global_position+Vector3.DOWN*0.05,18,30)
+	t.check(saw[0] > 100,"the wounds are looked into from eighteen sides (%d looks)" % saw[0])
+	t.eq(saw[1],0,"looks that go past flesh that is not drawn and clean through him")
+	# (One in a hundred may graze him along his side under the robe, further than the flesh behind a wound is drawn.)
+	t.check(saw[2]*100 <= saw[0],"looks that go past flesh that is not drawn onto the inside of his robe (%d of %d)" % [saw[2],saw[0]])
+	await _close(d)
+
+
+## The flesh drawn behind a wound lies under his skin and his robe: all of it that may ever be drawn, on a man not hurt, is met by no
+## look from round him or from above (the trunk's own voxels at the shoulders stood out through the sleeves).
+func test_the_flesh_behind_a_wound_never_stands_out() -> void:
+	var d := await _tree()
+	var f: Fighter = d.wizard.f
+	var n := 0
+	for p: VoxelPart in f.parts:
+		if p.fine.has("code") and (p.fine.d as Dictionary).has("k"):
+			p.fine.fill = {}
+			var ok := FineBody._fill_map(p)
+			for i in ok.size():
+				if ok[i] == 1:
+					p.fine.fill[i] = -1
+			n += ok.count(1)
+	var why := {}
+	var out: int = Eye.new(f,1.3).stands_out(f.torso.global_position,12,50,why)
+	t.check(n > 2000 and out == 0,"flesh seen through a whole robe: %d looks, %d voxels may be drawn %s" % [out,n,why])
 	await _close(d)

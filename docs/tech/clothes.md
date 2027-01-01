@@ -58,7 +58,8 @@ bin (so "everything below t in bins a..b" is a contiguous slice, never a flood f
 - `st: Image` RGBA8, two texels per cell (width 512 = 256 cells a row), uploaded as `cloth_tex`:
   - texel 0, static (filled once from `cl`): class, region, t, and "over a plate" (rune robes).
   - texel 1, dynamic: R flags (bit0 gone, bit1 torn edge, bit2 burning edge, bit3 frozen stiff, bit4 in a flap,
-    bit5 linen shown under it; bit1 on a linen cell: it frames a wound and is soaked with blood), G char 0..255, B wet 0..255, A frost 0..255.
+    bit5 linen shown under it; bit1 on a linen cell: it frames a wound and is soaked with blood;
+    bit7 beside a wound of the trunk: the robe's inside is wet with blood), G char 0..255, B wet 0..255, A frost 0..255.
 - `lin`: the linen under-layer (2.4), `flaps` (2.6), `fronts` (fire, 2.7).
 - `dirty: bool`: the image is uploaded once per frame at most (`ImageTexture.update`), whatever happened that frame.
 
@@ -108,6 +109,13 @@ layer draws voxel `j`'s code-1 sub cells in LINEN: the shirt on the trunk and ar
   skin, fat and flesh); `_cover` gives it back. When the voxel dies (`shown`, off) its slot goes. Hooks: one line at
   the end of `_expose`, `_cover`, `shown`.
 - What shows, outside in, is therefore always: robe (inside: lining colour) -> linen -> skin -> fat -> flesh -> bone.
+- The flesh behind a wound (`FineBody._fill`, `fine.fill`): a wound bares only the voxels face to face with those it took, and the
+  body's map (`k`) draws them nearer his middle than the robe and not all alike, so past their edges and through slits between them one
+  saw the robe's empty inside, or clean through him, though every voxel lived. So every living voxel next to what is gone, and those just
+  under his skin up to four voxels off, are drawn too, one box each, in a MultiMesh of their own made at the part's first wound.
+  Not on a limb hanging bent at a break, and not on beasts (no `k`). `tests/drawn_eye.gd` looks with rays at what is DRAWN, not at voxels.
+- A fitted robe's inside is soaked with blood round a wound (`ClothSurface.SOAKED`, bit 7; `cloth.soak_inside_m`): looking along him under the robe one
+  sees a red wet strip, not an empty robe. A torn edge frays in the cloth's own colour, in shade, not in one pale thread colour.
 - Severing a limb with damaged cloth: `FineBody.taken` takes the script path for that part (not the core's), skips
   gone cells, tints the rest from the state, and adds the linen cells, so the falling limb looks as it did on him.
 

@@ -653,9 +653,10 @@ static func _dim(f: Fighter) -> void:
 		if not is_instance_valid(p) or (p as VoxelPart).fine.is_empty():
 			continue
 		var fine: Dictionary = (p as VoxelPart).fine
-		var mi = fine.get("wmi")
-		if mi != null and is_instance_valid(mi):
-			(mi as GeometryInstance3D).set_instance_shader_parameter("bare_glow", g)
+		for k in ["wmi", "fmi"]:
+			var mi = fine.get(k)
+			if mi != null and is_instance_valid(mi):
+				(mi as GeometryInstance3D).set_instance_shader_parameter("bare_glow", g)
 		if fine.get("inner_on", false):
 			for k in ["mi", "far_mi", "jaw_mi"]:
 				var o = fine.get(k)

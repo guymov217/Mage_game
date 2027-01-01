@@ -541,7 +541,8 @@ void fragment() {
 	if (cloth_on && cflags != 0) {
 		if (cloth_in) {
 			// (Through a hole in the robe: its inside, the lining in its shade; never flesh.)
-			c = cloth_inside * (0.9 + 0.2 * seed);
+			// (Beside a wound it is wet with his blood: ClothSurface.SOAKED.)
+			c = ((cflags & 128) != 0 ? vec3(0.147, 0.006, 0.006) : cloth_inside) * (0.9 + 0.2 * seed);
 			k = 8;
 		} else if ((cflags & 32) != 0) {
 			// The linen under the robe: pale, woven, lit as the cloth.
@@ -555,10 +556,12 @@ void fragment() {
 		}
 		// Char: black, matte (a burnt patch, a scorch, dust at its lightest).
 		c = mix(c, cloth_char * (0.8 + 0.4 * seed2), clamp(cloth_st.g * 1.15, 0.0, 1.0));
-		// A torn edge: frayed threads across it, a shade lighter than the cloth (never a wound's red).
+		// A torn edge: frayed threads across it, some in shade and some catching the light, each of what the cloth there is (his
+		// blood where it has run over it). All of one pale colour they drew a light border round every wound in a dark robe.
 		if ((cflags & 2) != 0 && (cflags & 32) == 0) {
 			float fray = step(0.5, fract((fuv.x + fuv.y) * 3.0 + seed * 7.0));
-			c = mix(c, cloth_thread, 0.35 + 0.3 * fray);
+			fray = mix(fray, 0.5, clamp(fpx * 1.5, 0.0, 1.0));
+			c = mix(c * mix(0.6, 0.96, fray), cloth_thread, 0.08 * fray);
 		}
 		// Wet: darker and a little glossy.
 		c *= 1.0 - cloth_wet_dark * cloth_st.b;
