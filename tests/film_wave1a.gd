@@ -7,8 +7,8 @@ const Furniture := preload("res://scripts/ordan/maps/party_furniture.gd")
 ## where: the lane's middle; gap; aim (foe | ahead metres); eye and mark from the lane's middle (x along the lane, z beside it)
 ## x, z: that middle in the hall; fz: the rival starts beside the lane and steps into it
 const TAKES := {
-	"even_step": {"form": "bolt", "gap": 4.6, "x": 4.8, "eye": Vector3(4.4, 1.9, 4.7), "mark": Vector3(3.7, 0.95, -0.2), "fov": 54.0, "secs": 3.6, "foe": "still",
-		"room": [["tea", 1.7, -1.15, 0.0], ["catch", 2.9, -1.35, 0.0]]},
+	"even_step": {"form": "bolt", "gap": 4.6, "x": 3.8, "eye": Vector3(8.6, 1.7, 2.6), "mark": Vector3(4.6, 0.9, 0.0), "fov": 54.0, "secs": 3.8, "foe": "still",
+		"room": [["tea", 3.0, -1.3, 1.57], ["catch", 3.0, 1.3, 1.57]]},
 	"tumble": {"form": "bolt", "gap": 5.0, "x": 0.9, "z": 2.6, "eye": Vector3(5.6, 1.6, -4.0), "mark": Vector3(4.6, 1.2, 0.4), "fov": 58.0, "secs": 3.6, "foe": "still",
 		"eye2": Vector3(6.6, 1.25, -0.9), "move": [0.5, 1.5], "follow": 0.8, "room": [["tea", 4.4, 0.0, 1.57]]},
 	"springboard": {"form": "bolt", "gap": 4.6, "x": 4.8, "eye": Vector3(2.6, 1.3, 5.0), "mark": Vector3(1.7, 1.7, 0.0), "fov": 60.0, "secs": 4.8, "foe": "still"},
@@ -20,7 +20,7 @@ const TAKES := {
 		"room": [["tea", -0.6, 0.0, 1.57], ["still", -2.3, -1.9, 0.3], ["catch", -3.9, 0.5, 1.2]]},
 	"wall_wrestler": {"form": "bolt", "gap": 5.0, "x": 4.4, "eye": Vector3(3.2, 1.7, 5.2), "mark": Vector3(3.9, 1.2, 0.0), "fov": 58.0, "secs": 4.2, "foe": "still",
 		"room": [["study", 5.5, 0.0, -1.57]]},
-	"weathering": {"form": "bolt", "gap": 5.0, "x": 5.0, "eye": Vector3(2.6, 1.7, 4.4), "mark": Vector3(1.7, 0.85, 0.0), "fov": 54.0, "secs": 5.6, "foe": "still",
+	"weathering": {"form": "bolt", "gap": 5.0, "x": 5.0, "eye": Vector3(2.6, 1.7, 4.4), "mark": Vector3(1.7, 0.85, 0.0), "fov": 50.0, "secs": 4.3, "foe": "still",
 		"room": [["tea", 1.1, 0.0, 1.57]]},
 }
 var m: DuelMatch
@@ -200,15 +200,23 @@ func _process(_dt: float) -> void:
 		_shooting = true
 		var at := float(_due.pop_front())
 		get_viewport().disable_3d = false
-		await RenderingServer.frame_post_draw
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("%s/%s_%s_%03d.png" % [stills, id, take.form, roundi(at * 100.0)])
+		var eyes := OS.get_environment("EYES").split(";", false)      # (x,y,z, look x,y,z from the lane's middle; several views of one moment)
+		get_tree().paused = not eyes.is_empty()
+		for e in maxi(1, eyes.size()):
+			if not eyes.is_empty():
+				var n := (eyes[e] as String).split_floats(",")
+				lens.global_position = _at(n[0], n[2]) + UP * n[1]
+				lens.look_at(_at(n[3], n[5]) + UP * n[4])
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s_%s_%03d%s.png" % [stills, id, take.form, roundi(at * 100.0), "_%d" % e if not eyes.is_empty() else ""])
+		get_tree().paused = false
 		get_viewport().disable_3d = true
 		_shooting = false
 
 
 func _physics_process(dt: float) -> void:
-	if m == null or not is_instance_valid(m) or m.phase != "fight" or m.court.wizards.size() < 2 or lens == null:
+	if get_tree().paused or m == null or not is_instance_valid(m) or m.phase != "fight" or m.court.wizards.size() < 2 or lens == null:
 		return
 	if since >= 0.0:
 		since += dt
@@ -296,7 +304,7 @@ func _act(_t: float) -> void:
 	match id:
 		"weathering":
 			# He walks up to his cover and leans on it.
-			if since > 2.4 and since < 4.2:
+			if since > 1.0 and since < 2.6:
 				m.inputs[1].move_axis = Vector2(0.0, 0.8)
 		"springboard":
 			# And the wizard who laid it takes the second jump himself.

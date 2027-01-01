@@ -8844,10 +8844,18 @@
       "back_m": 2.0,
       "rune_go_m": 2.4,
       "rune_side_m": 2.0,
-      "sleeve_side_m": 1.3
+      "sleeve_side_m": 1.3,
+      "spill_n": 4,
+      "stand_s": 0.12,
+      "domino_s": 0.16,
+      "dominoes_s": 0.9,
+      "last_s": 0.3,
+      "off_m": 0.7,
+      "plank_mps": 2.6,
+      "slam_m": 0.6
     },
     "impl": true,
-    "doc": "scripts/duel/pairs/even_step.gd. A row: step_mps the one speed everything goes back at, brake_mps2 how dead it stops, line_s how long the ruled line is lit before anything moves, gather_m how far before the first man the comb starts, load_kg and row_n what may stand in a row (lump_n: loose rubble), hold_s the control it claims, ward_k a raised Ward's share of the speed (it goes half as far), crash_mps the speed at which a wall in the way makes a thrown man of him, nod_rad how far he nods over the line. ring_m to ring_goal_m: nova; rise_m: raise; fan_k: burst's share of the way; walk_mps, walk_s: the beam's line walks; back_m: wall and sleeve; rune_go_m."
+    "doc": "scripts/duel/pairs/even_step.gd. A row: step_mps the one speed everything goes back at, brake_mps2 how dead it stops, line_s how long the ruled line is lit before anything moves, gather_m how far before the first man the comb starts, load_kg and row_n what may stand in a row (lump_n: loose rubble), hold_s the control it claims, ward_k a raised Ward's share of the speed (it goes half as far), crash_mps the speed at which a wall in the way makes a thrown man of him, nod_rad how far he nods over the line. ring_m to ring_goal_m: nova; rise_m: raise; fan_k: burst's share of the way; walk_mps, walk_s: the beam's line walks; back_m: wall and sleeve; rune_go_m. The end of a row: spill_n small things fly off each piece of furniture, the row stands stand_s, then goes over one every domino_s (all within dominoes_s) and the men last_s after the things; who is off_m from his place by then stays up; plank_mps the speed of his middle as he goes over; slam_m the last stretch of a Beam let go."
   },
   "combo.air_arcane.shove_m": {
     "value": 4.5,
@@ -9308,6 +9316,8 @@
       },
       "old_s": 10.0,
       "creak_s": 0.45,
+      "grey_s": 0.8,
+      "crack_s": 1.5,
       "lean_mps": 1.0,
       "fall_J": 20,
       "beam_age_s": 0.2,
@@ -9317,7 +9327,7 @@
       "column_s": 4.0
     },
     "impl": true,
-    "doc": "scripts/duel/pairs/weathering.gd. ages: how many things of wood, straw or ice each ending makes old; old_s: how long they stay so (then they are what they were); creak_s: how long the grey takes to run through before it can give way; lean_mps: how fast a part of a body must come against it (its weight on top is always enough); fall_J: how hard the wreck is thrown (little: it runs down); beam_age_s: between two things for the ray; boards_s: how long the rune's cracked boards wait for the second step; curtain_s, column_s: how long wall and raise stand; ring_m, rise_m: reach."
+    "doc": "scripts/duel/pairs/weathering.gd. grey_s: how long the grey takes to cross a thing; crack_s: how long its long cracks run after it. ages: how many things of wood, straw or ice each ending makes old; old_s: how long they stay so (then they are what they were); creak_s: how long the grey takes to run through before it can give way; lean_mps: how fast a part of a body must come against it (its weight on top is always enough); fall_J: how hard the wreck is thrown (little: it runs down); beam_age_s: between two things for the ray; boards_s: how long the rune's cracked boards wait for the second step; curtain_s, column_s: how long wall and raise stand; ring_m, rise_m: reach."
   },
   "combo.weathering.depth_vox": {
     "value": 1,

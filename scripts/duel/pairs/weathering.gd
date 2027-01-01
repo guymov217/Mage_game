@@ -202,7 +202,7 @@ func grow_old(b: Breakable, from: Vector3) -> void:
 	if from.is_zero_approx():
 		from = flat_aim()
 	b.set_meta(&"years", get_instance_id())
-	var e := {"b": b, "id": b.get_instance_id(), "end": age + float(cfg.old_s), "hp": b.hp, "from": from, "born": age, "wear": null, "box": Room.box_of(b), "dust": age}
+	var e := {"b": b, "id": b.get_instance_id(), "end": age + float(cfg.old_s), "hp": b.hp, "from": from, "born": age, "wear": null, "box": Room.box_of(b), "dust": age, "creak": age + float(cfg.grey_s) * 0.5}
 	b.hp = minf(b.hp, 1.0)       # (the first shot is enough)
 	b.broke.connect(_run_down.bind(e), CONNECT_ONE_SHOT)
 	if DisplayServer.get_name() != "headless":
@@ -252,6 +252,12 @@ func _lean(_dt: float) -> void:
 		if age - float(e.born) < float(cfg.creak_s):
 			continue
 		var b: Breakable = e.b
+		if age >= float(e.creak):
+			# (the cracks run on with a sound each, and a pinch of dust jumps out of them)
+			e.creak = age + (float(cfg.crack_s) * 0.3 if age - float(e.born) < float(cfg.grey_s) + float(cfg.crack_s) else 1.7)
+			cue("wood_groan", b.global_position)
+			var top: AABB = b.global_transform * (e.box as AABB)
+			splash(top.position + top.size * Vector3(0.2 + 0.6 * rnd(int(age * 20.0), 3), 0.95, 0.2 + 0.6 * rnd(int(age * 20.0), 5)), UP, 7, 0.9, 0.04, Wear.GREY)
 		if e.wear != null and age >= float(e.dust):
 			e.dust = age + 0.14
 			var box: AABB = b.global_transform * (e.box as AABB)

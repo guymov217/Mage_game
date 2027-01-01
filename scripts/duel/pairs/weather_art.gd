@@ -13,6 +13,7 @@ uniform vec3 wind = vec3(1.0, 0.0, 0.0);
 uniform vec3 mid = vec3(0.0);
 uniform float reach = 1.0;
 uniform float when = 0.0;
+uniform float split = 0.0;           // how far the long cracks have run, 0..1
 uniform bool own = false;            // (a piece of the wreck: the grain goes with it)
 varying vec3 w;
 varying vec3 wn;
@@ -29,6 +30,14 @@ void fragment() {
 	float grey = clamp(front * 3.0, 0.0, 1.0);
 	float crack = step(0.90, h(grain + 7.0)) * smoothstep(0.55, 0.8, front + 0.2 * h(cell));
 	float pit = step(0.965, h(cell + 3.0)) * smoothstep(0.5, 0.7, front);
+	// The long cracks: lane by lane down the grain, jagged, running on from the side of the wind while it still stands.
+	float across = up ? p.x : (abs(wn.x) > 0.5 ? p.z : p.x);
+	float down = up ? p.z : p.y;
+	float jag = (h(vec3(floor(down / 0.135), 5.0, 1.0)) - 0.5) * 0.11;
+	float lane = floor((across + jag) / 0.23);
+	float gap = fract((across + jag) / 0.23) * 0.23;
+	float ran = split * 1.7 - gone * 0.75 - h(vec3(lane, 2.0, up ? 1.0 : 3.0)) * 0.55 - h(vec3(floor(down / 0.045), lane, 4.0)) * 0.08;
+	crack = max(crack, step(gap, 0.02 + 0.035 * clamp(ran * 2.0, 0.0, 1.0)) * step(0.0, ran) * step(0.01, split));
 	vec3 tone = mix(vec3(0.235, 0.225, 0.205), vec3(0.42, 0.405, 0.37), h(grain + 1.0) * 0.6 + h(cell) * 0.4);
 	ALBEDO = mix(tone, vec3(0.035, 0.03, 0.028), max(crack, pit));
 	ALPHA = max(grey * 0.93, max(crack, pit));
@@ -61,6 +70,7 @@ static func wreck(b: Breakable, m: ShaderMaterial) -> void:
 	old.set_shader_parameter("own", true)
 	old.set_shader_parameter("mid", Vector3.ZERO)
 	old.set_shader_parameter("when", 2.4)
+	old.set_shader_parameter("split", 1.0)
 	for c: Dictionary in b._chunks:
 		if is_instance_valid(c.get("node")) and c.node is GeometryInstance3D:
 			(c.node as GeometryInstance3D).material_overlay = old
@@ -180,7 +190,9 @@ static func paint(out: Array, c: Node) -> void:
 static func ages(out: Array, c: Node, t: float) -> void:
 	for e: Dictionary in c.old:
 		if e.wear != null:
-			(e.wear as ShaderMaterial).set_shader_parameter("when", clampf((t - float(e.born)) / float(c.cfg.creak_s) * 0.75 + maxf(0.0, t - float(e.born) - float(c.cfg.creak_s)) * 0.12, 0.0, 1.3))
+			var old := t - float(e.born)
+			(e.wear as ShaderMaterial).set_shader_parameter("when", clampf(old / float(c.cfg.grey_s) + maxf(0.0, old - float(c.cfg.grey_s)) * 0.12, 0.0, 1.3))
+			(e.wear as ShaderMaterial).set_shader_parameter("split", clampf((old - float(c.cfg.grey_s) * 0.5) / float(c.cfg.crack_s), 0.0, 1.0))
 	for q: Dictionary in c.clouds:
 		cloud(out, q, t)
 	if not c.boards.is_empty():

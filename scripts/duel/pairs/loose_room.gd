@@ -63,6 +63,23 @@ static func bowl(c: Node, l: RefCounted, f: Fighter, v: float) -> bool:
 	return preload("res://scripts/duel/pairs/true_push.gd").launch(c, f, (l.vel as Vector3).slide(UP).normalized() * dv + UP * 1.2)
 
 
+## What stands on it does not stop with it: up to `n` of its small things (the cups and the pot, the books) go on at `v`.
+static func spill(b: Breakable, v: Vector3, n: int) -> int:
+	if not is_instance_valid(b) or b.broken or not b.is_in_group(&"party_furniture"):
+		return 0
+	var out := 0
+	for i in n:
+		var had := Breakable.pieces.size()
+		b._chip(middle(b), v.normalized(), Breakable.J_MIN, 1)
+		if b.broken or Breakable.pieces.size() <= had:
+			break
+		for p: Variant in Breakable.pieces.slice(had):
+			if is_instance_valid(p) and p is RigidBody3D:
+				p.linear_velocity = v * (0.8 + 0.09 * (out % 4)) + UP * (1.3 + 0.35 * (out % 3))
+				out += 1
+	return out
+
+
 static func middle(b: Breakable) -> Vector3:
 	return b.global_transform * box_of(b).get_center()
 
@@ -169,6 +186,7 @@ class Load extends RefCounted:
 	var met: Object = null             # what stopped it
 	var met_at := Vector3.INF
 	var done := false
+	var tip := {}                      # it goes over its front edge: {way, axis, pivot, arm (weight against turning), w (radians a second), lean}
 
 	func alive() -> bool:
 		return is_instance_valid(b) and not b.broken and b.is_inside_tree() and not b.is_queued_for_deletion()
@@ -242,6 +260,58 @@ class Load extends RefCounted:
 		spin = w
 		flying = true
 		upright = false
+
+	## Its feet stopped dead and the rest of it was going at `v` toward `way`: that turn about its front edge, by its own height
+	## and depth. False when it is too broad and low to go over by it (it only rocks, and stays as it is).
+	func tip_over(way: Vector3, v: float) -> bool:
+		var half := box.size * 0.5
+		var turned := b.global_basis.orthonormalized()
+		var deep := absf(turned.x.dot(way)) * half.x + absf(turned.y.dot(way)) * half.y + absf(turned.z.dot(way)) * half.z
+		var high := absf(turned.x.y) * half.x + absf(turned.y.y) * half.y + absf(turned.z.y) * half.z
+		var arm := (deep * deep + high * high) * 4.0 / 3.0
+		var w := v * high / arm
+		if 0.5 * arm * w * w <= Tuning.f("combo.loose_room.g") * (sqrt(deep * deep + high * high) - high):
+			return false
+		tip = {"way": way, "axis": UP.cross(way).normalized(), "pivot": mid() + way * deep - UP * high, "arm": arm, "w": w, "lean": 0.0, "high": high}
+		return true
+
+	## A step of that fall. "" while it goes over; "broken" where its top struck the floor, a wall or a man; "stands" (it came back).
+	func tipping(dt: float) -> String:
+		if done:
+			return "gone"
+		if not alive():
+			done = true
+			return "broken"
+		var r: Vector3 = mid() - (tip.pivot as Vector3)
+		var over := r.dot(tip.way)
+		tip.w = float(tip.w) + Tuning.f("combo.loose_room.g") * over / float(tip.arm) * dt
+		if over < 0.0 and float(tip.w) < 0.05:
+			settle()
+			return "stands"
+		vel = (tip.axis as Vector3).cross(r) * float(tip.w)
+		_men(vel * dt, dt)
+		if not alive():
+			done = true
+			return "broken"
+		var was := b.global_transform
+		var by := Basis(tip.axis, float(tip.w) * dt)
+		b.global_transform = Transform3D(by * was.basis, (tip.pivot as Vector3) + by * (was.origin - (tip.pivot as Vector3)))
+		tip.lean = float(tip.lean) + float(tip.w) * dt
+		var q := PhysicsShapeQueryParameters3D.new()
+		var s := BoxShape3D.new()
+		s.size = (box.size - Vector3.ONE * Tuning.f("combo.loose_room.pad_m") * 2.0).max(Vector3.ONE * 0.04)
+		q.shape = s
+		q.transform = Transform3D(b.global_basis.orthonormalized(), mid())
+		q.collision_mask = VoxelPart.LAYER_WORLD
+		var off: Array[RID] = [b.get_rid()]
+		off.append_array(skip)
+		q.exclude = off
+		var info := b.get_world_3d().direct_space_state.get_rest_info(q)
+		if info.is_empty() and float(tip.lean) < PI * 0.5:
+			return ""
+		# It breaks where its top came down, as fast as its top was.
+		var at: Vector3 = (tip.pivot as Vector3) + (tip.way as Vector3) * float(tip.high) * 2.0 if info.is_empty() else info.point
+		return smash(at, (tip.way as Vector3), maxf(Tuning.f("combo.loose_room.break_mps"), float(tip.w) * float(tip.high) * 2.0))
 
 	## A wall, a post, the floor, another thing of the room.
 	func _meet(info: Dictionary) -> String:

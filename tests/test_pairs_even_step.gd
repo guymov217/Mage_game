@@ -137,8 +137,9 @@ func test_wall_rises_before_it_spends_a_step() -> void:
 	await Kit.close(self, m)
 
 
-## The row: he and the chairs beside him go back together, upright, and stop on the one line. Nothing is broken by it.
-func test_a_man_and_the_chairs_beside_him_stop_on_one_line() -> void:
+## The row: he and the chairs beside him go back together, upright, and stop on the one line. Then it goes over, the chairs one
+## after the other and he last.
+func test_a_row_stops_on_one_line_and_goes_over_like_dominoes() -> void:
 	var m := await duel()
 	await lane(m, 5.2, 5.0)
 	var f := m.wizard(1).f
@@ -159,8 +160,31 @@ func test_a_man_and_the_chairs_beside_him_stop_on_one_line() -> void:
 			t.check(him > 2.0 and him < 3.4, "he went back by the ruled way (%.2f m)" % him)
 			t.check(is_instance_valid(near_) and not near_.broken and is_instance_valid(far_) and not far_.broken, "the chairs stand whole")
 			t.check(absf(a - b) < 0.2 and absf(a - f.torso.global_position.dot(axis)) < 0.55, "all of them on the one line")
-			t.check(f.state == "stand" and near_.global_basis.y.y > 0.98, "upright, all of them")
-			t.check(not near_.has_meta(&"loose_load"), "and given back to the room")
+			t.check(f.state == "stand" and near_.global_basis.y.y > 0.95, "upright, all of them, when they stop")
+			t.check(await until(HZ, func(): return marks.has("toppled")) and f.state == "stand", "the things go first")
+			t.check(await until(2 * HZ, func(): return marks.has("fell")), "and he goes last")
+			t.check(f.state == "down" and (not is_instance_valid(near_) or near_.broken or near_.global_basis.y.y < 0.9), "over he goes, and the chairs before him")
+			await Kit.steps(self, HZ)
+			t.check((not is_instance_valid(near_) or near_.broken) and (not is_instance_valid(far_) or far_.broken), "the chairs broke where they came down")
+			t.check(f.alive and (f.torso.global_position - start).dot(axis) < him + 1.6, "he lies by the line, alive (%.2f m on)" % ((f.torso.global_position - start).dot(axis) - him))
+			t.check(await until(4 * HZ, func(): return f.state == "stand"), "and gets up")
+	await Kit.close(self, m)
+
+
+## He sees it coming: who has left his place by then keeps his feet.
+func test_who_steps_off_the_line_in_time_stays_up() -> void:
+	var m := await duel()
+	await lane(m, 5.2, 5.0)
+	var f := m.wizard(1).f
+	Stuff.thing(m, foot_of(f) + Vector3(0.2, 0, 0.9))
+	await Kit.steps(self, 4)
+	var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if windy_paid(c, ID, "bolt"):
+		var marks: Dictionary = c.told
+		if t.check(await until(2 * HZ, func(): return marks.has("shut")), "the row has stopped"):
+			f.teleport(foot_of(f) + Vector3.BACK * -1.2, true)
+			await Kit.steps(self, HZ)
+			t.check(marks.has("stepped_off") and not marks.has("fell") and f.state == "stand", "he stands beside it, %s" % f.state)
 	await Kit.close(self, m)
 
 

@@ -2,6 +2,8 @@ extends "res://scripts/duel/pairs/wind_lane.gd"
 ## THE DRAWER. The gust does not push men one by one: Force has drawn a line on the floor, and everything loose this side of it,
 ## men, chairs and rubble, goes back upright at one speed as one row and stops dead with its toes on that line. The line lights
 ## up a quarter of a second before anything moves. What is too heavy, or stands fast, is what the row runs into.
+## Only the feet stop. What stood on the tables flies on over the line, and then the row goes over, one after another like
+## dominoes, the man last of all: he has just long enough to see it coming, and to step off the line (or to dash).
 ## A `row` is one such drawer: a ruled axis (or a circle about a centre), the comb that sweeps along it and the line it stops at.
 const Rule := preload("res://scripts/duel/pairs/even_step_art.gd")
 const Room := preload("res://scripts/duel/pairs/loose_room.gd")
@@ -103,7 +105,7 @@ func unlace() -> void:
 
 func _row(axis: Vector3, from: Vector3, more := {}) -> Dictionary:
 	var q := {"axis": axis, "from": from, "half": 0.0, "band": 0.0, "round": false, "far": 99.0, "mps": float(cfg.step_mps), "men": {}, "loads": [],
-		"lumps": [], "seen": {}, "comb": 0.0, "start": 0.0, "goal": 0.0, "at": age, "born": age, "shut": -1.0, "ink": []}
+		"lumps": [], "seen": {}, "comb": 0.0, "start": 0.0, "goal": 0.0, "at": age, "born": age, "shut": -1.0, "ink": [], "tips": []}
 	q.merge(more, true)
 	return q
 
@@ -354,6 +356,8 @@ func _men(q: Dictionary, dt: float) -> void:
 			# The stop: his feet are nailed to the line and all the rest of him wants to go on.
 			if not f is Creature and f.state == "stand":
 				f.reel(d * 0.05, 0.42, 0.0, d.cross(UP) * -float(cfg.nod_rad), 0.46, 0.22)
+				if float(m.k) >= 1.0:
+					q.tips.append({"f": f, "axis": d, "at": age + float(cfg.last_s) if q.has("held") else INF, "s": _along(q, at), "side": _beside(q, at)})
 			_let(q, id, "arrived" if left <= 0.2 else "spent")
 			_dust(at, d, 5)
 			continue
@@ -371,6 +375,83 @@ func _men(q: Dictionary, dt: float) -> void:
 		Step._carry(f, d, (want - v).limit_length(float(cfg.accel_mps2) * dt), d * rate, dt)
 		if (Engine.get_physics_frames() + id) % 9 == 0:
 			_dust(at, d, 1)
+
+
+## Where along the line he stands: metres beside its middle, or the way round a ring.
+func _beside(q: Dictionary, p: Vector3) -> float:
+	var off := (p - (q.from as Vector3)).slide(UP)
+	return (q.axis as Vector3).signed_angle_to(off, UP) * float(q.goal) if q.round else off.dot(UP.cross(q.axis))
+
+
+## The row stands on its line and goes over: the things first, from the far end toward him; the men last.
+func _order(q: Dictionary) -> void:
+	var things: Array = q.tips.filter(func(e): return e.has("l"))
+	var men: Array = q.tips.filter(func(e): return e.has("f"))
+	men.sort_custom(func(a, b): return a.side > b.side if not is_equal_approx(a.side, b.side) else a.f.slot < b.f.slot)
+	var to: float = men[0].side if not men.is_empty() else 0.0
+	things.sort_custom(func(a, b): return absf(a.side - to) > absf(b.side - to) if not is_equal_approx(absf(a.side - to), absf(b.side - to)) else a.l.b.pid < b.l.b.pid)
+	var step := minf(float(cfg.domino_s), float(cfg.dominoes_s) / maxf(1.0, things.size() + men.size()))
+	var t := age + float(cfg.stand_s)
+	for e: Dictionary in things:
+		e.at = t
+		t += step
+	t += float(cfg.last_s) if not things.is_empty() else 0.0
+	for e: Dictionary in men:
+		if e.at == INF:
+			e.at = t
+			t += step
+
+
+func _topple(q: Dictionary, dt: float) -> void:
+	var off: Array[RID] = []
+	for e: Dictionary in q.tips:
+		if e.has("l") and e.l.alive():
+			off.append(e.l.b.get_rid())
+	for e: Dictionary in q.tips.duplicate():
+		if age < float(e.at):
+			continue
+		if e.has("f"):
+			q.tips.erase(e)
+			_fell(q, e)
+			continue
+		var l: RefCounted = e.l
+		if not e.has("went"):
+			e.went = true
+			note("toppled", l.b)
+			cue("wood_groan", l.mid())
+			for m: Dictionary in q.tips:
+				if m.has("f") and is_instance_valid(m.f):
+					l.men[m.f.get_instance_id()] = true      # (who stands beside it in the row is not under it)
+		l.skip = off
+		var end: String = l.tipping(dt)
+		if end != "":
+			q.tips.erase(e)
+			if end == "broken":
+				cue("impact_wood", l.met_at if l.met_at.is_finite() else (q.from as Vector3) + (q.axis as Vector3) * float(q.goal))
+
+
+## His turn: nailed by the feet, the rest of him keeps what he had. He goes over backward in one piece, like a plank.
+func _fell(q: Dictionary, e: Dictionary) -> void:
+	var f: Fighter = e.f if is_instance_valid(e.f) else null
+	if f == null or not valid_foe(f) or f is Creature or f.state != "stand" or not is_instance_valid(f.torso):
+		return
+	var id := f.get_instance_id()
+	if Knockback.guarded(f) or Step.anchored(self, f) or is_instance_valid(f.grabbed_by):
+		note("steady", id)
+		return
+	if absf(_along(q, f.torso.global_position) - float(e.s)) > float(cfg.off_m) or absf(_beside(q, f.torso.global_position) - float(e.side)) > float(cfg.off_m):
+		note("stepped_off", id)
+		return
+	var d: Vector3 = e.axis
+	if not Push.launch(self, f, d * float(cfg.plank_mps) + UP * 0.4, float(Tuning.arr("knockback.down_s")[0])):
+		return
+	var mid := Knockback.com_velocity(f).dot(d)
+	var high := f.torso.global_position.y - f.ground_level
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.missing and not p.severed and not p.freeze:
+			p.apply_central_impulse(p.mass * d * mid * ((p.global_position.y - f.ground_level) / maxf(high, 0.3) - 1.0))
+	note("fell", id)
+	cue("impact_air_body", f.torso.global_position)
 
 
 func _dust(at: Vector3, d: Vector3, n: int) -> void:
@@ -392,8 +473,13 @@ func _things(q: Dictionary, dt: float) -> void:
 		var at: Vector3 = l.mid() if l.alive() else Vector3.ZERO
 		var left := float(e.goal) - _along(q, at)
 		if not l.alive() or left <= float(cfg.settle_m) or (q.shut >= 0.0 and age > float(q.shut) + 0.3):
-			l.settle()
 			q.loads.erase(e)
+			if l.alive() and l.tip_over(e.axis, float(q.mps)):
+				q.tips.append({"l": l, "axis": e.axis, "at": INF, "side": _beside(q, at)})
+				if Room.spill(l.b, (e.axis as Vector3) * float(q.mps), int(cfg.spill_n)) > 0:
+					cue("impact_ice", at)
+			else:
+				l.settle()
 			if l.alive():
 				note("set", l.b)
 				_dust(at, e.axis, 6)
@@ -433,7 +519,8 @@ func _drive(dt: float) -> void:
 			continue
 		if q.shut < 0.0:
 			if q.has("held") and held < 0.0:
-				q.goal = minf(float(q.goal), float(q.comb) + 0.3)     # (let go: the line is where it had got to)
+				q.goal = minf(float(q.goal), float(q.comb) + float(cfg.slam_m))     # (let go: the drawer is slammed, the line is where that ends)
+				q.mps = float(cfg.step_mps)
 				q.erase("held")
 				q.ink = Rule.ink(self, q)
 				_rank(q)
@@ -441,14 +528,16 @@ func _drive(dt: float) -> void:
 			_gather(q)
 		_things(q, dt)
 		_men(q, dt)
+		_topple(q, dt)
 		if q.shut < 0.0 and float(q.comb) >= float(q.goal) - 0.01 and q.men.is_empty() and q.loads.is_empty():
 			q.shut = age
+			_order(q)
 			note("shut", q.goal)
 			cue("hand_close" if q.seen.is_empty() else "impact_floor", (q.from as Vector3) + (q.axis as Vector3) * float(q.goal))
 			for e: Array in q.ink:
 				if rnd(int((e[0] as Vector3).x * 31.0), cast_id) < 0.5:
 					_dust(e[0], q.axis, 1)
-		elif q.shut >= 0.0 and age > float(q.shut) + float(cfg.line_stays_s):
+		elif q.shut >= 0.0 and q.tips.is_empty() and age > float(q.shut) + float(cfg.line_stays_s):
 			rows.erase(q)
 
 
@@ -458,6 +547,12 @@ func _drop_rows() -> void:
 			_let(q, id, "unruled")
 		for e: Dictionary in q.loads:
 			e.l.settle()
+		for e: Dictionary in q.tips:
+			if e.has("l"):
+				if e.l.alive() and float(e.l.tip.lean) > 0.3:
+					e.l.smash(e.l.mid(), e.axis, 2.6)      # (too far over to stand up again)
+				else:
+					e.l.settle()
 	rows.clear()
 	_broom = {}
 
