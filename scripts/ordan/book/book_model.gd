@@ -30,11 +30,9 @@ var _turn: Node3D
 var _fields: Array = [null, null]
 var _names: Array[Label3D] = []
 var _hold: Label3D
-var _bead: MeshInstance3D
 var _ribbons: Array[Node3D] = []
 var _clock := 0.0
 var _parts := [[], []]                              # what lies on each leaf
-var _times := []
 var _turning := -1.0
 var _still := false
 static var _made := {}
@@ -52,12 +50,6 @@ func _init() -> void:
 	_turn.visible = false
 	add_child(_turn)
 	art.free()
-	var ball := Relief.new(13, 13)
-	for k in 4:
-		ball.disc(Vector2(6.5, 6.5), [6.5, 5.6, 4.2, 2.2][k], k + 1, [Color("5c2420"), Color("a5402f"), Color("b94c36"), Color("f0b08c")][k], 0.02)
-	_bead = ball.thing(Vector3(-6.5, 6.5, 0) * C, "wood")
-	_bead.visible = false
-	right.add_child(_bead)
 	_still = preload("res://scripts/ordan/book/book_look.gd").still()
 
 
@@ -119,6 +111,8 @@ func show_spell(card: Dictionary) -> void:
 	if card.get("a", "") == "":
 		all = []
 	var one: bool = card.get("b", "") == ""
+	if not one and not all.is_empty():          # (the first sign stands alone on its leaf: nothing ends there)
+		all = [all[0].merged({"lone": false}, true)] + all.slice(1)
 	var said := String(card.get("name", "")).split(" ", false)
 	var cut := ceili(said.size() / 2.0)
 	write(_names[0], " ".join(said.slice(0, cut)), TITLE)
@@ -139,7 +133,7 @@ func show_spell(card: Dictionary) -> void:
 		var key := "%s %s %s %d %d" % [card.get("school_a", ""), card.get("school_b", "") if not one else "", card.get("form", ""), i, int(one)]
 		if not _made.has(key):
 			var r := Paint.panel(FIELD.x, FIELD.y, Paint.cloth(card.school_b if i == 1 and not one else card.school_a))
-			Paint.emblem(r, _parts[i], Paint.tones(card.get("school_b", "")), PEN, {"start": i == 0 or one, "end": i == 1})
+			Paint.emblem(r, _parts[i], Paint.tones(card.get("school_b", "")), PEN, {"start": i == 0 or one, "end": i == 1, "high": 5, "step": 3})
 			_made[key] = r.mesh()
 		var node := MeshInstance3D.new()
 		node.mesh = _made[key]
@@ -147,8 +141,6 @@ func show_spell(card: Dictionary) -> void:
 		node.position = corner(i)
 		(left if i == 0 else right).add_child(node)
 		_fields[i] = node
-	_times = Ink.timeline(_parts[0] + _parts[1]) if not all.is_empty() else []
-	_bead.visible = false
 
 
 ## The upper left corner of a leaf's cloth, in the hinge's space.
@@ -219,9 +211,6 @@ func set_ribbons(cards: Array, page: int) -> void:
 func unfold(k: float) -> void:
 	left.rotation.y = lerpf(1.5, FOLD, k)
 	right.rotation.y = -lerpf(1.5, FOLD, k)
-	if k < 0.95:
-		_bead.visible = false
-
 
 func turn_page() -> void:
 	if not _still:
@@ -229,29 +218,10 @@ func turn_page() -> void:
 		_turn.visible = true
 
 
-## A red wooden bead runs along the emblem as the wand does: along the first sign, a stop, along the second, and out with the ending.
 func tick(dt: float) -> void:
 	_clock += dt
 	for i in _ribbons.size():
 		_ribbons[i].rotation.z = 0.0 if _still else 0.030 * sin(_clock * 1.25 + i * 1.7)
-	if not _still and not _times.is_empty() and _turning < 0.0:
-		var now := Ink.light(_times, _clock)
-		var at := now.x
-		for i in 2:
-			if _parts[i].is_empty():
-				continue
-			var long := 0.0
-			for part: Dictionary in _parts[i]:
-				long += Ink.long(part.points)
-			if at <= long or i == 1:
-				var hinge := left if i == 0 else right
-				if _bead.get_parent() != hinge:
-					_bead.reparent(hinge, false)
-				var p := Ink.spot(_parts[i], at)
-				_bead.position = corner(i) + Vector3(roundf(p.x), -roundf(p.y), 6.0) * C
-				_bead.visible = now.y > 0.3
-				break
-			at -= long
 	if _turning >= 0.0:
 		_turning += dt
 		_turn.rotation.y = lerpf(-FOLD, -PI + FOLD, smoothstep(0.0, TURN_S, _turning))

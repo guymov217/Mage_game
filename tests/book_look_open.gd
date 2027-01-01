@@ -31,7 +31,6 @@ func _run() -> void:
 	if a.has("symbols"):
 		await show_book([], View.SAYS)
 		_twelve()
-		stage._clock = 99.0
 		stage._still = true
 		stage.eye.global_transform = stage.look(1.0, 0.0)
 		await shot("symbols", 10)
@@ -59,7 +58,8 @@ func _run() -> void:
 	if a.has("open"):
 		await show_book([keys[0], keys[1]], View.SAYS)
 		page_of(keys[3])
-		stage._clock = 4.5
+		await get_tree().process_frame
+		stage._run.clock = 99.0
 		await shot("open", 12)
 	get_tree().quit()
 
@@ -101,5 +101,5 @@ func _twelve() -> void:
 		var x := (52 if i % 4 < 2 else 774) + 308 * (i % 2)
 		var y := 36 + 240 * floori(i / 4.0)
 		view._field = Rect2(x, y, 300, 180)
-		view._solid("sign", view._field, {"parts": view._parts(row), "subject": e[0], "payload": e[1], "small": false, "end": true, "pen": 6.0, "edge": 8.0})
+		view._solid("sign", view._field, {"parts": view._parts(row), "subject": e[0], "payload": e[1], "small": false, "end": true, "pen": 6.5, "edge": 7.0, "moves": false})
 		view._told_apart(row, Rect2(x + 4, y + 190, 292, 34), 24)

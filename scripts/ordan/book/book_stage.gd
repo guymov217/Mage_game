@@ -25,10 +25,9 @@ var eye := Camera3D.new()
 var _pieces: Array[Node3D] = []
 var _boards: Array[Dictionary] = []                # {node, button, down}: what moves when it is pressed
 var _ink: StandardMaterial3D
-var _bead: MeshInstance3D
-var _run := {}                                     # the big emblem: parts (in cells), origin, hinge, times, clock
+var _run := {}                                     # the big emblem: its material, times, clock, rect, and the plates of its words
 var _rest: Node3D
-var _clock := 0.0
+var _pointed := false
 var _still := false
 static var _cut := {}
 
@@ -47,7 +46,6 @@ func _ready() -> void:
 	Model._take(art, "rest", _rest)
 	art.free()
 	_still = book._still
-	_bead = book._bead
 	eye.fov = 46.0
 	add_child(eye)
 
@@ -142,8 +140,8 @@ func _build() -> void:
 	_pieces.clear()
 	_boards.clear()
 	_run = {}
-	_bead.visible = false
 	var lying := [[], []]                          # the letters on the paper, leaf by leaf: [rect, height]
+	var plates: Array[Node3D] = []
 	var high := []                                 # [rect, height] of every board
 	var owned := {}
 	for s: Dictionary in view.solids:
@@ -154,7 +152,9 @@ func _build() -> void:
 		_hinge(side).add_child(node)
 		_pieces.append(node)
 		var up := _cut_out(s, node, side)
-		high.append([s.rect, up])
+		if s.has("part"):
+			plates.append(node)
+		high.append([s.rect, up, node])
 		if s.has("node"):
 			var b: Button = s.node
 			owned[b] = true
@@ -166,12 +166,21 @@ func _build() -> void:
 			continue
 		var r := Rect2((c as Control).position, (c as Control).size)
 		var z := 0.0
-		for row: Array in high:
+		var rides: Node3D = null
+		for i in high.size():
+			var row: Array = high[i]
 			if (row[0] as Rect2).has_point(r.get_center()):
 				z = maxf(z, row[1])
+				if view.solids[i].has("part"):
+					rides = row[2]
+		if rides != null:
+			rides.add_child(_words([[r.grow(3), z]], side_of(r)))
+			continue
 		lying[side_of(r)].append([r.grow(3), z])
 	for r in view.flats:
 		lying[side_of(r)].append([r, 0.0])
+	if not _run.is_empty():
+		_run.plates = plates
 	for side in 2:
 		if not lying[side].is_empty():
 			var q := _words(lying[side], side)
@@ -235,8 +244,14 @@ func _cut_out(s: Dictionary, to: Node3D, side: int) -> float:
 		node.position = at + Vector3(0, 0, Z0 + (3.0 * FINE if s.get("raised", false) else 0.0))
 		to.add_child(node)
 	if s.kind == "sign" and not s.small and not (made[2] as Array).is_empty():
-		_run = {"parts": made[2], "at": at, "side": side, "times": Ink.timeline(made[2]), "cell": cell}
-		_clock = 0.0
+		var face := to.get_child(to.get_child_count() - 1) as MeshInstance3D
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://art/shaders/book/emblem.gdshader")
+		mat.set_shader_parameter("voxel_size", cell)
+		mat.set_shader_parameter("laid", 1e6)
+		face.material_override = mat
+		if s.get("moves", true):
+			_run = {"mat": mat, "times": Ink.timeline(made[2]), "clock": 0.0, "rect": r, "plates": []}
 	return made[1] * cell
 
 
@@ -249,10 +264,10 @@ func _carve(s: Dictionary, w: int, h: int, off: bool) -> Array:
 			r.cell = TINY if s.small else FINE
 			if s.parts.is_empty():
 				return [r.mesh(), 1, []]
-			var pen: float = 4.4 if s.small else s.get("pen", 12.0)
+			var pen: float = 4.4 if s.small else s.get("pen", 11.0)
 			var edge := 5.0 if s.small else s.get("edge", 15.0)
 			var there := Paint.laid(Ink.apart(s.parts), Rect2(edge, edge, w - edge * 2.0, h - edge * 2.0), pen)
-			Paint.emblem(r, there, Paint.tones(s.payload), pen, {"end": s.end, "high": 3 if s.small else 7, "hold": not s.small})
+			Paint.emblem(r, there, Paint.tones(s.payload), pen, {"end": s.end, "high": 3 if s.small else 5, "step": 2 if s.small else 4})
 			return [r.mesh(), 1, there]
 		"row":
 			if not s.chosen:
@@ -342,7 +357,6 @@ func _hang(s: Dictionary, to: Node3D) -> float:
 # ------------------------------------------------------------------------------------------------ living
 
 func _process(dt: float) -> void:
-	_clock += dt
 	for row in _boards:          # (a board one points at comes up, one that is pressed goes in)
 		var b: Button = row.button
 		if not is_instance_valid(b) or b.disabled:
@@ -350,16 +364,28 @@ func _process(dt: float) -> void:
 		var goal := -0.0035 if b.button_pressed or b.is_pressed() else (0.003 if b.is_hovered() else 0.0)
 		row.up = goal if _still else move_toward(row.up, goal, dt * 0.05)
 		(row.node as Node3D).position.z = row.up
-	if _run.is_empty() or _still:
+	_lay(dt)
+
+
+## The boards of the big emblem come up out of the cloth in the order of the hand, and the word of each part comes forward with it.
+## Then it stands. Whoever points at the field sees it again.
+func _lay(dt: float) -> void:
+	if _run.is_empty():
 		return
-	var now := Ink.light(_run.times, _clock)
-	var hinge := _hinge(_run.side)
-	if _bead.get_parent() != hinge:
-		_bead.reparent(hinge, false)
-	var p := Ink.spot(_run.parts, now.x)
-	_bead.scale = Vector3.ONE * 0.5
-	_bead.position = (_run.at as Vector3) + Vector3(roundf(p.x), -roundf(p.y), 8.0) * float(_run.cell)
-	_bead.visible = now.y > 0.3
+	_run.clock += dt
+	var mat: ShaderMaterial = _run.mat
+	var over: bool = _run.clock >= _run.times[-1][0] or _still
+	mat.set_shader_parameter("laid", 1e6 if over else Ink.light(_run.times, _run.clock).x)
+	for i in _run.plates.size():
+		var leg: Array = _run.times[mini(i, _run.times.size() - 1)]
+		var on: bool = not over and _run.clock >= leg[0] and _run.clock <= leg[1]
+		var plate: Node3D = _run.plates[i]
+		plate.position.z = move_toward(plate.position.z, 0.006 if on else 0.0, dt * 0.06)
+
+
+func show_again() -> void:
+	if not _run.is_empty() and not _still:
+		_run.clock = 0.0
 
 
 func _input(e: InputEvent) -> void:
@@ -367,6 +393,10 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouse:
 		var p := find(e.position)
+		var there: bool = not _run.is_empty() and (_run.rect as Rect2).has_point(p)
+		if there and not _pointed:
+			show_again()
+		_pointed = there
 		if p == Vector2.INF:
 			p = Vector2(-50, -50)
 		var copy := e.duplicate() as InputEventMouse

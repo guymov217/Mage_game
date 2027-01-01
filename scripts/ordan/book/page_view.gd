@@ -5,7 +5,7 @@ extends "res://scripts/ordan/book/ribbon_view.gd"
 const Paint := preload("res://scripts/ordan/book/book_paint.gd")
 const HEAD := 76.0                                 # (the tabs stand out over the page's head)
 const PAPER_INK := Color("2a1620")
-const QUIET := Color("5c2c20")
+const QUIET := Color("4a2018")
 signal filled
 var solids: Array[Dictionary] = []                 # {kind, rect, node?, ..}: see book_stage.gd
 var flats: Array[Rect2] = []                       # parts of the sheet that are painted straight on the paper
@@ -75,7 +75,21 @@ func _label(line: String, x: int, y: int, w: int, h: int, px: int, colour: Color
 		colour = QUIET
 	elif colour == INK:
 		colour = PAPER_INK
-	return super(line, x, y, w, h, px, colour, display, centre, wrap)
+	var l := super(line, x, y, w, h, px if px >= 25 else px + 2, colour, display, centre, wrap)
+	var size_ := l.get_theme_font_size("font_size")
+	var bold := HubFonts.face(true)          # (thin grey words do not belong on a painted board: all of them bold)
+	while size_ > 14 and (bold.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, w, size_).y > h if wrap else bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > w):
+		size_ -= 1
+	l.add_theme_font_override("font", bold)
+	l.add_theme_font_size_override("font_size", size_)
+	while wrap and size_ > 14 and l.get_line_count() > l.get_visible_line_count():
+		size_ -= 1
+		l.add_theme_font_size_override("font_size", size_)
+	return l
+
+
+func _said(row: Dictionary) -> String:          # (where it was seen first says nothing to a reader)
+	return Book.effect(row)
 
 
 # ------------------------------------------------------------------------------------------------ what can be pressed
@@ -150,7 +164,7 @@ func _told_apart(row: Dictionary, where: Rect2, px: int) -> void:
 	var x: float = where.get_center().x - wide.call(px) * 0.5
 	for w: Array in words:
 		var n := face.get_string_size(w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 26.0
-		_solid(w[2], Rect2(x, where.position.y, n + (18.0 if w[2] == "post" else 0.0), where.size.y), {"tone": w[1]})
+		_solid(w[2], Rect2(x, where.position.y, n + (18.0 if w[2] == "post" else 0.0), where.size.y), {"tone": w[1], "part": true})
 		var l := _label(w[0], floori(x), int(where.position.y), ceili(n), int(where.size.y), px, Paint.CREAM if w[2] == "cloth" else PAPER_INK)
 		l.add_theme_font_override("font", face)
 		l.add_theme_font_size_override("font_size", px)
@@ -197,6 +211,9 @@ func _details(row: Dictionary) -> void:
 		if edit != null:
 			edit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 			edit.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+			edit.add_theme_font_override("font", HubFonts.face(true))
+			edit.add_theme_color_override("font_color", PAPER_INK)
+			edit.add_theme_color_override("font_placeholder_color", Color(QUIET, 0.9))
 			_solid("write", Rect2(edit.position, edit.size))
 		return
 	_label(says.full, 792, 480, 576, 38, 25, QUIET)

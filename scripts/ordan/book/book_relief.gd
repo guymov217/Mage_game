@@ -4,6 +4,8 @@ extends RefCounted
 ## shown in the world's own voxel material. Signs, fields, ribbons, tabs and buttons are all such reliefs.
 ##   var r := Relief.new(130, 130)          cells, x to the right, y DOWN (as the recognizer's lines go); everything starts empty
 ##   r.rect(..) r.stroke(..) r.disc(..) r.triangle(..)      level: how many cells high; paint: a Color, `mix` how much patches of it differ
+##   stroke(.., from)                       each cell also knows how far along the hand's way it lies (UV.x of the mesh; -1: nowhere),
+##                                          so that emblem.gdshader can lay the line in the order it is drawn
 ##   r.mesh(origin)                         metres; origin: where the relief's upper left corner lies. Fronts look to +Z.
 const CREASE := [0.42, 0.62, 0.82, 1.0]           # (voxlib.AO_CURVE)
 const CELL := 0.0025
@@ -12,10 +14,14 @@ var h := 0
 var high := PackedByteArray()
 var tint := PackedInt32Array()
 var cell := CELL
+var way := PackedFloat32Array()
+var now := -1.0                                    # the way of what is being cut
 var _v := PackedVector3Array()
 var _n := PackedVector3Array()
 var _c := PackedColorArray()
+var _u := PackedVector2Array()
 var _i := PackedInt32Array()
+var _at := -1.0
 
 
 func _init(wide: int, tall: int, size := CELL) -> void:
@@ -24,6 +30,8 @@ func _init(wide: int, tall: int, size := CELL) -> void:
 	cell = size
 	high.resize(w * h)
 	tint.resize(w * h)
+	way.resize(w * h)
+	way.fill(-1.0)
 
 
 static func chance(x: int, y: int, seed: int) -> float:
@@ -39,6 +47,7 @@ func put(x: int, y: int, level: int, paint: Color, mix := 0.05, patch := Vector2
 	var k := 1.0 + mix * (chance(x / patch.x, y / patch.y, 71) - 0.5) * 2.0
 	var i := x + w * y
 	high[i] = level
+	way[i] = now
 	tint[i] = Color(minf(paint.r * k, 1.0), minf(paint.g * k, 1.0), minf(paint.b * k, 1.0)).to_rgba32()
 
 
@@ -78,12 +87,13 @@ func triangle(a: Vector2, b: Vector2, c: Vector2, level: int, paint: Color, mix 
 				put(x, y, level, paint, mix)
 
 
-## A line cut from board: even width, mitred at its corners, round where it turns back on itself. edge: its outermost cells lie one
-## level lower in this paint (the saw's bevel); transparent: none.
-func stroke(points: PackedVector2Array, wide: float, level: int, paint: Color, mix := 0.04, edge := Color(0, 0, 0, 0)) -> void:
+## A line cut from board: even width, mitred at its corners, round where it turns back on itself. from: its place on the hand's way.
+func stroke(points: PackedVector2Array, wide: float, level: int, paint: Color, mix := 0.04, from := -1.0) -> void:
 	var p := _corners(points, wide)
 	var half := wide * 0.5
 	var mark := {}
+	var walked := {}
+	var gone := 0.0
 	for i in range(1, p.size()):
 		var a := p[i - 1]
 		var b := p[i]
@@ -99,8 +109,13 @@ func stroke(points: PackedVector2Array, wide: float, level: int, paint: Color, m
 				var d := absf(q.cross(way)) if t >= 0.0 and t <= long else minf(q.length(), q.distance_to(b - a))
 				if d <= half:
 					var at := Vector2i(x, y)
-					mark[at] = minf(mark.get(at, INF), d)
+					if d < mark.get(at, INF):
+						mark[at] = d
+						walked[at] = gone + clampf(t, 0.0, long)
+		gone += long
+	gone = 0.0
 	for i in range(1, p.size() - 1):          # (the mitres)
+		gone += p[i].distance_to(p[i - 1])
 		var to := (p[i + 1] - p[i]).normalized()
 		var was := (p[i] - p[i - 1]).normalized()
 		var turn := was.angle_to(to)
@@ -114,13 +129,13 @@ func stroke(points: PackedVector2Array, wide: float, level: int, paint: Color, m
 			for x in range(floori(p[i].x - wide * 1.6), ceili(p[i].x + wide * 1.6)):
 				var q := Vector2(x + 0.5, y + 0.5)
 				if Geometry2D.point_is_inside_triangle(q, p[i], one, tip) or Geometry2D.point_is_inside_triangle(q, p[i], tip, two):
-					mark[Vector2i(x, y)] = minf(mark.get(Vector2i(x, y), INF), maxf(absf((q - p[i]).cross(was)), absf((q - p[i]).cross(to))))
+					if not mark.has(Vector2i(x, y)):
+						walked[Vector2i(x, y)] = gone
+					mark[Vector2i(x, y)] = half
 	for at: Vector2i in mark:
-		if edge.a > 0.0 and mark[at] > half - 1.0:
-			if at.x >= 0 and at.y >= 0 and at.x < w and at.y < h and high[at.x + w * at.y] < level:
-				put(at.x, at.y, level - 1, edge, mix)
-		else:
-			put(at.x, at.y, level, paint, mix)
+		now = -1.0 if from < 0.0 else from + floorf(walked[at] / 3.0) * 3.0
+		put(at.x, at.y, level, paint, mix)
+	now = -1.0
 
 
 ## Only the points where the line bends.
@@ -161,6 +176,7 @@ func add(origin: Vector3, from := 0, to := -1, back := false) -> void:
 					continue
 			# its sides
 			var c := Color.hex(tint[i]).srgb_to_linear()
+			_at = way[i]
 			for s in 4:
 				var d: Vector2i = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)][s]
 				var low: int = at.call(x + d.x, y + d.y)
@@ -178,14 +194,14 @@ func add(origin: Vector3, from := 0, to := -1, back := false) -> void:
 			if flat[i] != 1:
 				continue
 			var n := 1
-			while x + n < to and flat[i + n] == 1 and tint[i + n] == tint[i] and high[i + n] == high[i]:
+			while x + n < to and flat[i + n] == 1 and tint[i + n] == tint[i] and high[i + n] == high[i] and way[i + n] == way[i]:
 				n += 1
 			var m := 1
 			while y + m < h:
 				var same := true
 				for k in n:
 					var j := i + k + w * m
-					if flat[j] != 1 or tint[j] != tint[i] or high[j] != high[i]:
+					if flat[j] != 1 or tint[j] != tint[i] or high[j] != high[i] or way[j] != way[i]:
 						same = false
 						break
 				if not same:
@@ -194,7 +210,9 @@ func add(origin: Vector3, from := 0, to := -1, back := false) -> void:
 			for b in m:
 				for a in n:
 					flat[i + a + w * b] = 2
+			_at = way[i]
 			_top(origin, x - from, y, n, m, high[i], Color.hex(tint[i]).srgb_to_linear(), [1.0, 1.0, 1.0, 1.0])
+	_at = -1.0
 	if back:
 		for y in h:
 			var x := from
@@ -237,6 +255,7 @@ func _quad(p: Array, out: Vector3, c: Color, k: Array) -> void:
 	for j in 4:
 		_v.append(p[j])
 		_n.append(out)
+		_u.append(Vector2(_at, 0))
 		_c.append(Color(c.r * k[j], c.g * k[j], c.b * k[j]))
 	# (Godot's front faces run clockwise)
 	var turned: bool = ((p[1] - p[0]) as Vector3).cross(p[2] - p[0]).dot(out) > 0.0
@@ -254,6 +273,7 @@ func mesh(origin := Vector3.ZERO) -> ArrayMesh:
 	a[Mesh.ARRAY_VERTEX] = _v
 	a[Mesh.ARRAY_NORMAL] = _n
 	a[Mesh.ARRAY_COLOR] = _c
+	a[Mesh.ARRAY_TEX_UV] = _u
 	a[Mesh.ARRAY_INDEX] = _i
 	var out := ArrayMesh.new()
 	if not _v.is_empty():

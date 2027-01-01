@@ -488,7 +488,7 @@ func _details(row: Dictionary) -> void:
 	if row.anew != "":
 		detail = Loc.t("This school's glyph is drawn anew. The old one is no longer read.")
 	elif known:
-		detail = "%s   ·   %s" % [Loc.t(String(row.surface).capitalize()), Book.effect(row)]
+		detail = _said(row)
 	_label(detail, 792, 473, 576, 76, 25, TEAL, false, true, true)
 	_label("%s    /    %s   %d    /    %s   %d" % [Loc.t(STATE[row.state]), Loc.t("Attempts"), row.attempts,
 		Loc.t("Successes"), row.hits], 795, 549, 570, 39, 22, INK)
@@ -514,6 +514,10 @@ func _details(row: Dictionary) -> void:
 	_place(edit, 798, 606, 385, 49)
 	edit.text_submitted.connect(_rename)
 	_button(Loc.t("Rename"), 1197, 606, 166, 49, _rename)
+
+
+func _said(row: Dictionary) -> String:
+	return "%s   ·   %s" % [Loc.t(String(row.surface).capitalize()), Book.effect(row)]
 
 
 func _rename(_typed := "") -> void:
