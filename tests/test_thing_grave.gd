@@ -260,8 +260,14 @@ func test_into_the_angels_tomb_weak_and_hard() -> void:
 			deep = minf(deep, (Knockback.com(f) - a.global_position).slide(Vector3.UP).length())
 		var in_after := (Knockback.com(f) - a.global_position)
 		t.check(in_after.slide(Vector3.UP).length() < 0.95 and in_after.y < 0.95, "he is inside, %.2f m from its middle, %.2f up" % [in_after.slide(Vector3.UP).length(), in_after.y])
+		var clear := INF
 		while m.court.things.age_of(a) < 3.3:
 			await Kit.steps(self, 1)
+			if m.court.things.age_of(a) > 2.0 and m.court.things.age_of(a) < 2.7:
+				var fore: VoxelPart = f.arm[a._hand].fore
+				for k in 7:
+					clear = minf(clear, (fore.global_transform * fore.pa).lerp(f.hand_world(a._hand), k / 6.0).distance_to(a.global_transform * a.head_rest().origin))
+		t.check(clear > 0.2, "his forearm goes round the stone head, not through it: %.2f m from its middle" % clear)
 		var spans := await _up(m)
 		print("   from %.1f m at %.2f m/s: deepest %.2f m, his hand came within %.2f m of the stone face, stands after %s" % [far, a.strength(), deep, a._feel, spans])
 		t.check(int(a.get_meta(&"opened", 0)) == 1, "it is opened once")

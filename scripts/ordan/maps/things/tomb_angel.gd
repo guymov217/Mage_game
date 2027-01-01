@@ -658,6 +658,10 @@ func _grope(age: float, dt: float) -> void:
 	var on_it := face * Vector3(0.05 * sin(since * 19.0), 0.09 * cos(since * 14.0) - 0.02, 0.30 + 0.04 * absf(sin(since * 24.0)))
 	var there := land_s() + num("roll_s") - num("grope_s")
 	var goal := over.lerp(step_, smoothstep(0.12, 0.30, since)).lerp(on_it, smoothstep(there - 0.06, there + 0.10, since))
+	# (Round it, never through it: a hand that is still behind the face, or beside it, comes over the brow first.)
+	var now := face.affine_inverse() * f.hand_world(side)
+	var behind := smoothstep(0.24, 0.10, now.z) if since > there else 0.0
+	goal = goal.lerp(face * Vector3(0, 0.20, 0.46) + Vector3.UP * 0.06, behind)
 	_feel = minf(_feel, f.hand_world(side).distance_to(face * Vector3(0, 0, 0.27)))
 	var id := f.get_instance_id()
 	var laid_there: bool = board.holds.has(id) and board.holds[id].thing == self
@@ -673,7 +677,7 @@ func _grope(age: float, dt: float) -> void:
 	# Firmly: his own arm is slack while he lies there, and draws in as he rises. His trunk takes the counterpart, as long as he
 	# lies: he reaches, he is not dragged out by his hand.
 	f.slack_arms(0.06, 0.15, 0.04)      # (a whole arm would draw back to where its own muscles want it)
-	var spots := _arm_to(f, side, goal)
+	var spots := _arm_to(f, side, goal, face.basis.z * 0.30 + Vector3.UP * 0.22)      # (his elbow over the brow)
 	for q: VoxelPart in spots:
 		if laid_there and board.holds[id].rel.has(q):
 			board.holds[id].rel[q] = Transform3D((board.holds[id].rel[q] as Transform3D).basis, global_transform.affine_inverse() * (spots[q] as Vector3))
@@ -693,13 +697,13 @@ func _reaching_hand(w: Wizard) -> String:
 
 
 ## Where the middles of his upper arm and forearm are when his hand is at `goal`, or as near as they reach (Fighter._reach_arm).
-static func _arm_to(f: Fighter, side: String, goal: Vector3) -> Dictionary:
+static func _arm_to(f: Fighter, side: String, goal: Vector3, bow: Vector3) -> Dictionary:
 	var up: VoxelPart = f.arm[side].upper
 	var fore: VoxelPart = f.arm[side].fore
 	if up.parent_part == null or up.severed or fore.severed:
 		return {}
 	var sh: Vector3 = up.parent_part.global_transform * up.pa
-	var el: Vector3 = up.global_transform * fore.pa + Vector3.UP * 0.10
+	var el: Vector3 = (sh + goal) * 0.5 + bow
 	var l1 := (fore.pa - up.ca).length()
 	var l2 := (f.hand_point - fore.ca).length()
 	for i in 8:
