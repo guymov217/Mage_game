@@ -781,7 +781,7 @@ func _off_the_stone(age: float) -> void:
 	if not low() or not by_man() or seat < 0 or age < land_s() or broken() < INF:
 		return
 	var f: Fighter = board._match.wizard(seat).f
-	var feels := age >= land_s() + num("roll_s") and f.state in ["down", "rising"] and (_cheek.collision_layer != 0 or _before_it(f, age > land_s() + num("roll_s") + 0.15))
+	var feels := age >= land_s() + num("roll_s") and f.state in ["down", "rising"] and (_cheek.collision_layer != 0 or _feels_it(f))
 	if (_cheek.collision_layer != 0) != feels:
 		_cheek.transform = head_rest()
 		_cheek.collision_layer = ARMS_ONLY if feels else 0
@@ -824,9 +824,9 @@ func _off_the_stone(age: float) -> void:
 		s.angular_velocity = w
 
 
-## Whether his hand is before the stone face, and no more of that forearm in the stone than the solid itself pushes out.
-## `late`: wherever his hand is, if some of the forearm is still in the stone.
-func _before_it(f: Fighter, late: bool) -> bool:
+## Whether his hand is before the stone face, or some of that forearm in the stone: but no more of it than the solid itself pushes
+## out.
+func _feels_it(f: Fighter) -> bool:
 	var fore: VoxelPart = f.arm[_hand].fore
 	if not is_instance_valid(fore) or fore.severed or fore.missing:
 		return false
@@ -837,7 +837,7 @@ func _before_it(f: Fighter, late: bool) -> bool:
 		deep = maxf(deep, Art.depth("head", (in_ * (fore.global_transform * fore.ca)).lerp(hand, 0.2 * k)))
 	if deep > 0.08:
 		return false
-	return late and deep > 0.0 or hand.z > 0.28 and absf(hand.x) < 0.26 and absf(hand.y) < 0.28
+	return deep > 0.0 or hand.z > 0.28 and absf(hand.x) < 0.26 and absf(hand.y) < 0.28
 
 
 ## The empty hand, if he has it: a wand would only poke about in that face.
