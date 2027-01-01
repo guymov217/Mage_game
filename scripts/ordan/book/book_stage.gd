@@ -264,7 +264,7 @@ func _carve(s: Dictionary, w: int, h: int, off: bool) -> Array:
 			r.cell = TINY if s.small else FINE
 			if s.parts.is_empty():
 				return [r.mesh(), 1, []]
-			var pen: float = 4.4 if s.small else s.get("pen", 11.0)
+			var pen: float = Paint.pen(s.parts, 4.0 if s.small else s.get("pen", 11.0))
 			var edge := 5.0 if s.small else s.get("edge", 15.0)
 			var there := Paint.laid(Ink.apart(s.parts), Rect2(edge, edge, w - edge * 2.0, h - edge * 2.0), pen)
 			Paint.emblem(r, there, Paint.tones(s.payload), pen, {"end": s.end, "high": 3 if s.small else 5, "step": 2 if s.small else 4})

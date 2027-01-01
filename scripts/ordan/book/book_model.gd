@@ -129,11 +129,12 @@ func show_spell(card: Dictionary) -> void:
 			_fields[i] = null
 		if _parts[i].is_empty():
 			continue
-		_parts[i] = Paint.laid(_parts[i], room, PEN, 112.0)
+		var pen := Paint.pen(_parts[i], PEN if i == 0 or one else PEN - 1.5)
+		_parts[i] = Paint.laid(Paint.cut_short(_parts[i]), room, pen, 112.0)
 		var key := "%s %s %s %d %d" % [card.get("school_a", ""), card.get("school_b", "") if not one else "", card.get("form", ""), i, int(one)]
 		if not _made.has(key):
 			var r := Paint.panel(FIELD.x, FIELD.y, Paint.cloth(card.school_b if i == 1 and not one else card.school_a))
-			Paint.emblem(r, _parts[i], Paint.tones(card.get("school_b", "")), PEN, {"start": i == 0 or one, "end": i == 1, "high": 5, "step": 3})
+			Paint.emblem(r, _parts[i], Paint.tones(card.get("school_b", "")), pen, {"start": i == 0 or one, "end": i == 1, "high": 5, "step": 3})
 			_made[key] = r.mesh()
 		var node := MeshInstance3D.new()
 		node.mesh = _made[key]

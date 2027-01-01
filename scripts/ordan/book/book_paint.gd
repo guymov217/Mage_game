@@ -45,7 +45,7 @@ static func panel(w: int, h: int, dye: Color, small := false) -> Relief:
 	var r := Relief.new(w, h)
 	r.rect(0, 0, w, h, 2, FRAME, 0.07, Vector2i(9, 2))
 	r.rect(2, 2, w - 4, h - 4, 1, dye, 0.06, Vector2i(3, 5))
-	if small:
+	if small or h < 110:          # (a low field keeps its room for the emblem)
 		return r
 	var inset := maxi(6, w / 14)
 	for y in [6, h - 8]:
@@ -81,9 +81,9 @@ static func emblem(r: Relief, parts: Array, tone: Dictionary, wide: float, opts 
 		var way: Vector2 = Ink._heading(last.points)
 		var tip := _arrow(r, last.points[-1], way, wide, rim, top, tone.ending)
 		match last.form:          # (each ending has its own thing at its tip)
-			"beam": _hourglass(r, tip + way * wide * 1.75, wide, rim, top, tone.ending)
-			"wall": _palisade(r, tip + way * wide * 1.15, wide, rim, top, tone.ending)
-			"rune": _seal(r, tip + way * wide * 1.5, wide, rim, top, tone.ending)
+			"beam": _hourglass(r, tip + way * wide * 1.45, wide * 0.88, rim, top, tone.ending)
+			"wall": _palisade(r, tip + way * wide * 0.95, wide * 0.86, rim, top, tone.ending)
+			"rune": _seal(r, tip + way * wide * 1.3, wide * 0.86, rim, top, tone.ending)
 	elif opts.get("end", true) and last.form == "":          # (a Burst: let go here; the target's rings)
 		r.disc(last.points[-1], wide * 1.7 + rim, top + step - 1, EDGE, 0.03, wide * 1.0 - rim)
 		r.disc(last.points[-1], wide * 1.7, top + step, ARROW, 0.04, wide * 1.0)
@@ -97,7 +97,9 @@ const EDGE := Color("34182a")
 const HEAD_LONG := 2.0
 const HEAD_WIDE := 1.25
 ## How far beyond the line's end the ending's own thing reaches, and how far to its sides (in strokes).
-const REACH := {"beam": [5.2, 1.3], "wall": [4.0, 2.3], "rune": [4.6, 1.4]}
+const REACH := {"beam": [4.5, 1.15], "wall": [3.5, 2.0], "rune": [4.2, 1.2]}
+## Signs whose strokes run close beside each other are sawn slimmer, so that the cloth is seen between them.
+const SLIM := {"air": 0.62, "psychic": 0.66, "lightning": 0.82, "light": 0.85, "ice": 0.9, "time": 0.85, "shadow": 0.9}
 
 
 static func _arrow(r: Relief, at: Vector2, way: Vector2, wide: float, rim: float, level: int, c: Color) -> Vector2:
@@ -166,6 +168,31 @@ static func laid(parts: Array, room: Rect2, wide: float, most := INF) -> Array:
 			lo = k
 	var there := beside(Ink.moved(parts, lo, Vector2.ZERO), wide)
 	return Ink.moved(there, 1.0, room.get_center() - reach(there, wide).get_center())
+
+
+static func pen(parts: Array, wide: float) -> float:
+	var k := 1.0
+	for part: Dictionary in parts:
+		k = minf(k, SLIM.get(part.school, 1.0))
+	return maxf(wide * k, 3.2)
+
+
+## In the hand there is little room and the distance is long: a straight ending is cut short there (its direction stays), and the sign
+## before it grows.
+static func cut_short(parts: Array) -> Array:
+	if parts.size() < 2 or parts[-1].role != "ending":
+		return parts
+	var p: PackedVector2Array = parts[-1].points
+	if p[0].distance_to(p[-1]) < Ink.long(p) * 0.98:
+		return parts
+	var box := Line.bounds(Line.whole(parts.slice(0, -1)))
+	var long := p[0].distance_to(p[-1])
+	var most := maxf(box.size.x, box.size.y) * 0.34
+	if long <= most:
+		return parts
+	var last: Dictionary = parts[-1].duplicate()
+	last.points = PackedVector2Array([p[0], p[0].move_toward(p[-1], most)])
+	return parts.slice(0, -1) + [last]
 
 
 static func beside(parts: Array, wide: float) -> Array:

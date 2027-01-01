@@ -101,5 +101,5 @@ func _twelve() -> void:
 		var x := (52 if i % 4 < 2 else 774) + 308 * (i % 2)
 		var y := 36 + 240 * floori(i / 4.0)
 		view._field = Rect2(x, y, 300, 180)
-		view._solid("sign", view._field, {"parts": view._parts(row), "subject": e[0], "payload": e[1], "small": false, "end": true, "pen": 6.5, "edge": 7.0, "moves": false})
+		view._solid("sign", view._field, {"parts": view._parts(row), "subject": e[0], "payload": e[1], "small": false, "end": true, "pen": 5.6, "edge": 6.0, "moves": false})
 		view._told_apart(row, Rect2(x + 4, y + 190, 292, 34), 24)

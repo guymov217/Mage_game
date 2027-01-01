@@ -140,7 +140,7 @@ func _small_line(row: Dictionary, where: Rect2) -> void:
 
 func _big_line(row: Dictionary) -> void:
 	_field = Rect2(796, 142 if _field.position.y < 170 else 166, 572, 0)
-	_field.size.y = (372 if not primer and not Book.observations(row).is_empty() else (414 if Scrolls.copied(row.subject) else 480)) - _field.position.y
+	_field.size.y = (372 if not primer and not Book.observations(row).is_empty() else (408 if Scrolls.copied(row.subject) else 466)) - _field.position.y
 	_solid("sign", _field, {"parts": _parts(row), "subject": row.subject, "payload": row.get("payload", ""), "small": false, "end": not primer})
 
 
