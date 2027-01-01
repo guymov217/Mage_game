@@ -569,6 +569,9 @@ func _strike(s: Thing, f: Fighter, parts: Array, at: Vector3, way: Vector3) -> v
 		s.row.answer = "guarded"   # (down, or up a moment ago: a nudge, no second wound)
 		return
 	s.row.felled = f.state != "stand"
+	var flight: Dictionary = knock.flights.get(f.get_instance_id(), {})
+	if not flight.is_empty():
+		flight.heave = true   # (what he falls against spares a bad leg as an aimed throw's crash does: CrashWounds)
 	_felled.append({"f": f, "fl": {"smash": {}, "age": 0.0, "t": 1.0}})
 	# (Not in the step in which the thing bursts, nor two in one drawn frame.)
 	_soft.append({"s": 0.015, "who": f.get_instance_id(), "part": parts[0].get_instance_id(), "way": way, "mps": mps})
@@ -584,7 +587,7 @@ func _hurt(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, mps: float) -
 	var crash := duel.court.knock.crash
 	var share := float(Tuning.value("knockback.crash").crash_share) * float(Tuning.value("knockback.crash").wound_share)
 	var sp := mps
-	if part.function() < float(cfg().spare_below):
+	if part.function() < float(cfg().spare_below) or String(part.part_name).left(4) in ["thig", "shin"] and f.leg_func(String(part.part_name).right(1)) < float(cfg().spare_leg):
 		sp = float(Tuning.value("knockback.crash").matter.wood.skin_mps)
 	var flow := f.parts.map(func(p: VoxelPart) -> Vector2: return Vector2(p.bleed, p.artery) if is_instance_valid(p) else Vector2.ZERO)
 	crash._wound(f, part, {"speed": sp, "kind": "wood", "thing": 0, "at": part.global_transform.affine_inverse() * at,
@@ -630,6 +633,24 @@ func _raise(dt: float) -> void:
 			continue
 		if not duel.court.knock.flights.get(f.get_instance_id(), {}).has("smash"):
 			Smash.up(f, e.fl, dt)
+			_free(f, e.fl, dt)
+
+
+## Wedged where his own legs and Smash.up do not get him out: he is drawn up and towards the middle of the court until he can stand.
+func _free(f: Fighter, fl: Dictionary, dt: float) -> void:
+	if float(fl.age) < float(cfg().free_s) or f.state == "stand" or not f.can_stand() or f.limp:
+		return
+	var at := f.torso.global_position
+	var v := -at.slide(Vector3.UP).normalized() * 1.2 + Vector3.UP * clampf((f.ground_level + 1.35 * f.S - at.y) * 6.0, -1.0, 2.4)
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.severed and not p.missing:
+			p.linear_velocity += (v - p.linear_velocity) * minf(1.0, dt * 14.0)
+	if f.state == "down":
+		f.help_up()
+		f.down_timer = minf(f.down_timer, 0.02)
+	elif at.y > f.ground_level + 0.8 * f.S and f.torso.global_basis.y.y > 0.5:
+		f.set_standing(true)
+		f.rise_stall = 0.0
 
 
 func _harden(dt: float) -> void:

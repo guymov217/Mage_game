@@ -279,7 +279,7 @@ func test_it_never_kills() -> void:
 		await Kit.steps(self, 12)
 		if not is_instance_valid(f) or not f.alive:
 			break
-		print("   blow ", n + 1, " ", s.row, " ", m.court.knock.crash.log.slice(-2).map(func(w): return [w.part, snappedf(w.J, 0.1), w.took]), " head ", f.by_name.head.function(), " torso ", f.torso.function(), " blood ", f.get("blood"))
+		print("   blow ", n + 1, " legs ", snappedf(f.leg_func("L"), 0.01), " ", snappedf(f.leg_func("R"), 0.01), " at ", f.torso.global_position.snappedf(0.1), " ", s.row, " ", m.court.knock.crash.log.slice(-2).map(func(w): return [w.part, snappedf(w.J, 0.1), w.took]), " head ", f.by_name.head.function(), " torso ", f.torso.function(), " blood ", f.get("blood"))
 	t.check(is_instance_valid(f) and f.alive, "alive after twelve of the heaviest")
 	if not is_instance_valid(f):
 		await Kit.close(self, m)
@@ -289,7 +289,7 @@ func test_it_never_kills() -> void:
 	var up := -1
 	for i in 900:
 		if i % 40 == 0:
-			print("   +", i, " ", f.state, " upright ", snappedf(f.torso.global_basis.y.y, 0.01), " legs ", snappedf(f.leg_func("L"), 0.01), " ", snappedf(f.leg_func("R"), 0.01), " can ", f.can_stand(), " cord ", f.cord_legs, " pelvis ", f.pelvis_f, " ring ", f.concussion, " rise ", snappedf(f.rise_t, 0.01), " ", snappedf(f.rise_stall, 0.01), " limp ", f.limp, " helped ", h._felled.map(func(e): return snappedf(e.fl.age, 0.01)), " flights ", m.court.knock.flights.size())
+			print("   +", i, " ", f.state, " upright ", snappedf(f.torso.global_basis.y.y, 0.01), " legs ", snappedf(f.leg_func("L"), 0.01), " ", snappedf(f.leg_func("R"), 0.01), " can ", f.can_stand(), " at ", f.torso.global_position.snappedf(0.01), " parts ", ["thighL", "shinL", "thighR", "shinR"].map(func(n): return snappedf(f.by_name[n].function(), 0.01)), " rise ", snappedf(f.rise_t, 0.01), " ", snappedf(f.rise_stall, 0.01), " limp ", f.limp, " helped ", h._felled.map(func(e): return snappedf(e.fl.age, 0.01)), " flights ", m.court.knock.flights.size())
 		if f.state == "stand":
 			up = i
 			break

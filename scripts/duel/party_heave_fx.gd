@@ -52,7 +52,7 @@ class Ring extends Node3D:
 		var out := []
 		var n := ceili(TAU * wide / (CUBE * 1.02))
 		var open := state == "refuse"
-		var glow := 2.4 if state == "lock" else 1.5
+		var glow := 1.7 if state == "lock" else 0.9   # (more, and the violet burns out to white)
 		for k in n:
 			var u := float(k) / n
 			if open and u > 1.0 - GAP:
@@ -65,8 +65,8 @@ class Ring extends Node3D:
 			var notch := false
 			for i in notches:
 				notch = notch or absi(k - (4 + i * 5)) <= 1
-			out.append(VoxelShape.cube(p * wide + way, CUBE * (1.45 if notch else 1.0), hat if notch else (edge if open else (core if k % 3 else body)), 0.9 if notch else (0.35 if open else glow), 0.0))
-			if k % 2 == 0:   # (the dark heart)
+			out.append(VoxelShape.cube(p * wide + way, CUBE * (1.45 if notch else 1.0), hat if notch else (edge if open else (body if k % 5 else core)), 0.9 if notch else (0.35 if open else glow), 0.0))
+			if k % 5 != 2:   # (the dark heart)
 				out.append(VoxelShape.cube(p * (wide - CUBE * 1.15) + way, CUBE * 0.9, edge.darkened(0.55), 0.0, 0.0))
 		return out
 

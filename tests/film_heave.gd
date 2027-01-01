@@ -5,13 +5,13 @@ extends "res://tests/film_furniture.gd"
 const Heave := preload("res://scripts/duel/party_heave.gd")
 
 ## name, arena, the thing (the nearest to here), the thrower, the rival, the lens, what it looks at, field of view, how far it goes
-## with the thing (0-1), what the rival does ("" stands, "ward", "rides", "walks"), seconds after the burst, a further turn of the
+## with the thing (0-1), what the rival does ("" stands, "ward", "rides", "grips": takes the thrower the same way while his table hangs), seconds after the burst, a further turn of the
 ## thrower's look (degrees, up)
 const SCENES := [
-	["table", "courtyard", [0, 3.9], [-3.6, 4.9], [3.2, 4.4], [5.7, 1.7, 6.7], [1.4, 1.05, 4.2], 56.0, 0.3, "", 1.9, 0.0],
-	["cabinet", "courtyard", [4.9, 3.9], [1.0, 2.4], [6.2, 4.6], [3.9, 1.8, 7.4], [4.0, 1.2, 3.6], 58.0, 0.3, "", 1.9, 0.0],
-	["ward", "courtyard", [0, 3.9], [-2.5, 2.5], [2.6, 2.2], [0.9, 1.5, 7.2], [0.7, 1.1, 2.8], 54.0, 0.35, "ward", 1.3, 0.0],
-	["wrong", "courtyard", [0, 3.9], [-2.5, 2.5], [0, 3.9], [-0.4, 1.7, 7.3], [0.0, 1.4, 3.2], 58.0, 0.3, "rides", 2.0, 0.0],
+	["table", "courtyard", [0, 3.9], [-3.6, 4.9], [3.2, 5.0], [5.2, 1.7, 7.2], [1.4, 1.05, 4.2], 56.0, 0.3, "", 1.9, 0.0],
+	["cabinet", "courtyard", [4.9, 3.9], [2.0, 4.7], [6.9, 3.1], [4.6, 1.8, 7.5], [3.9, 1.2, 3.6], 58.0, 0.3, "", 1.9, 0.0],
+	["ward", "courtyard", [0, 3.9], [-2.5, 2.5], [2.2, 2.3], [0.9, 1.5, 7.2], [0.5, 1.1, 2.8], 54.0, 0.35, "ward", 1.3, 0.0],
+	["wrong", "courtyard", [0, 3.9], [-3.0, 5.2], [2.2, 5.3], [3.6, 1.8, 7.4], [-1.0, 1.1, 4.6], 56.0, 0.1, "grips", 2.6, 0.0],
 ]
 
 
@@ -93,7 +93,12 @@ func _play(row: Array) -> void:
 	var mid := func() -> Vector3: return b.global_position + Vector3.UP * float(b.call(&"tall")) * 0.8
 	await _gaze(cam, mid, 20)
 	await _draw_c(ci)
-	await Kit.steps(self, 8)
+	var his: CasterInput = m.inputs[1]
+	if row[9] == "grips":
+		await _gaze(his.cam, func() -> Vector3: return m.wizard(0).f.torso.global_position, 4)
+		await _draw_c(his)
+	else:
+		await Kit.steps(self, 8)
 	var at := Vector3(row[5][0], row[5][1], row[5][2])
 	var to := Vector3(row[6][0], row[6][1], row[6][2])
 	_shot(at, to, row[7])
@@ -108,6 +113,14 @@ func _play(row: Array) -> void:
 	var broke := -1
 	for k in 900:
 		await Kit.steps(self, 1)
+		if row[9] == "grips" and k < 200:
+			var back: Vector3 = (m.wizard(0).f.torso.global_position if m.court.knock.grips.is_empty() and k < 90 else Vector3(-4.9, 1.2, 3.9)) - his.cam.global_position
+			his.cam.yaw = atan2(back.x, back.z)
+			his.cam.pitch = atan2(back.y, Vector2(back.x, back.z).length())
+			if k == 46:
+				print("FILM he answers, charged ", his.charged())
+				his.press(his.wand_hand())
+				his.unpress(his.wand_hand())
 		var eye := to
 		var goal: Vector3 = f.torso.global_position if row[9] != "rides" else flat.call(row[4]) + Vector3(4.0, 1.0, 0.0)
 		goal += Vector3.UP * float(row[11])
@@ -118,7 +131,7 @@ func _play(row: Array) -> void:
 			if is_instance_valid(b) and heave.held.has(b.get_instance_id()):
 				eye = to.lerp(mid.call(), float(row[8]))
 		else:
-			eye = to.lerp(f.torso.global_position, 0.45)
+			eye = to.lerp((m.wizard(0).f if row[9] == "grips" else f).torso.global_position, 0.45)
 		cam_to = cam_to.lerp(eye, 0.05)
 		if broke < 0 and heave.log.size() > n and heave.held.is_empty():
 			broke = k
