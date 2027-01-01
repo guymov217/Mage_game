@@ -34,6 +34,10 @@ One bad row refuses a whole batch, so the host checks its own rows with the same
 
 One hold at a time (`RuneTrap.claim_control`) and then `defense.cc_immunity_s`. The Ward is the sure answer to a corked wand, so it is not sealed in the last seconds here (`DuelMatch.wards_seal()`); the mana still flows faster. Illusion holds nobody: ink in the air shows who is real, a shot through an image ends it, a Light bolt ends them all. The wind takes no hold, so it has a limit of its own (`party.magic.raise.most_s`), shared by all winds.
 
+The frozen lake's sheets are a floor for what rises and for a cord's end, as long as they are frozen: what stands on one goes when it melts.
+
+A table is open between its legs: an Animation bolt has to meet the top, or the floor within `party.march.near_m` of it.
+
 ## To open another spell
 
 Its row in the table, a foe chosen through `friends.foes()`, state kept for each caster or each victim, what the guest must see as a row or a `cue`, and a test that draws it from the last seat.
@@ -44,4 +48,4 @@ Not open yet: the other marks, the Air and Nature tethers, ordered pairs with an
 
 `tests/test_friends_*.gd`, and `tools/friends_probe.py` (two real instances, 120 ms, `--rejoin`).
 
-Films: `-- --probe film_friends geyser boots doors crush march` (and `guest`, through a guest's own eyes).
+Films: `-- --probe film_friends pillar boots doors stall march` (and `guest`, through a guest's own eyes).
