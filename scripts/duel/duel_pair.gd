@@ -206,7 +206,19 @@ func _lost_line() -> void:
 		commands.clear_input(ci)
 
 
+## The last round is decided and only its landing is still awaited (landing_beat.gd): whoever leaves now ends it, nobody
+## waits for him to come back.
+func _only_landing() -> bool:
+	if not host or m == null or not m.decided or m.phase != "over" or m.beat == null:
+		return false
+	m._beat_over = true
+	m._end_match()
+	return true
+
+
 func _left(id: int) -> void:
+	if host and id == peer and not closed and _only_landing():
+		return
 	if host and id == peer and not closed and (m == null or m.phase != "match_over"):
 		peer = 0
 		_lost_line()
@@ -248,6 +260,8 @@ func _look() -> Dictionary:
 
 
 func _message(kind: String, data: Variant, sender: int) -> void:
+	if host and kind == "duel_leave" and sender == peer and not closed and _only_landing():
+		return
 	if host and kind == "duel_leave" and sender == peer and (m == null or m.phase != "match_over"):
 		_fail.call_deferred("The other duelist left the match.")
 		return

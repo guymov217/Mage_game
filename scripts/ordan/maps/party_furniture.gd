@@ -1,15 +1,16 @@
 extends Breakable
 ## The social courts' furniture: a tea table laid for two and a study cabinet with a great book open on its middle shelf;
 ## a fishing table with the winter's prize fish (the lake), a casket with its tenant at home (the graveyard), a fruit stall
-## (the bell market), a copper still on its bench (the alchemy hall) and a potting bench (the greenhouse).
-## Made by tools/gen_furniture_art.py and gen_furniture_more.py: the whole model, its pieces and their solids are one sculpture, joint by joint, so
+## (the bell market), a copper still on its bench (the alchemy hall) and a potting bench (the greenhouse); and out on the ice the
+## ice cutters' loaded sled, with a snowman on top, and the bench they rest on.
+## Made by tools/gen_furniture_art.py, gen_furniture_more.py and gen_furniture_lake.py: the whole model, its pieces and their solids are one sculpture, joint by joint, so
 ## what flies is what stood there. It is an ordinary Breakable (spells, fire, blades, the wire and the round's end all treat
 ## it as one); this script gives it the shape between its legs, each piece its own weight and way, and the little scene
 ## that follows (furniture_mess.gd). A guest plays the same scene from the host's one blow, and it can strike nothing there.
 const GROUP := &"party_furniture"
 const Mess := preload("res://scripts/ordan/maps/furniture_mess.gd")
 const MODELS := {"tea": "party_tea", "study": "party_study", "catch": "party_catch", "casket": "party_casket",
-	"stall": "party_stall", "still": "party_still", "pots": "party_pots"}
+	"stall": "party_stall", "still": "party_still", "pots": "party_pots", "sled": "party_sled", "bench": "party_bench"}
 ## The solid while it stands, in its own frame: [size, middle]; the first is what others read as its one shape. (The table is
 ## open between its legs: a bolt goes through there.) The pot and the cups are their pieces' own hulls.
 const SOLIDS := {
@@ -33,16 +34,25 @@ const SOLIDS := {
 		[Vector3(1.52, 0.06, 0.32), Vector3(0, 1.39, -0.24)], [Vector3(1.24, 0.06, 0.6), Vector3(0, 0.39, 0)],
 		[Vector3(0.1, 1.56, 0.1), Vector3(-0.68, 0.78, -0.36)], [Vector3(0.1, 1.56, 0.1), Vector3(0.68, 0.78, -0.36)],
 		[Vector3(0.1, 0.86, 0.1), Vector3(-0.68, 0.43, 0.34)], [Vector3(0.1, 0.86, 0.1), Vector3(0.68, 0.43, 0.34)]],
+	"sled": [[Vector3(1.34, 0.4, 0.64), Vector3(-0.01, 0.56, 0)], [Vector3(0.86, 0.32, 0.42), Vector3(-0.2, 0.92, 0)],
+		[Vector3(1.44, 0.08, 0.8), Vector3(0, 0.32, 0)], [Vector3(1.44, 0.28, 0.08), Vector3(-0.02, 0.14, -0.34)],
+		[Vector3(1.44, 0.28, 0.08), Vector3(-0.02, 0.14, 0.34)]],
+	"bench": [[Vector3(1.56, 0.06, 0.44), Vector3(0, 0.43, 0)], [Vector3(1.52, 0.42, 0.06), Vector3(0, 0.79, -0.2)],
+		[Vector3(0.12, 0.4, 0.34), Vector3(-0.6, 0.2, 0)], [Vector3(0.12, 0.4, 0.34), Vector3(0.6, 0.2, 0)],
+		[Vector3(0.1, 1.1, 0.1), Vector3(-0.64, 0.55, -0.26)], [Vector3(0.1, 1.1, 0.1), Vector3(0.64, 0.55, -0.26)],
+		[Vector3(0.06, 1.5, 0.06), Vector3(0.8, 0.75, -0.26)]],
 }
 ## Its own small warm light: a candle, a lantern, the lamp in the cabinet's crown (its middle, its own frame).
 const LAMP := {"tea": Vector3(0.32, 1.32, -0.2), "study": Vector3(0, 2.1, 0.62), "catch": Vector3(0.6, 1.14, 0.42),
-	"casket": Vector3(0.1, 1.05, 0.8), "stall": Vector3(-0.28, 1.2, 0.6), "still": Vector3(-0.1, 1.2, 0.5), "pots": Vector3(0.5, 1.25, 0.5)}
+	"casket": Vector3(0.1, 1.05, 0.8), "stall": Vector3(-0.28, 1.2, 0.6), "still": Vector3(-0.1, 1.2, 0.5), "pots": Vector3(0.5, 1.25, 0.5),
+	"sled": Vector3(0.5, 1.2, 0.45), "bench": Vector3(0.54, 1.25, 0.1)}
 const HULLS := {"tea": ["pot", "cup", "saucer", "candle"], "study": [], "catch": ["fish", "stand", "cup", "candle", "pail"], "casket": [],
-	"stall": ["awna", "awnb", "pumpkin", "melon0", "melon1"], "still": ["retort", "flask0", "flask1", "flask2"], "pots": ["pot0", "pot1", "sprout", "can"]}
+	"stall": ["awna", "awnb", "pumpkin", "melon0", "melon1"], "still": ["retort", "flask0", "flask1", "flask2"], "pots": ["pot0", "pot1", "sprout", "can"],
+	"sled": ["snowman", "candle"], "bench": ["kettle", "cup", "candle"]}
 ## What a blow that does not break it takes first, one joint a blow: the crockery; the shelf (and the book on it); his head.
 const FIRST := {"tea": ["cup", "saucer", "candle", "pot"], "study": ["shelf", "books2", "bookv0"], "catch": ["cup", "sprat2", "sprat0", "fish"],
 	"casket": ["skull", "armr", "arml"], "stall": ["fruit5", "fruit3", "fruit8", "melon1", "pumpkin"], "still": ["mortar", "flask2", "flask0"],
-	"pots": ["pot6", "sprout", "pot3", "can"]}
+	"pots": ["pot6", "sprout", "pot3", "can"], "sled": ["saw", "candle", "snowman"], "bench": ["cup", "kettle", "skatel", "blanket"]}
 
 static var _joints := {}   # kind -> its joints' names in the pieces' order
 

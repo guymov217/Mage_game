@@ -43,6 +43,8 @@ var _waypoint := 0
 var _check_at := 0.0
 var _check_pos := Vector3.INF
 var _pairs: RefCounted                # BotSense: null in a duel whose books hold no unique pair
+var _throws: RefCounted               # bot_throw.gd: null everywhere but in a social room
+var _throws_asked := false
 
 
 static func attach(c: Courtyard, w: Wizard, tier_: int, seed_: int, profile := {}) -> DuelBot:
@@ -139,6 +141,11 @@ func _physics_process(dt: float) -> void:
 			_pairs = load("res://scripts/duel/pairs/bot_sense.gd").join(self)
 	elif _pairs.leave(me):
 		_next_walk = clock + float(brain.rules.walk_s) * 0.5
+	if not _throws_asked:
+		_throws_asked = true
+		_throws = load("res://scripts/duel/bot/bot_throw.gd").join(self)
+	if _throws != null and _throws.step(me, foe, dt):
+		return
 	if hand.path != null:
 		if court.rules.teams and input.drawing and _unsafe(me.pos, input.lock_point):
 			input.cancel("button")
@@ -177,6 +184,10 @@ func _physics_process(dt: float) -> void:
 		var choices := caster.symbols
 		if not caster.schools_banned.is_empty():
 			choices = choices.filter(func(glyph): return GlyphBank.school_of(glyph) not in caster.schools_banned)
+		if _throws != null:
+			if _throws.plan(me, foe):
+				return
+			choices = _throws.plain(choices)
 		_intent = brain.attack(me, foe, choices)
 		if _pairs != null:
 			_intent = _pairs.attack(me, foe, choices, _intent)
@@ -196,6 +207,8 @@ func _physics_process(dt: float) -> void:
 		float(brain.rank.lead_k), bool(_intent.get("arm", false)), bool(_intent.get("high", false)), form, float(brain.rules.wall_m))
 	if _pairs != null and input.charged() and _intent.get("gate_floor", false):
 		target = _pairs.gate_target(target, _intent, caster.charge.school, form, me, foe, clock - float(_seen.t))
+	if _intent.get("low", false):
+		target.y = maxf(target.y - Tuning.value("party.bots_throw").low_m, float(me.floor_y) + 0.15)
 	if _unsafe(me.pos, target):
 		if input.charged():
 			_aim_high(me.pos, dt)
@@ -310,5 +323,8 @@ func _answer(me: Dictionary, foe: Dictionary) -> void:
 			input.dodge()
 		"jump":
 			input.jump()
+		"":
+			if _throws != null and _throws.step_aside(me, foe):
+				action = "step_aside"
 	if action != "":
 		_note(action, {"seen_at": _seen.t, "threat": threat})

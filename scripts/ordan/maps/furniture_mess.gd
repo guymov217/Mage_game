@@ -14,8 +14,8 @@ const GRAVITY := 9.8
 const RATE := 22050
 
 ## The thing that goes over in the air, and the one that comes down last.
-const OVER := {"tea": "pot", "catch": "fish", "stall": "melon0", "still": "retort", "pots": "can"}
-const LAST := {"tea": "cup", "catch": "cup", "casket": "skull", "stall": "pumpkin", "still": "flask0", "pots": "sprout"}
+const OVER := {"tea": "pot", "catch": "fish", "stall": "melon0", "still": "retort", "pots": "can", "sled": "saw", "bench": "kettle"}
+const LAST := {"tea": "cup", "catch": "cup", "casket": "skull", "stall": "pumpkin", "still": "flask0", "pots": "sprout", "sled": "snowman", "bench": "cup"}
 ## What is spilled at the break: joint -> its colour.
 const SPILL := {
 	"tea": {"pot": Color(0.55, 0.27, 0.1), "cup": Color(0.55, 0.27, 0.1), "saucer": Color(0.55, 0.27, 0.1)},
@@ -24,6 +24,8 @@ const SPILL := {
 	"stall": {"melon1": Color(0.86, 0.2, 0.2), "melon2": Color(0.86, 0.2, 0.2), "fruit0": Color(0.95, 0.55, 0.14)},
 	"still": {"flask1": Color(0.3, 0.85, 0.34), "flask2": Color(0.2, 0.5, 0.95), "rack": Color(0.95, 0.3, 0.4), "jar2": Color(0.95, 0.7, 0.2)},
 	"pots": {"pot0": Color(0.26, 0.17, 0.1), "pot1": Color(0.26, 0.17, 0.1), "pot4": Color(0.26, 0.17, 0.1), "sack": Color(0.26, 0.17, 0.1)},
+	"sled": {"plank0b": Color(0.86, 0.72, 0.38), "plank1a": Color(0.86, 0.72, 0.38), "block0": Color(0.8, 0.93, 1.0), "block3": Color(0.8, 0.93, 1.0), "block6": Color(0.8, 0.93, 1.0)},
+	"bench": {"kettle": Color(0.42, 0.22, 0.1), "cup": Color(0.42, 0.22, 0.1), "rail": Color(0.94, 0.97, 1.0)},
 }
 
 static var _clinks: Array = []   # AudioStreamWAV
@@ -154,6 +156,15 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 			"arml", "armr", "shinl", "shinr", "hips", "ribs":
 				v = h * s * (0.35 + 0.35 * r) + side * lean * 2.2 + Vector3.UP * (2.0 + 2.0 * r)
 				w = (h * (1.0 if lean >= 0.0 else -1.0) + side * (r - 0.3)) * (5.0 + 5.0 * r)
+			"blanket":
+				# It opens in the air and comes down over somebody.
+				wait = 0.12
+				v = h * s * 0.55 + Vector3.UP * 3.0
+				w = side * 2.5
+				p.linear_damp = 1.1
+			"runl", "runr", "pole":
+				v = h * s * 0.5 + side * signf(lean) * 1.1 + Vector3.UP * 0.8
+				w = side * 2.0 - h * signf(lean) * 1.6
 			"awna", "awnb":
 				# Nothing holds it up any more: it comes down last over whoever is under it.
 				wait = 0.3
@@ -164,6 +175,14 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 				if joint.begins_with("fruit") or joint.begins_with("melon") or joint.begins_with("sprat"):
 					v = h * s * (0.3 + 0.6 * r) + side * lean * 1.8 + Vector3.UP * (1.6 + 2.2 * r)
 					w = side * (4.0 + 8.0 * r)
+				elif joint.begins_with("block"):
+					# A wall of ice lets go: the top ones over, the others off along the floor like curling stones.
+					var top := int(joint.right(1)) > 5
+					v = h * s * (0.75 if top else 0.55 + 0.35 * r) + side * lean * (1.2 if top else 2.2) + Vector3.UP * (1.8 if top else 0.3)
+					w = side * (3.0 if top else 0.2) + Vector3.UP * (r - 0.5) * 4.0
+				elif joint.begins_with("skate"):
+					v = h * s * (0.8 + 0.4 * r) + side * lean * 2.4 + Vector3.UP * 1.4
+					w = Vector3.UP * (6.0 + 6.0 * r)
 				elif joint.begins_with("bookt"):
 					wait = 0.09 + 0.02 * int(joint.right(1))
 					v = h * s * (0.4 + 0.3 * r) + side * lean * 1.4 + Vector3.UP * (0.8 + 1.4 * r)
@@ -191,14 +210,14 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 	bodies.append({"p": p, "joint": joint, "v": v, "met": false, "rising": rising})
 
 
-## Wet fish hardly stop on ice or stone; what is round goes on rolling.
+## Wet fish, lake ice and skates hardly stop on ice or stone; what is round goes on rolling.
 func _matter(p: RigidBody3D, joint: String) -> void:
-	var fish := joint == "fish" or joint.begins_with("sprat")
+	var fish := joint == "fish" or joint.begins_with("sprat") or joint.begins_with("block") or joint.begins_with("skate")
 	if not fish and not (joint in ["pumpkin", "skull"] or joint.begins_with("fruit") or joint.begins_with("melon")):
 		return
 	var m := PhysicsMaterial.new()
 	m.friction = 0.03 if fish else 0.45
-	m.bounce = 0.2 if fish else 0.4
+	m.bounce = (0.05 if joint.begins_with("block") else 0.2) if fish else 0.4
 	p.physics_material_override = m
 	p.angular_damp = 0.2
 
@@ -358,11 +377,20 @@ func _landed(joint: String, at: Vector3, into: float) -> void:
 		"sprout":
 			Sfx.play("thud", at, 0.3)
 			_clink(at, 1, 0.6, 0.7)
-		"retort", "can":
+		"snowman":
+			Sfx.play("flat", at, 0.5)
+			Sfx.play("thud", at, 0.35)
+		"retort", "can", "kettle":
 			Sfx.play("thud", at, 0.5)
 			_clink(at, 1, 0.5, 0.45)
 		_:
-			if joint.begins_with("flask") or joint.begins_with("jar"):
+			if joint.begins_with("block") and _taps < 5:
+				_taps += 1
+				Sfx.play("thud", at, clampf(into * 0.1, 0.25, 0.6))
+				_clink(at, 1, clampf(into * 0.08, 0.15, 0.45), 0.5)
+			elif joint == "saw" or joint.begins_with("skate"):
+				_clink(at, 1, 0.5, 1.5)
+			elif joint.begins_with("flask") or joint.begins_with("jar"):
 				_clink(at, 0, 0.7 if joint == LAST.get(style) else 0.35, 0.85)
 			elif _taps < 5 and into > 1.5:
 				_taps += 1

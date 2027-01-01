@@ -3,8 +3,12 @@ extends RefCounted
 ## room the fight goes on being seen after a knockout until the wizard who went out has come down and lies still, at most
 ## duel.landing_max_s of the fight's own seconds. Then the round goes on exactly as before: whatever used to follow the
 ## half-second beat follows it here, and the next round keeps its step (DuelMatch).
-## It decides nothing: the result is in before any of it. It never exists in a ranked, cup, team, co-op, open or networked
-## match (DuelMatch.beat is null there, and every path is the old one).
+## It decides nothing: the result is in before any of it. It never exists in a ranked, cup, team, co-op or open match, nor in
+## the public casual queue (DuelMatch.beat is null there, and every path is the old one).
+## Over the network the referee alone has it, a server without a picture too: while it waits the phase stays "over", and as
+## long as it is, poses go out, so the last round's landing reaches every guest (fun_plan_he.md H2). There nothing is slowed
+## down, no camera but the host's own turns, and nobody waits for a hat: duel.landing_max_s is all of it. The score has gone
+## out at the verdict, and leaving ends it at once.
 const PartyThrow := preload("res://scripts/duel/party_throw.gd")
 const REAL_STEP := 1.0 / 120.0
 const THUD_MPS := 1.6
@@ -16,9 +20,9 @@ var slams: Array = []    ## [{slot, at, normal, speed}]: the walls a dead man wa
 
 
 static func social(d: DuelMatch) -> bool:
-	if not d.opts.get("party", false) or d.networked or d.rector:
+	if not d.opts.get("party", false) or d.rector or (d.opts.get("dedicated", false) and not d.networked):
 		return false
-	for key in ["ranked", "cup", "teams", "coop", "open_arena", "replica", "dedicated"]:
+	for key in ["ranked", "cup", "teams", "coop", "open_arena", "replica"]:
 		if d.opts.get(key, false):
 			return false
 	return true
@@ -35,7 +39,7 @@ static func attach(d: DuelMatch) -> RefCounted:
 
 ## A headless run keeps its old clock unless it asks (opts.land_wait: true). A film of the old cut asks for it (false).
 func waits() -> bool:
-	return bool(m.opts.get("land_wait", not m.headless()))
+	return bool(m.opts.get("land_wait", m.networked or not m.headless()))
 
 
 ## Whether somebody is still coming down: what follows the beat waits.
@@ -79,7 +83,7 @@ func step(dt: float) -> void:
 func _settled(w: Wizard, e: Dictionary, dt: float) -> String:
 	var f := w.f
 	var most := Tuning.f("duel.landing_max_s")
-	if on_floor(f) and is_instance_valid(w.hat) and w.hat.airy and not _hat_down(w):
+	if not m.networked and on_floor(f) and is_instance_valid(w.hat) and w.hat.airy and not _hat_down(w):
 		most += Tuning.f("duel.landing_hat_more_s")
 	var late := float(e.t) >= most - 1e-6
 	if f.alive and f.state == "stand" and not f.in_air():
@@ -120,6 +124,8 @@ func _wall(slot: int, f: Fighter, e: Dictionary, dt: float) -> void:
 		slams.append({"slot": slot, "at": hit.at, "normal": hit.normal, "speed": hit.speed})
 		PartyThrow.rebound(f, hit.normal, hit.speed)
 		PartyThrow.show_slam(hit.at, hit.normal, hit.speed)
+		if m.networked:
+			m.court.knock.wall_slam.emit(hit.at, hit.normal, hit.speed)   # (the guests' picture of it: DuelWorld)
 		return
 	var v := f.torso.linear_velocity
 	e.way_t += dt
@@ -159,6 +165,25 @@ func _watch(f: Fighter) -> void:
 	var dp := asin(clampf(to.y / to.length(), -1.0, 1.0)) - cam.pitch
 	cam.yaw = wrapf(cam.yaw + _past(dy, deg_to_rad(float(free[0])), step_), -PI, PI)
 	cam.pitch = clampf(cam.pitch + _past(dp, deg_to_rad(float(free[1])), step_), deg_to_rad(Tuning.f("camera.pitch_min_deg")), deg_to_rad(Tuning.f("camera.pitch_max_deg")))
+
+
+# --------------------------------------------------------------------------------------------------- a guest's own eyes
+
+## The seats that went out, as a guest's roster sees them: slot -> [seconds since, seconds he has lain still, where he was].
+## Nothing is decided here: only how long the view stays with him before it goes on to somebody who still plays (PartyRoster).
+static func guest_holds(d: DuelMatch, slot: int, gone: Dictionary, dt: float) -> bool:
+	if not d.opts.get("replica", false) or not d.opts.get("party", false) or d.opts.get("open_arena", false) or d.opts.get("teams", false) or not d.is_out(slot):
+		return false
+	var w := d.wizard(slot)
+	if not is_instance_valid(w) or not is_instance_valid(w.f.torso):
+		return false
+	var at := w.f.torso.global_position
+	var row: Array = gone.get(slot, [0.0, 0.0, at])
+	row[0] += dt
+	row[1] = row[1] + dt if on_floor(w.f) and at.distance_to(row[2]) < 0.01 else 0.0
+	row[2] = at
+	gone[slot] = row
+	return row[0] < Tuning.f("duel.landing_max_s") and row[1] < 0.3
 
 
 static func _past(off: float, free: float, most: float) -> float:

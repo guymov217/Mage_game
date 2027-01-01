@@ -253,6 +253,9 @@ test_grip_part
 test_hat_fall
 test_hat_gesture
 test_party_slam_wire
+# Bots that throw, and the deciding round's landing for guests.
+test_bots_throw
+test_landing_guests
 # Social ground effects and local school trials.
 test_party_slide
 test_surf_cast
