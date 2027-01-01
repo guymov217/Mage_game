@@ -110,7 +110,7 @@ func halls_own() -> bool:
 
 
 func _host() -> bool:
-	return not is_instance_valid(duel) or Rules._authority(duel)
+	return not is_instance_valid(duel) or not duel.opts.get("replica", false)
 
 
 # ------------------------------------------------------------------------------------------------ which things
@@ -292,6 +292,9 @@ func take(b: Breakable, by: Object, slot := -1, o := {}) -> Held:
 	b.hp = minf(b.hp, float(o.get("hp", INF)))
 	adopt(h)
 	h.riders = riders(b)
+	h.near.clear()
+	for r: Dictionary in touching(h, h.home, WORLD, [b.get_rid()], 16):
+		h.near.append((r.collider as CollisionObject3D).get_rid())
 	_wake(h)
 	_tell(h, "take")
 	return h
@@ -456,21 +459,27 @@ func place(h: Held, q: Basis, over: Vector3, reach := -1.0) -> Transform3D:
 
 ## ONE STEP. It goes to `at`, unless something solid bars it there: then it stays and `h.stuck` counts. What it meets comes back:
 ## {man: Fighter, parts: [VoxelPart], spot, wall: {collider, ...}, at}. A man never stops it: what it does to him is the spell's
-## word (`strike`), once a man (`h.hit`). `through`: also where something is (its owner has asked for himself).
-func carry(h: Held, at: Transform3D, through := false) -> Dictionary:
+## word (`strike`), once a man (`h.hit`). `move`: the same without asking; its owner has looked for himself (CoinSpin.bar).
+func carry(h: Held, at: Transform3D) -> Dictionary:
 	var out := meets(h, at)
 	var dt := get_physics_process_delta_time()
-	if out.has("wall") and not through and not h.near.has((out.wall.collider as CollisionObject3D).get_rid()):
+	if out.has("wall"):
+		# (What it stood against may touch it still, as long as it does not go into it.)
+		var go := at * h.mid - h.middle()
+		if h.near.has((out.wall.collider as CollisionObject3D).get_rid()) and go.normalized().dot((contact(out.wall) - h.middle()).normalized()) < 0.5:
+			out.erase("wall")
+	if out.has("wall"):
 		h.stuck += dt
 		h.v = Vector3.ZERO
 		h.w = Vector3.ZERO
 		return out
 	h.stuck = 0.0
-	_put(h, at, dt)
+	move(h, at)
 	return out
 
 
-func _put(h: Held, at: Transform3D, dt: float) -> void:
+func move(h: Held, at: Transform3D) -> void:
+	var dt := get_physics_process_delta_time()
 	var was := h.b.global_transform
 	h.v = (at * h.mid - was * h.mid) / dt
 	var turn := (at.basis.orthonormalized() * was.basis.orthonormalized().inverse()).get_rotation_quaternion()
@@ -659,7 +668,7 @@ func _physics_process(dt: float) -> void:
 		h.age += dt
 		if not _host():
 			continue
-		if h.state == HELD and (not is_instance_valid(h.by) or h.by.is_queued_for_deletion() if h.by is Node else h.by == null):
+		if h.state == HELD and (not is_instance_valid(h.by) or (h.by is Node and (h.by as Node).is_queued_for_deletion())):
 			h.by = null
 			h.row.why = "left"
 			lay(h)
@@ -785,6 +794,7 @@ func burst(h: Held, at: Vector3, way: Vector3, mps: float, met: String) -> void:
 		court.knock.smashed.emit("wood", at, way, clampf(mps * float(c.show_k), 5.0, 10.5))
 	var J: Array = c.self_J
 	h.b.hp = minf(h.b.hp, 20.0)
+	h.b.remove_meta(HOLD)   # (this blow is nobody's to answer)
 	var k := h.size
 	h.b.struck(at, clampf(float(J[0]) * h.kg * mps, float(J[1]), float(J[2])), way)
 	# (The pieces pass the man it broke on for a moment: he falls, they fly.)
@@ -865,7 +875,8 @@ func strike(h: Held, f: Fighter, parts: Array, at: Vector3, way: Vector3, mps: f
 	if not flight.is_empty():
 		flight.heave = true   # (what he falls against spares a bad leg as an aimed throw's crash does: CrashWounds)
 		if o.has("v"):
-			flight.thrower = h.slot
+			flight.thrower = h.slot      # (what stands in his way breaks under him, and it is this seat's doing)
+			flight.launch = o.v
 	for e: Dictionary in _felled.duplicate():
 		if is_same(e.f, f):
 			_solid_again(e.fl)

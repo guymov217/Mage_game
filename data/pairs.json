@@ -23683,41 +23683,12 @@
       "imbue"
     ],
     "bot": [
-      {
-        "form": "nova",
-        "when": [
-          "close",
-          "no_ward"
-        ],
-        "why": "Whirl the furniture out of the rush."
-      },
-      {
-        "form": "rune",
-        "when": [
-          "near",
-          "runs",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Hide the spinning seat at a crossing."
-      },
-      {
-        "form": "beam",
-        "when": [
-          "near",
-          "still",
-          "no_ward"
-        ],
-        "why": "Clear the lane with a tumbling object."
-      },
-      {
-        "form": "bolt",
-        "when": [
-          "far",
-          "no_ward"
-        ],
-        "why": "Start a straight charge at the far foe."
-      }
+      {"form": "nova", "when": ["close", "no_ward"], "why": "Carry the rush a quarter of the way round."},
+      {"form": "wall", "when": ["near", "runs", "no_ward"], "why": "Three turning tables hand a runner along."},
+      {"form": "bolt", "when": ["near", "no_ward"], "why": "A table on its edge takes him out of the lane."},
+      {"form": "bolt", "when": ["far", "still", "no_ward"], "why": "He stands still: the table has time to come."},
+      {"form": "beam", "when": ["shots"], "why": "A turning shield bats small shots aside."},
+      {"form": "raise", "when": ["shots", "far"], "why": "A standing coin between him and his shots."}
     ]
   },
   "lightning+metal": {
