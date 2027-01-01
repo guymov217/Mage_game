@@ -76,7 +76,9 @@ func _run() -> void:
 	m.clock = START_S - 1.2
 	_say("signs %s, seats %s" % [m.court.relics.signs.map(func(s): return s.home - b.position), m.court.spawns.map(func(s): return s.position - b.position)])
 	_place(0, HER, Vector3.ZERO)                                    # she throws
-	_place(1, _round(FROM, 2.5), Vector3.ZERO)                     # him: he has come to look at it
+	var off := OS.get_environment("HIM").split_floats(",", false)        # (to try: how far out he stands, how far round, turned by)
+	_place(1, _round(FROM + (off[1] if off.size() > 2 else 0.0), off[0] if off.size() > 2 else 2.8), Vector3.ZERO)                     # him: he has come to look at it
+	m.cams[1].yaw += off[2] if off.size() > 2 else 0.0
 	m.court.knock.pushed.connect(func(f: Fighter, i: Dictionary):
 		if i.get("grip", false):
 			_grip_at = minf(_grip_at, m.clock)
@@ -84,8 +86,8 @@ func _run() -> void:
 	while m.phase == "fight" and m.clock < 40.0:
 		if _touch == INF and b.state == 2:
 			_touch = m.clock
-			_say("TOUCH row %s, he is at %s, by his back %s" % [m.court.things.capture(), Knockback.com(m.wizard(1).f) - b.position, b.by_back()])
-		if _touch == INF and m.clock > START_S + 7.0 or _age() > 7.2:
+			_say("TOUCH row %s, he is at %s, his head up %.2f, by his back %s" % [m.court.things.capture(), Knockback.com(m.wizard(1).f) - b.position, m.wizard(1).f.torso.global_basis.y.y, b.by_back()])
+		if _touch == INF and m.clock > START_S + 7.0 or _age() > 6.8:
 			break
 		for q in 2:
 			_play(q)
@@ -161,7 +163,7 @@ func _process(dt: float) -> void:
 	for c: MagisterCam in m.cams:
 		c._ui.visible = false
 	if stills == "":
-		if _grip_at < INF and get_viewport().disable_3d:
+		if m.clock > START_S + 0.65 and get_viewport().disable_3d:
 			get_viewport().disable_3d = false
 			_say("from frame %d" % Engine.get_frames_drawn())
 	elif not _busy and not _due.is_empty() and (_age() >= float(_due[0]) and _touch < INF or (float(_due[0]) < 0.0 and _grip_at < INF) or float(_due[0]) < -5.0):
@@ -218,8 +220,8 @@ func _look(dt: float) -> void:
 	if age < 0.0:
 		_cut(0, o + line * 1.7 + aside * 5.6 + Vector3.UP * 1.5, o + line * 1.5 + Vector3.UP * 1.45, 50.0, dt)
 	elif age < b.num("still_s") + 0.02:
-		_cut(0, o + line * 0.5 + aside * 4.6 + Vector3.UP * 1.35, o + line * 0.55 + Vector3.UP * 1.6, 47.0, dt, 4.0)
+		_cut(0, o + line * 0.7 + aside * 4.5 + Vector3.UP * 1.35, o + line * 0.75 + Vector3.UP * 1.55, 47.0, dt, 3.0)
 	elif age < 3.3:
 		_cut(0, o + line * 1.2 + aside * 5.6 + Vector3.UP * 1.5, o + line * 1.0 + Vector3.UP * 1.25, 50.0, dt, 7.0)
 	else:
-		_cut(1, he + aside * 3.0 + Vector3(0, 0.45, 0), he + Vector3.UP * 0.25, 46.0, dt, 2.0)
+		_cut(1, he + aside * 2.6 + line * 0.25 + Vector3(0, 0.4, 0), he + line * 0.25 + Vector3.UP * 0.28, 46.0, dt, 2.0)

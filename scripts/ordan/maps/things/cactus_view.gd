@@ -5,7 +5,6 @@ extends Node3D
 ## thing's age and row, so a guest who comes in the middle sees the same; only the flower on a head and the needles in a robe go
 ## on by themselves. Drawn only: nobody meets any of it.
 const Cells := preload("res://scripts/ordan/maps/thing_cells.gd")
-const Mark := preload("res://scripts/ordan/maps/danger_mark.gd")
 const FLESH := preload("res://scripts/ordan/maps/things/cactus_flesh.gdshader")
 const Rules := preload("res://scripts/ordan/maps/things/cactus.gd")
 const GREEN := Color("4f9a48")
@@ -25,6 +24,15 @@ const RED := Color("d8202c")
 const RED_L := Color("ff4a44")
 const GOLD := Color("ffc648")
 const V := 0.05
+const SHADE := """shader_type spatial;
+render_mode unshaded, shadows_disabled, cull_disabled;
+uniform float deep = 0.0;
+void fragment() {
+	vec2 p = abs(UV * 2.0 - 1.0);
+	float d = length(max(p - vec2(0.45, 0.5), 0.0) / vec2(0.5, 0.55));
+	ALBEDO = vec3(0.035, 0.03, 0.045);
+	ALPHA = deep * (1.0 - smoothstep(0.15, 1.0, d));
+}"""
 const STUMP := 0                         # the pieces: the stump, the five rounds, the two arms
 const ARM := 6
 static var _stock := {}                  # the voxels of each piece, made once
@@ -49,7 +57,7 @@ var _ashes := -1.0
 var _worn := {}                          # seat -> {id, nodes}
 var _fallen := {}                        # the flower has dropped off a head: {t, at}
 var _light: OmniLight3D
-var _mark: MultiMeshInstance3D           # the ground its top comes down on
+var _shade: MeshInstance3D               # its own shadow on the floor: darker and sharper the lower it hangs
 
 
 func setup(t: Node3D) -> void:
@@ -87,8 +95,16 @@ func setup(t: Node3D) -> void:
 	_light.omni_range = 4.5
 	_light.visible = false
 	add_child(_light)
-	_mark = Mark.new()
-	add_child(_mark)
+	_shade = MeshInstance3D.new()
+	_shade.mesh = PlaneMesh.new()
+	var dark := ShaderMaterial.new()
+	dark.shader = Shader.new()
+	dark.shader.code = SHADE
+	_shade.material_override = dark
+	_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shade.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_shade.visible = false
+	add_child(_shade)
 	draw(0.0)
 
 
@@ -588,9 +604,9 @@ func draw(age: float) -> void:
 				for i in 5:
 					Knockback._puff((c[2] as Vector3) * Vector3(1, 0, 1) + Vector3(cos(i * 1.26), 0, sin(i * 1.26)) * 0.6 + Vector3.UP * 0.05)
 	_age = age
-	_mark.visible = on and not burnt and age < float(thing.num("land_s"))
-	if _mark.visible:
-		_mark.lay([thing.danger(age)[-1]])
+	_shade.visible = on and not burnt and age < float(thing.num("land_s"))
+	if _shade.visible:
+		_shadow(age, snapped)
 	if on and not burnt and thing.pricked(thing.seat) and not _bare:
 		_strip()
 	var base: Transform3D = thing.base(age)
@@ -635,6 +651,16 @@ func draw(age: float) -> void:
 			var row: Array = _wet[i]
 			var k := clampf((age - float(row[0])) / 0.12, 0.0, 1.0)
 			_wet_mesh.set_instance_transform(i, Transform3D((row[1] as Transform3D).basis * k, (row[1] as Transform3D).origin))
+
+
+## The shadow of its upper half, straight under it. No line on the floor says where it comes down: this does, and its lean.
+func _shadow(age: float, snapped: bool) -> void:
+	var a: Vector3 = thing.top(age).origin if snapped else thing.at(Rules.CUT, age).origin
+	var b: Vector3 = thing.top(age) * Vector3(0, Rules.H - Rules.CUT, 0) if snapped else thing.at(Rules.H, age).origin
+	var along := (b - a).slide(Vector3.UP)
+	var dir := along.normalized() if along.length() > 0.05 else thing.way() as Vector3
+	_shade.transform = Transform3D(Basis(dir, Vector3.UP, dir.cross(Vector3.UP)) * Basis.from_scale(Vector3(along.length() * 0.5 + 0.55, 1.0, 0.62)), (a + b) * 0.5 * Vector3(1, 0, 1) + Vector3.UP * 0.014)
+	(_shade.material_override as ShaderMaterial).set_shader_parameter("deep", 0.72 * clampf(1.15 - (a.y + b.y) * 0.5 / 3.2, 0.0, 1.0) * smoothstep(0.0, 0.3, age))
 
 
 func _curve(mat: ShaderMaterial, curve: PackedVector3Array, from: float) -> void:

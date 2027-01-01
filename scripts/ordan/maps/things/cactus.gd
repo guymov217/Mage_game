@@ -4,7 +4,7 @@ extends "res://scripts/ordan/maps/map_thing.gd"
 ## It whips through to the other side, too far, and its top half snaps off; the last of its stump slides after it. Its red flower
 ## takes its time and comes down on somebody's head. Look: cactus_view.gd. Page: docs/tech/map_things.md.
 ##   answers   he: jump or a direction key while it leans. She: a step off the line, a dash, a raised Ward. Fire: the needles go up
-##             like matches and it wilts, nobody is thrown. The far side: out of the chalk, the top comes down there.
+##             like matches and it wilts, nobody is thrown. The far side: out of its shadow, the top comes down there.
 const View := preload("res://scripts/ordan/maps/things/cactus_view.gd")
 const AIMS := 15                                   # `extra` carries: how far off the line he came he is sent (0..14, 3 degrees each, 7: none)
 const AIM_DEG := 3.0
@@ -47,7 +47,7 @@ func build() -> void:
 	extra_most = float(PRICKED * 256 - 1)
 	room = Vector3(1.5, 2.4, 1.5)
 	tail_s = 6.0
-	marks = false                                  # (only the ground its top comes down on is marked, by the view: that it will spring back one sees)
+	marks = false                                  # (no line on the floor: its lean and its own shadow say where; `danger` is for the bots)
 	add_shell(drum(0.55, 0.6), Transform3D(Basis.IDENTITY, Vector3(0, 0.3, 0)), "clay")
 	for part: Array in [[0.6, PLOP], [PLOP, 2.2], [2.2, H - 0.05]]:
 		add_shell(drum(GIRTH, part[1] - part[0]), Transform3D(Basis.IDENTITY, Vector3(0, (part[0] + part[1]) * 0.5, 0)), "wood")

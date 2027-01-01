@@ -94,7 +94,7 @@ Checks: `test_thing_boiler`, `test_thing_boiler_land` (many landings, `LANDINGS=
 | to 1.15 | Nothing moves. A jump or a direction key frees him until here; it then swings empty |
 | 1.24 | It lets him go: home along the way he came, bent by 21 degrees at most towards the one who threw him. He flies stiff, face first. Who he meets goes down with him and has her needles too. A step aside or a Ward is her answer |
 | 1.61 | It whips back and breaks at 1.85 m |
-| 2.23 | The top is down, up to 2.9 m out along his flight (marked on the floor): four rounds and an arm; it fells who stands there. One round rolls off as a wheel |
+| 2.23 | The top is down, up to 2.9 m out along his flight (no line on the floor: its lean and its own growing shadow say where; `danger()` is still there for the bots): four rounds and an arm; it fells who stands there. One round rolls off as a wheel |
 | 3.22 | The last round of the stump slides off |
 | 4.77 | The red flower, which has been sinking all the while, sits on a head: his if he is near, or else who is right under it. It drops when he falls |
 
