@@ -3,10 +3,10 @@ extends "res://scripts/ordan/book/held_volume.gd"
 ## spine and turning leaf; the hand carries it under the spine, the two signs fill the leaves, the ending is one red stroke.
 const FADED := 0.42
 var zoom := 1.35
-var arm := {"x": -0.95, "y": 0.1, "tuck": 0.25}     # the raised empty hand's mark (Fighter.control)
+var arm := {"x": -1.06, "y": 0.1, "tuck": 0.25}     # the raised empty hand's mark (Fighter.control)
 var tilt := 0.26
 var turn_in := 0.20
-var along := 0.07
+var along := 0.095
 var lift_m := -0.025
 var behind := 0.075                  # (the boards stand just beyond the fingers: the thumb lies over the lower edge)
 var unfold := 1.0                    # (0 shut in the hand .. 1 open)
@@ -89,8 +89,8 @@ func set_cards(rows: Array, page: int) -> void:
 func _ribbon(i: int, row: Dictionary, open: bool) -> void:
 	var cells := []
 	var dye: Color = row.dye
-	var tint := dye if open else dye.darkened(0.25)
-	var glow := 0.95 if open else FADED
+	var tint := dye if open else dye.darkened(0.10)
+	var glow := 0.85 if open else FADED
 	var long := 0.285 if open else 0.205
 	var y := 0.168 - 0.112 * i
 	var h := 0.098 if open else 0.086
@@ -145,12 +145,7 @@ static func ending_path(form: String) -> Array:
 	tip = out[-1]
 	way = (tip - (out[-2] as Vector2)).normalized()
 	var head := PackedVector2Array([tip - way.rotated(0.62) * 0.36, tip, tip - way.rotated(-0.62) * 0.36])
-	if form != "beam":
-		return [PackedVector2Array(out), head]
-	var hold := PackedVector2Array()          # (a Ray is held at the end of the flick: a ring at its tip)
-	for i in 17:
-		hold.append(tip + Vector2.from_angle(TAU * i / 16.0) * 0.3)
-	return [PackedVector2Array(out), hold]
+	return [PackedVector2Array(out), head]
 
 
 func set_recipe(a: PackedVector2Array, b: PackedVector2Array, ink_a: Color, ink_b: Color, form: String, title: String) -> void:
@@ -163,6 +158,9 @@ func set_recipe(a: PackedVector2Array, b: PackedVector2Array, ink_a: Color, ink_
 	_write(_headings[1], " ".join(words.slice(cut)), 0.094)
 	_captions[0].text = ""
 	_captions[1].text = ""
+	if form == "beam":          # (a Ray is the same flick, held)
+		_write(_captions[1], "hold", 0.085)
+		_captions[1].position = Vector3(HALF * 0.5 + 0.064, -0.168, 0.014)
 
 
 func _inscribe(dst: MultiMeshInstance3D, side: float, path: PackedVector2Array, ink: Color) -> PackedVector2Array:
@@ -174,7 +172,7 @@ func _inscribe(dst: MultiMeshInstance3D, side: float, path: PackedVector2Array, 
 		for p in path:
 			box = box.expand(p)
 		var k := minf(0.292 / maxf(0.001, box.size.x), 0.226 / maxf(0.001, box.size.y))
-		var at := Vector2(cx, 0.012)
+		var at := Vector2(cx, -0.022 if side < 0.0 else -0.002)
 		for p in path:
 			var q := (p - box.get_center()) * k
 			route.append(at + Vector2(q.x, -q.y))
@@ -185,11 +183,14 @@ func _inscribe(dst: MultiMeshInstance3D, side: float, path: PackedVector2Array, 
 			_block(cells, route[0].x, route[0].y, 0.0095, 0.030, 0.030, 0.004, RED, 0.95)
 			cells[-1][0] = Transform3D(Basis(Vector3.BACK, PI * turn / 6.0) * Basis.from_scale(Vector3(0.036, 0.036, 0.004)), cells[-1][0].origin)
 	if side > 0.0 and form_now != "":
+		var wide := form_now == "wall"
+		var at := Vector2(cx - (0.06 if form_now == "beam" else 0.0), -0.172)
+		var box := Vector2(0.20 if wide else 0.085, 0.075)
+		if path.is_empty():          # (one sign only: the ending has the whole leaf)
+			at = Vector2(cx, -0.01)
+			box = Vector2(0.24 if wide else 0.17, 0.17)
 		for p: PackedVector2Array in ending_path(form_now):
-			var line := PackedVector2Array()
-			for q in p:
-				line.append(q)
-			_stroke(cells, line, Vector2(cx, -0.172), Vector2(0.20 if form_now == "wall" else 0.085, 0.075))
+			_stroke(cells, p, at, box, 0.03 if path.is_empty() else 0.016)
 	_fill(dst, cells)
 	return route
 
@@ -197,14 +198,14 @@ func _inscribe(dst: MultiMeshInstance3D, side: float, path: PackedVector2Array, 
 var form_now := ""
 
 
-func _stroke(cells: Array, line: PackedVector2Array, at: Vector2, size: Vector2) -> void:
+func _stroke(cells: Array, line: PackedVector2Array, at: Vector2, size: Vector2, pen := 0.016) -> void:
 	for i in range(1, line.size()):
 		var a := at + Vector2(line[i - 1].x - 0.5, 0.5 - line[i - 1].y) * size
 		var b := at + Vector2(line[i].x - 0.5, 0.5 - line[i].y) * size
 		var n := maxi(1, ceili(a.distance_to(b) / 0.005))
 		for j in n + 1:
 			var p := a.lerp(b, float(j) / n).snapped(Vector2.ONE * 0.005)
-			_block(cells, p.x, p.y, 0.012, 0.016, 0.016, 0.006, RED, 0.95)
+			_block(cells, p.x, p.y, 0.012, pen, pen, 0.006, RED, 0.95)
 
 
 ## Held from below: the palm under the spine, the leaves turned to the eye over his shoulder. Worked from his own facing, so that

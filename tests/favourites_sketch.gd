@@ -9,8 +9,7 @@ const Book := preload("res://scripts/ordan/book/grimoire.gd")
 const FOUR := [["ice", "water", "beam"], ["earth", "fire", "wall"], ["telekinesis", "", "bolt"], ["lightning", "water", "rune"]]
 const OTHERS := [["air", "earth", "burst"], ["fire", "", "bolt"], ["water", "lightning", "wall"], ["ice", "", "wall"], ["fire", "air", "nova"],
 	["earth", "", "raise"], ["air", "", "burst"], ["water", "ice", "bolt"]]
-const HERE := Vector3(4.5, 0, 2.6)
-const THERE := Vector3(-4.5, 0, 2.6)
+const SPOTS := {"courtyard": [Vector3(-3.6, 0, 1.9), Vector3(4.7, 0, 2.3)], "bell_market": [Vector3(-4.5, 0, 2.6), Vector3(3.6, 0, -1.2)]}
 var m: DuelMatch
 var panel: Glance
 var book: Held
@@ -38,10 +37,10 @@ func _run() -> void:
 		await _stage()
 		if a.has("tune"):
 			await _tune()
-		if a.has("battle"):
-			await _battle()
 		if a.has("strip"):
 			await _strip()
+		if a.has("battle"):
+			await _battle()
 	get_tree().quit()
 
 
@@ -89,7 +88,7 @@ func _choose() -> void:
 func _deck() -> Array:
 	return FOUR.map(func(r: Array) -> Dictionary: return {"name": SpellNames.render(Grammar.name_parts(r[0], r[1], r[2], false)),
 		"a": String(Grammar.school(r[0]).symbol), "b": "" if r[1] == "" else String(Grammar.school(r[1]).symbol), "school_a": r[0], "school_b": r[1],
-		"form": r[2], "dye": Caster.school_color(r[0]).lerp(Color("3a1a20"), 0.3)})
+		"form": r[2], "dye": Caster.school_color(r[0]).lerp(Color("3a1a20"), 0.36)})
 
 
 func _stage() -> void:
@@ -127,8 +126,9 @@ func _open(i: int) -> void:
 func _tune() -> void:
 	_open(1)
 	await frames(90)
-	var spots := [[Vector3(-4.5, 0, 2.6), Vector3(4.5, 0, 2.6)], [Vector3(4.5, 0, 2.6), Vector3(-4.5, 0, 2.6)], [Vector3(4.5, 0, -3.0), Vector3(-4.5, 0, -3.0)],
-		[Vector3(-4.0, 0, 4.5), Vector3(-4.0, 0, -4.5)], [Vector3(4.0, 0, 4.5), Vector3(3.0, 0, -4.5)], [Vector3(4.0, 0, -4.5), Vector3(4.0, 0, 4.5)]]
+	var spots := [[Vector3(-2.4, 0, 2.6), Vector3(5.9, 0, 2.6)], [Vector3(-3.6, 0, 1.9), Vector3(4.6, 0, 3.2)], [Vector3(2.4, 0, 2.6), Vector3(-5.9, 0, 2.6)],
+		[Vector3(0.5, 0, 5.2), Vector3(-7.5, 0, 2.5)], [Vector3(-4.5, 0, 2.6), Vector3(3.6, 0, -1.2)], [Vector3(-4.2, 0, 0.6), Vector3(4.6, 0, 0.2)],
+		[Vector3(0.6, 0, 5.0), Vector3(0.0, 0, -4.0)], [Vector3(4.5, 0, -2.6), Vector3(-4.2, 0, 0.5)]]
 	for i in spots.size():
 		get_viewport().disable_3d = true
 		_place(spots[i][0], spots[i][1])
@@ -150,7 +150,7 @@ func _face() -> void:
 
 func _spot() -> void:
 	get_viewport().disable_3d = true
-	_place(HERE, THERE)
+	_place(SPOTS[m.opts.arena][0], SPOTS[m.opts.arena][1])
 	await frames(70)
 	_face()
 	await frames(40)
@@ -158,8 +158,10 @@ func _spot() -> void:
 
 ## A live moment of a duel: the page is open and the rival stands with a charged spell on his wand.
 func _battle() -> void:
+	panel.cancel()
+	m.casters[0].drop_charge("dropped")
 	await _spot()
-	_open(0)
+	_open(1)
 	await frames(90)
 	var ci: CasterInput = m.inputs[1]
 	m.casters[1].symbols = ["M"]
@@ -173,7 +175,7 @@ func _battle() -> void:
 	await _shot("battle_a", 4)
 	get_viewport().disable_3d = true
 	await frames(260)
-	_open(1)
+	_open(0)
 	await frames(60)
 	await _shot("battle_b", 4)
 	_open(2)
