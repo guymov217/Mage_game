@@ -149,6 +149,8 @@ func test_a_thrown_man_and_a_thrown_chair_leave_the_ring_twice_as_fast() -> void
 	if windy_paid(c,ID,"beam") and t.check(await until(HZ*2,func():return not c.gates.is_empty() and c.gates[0].mode=="park"),"a ring laid where the ray ended"):
 		var notes: Dictionary = c.told
 		var q: Dictionary = c.gates[0]
+		f.teleport(Vector3(f.torso.global_position.x,0.0,f.torso.global_position.z-3.4),true)     # (out of the chair's way)
+		await Kit.steps(self,2)
 		var chair := Stuff.thing(m,(q.at as Vector3)+(q.n as Vector3)*1.6)
 		chair.global_position = (q.at as Vector3)+(q.n as Vector3)*1.6-UP*0.45
 		var load: RefCounted = c.Room.take(c,chair)
@@ -160,7 +162,8 @@ func test_a_thrown_man_and_a_thrown_chair_leave_the_ring_twice_as_fast() -> void
 				break
 			load.step(1.0/HZ)
 			best = maxf(best,load.vel.length())
-		t.check(notes.has("thing") and best>6.0,"the chair is whipped through (%.1f m/s)" % best)
+		t.check(notes.has("thing") and best>6.0,"the chair is whipped through (%.1f m/s, %s)" % [best,notes.keys()])
+		t.check(q in c.gates and int(q.left)==int(c.cfg.things_n)-1,"one thing spent of three, its splinters nothing (%s left)" % q.left)
 		f.teleport((q.at as Vector3)*Vector3(1,0,1)+(q.n as Vector3)*1.5,true)
 		await Kit.steps(self,4)
 		c.Push.launch(c,f,-(q.n as Vector3)*4.0+UP*1.2)
@@ -172,5 +175,5 @@ func test_a_thrown_man_and_a_thrown_chair_leave_the_ring_twice_as_fast() -> void
 				break
 		await Kit.steps(self,2)
 		speed = maxf(speed,Knockback.com_velocity(f).length())
-		t.check(notes.has("boosted") and speed>6.3,"and so is the man (%.1f m/s)" % speed)
+		t.check(notes.has("boosted") and speed>6.3,"and so is the man (%.1f m/s, %s %s)" % [speed,f.state,notes.keys()])
 	await Kit.close(self,m)

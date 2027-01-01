@@ -122,7 +122,8 @@ func _boost(f: Fighter,v: Vector3,ally: bool,flat_ring := false) -> bool:
 		note("quiet_step",id)
 		return false
 	var flying := f.state=="down" and speed>float(cfg.flying_mps)
-	if Knockback.guarded(f) or is_instance_valid(f.grabbed_by) or f.holding!=null or RuneTrap._roots.has(id) or not (flying or f.state=="stand") or (f is Creature and not mobile(f)):
+	# (a man on his back is guarded against being thrown again; one already on his way only goes on, faster)
+	if (not flying and Knockback.guarded(f)) or is_instance_valid(f.grabbed_by) or f.holding!=null or RuneTrap._roots.has(id) or not (flying or f.state=="stand") or (f is Creature and not mobile(f)):
 		return false
 	var k := clampf(spec.power,0.7,1.15) if not ally else 1.0
 	var out := Push.speed(self,f,speed*lerpf(1.0,Tuning.f("combo.momentum_mine.mult"),k))
@@ -133,7 +134,11 @@ func _boost(f: Fighter,v: Vector3,ally: bool,flat_ring := false) -> bool:
 	if not ally and not flying and not RuneTrap.claim_control(f,float(cfg.boost_s)):
 		return false
 	# From here he is a thrown man, whom every wall and every shelf knows; a walker only stumbles on.
-	if ally or out<float(cfg.throw_mps) or not Push.launch(self,f,axis*out+UP*float(cfg.hop_mps if flat_ring else 1.1)):
+	if ally or out<float(cfg.throw_mps) or not Push.launch(self,f,axis*out+UP*float(cfg.hop_mps if flat_ring else 1.1),-1.0 if flying else float(cfg.down_s)):
+		# (a friend leaps on: with his soles on the floor the next step would eat what the ring gave him)
+		if ally and f.state=="stand":
+			f.jump_t = maxf(f.jump_t,float(cfg.leap_s))
+			Push.kick(f,UP*float(cfg.leap_mps))
 		Push.kick(f,dv)
 	sped[id] = true
 	trails.append({"f":f,"a":f.torso.global_position,"d":axis,"born":age})
@@ -213,7 +218,8 @@ func _touch_gate(q: Dictionary) -> void:
 			return
 
 
-## Chairs, stones, a hat, whatever flies or rolls through it on its own way: twice as fast, three things to a ring.
+## Chairs, stones, a hat, whatever flies or rolls through it on its own way: twice as fast. Three whole things to a ring; the
+## splinters and the rubble that come along go through it for nothing (or the first broken chair would shut it).
 func _things(q: Dictionary) -> void:
 	if q.mode not in ["park","tow"] or q.single!=0:
 		return
@@ -231,22 +237,20 @@ func _things(q: Dictionary) -> void:
 	ask.collision_mask = 0x7fffffff
 	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(ask,24):
 		var b := hit.collider as RigidBody3D
-		if int(q.left)<=0:
-			return
 		if b==null or b.freeze or b.has_meta(tag) or b.linear_velocity.length()<1.0 or (b is VoxelPart and is_instance_valid((b as VoxelPart).fighter)):
 			continue
 		b.set_meta(tag,true)
 		b.linear_velocity = b.linear_velocity.normalized()*minf(b.linear_velocity.length()*Tuning.f("combo.momentum_mine.mult"),Tuning.f("combo.true_push.max_mps"))
-		_whip(q,b.global_position,b)
+		_whip(q,b.global_position,b,0)
 	for s: SolidPieces.Piece in court.solid.live():
-		if int(q.left)>0 and s.state==SolidPieces.LOOSE and not s.energy and s.vel.length()>1.0 and s.pos.distance_to(q.at)<float(q.r) and not s.has_meta(tag):
+		if s.state==SolidPieces.LOOSE and not s.energy and s.vel.length()>1.0 and s.pos.distance_to(q.at)<float(q.r) and not s.has_meta(tag):
 			s.set_meta(tag,true)
 			s.vel = s.vel.normalized()*minf(s.vel.length()*Tuning.f("combo.momentum_mine.mult"),Tuning.f("combo.true_push.max_mps"))
-			_whip(q,s.pos,s)
+			_whip(q,s.pos,s,0)
 
 
-func _whip(q: Dictionary,at: Vector3,what: Variant) -> void:
-	q.left = int(q.left)-1
+func _whip(q: Dictionary,at: Vector3,what: Variant,costs := 1) -> void:
+	q.left = int(q.left)-costs
 	q.pinch = age
 	_flash(at,q.n,0.7)
 	note("thing",what)

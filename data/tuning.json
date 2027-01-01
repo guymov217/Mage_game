@@ -25593,13 +25593,16 @@
       "things_n": 3,
       "before_m": 0.9,
       "flying_mps": 2.5,
-      "throw_mps": 5.0,
+      "throw_mps": 3.4,
+      "down_s": 0.7,
+      "leap_s": 0.5,
+      "leap_mps": 1.9,
       "hop_mps": 3.4,
       "dash_k": 1.8,
       "coast_s": 0.5
     },
     "impl": true,
-    "doc": "scripts/duel/pairs/momentum_mine.gd. zone_s: how long a ring hangs; things_n: how many things one ring doubles (one man spends it); before_m: how far before what the ray meets it lays its ring; flying_mps: a man already in the air counts from this speed; throw_mps: from this speed on he leaves his feet; hop_mps: what the flat ring of the rune adds upward; dash_k: how much farther the worn ring's dash goes, for coast_s at most."
+    "doc": "scripts/duel/pairs/momentum_mine.gd. zone_s: how long a ring hangs; things_n: how many things one ring doubles (one man spends it); before_m: how far before what the ray meets it lays its ring; flying_mps: a man already in the air counts from this speed; throw_mps: from this speed on he leaves his feet, and a runner lies down_s; leap_s, leap_mps: a friend leaps on with it instead of stumbling; hop_mps: what the flat ring of the rune adds upward; dash_k: how much farther the worn ring's dash goes, for coast_s at most."
   },
   "combo.momentum_mine.mult": {
     "value": 2,
