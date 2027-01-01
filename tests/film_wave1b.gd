@@ -7,13 +7,13 @@ const Fixtures := preload("res://scripts/duel/pairs/snuffer_lamps.gd")
 ## where: the lane's middle; gap; aim (foe | ahead metres); eye and mark from the lane's middle (x along the lane, z beside it)
 const TAKES := {
 	"rainbow": {"form": "bolt", "arena": "library", "x": -3.4, "z": -1.6, "gap": 4.2, "eye": Vector3(4.6, 1.9, 7.2), "mark": Vector3(4.6, 1.55, 0.0), "fov": 54.0, "secs": 5.6, "foe": "flee"},
-	"amber_print": {"form": "bolt", "arena": "library", "z": -1.6, "gap": 5.0, "eye": Vector3(1.5, 1.45, 4.7), "mark": Vector3(1.9, 1.05, 0.0), "fov": 48.0, "secs": 5.4, "foe": "pace"},
-	"dark_adapt": {"form": "bolt", "arena": "library", "z": -1.6, "gap": 6.4, "eye": Vector3(0.2, 1.5, 7.3), "mark": Vector3(0.2, 2.0, 0.0), "fov": 58.0, "secs": 4.6, "foe": "pace"},
+	"amber_print": {"form": "bolt", "arena": "library", "z": -1.6, "gap": 5.0, "eye": Vector3(1.5, 1.45, 4.7), "mark": Vector3(1.9, 1.05, 0.0), "fov": 48.0, "secs": 4.3, "foe": "pace"},
+	"dark_adapt": {"form": "bolt", "arena": "library", "z": -1.6, "gap": 6.4, "eye": Vector3(0.2, 1.5, 7.3), "mark": Vector3(0.2, 2.0, 0.0), "fov": 58.0, "secs": 4.4, "foe": "pace"},
 	"smoke_lid": {"form": "bolt", "arena": "library", "z": -1.6, "gap": 3.6, "eye": Vector3(1.9, 2.15, 5.3), "mark": Vector3(1.9, 1.25, 0.0), "fov": 50.0, "secs": 5.8, "foe": "pace"},
-	"fool_plate": {"form": "bolt", "arena": "library", "z": -1.6, "gap": 6.0, "eye": Vector3(1.2, 1.6, 5.0), "mark": Vector3(1.6, 0.95, 0.0), "fov": 50.0, "secs": 4.6, "foe": "still"},
-	"lens_parade": {"form": "bolt", "arena": "library", "x": -0.5, "z": -1.6, "gap": 8.0, "eye": Vector3(3.5, 1.6, 6.6), "mark": Vector3(3.9, 1.3, 0.0), "fov": 54.0, "secs": 4.4, "foe": "still"},
-	"stale_light": {"form": "bolt", "arena": "library", "x": -2.0, "z": -1.6, "gap": 5.0, "eye": Vector3(3.9, 1.6, 6.2), "mark": Vector3(3.9, 1.1, 0.0), "fov": 52.0, "secs": 4.8, "foe": "flee"},
-	"sundial": {"form": "bolt", "arena": "library", "x": -1.0, "z": -1.6, "gap": 5.0, "eye": Vector3(2.6, 2.3, 6.2), "mark": Vector3(3.0, 1.0, 0.0), "fov": 52.0, "secs": 5.4, "foe": "still"},
+	"fool_plate": {"form": "bolt", "arena": "library", "z": -1.6, "gap": 6.0, "eye": Vector3(1.2, 1.6, 5.0), "mark": Vector3(1.6, 0.95, 0.0), "fov": 50.0, "secs": 4.0, "foe": "still"},
+	"lens_parade": {"form": "bolt", "arena": "library", "x": -0.5, "z": -1.6, "gap": 8.0, "eye": Vector3(3.5, 1.6, 6.6), "mark": Vector3(3.9, 1.3, 0.0), "fov": 54.0, "secs": 3.4, "foe": "still"},
+	"stale_light": {"form": "bolt", "arena": "library", "x": -2.0, "z": -1.6, "gap": 5.0, "eye": Vector3(3.9, 1.6, 6.2), "mark": Vector3(3.9, 1.1, 0.0), "fov": 52.0, "secs": 4.0, "foe": "flee"},
+	"sundial": {"form": "bolt", "arena": "library", "x": -1.0, "z": -1.6, "gap": 5.0, "eye": Vector3(2.6, 2.3, 6.2), "mark": Vector3(3.0, 1.0, 0.0), "fov": 52.0, "secs": 4.2, "foe": "still"},
 }
 var m: DuelMatch
 var lens: Camera3D
@@ -204,7 +204,7 @@ func _physics_process(dt: float) -> void:
 			var o := m.wizard(1).f
 			var p := o.torso.global_position - _at(0)
 			var e := m.wizard(0).f.torso.global_position - _at(0)
-			if OS.get_environment("DRY") != "" and take.form == "bolt" and SolidPieces.current != null:
+			if OS.get_environment("DRY") == "2" and take.form == "bolt" and SolidPieces.current != null:
 				for q: SolidPieces.Piece in SolidPieces.current.pieces:
 					if q.in_flight():
 						print("    fly %s %s %.1f m/s %.1f kg" % [q.school, q.pos - _at(0), q.vel.length(), q.mass_kg])
@@ -217,7 +217,7 @@ func _physics_process(dt: float) -> void:
 		aim_at(m, foe.f.torso.global_position + Vector3.RIGHT * 8.0 + UP * 0.2, 1)
 	else:
 		aim_at(m, m.wizard(0).f.torso.global_position, 1)
-	if take.foe == "pace":
+	if take.foe == "pace" and since > 0.35:
 		var z := foe.f.torso.global_position.z - float(take.z)
 		if absf(z) > 0.9:
 			way = signf(z)
@@ -337,13 +337,15 @@ func _act(t_: float) -> void:
 	match id:
 		"rainbow":
 			# He runs for it, straight up the arch that stands in his way, and down the other side.
-			m.inputs[1].move_axis = Vector2(0.0, 1.0) if t_ > 0.9 and t_ < 5.0 else Vector2.ZERO
+			m.inputs[1].move_axis = Vector2(0.0, 1.0) if t_ > 0.9 and t_ < 1.7 else Vector2.ZERO
+			# And he who made it comes over it after him.
+			me.move_axis = Vector2(0.0, 1.0) if take.form == "bolt" and t_ > 0.35 and t_ < 4.0 else Vector2.ZERO
 		"smoke_lid":
 			# The caster walks in under it too: two hats above, four legs below.
 			me.move_axis = Vector2(0.0, 1.0) if take.form == "bolt" and t_ > 1.3 and foe.torso.global_position.x - m.wizard(0).f.torso.global_position.x > 1.0 else Vector2.ZERO
 		"stale_light":
 			m.inputs[1].move_axis = Vector2(0.0, 1.0 if t_ > 0.12 and t_ < 2.3 else 0.0)
-			if _once(0.02, "second") and take.form == "bolt":
+			if _once(0.45, "second") and take.form == "bolt":
 				_late_shot()
 		"amber_print":
 			# He steps back out of himself; the figure stands between the two.
@@ -358,6 +360,8 @@ func _act(t_: float) -> void:
 			if take.form == "bolt" and _once(0.5, "second"):
 				_second(["square"], "bolt", _at(1.5) + UP * 0.5)
 		"sundial":
+			# Big as his shadow, he comes on.
+			m.inputs[1].move_axis = Vector2(0.0, 0.7) if t_ > 1.7 and t_ < 3.3 else Vector2.ZERO
 			if is_instance_valid(lamp_):
 				var to := foe.torso.global_position + (Vector3(-2.1, 0.75, 0.5) if t_ > 0.15 else Vector3(-0.5, 3.0, 0.4))
 				lamp_.global_position = lamp_.global_position.lerp(to, 0.05)

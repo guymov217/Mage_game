@@ -278,7 +278,7 @@ func felt(school: String, at: Vector3, r: float, energy: float, from: Vector3) -
 			note("split", school)
 			cue("prism_split", at)
 		elif school not in ["air", "shadow"]:
-			arch.struck(at, r, 2.0 * energy / float(cfg.blow_mps))
+			arch.struck(at, r, blow_J(energy, float(cfg.blow_mps)))
 
 
 func shade(at: Vector3, r: float) -> void:

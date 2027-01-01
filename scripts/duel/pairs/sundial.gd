@@ -444,7 +444,7 @@ func felt(school: String, at: Vector3, r: float, _energy: float, from: Vector3) 
 	if post.is_finite() and is_instance_valid(slab) and _energy > 0.0 and school not in ["light","size"]:
 		var mid := post + UP * clampf(at.y - post.y, 0.0, float(cfg.block_m) * block_k)
 		if mid.distance_to(at) <= r + float(cfg.block_m) * block_k * 0.34:
-			slab_J += 2.0 * _energy / float(cfg.blow_mps)
+			slab_J += blow_J(_energy, float(cfg.blow_mps))
 			splash(at, UP, 8, 2.0, 0.09, [Art.INK, Art.INDIGO], 0.0)
 			if slab_J >= float(cfg.slab_J):
 				_drop_block("broken")

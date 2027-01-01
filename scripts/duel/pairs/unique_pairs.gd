@@ -25,6 +25,7 @@ var scar: Node3D                     # the floor's memory: scorch, frost, smoke
 var last: Node
 var _spread_in := 0.0
 var _waits := false
+var met_J := 0.0                      # while a contact is told (touch): the momentum that body came with, N s
 
 
 ## Every pair that owns its spell: "first+second" -> {script, tuning, forms, bot}. One row of data and one script per pair.
@@ -289,7 +290,9 @@ func _contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 	if own == null and p.school == "water" and p.form == "bolt" and not p.has_meta(&"mix") and not p.has_meta(&"school_trial") \
 			and hit.get("floor", false) and not hit.get("curtain", false) and live():
 		water_floor.splash_at(hit.at)
+	met_J = maxf(float(hit.J), p.mass_kg * float(hit.get("speed", 0.0)))
 	touch(p.school, p.kind, hit.at, 0.5 * p.mass_kg * p.vel.length_squared() if p.vel != Vector3.ZERO else float(hit.J) * 10.0, p.prev, own, p.caster.slot if is_instance_valid(p.caster) else -1, hit.get("fighter") as Fighter)
+	met_J = 0.0
 
 
 func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vector3.INF, own: Node = null, seat := -1, direct: Fighter = null) -> void:

@@ -367,6 +367,17 @@ func _expose() -> void:
 		q.decoys.clear()
 
 
+## A shot that stops at what lies on the gold, or at the thing itself: the gold under it has felt it.
+func felt(school: String,at: Vector3,r: float,energy: float,from: Vector3) -> void:
+	super(school,at,r,energy,from)
+	if energy<=0.0 or retired:
+		return
+	var J := blow_J(energy,22.0)
+	for g: Gilt in gilts:
+		if not g.gone and is_instance_valid(g.host) and g.box.grow(float(cfg.lying_m)).has_point(g.host.to_local(at)):
+			g._struck(g.host,at,J,(at-from).normalized() if from.is_finite() else UP)
+
+
 func lit_segment(a: Vector3,b: Vector3,width: float,skin: Fighter) -> void:
 	super(a,b,width,skin)
 	if opened or retired:

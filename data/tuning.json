@@ -6099,7 +6099,7 @@
       "tall_m": 2.6,
       "tall_k": 0.75,
       "stretch_mps": 2.6,
-      "slab_J": 34,
+      "slab_J": 90,
       "blow_mps": 22
     },
     "impl": true,
@@ -22375,6 +22375,7 @@
       "chips": 5,
       "grab_m": 1.23,
       "gilt_s": 8.0,
+      "lying_m": 0.3,
       "safe_s": 0.6,
       "fan_m": 3.0,
       "short_fan_m": 2.0,

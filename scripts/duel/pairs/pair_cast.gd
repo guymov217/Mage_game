@@ -98,6 +98,11 @@ func note(event: String, value: Variant = true) -> void:
 	home.said.emit(self, event)
 
 
+## How hard it was met (inside `felt`), N s: the body's own momentum on the way in, or what a bare energy comes to at `mps`.
+func blow_J(energy: float, mps: float) -> float:
+	return maxf(float(home.met_J), 2.0 * energy / mps)
+
+
 func cue(id: String, at: Vector3) -> void:
 	home.play(id, at, cast_id + told.size())
 

@@ -53,7 +53,7 @@ func test_the_spray_stands_as_an_arch_and_he_goes_over_it() -> void:
 
 ## You may cross it too, no control asked, and leave it with a jump.
 func test_the_caster_rides_his_own_arch() -> void:
-	var m := await _pair_match("rainbow")
+	var m := await lab_match(BOOK.rainbow)
 	await lane(m, 7.6, 5.0)
 	var me := m.wizard(0).f
 	var c := await cast_pair(m, BOOK.rainbow, "raise", me.torso.global_position.slide(UP) + Vector3.RIGHT * 3.6)

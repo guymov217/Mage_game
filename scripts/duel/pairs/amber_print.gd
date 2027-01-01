@@ -15,6 +15,7 @@ var scan_at := 0.0
 var step_to := Vector3.ZERO          # the Imbue sets its wearer aside
 var step_until := -1.0
 var _flashes: Array = []             # the slowed places, while they are drawn
+var _gates: Array = []               # and the posts of the pane
 
 
 func release_look() -> Dictionary:
@@ -245,7 +246,7 @@ func felt(school: String,at: Vector3,r: float,energy: float,from: Vector3) -> vo
 				if id == s.id:
 					lit[id][1] = 0.0
 		elif energy > 0.0:
-			s.struck(2.0*energy/float(cfg.blow_mps),from)
+			s.struck(blow_J(energy,float(cfg.blow_mps)),from)
 	_prune()
 
 
@@ -281,6 +282,7 @@ func paint(out: Array) -> void:
 	var slow := pockets
 	var gates := sites
 	_flashes = slow
+	_gates = gates
 	pockets = []
 	if spec.form == "wall":
 		sites = []
@@ -292,11 +294,11 @@ func paint(out: Array) -> void:
 func picture(out: Array,t: float) -> void:
 	for q: Dictionary in _flashes:
 		_burst_of_light(out,q)
-	if spec.form == "wall" and not sites.is_empty():
+	if spec.form == "wall" and not _gates.is_empty():
 		var across := flat_aim().cross(UP)
-		var k := smoothstep(0.0,1.0,clampf(age/maxf(0.05,float(sites[0].ready)),0.0,1.0))
-		var a: Vector3 = sites[0].at
-		var b: Vector3 = sites[-1].at
+		var k := smoothstep(0.0,1.0,clampf(age/maxf(0.05,float(_gates[0].ready)),0.0,1.0))
+		var a: Vector3 = _gates[0].at
+		var b: Vector3 = _gates[-1].at
 		var high := 2.15*k
 		for y: float in [0.03,high]:
 			Ink.line(out,a+UP*y,b+UP*y,0.075,WAX if y < 1.0 else DAWN,0.8)

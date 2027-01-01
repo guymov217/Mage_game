@@ -1235,6 +1235,10 @@ func distinct_walls(batch: Array) -> void:
 				renderer.free()
 		else:
 			c.paint(cubes)
+		if id=="dark_adapt":
+			# Its band is drawn by the sun itself, which has no picture in the headless engine.
+			for sun: Node3D in c.suns:
+				sun._edge(cubes,sun.across,0.0,1.0,0.0)
 		if id in ["left_behind", "false_cover"]:
 			# The real stone face is a separate Breakable mesh. Reuse its
 			# exact local cubes and pose alongside the cast's painted copies.
