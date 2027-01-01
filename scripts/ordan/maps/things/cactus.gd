@@ -289,7 +289,7 @@ func piece(i: int, age: float) -> Transform3D:
 	var ends := {
 		1: Transform3D(Basis(Vector3.UP, 0.7), _spot(1.28, 0.21, -0.42)),
 		3: Transform3D(Basis(Vector3.UP, 0.75) * Basis(across, PI * 0.5) * Basis(Vector3.UP, 0.4), _spot(1.86, 0.36, -0.62)),
-		4: Transform3D(Basis(Vector3.UP, -0.45) * Basis(across, PI * 0.52) * Basis(Vector3.UP, 1.7), _spot(2.36, 0.34, 0.2)),
+		4: Transform3D(Basis(Vector3.UP, -0.45) * Basis(across, PI * 0.52) * Basis(Vector3.UP, 1.7), _spot(2.16, 0.34, 0.2)),
 		5: Transform3D(Basis(Vector3.UP, -1.1) * Basis(across, PI * 0.5), _spot(0.72, 0.19, 0.86)),
 	}
 	var end: Transform3D = ends[i]

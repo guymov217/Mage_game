@@ -10,6 +10,9 @@ const Things := preload("res://scripts/ordan/maps/map_things.gd")
 const Cactus := preload("res://scripts/ordan/maps/things/cactus.gd")
 
 
+static var arrived_mps := 0.0      # how fast he still was with a part of him at its tub (hurl)
+
+
 static func room(holder: Node, more := {}) -> DuelMatch:
 	var guest: bool = more.get("replica", false)
 	var o := {"mode": "net", "arena": "greenhouse", "party": true, "players": 4, "round_s": 60.0, "final_test_at_s": 59.0,
@@ -48,9 +51,13 @@ static func hurl(holder: Node, m: DuelMatch, who := 1, by := 0, turn := 0.6, far
 	var dir := -n
 	Knockback._throw(m.court.knock, m.wizard(who).f, dir * mps + Vector3.UP * 1.2, {"P": 0.0, "dv": mps, "tier": Knockback.DOWN, "dir": dir, "at": m.wizard(who).f.torso.global_position,
 		"blast": false, "tk": true, "school": "telekinesis", "thrower": by})
+	arrived_mps = 0.0
 	for tick in 160:
 		if cactus(m).state == Cactus.ACTIVE:
 			break
+		for q: VoxelPart in m.wizard(who).f.parts:
+			if (q.global_position - b.position).slide(Vector3.UP).length() - q.half_ext.x < Cactus.FOOT + 0.1:
+				arrived_mps = maxf(arrived_mps, Knockback.com_velocity(m.wizard(who).f).slide(Vector3.UP).length())
 		await Kit.steps(holder, 1)
 
 
@@ -128,8 +135,8 @@ func test_he_sticks_leans_and_comes_home() -> void:
 	await until(self, m, 0.6)
 	var mid := Knockback.com(f)
 	var tip: Vector3 = b.at(Cactus.H, 0.6).origin
-	await until(self, m, 0.95)
-	t.check(mid.distance_to(Knockback.com(f)) < 0.12 and tip.distance_to(b.at(Cactus.H, 0.95).origin) < 0.22, "then nothing moves: he %.2f m, its tip %.2f m in a third of a second" % [mid.distance_to(Knockback.com(f)), tip.distance_to(b.at(Cactus.H, 0.95).origin)])
+	await until(self, m, 1.1)
+	t.check(mid.distance_to(Knockback.com(f)) < 0.12 and tip.distance_to(b.at(Cactus.H, 1.1).origin) < 0.22, "then nothing moves: he %.2f m, its tip %.2f m in half a second" % [mid.distance_to(Knockback.com(f)), tip.distance_to(b.at(Cactus.H, 1.1).origin)])
 	t.check(tip.dot(b.way()) > 1.2 and (mid - b.position).dot(b.way()) > -0.35, "leant far back: the tip %.2f m, he %.2f m from the middle" % [tip.dot(b.way()), (mid - b.position).dot(b.way())])
 	await until(self, m, b.release_s() + 0.1)
 	t.check(not th.held(f) and Knockback.com_velocity(f).dot(b.home_way()) > 4.0, "and home he goes: %.1f m/s" % Knockback.com_velocity(f).dot(b.home_way()))
@@ -141,7 +148,7 @@ func test_he_sticks_leans_and_comes_home() -> void:
 		await Kit.steps(self, 1)
 	print("   spans %s, log %s" % [th.spans, th.log_])
 	t.check(th.spans.size() >= 2 and th.spans.all(func(s): return s.s <= 3.41), "both were up again within the limit")
-	await until(self, m, 4.7)
+	await until(self, m, 4.85)
 	t.eq(b.wearer(), 1, "the flower is his")
 	while b.state == Cactus.ACTIVE:
 		await Kit.steps(self, 1)
@@ -235,7 +242,7 @@ func test_a_spell_and_a_dash() -> void:
 	t.check(b.state == Cactus.ACTIVE and not b.pricked(0) and not b.pricked(1) and m.court.things.holds.is_empty() and b.way().x < -0.9, "the second bends it over with nobody on it")
 	m.wizard(2).f.teleport(b.position + b.way() * 1.7 + Vector3(0, 0, 0.1), true)
 	m.wizard(3).f.teleport(b.position + b.way() * 4.2, true)
-	while b.state == Cactus.ACTIVE and m.court.things.age_of(b) < 2.3:
+	while b.state == Cactus.ACTIVE and m.court.things.age_of(b) < 2.45:
 		await Kit.steps(self, 1)
 	t.check(m.wizard(2).f.state == "down" and b.pricked(2), "who ran behind it gets the top: %s" % m.wizard(2).f.state)
 	t.check(m.wizard(3).f.state == "stand", "who stood clear of it does not")

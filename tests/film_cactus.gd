@@ -2,7 +2,7 @@ extends Node
 ## A film of the old cactus (main.gd -- --probe film_cactus). Not in the gate. A social greenhouse for two, the seats driven by a
 ## script through the same buttons and mouse motion as a player: the throw is a drawn C, let go on the view of its caster; the
 ## cactus, the flights, who meets whom and whose head the flower finds are the game's own. Only the starting places, the camera
-## and the hidden HUD are ours. STILLS=folder AT=ages after the touch (s): only those moments, as pictures.
+## and the hidden HUD are ours. STILLS=folder AT=ages after the touch (s): only those moments, as pictures (-9: before anything happened).
 ## HALL=seats TURN=radians HAND=1: another hall, both turned that far round it, he thrown by hand (for pictures).
 ## VIEWS="x,y,z,x,y,z,fov;..." (eye and spot from its foot): each of them from these besides the film's own camera.
 const Bells := preload("res://tests/bell_throw_kit.gd")
@@ -164,7 +164,7 @@ func _process(dt: float) -> void:
 		if _grip_at < INF and get_viewport().disable_3d:
 			get_viewport().disable_3d = false
 			_say("from frame %d" % Engine.get_frames_drawn())
-	elif not _busy and not _due.is_empty() and (_age() >= float(_due[0]) and _touch < INF or (float(_due[0]) < 0.0 and _grip_at < INF)):
+	elif not _busy and not _due.is_empty() and (_age() >= float(_due[0]) and _touch < INF or (float(_due[0]) < 0.0 and _grip_at < INF) or float(_due[0]) < -5.0):
 		var at := float(_due.pop_front())
 		_busy = true
 		get_viewport().disable_3d = false

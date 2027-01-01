@@ -50,13 +50,10 @@ func test_sixty_throws() -> void:
 			await One.hurl(self, m, row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7])
 			seen.thrown += 1
 			if b.state != Cactus.ACTIVE:
-				# (He came down before it, or a screen caught him: then no part of him is at it.)
-				var near := INF
-				for q: VoxelPart in m.wizard(who).f.parts:
-					near = minf(near, (q.global_position - b.position).slide(Vector3.UP).length() - q.half_ext.x)
-				print("   not reached: %s" % [[seats, i, row, Knockback.com(m.wizard(who).f) - b.position, near]])
-				if near < Cactus.FOOT + 0.12:
-					none.append([seats, i, row])
+				# (A screen caught him, or he came down before it and only slid against its foot: slower than `body_mps` is no throw.)
+				print("   not reached: %s, he was at it at %.1f m/s" % [[seats, i, row, Knockback.com(m.wizard(who).f) - b.position], One.arrived_mps])
+				if One.arrived_mps > float(Tuning.value("party.things").body_mps):
+					none.append([seats, i, row, One.arrived_mps])
 				else:
 					seen.thrown -= 1
 				await Kit.close(self, m)

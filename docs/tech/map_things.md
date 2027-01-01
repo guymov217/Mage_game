@@ -91,12 +91,12 @@ Checks: `test_thing_boiler`, `test_thing_boiler_land` (many landings, `LANDINGS=
 |---|---|
 | 0 | He sticks to it, chest or back first as he came. Some of its needles are his now |
 | to 0.52 | The two lean back together, 46 to 66 degrees by his speed, the tub on one edge |
-| to 0.98 | Nothing moves. A jump or a direction key frees him until here; it then swings empty |
-| 1.07 | It lets him go: home along the way he came, bent by 21 degrees at most towards the one who threw him. He flies stiff, face first. Who he meets goes down with him and has her needles too. A step aside or a Ward is her answer |
-| 1.44 | It whips back and breaks at 1.85 m |
-| 2.06 | The top is down, up to 2.9 m out along his flight (marked on the floor): four rounds and an arm; it fells who stands there. One round rolls off as a wheel |
-| 3.05 | The last round of the stump slides off |
-| 4.6 | The red flower, which has been sinking all the while, sits on a head: his if he is near, or else who is right under it. It drops when he falls |
+| to 1.15 | Nothing moves. A jump or a direction key frees him until here; it then swings empty |
+| 1.24 | It lets him go: home along the way he came, bent by 21 degrees at most towards the one who threw him. He flies stiff, face first. Who he meets goes down with him and has her needles too. A step aside or a Ward is her answer |
+| 1.61 | It whips back and breaks at 1.85 m |
+| 2.23 | The top is down, up to 2.9 m out along his flight (marked on the floor): four rounds and an arm; it fells who stands there. One round rolls off as a wheel |
+| 3.22 | The last round of the stump slides off |
+| 4.77 | The red flower, which has been sinking all the while, sits on a head: his if he is near, or else who is right under it. It drops when he falls |
 
 Fire before that: its needles go up like matches, it hangs its head, nobody is thrown and nobody will stick to it again. A spell of 60 N s bends and breaks it with
 nobody on it. A dash sticks as well.
