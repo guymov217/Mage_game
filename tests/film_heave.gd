@@ -7,12 +7,12 @@ const Heave := preload("res://scripts/duel/party_heave.gd")
 ## name, arena, the thing (the nearest to here), the thrower, the rival, the lens, what it looks at, field of view, how far it goes
 ## with the thing (0-1), what the rival does ("" stands, "ward", "rides", "grips": takes the thrower the same way while his table hangs), seconds after the burst, a further turn of the
 ## thrower's look (degrees, up), then for who needs it: seconds after the burst at which the lens jumps near him and where it stands
-## then, from his body (he climbs out; for "grips" from the middle between the two), and what was cleared away before because it stands between the lens and the two
+## then, from his body, and its field of view (he climbs out; for "grips" from the middle between the two), and what was cleared away before because it stands between the lens and the two
 const SCENES := [
 	["table", "greenhouse", [-3.5, 4.0], [-0.9, 4.2], [-5.2, 5.5], [-2.7, 1.6, 7.9], [-3.3, 1.1, 4.7], 60.0, 0.15, "", 1.6, 0.0],
 	["cabinet", "alchemy_lab", [8.6, 1.7], [10.9, 1.8], [6.3, 1.2], [8.0, 1.6, -2.6], [7.9, 1.25, 1.4], 58.0, 0.25, "", 2.5, 0.0, 0.8, [1.7, 0.7, -1.2], [8.6, -1.7]],
 	["ward", "greenhouse", [-3.5, 4.0], [-0.9, 4.2], [-5.2, 5.5], [-2.9, 1.5, 7.7], [-3.3, 1.1, 4.8], 60.0, 0.25, "ward", 1.1, 0.0],
-	["wrong", "greenhouse", [-3.5, 4.0], [-4.9, 6.4], [-1.0, 5.6], [-2.6, 1.6, 8.5], [-2.8, 1.1, 5.0], 58.0, 0.1, "grips", 3.0, 0.0, 1.5, [-0.4, 0.45, 3.1]],
+	["wrong", "greenhouse", [-3.5, 4.0], [-4.9, 6.4], [-1.0, 5.6], [-2.6, 1.6, 9.4], [-2.8, 1.1, 5.0], 58.0, 0.1, "grips", 3.0, 0.0, 1.5, [-4.2, 1.2, 0.9, 62.0]],
 ]
 
 
@@ -147,7 +147,7 @@ func _play(row: Array) -> void:
 					eye = (m.wizard(0).f.torso.global_position + f.torso.global_position) * 0.5
 				if not near:
 					near = true
-					_shot(eye + Vector3(row[13][0], row[13][1], row[13][2]), eye, 50.0)
+					_shot(eye + Vector3(row[13][0], row[13][1], row[13][2]), eye, row[13][3] if (row[13] as Array).size() > 3 else 50.0)
 		cam_to = cam_to.lerp(eye, 0.05)
 		if broke < 0 and heave.log.size() > n and heave.held.is_empty():
 			broke = k
