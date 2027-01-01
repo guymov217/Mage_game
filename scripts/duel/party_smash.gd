@@ -55,6 +55,65 @@ static func wind(f: Fighter, way: Vector3, left: float, dt: float) -> void:
 			q.apply_central_impulse(push * q.mass)
 
 
+## What a throw is about to break is made ready while he hangs: the first break of a thing stood the game still for as long as its
+## pieces' file was read and their shapes worked out (50 ms with the file read, several times that without). The file on a thread,
+## the shapes WARM_US of a step's time. Nothing that is played depends on it.
+const WARM_US := 2500
+static var _asked := {}   # file -> true: being read
+
+static func warm(f: Fighter, g: Dictionary, way: Vector3) -> void:
+	var n := int(g.get("warm_n", 0))
+	g.warm_n = n + 1
+	if n % 12 == 0:   # (he may still look elsewhere)
+		g.warm = _ahead(f, way.normalized())
+	var until := Time.get_ticks_usec() + WARM_US
+	var left := []
+	for model: String in g.warm:
+		if Time.get_ticks_usec() >= until or not _read_in(model) or not Breakable.warm_some(model, until):
+			left.append(model)
+	g.warm = left
+
+
+static func _read_in(model: String) -> bool:
+	if VoxelArt.has_read(model + "_chunks"):
+		return true
+	var path := VoxelArt.path_of(model + "_chunks")
+	if not _asked.has(path):
+		if not ResourceLoader.exists(path):
+			return true
+		_asked[path] = true
+		ResourceLoader.load_threaded_request(path)
+		return false
+	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return false
+	_asked.erase(path)
+	var file := ResourceLoader.load_threaded_get(path)
+	Breakable.template(model)
+	return file != null
+
+
+## The models that stand on his way, the nearest first.
+static func _ahead(f: Fighter, way: Vector3) -> Array:
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.8, 2.4, 7.0)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = box
+	q.collision_mask = VoxelPart.LAYER_WORLD
+	var at := f.torso.global_position
+	q.transform = Transform3D(Basis.looking_at(way), at + way * 3.2)
+	var near := []
+	for r: Dictionary in f.torso.get_world_3d().direct_space_state.intersect_shape(q, 48):
+		var b: Variant = r.collider
+		if b is Breakable and not b.broken and b.model != "":
+			near.append([(b.to_global(b.local_box.get_center()) as Vector3).distance_to(at), b.pid, b.model])
+	near.sort()
+	var out := []
+	for e: Array in near.slice(0, 16):
+		if not out.has(e[2]):
+			out.append(e[2])
+	return out
+
+
 ## Away: the part he was held by goes first and the rest of him is pulled after it (his middle goes at the throw's speed).
 static func launch(f: Fighter, v: Vector3, held: Variant) -> void:
 	var lead := float(cfg().lead_mps) * hard(v.length())
@@ -195,12 +254,12 @@ static func up(f: Fighter, fl: Dictionary, dt: float) -> void:
 	var t := f.torso
 	var tall := t.global_basis.y.y
 	s.tall = float(s.get("tall", 0.0)) + dt if f.state == "stand" and tall > 0.92 else 0.0
-	if f.state in ["down", "rising", "stand"] and float(s.tall) < 0.2 and float(fl.age) < float(c.help_s):
+	if f.state in ["down", "rising", "stand"] and float(s.tall) < 0.5 and float(fl.age) < float(c.help_s):
 		fl.t = maxf(float(fl.t), 0.05)
 	if f.limp or not f.can_stand() or is_instance_valid(f.grabbed_by):
 		return
 	var gone := float(fl.age) + float(fl.get("held", 0.0))   # (since the grip)
-	var late := clampf((gone - float((c.lie_s as Array)[1])) / 0.7, 0.0, 1.0)
+	var late := clampf((gone - float((c.lie_s as Array)[1])) / 0.55, 0.0, 1.0)
 	if float(fl.age) > 0.6 and f.state != "stand" and t.linear_velocity.length() < 2.0 and tall < (0.95 if s.has("set") else 0.7):
 		_off_ledge(f, fl)
 	if f.state == "down":
@@ -319,6 +378,7 @@ static func under(ev: HitEvent, f: Fighter, part: VoxelPart, J: float) -> float:
 	var crash: Dictionary = Tuning.value("knockback.crash")
 	ev.can_sever = false
 	ev.set_meta("bone_safe", true)
+	ev.set_meta(&"wreck", true)   # (nor does it take his legs through the cord: SpellHits.apply)
 	if part.function() < float(crash.legs_least) and (String(part.part_name).begins_with("shin") or String(part.part_name).begins_with("thigh")):
 		return 0.0
 	var bill := maxf(float(fl.get("budget", 0.0)), CrashWounds.full_bill(float(cfg().charge_mps)))
@@ -527,6 +587,7 @@ static func jolt(what: String, at: Vector3, mps: float) -> void:
 ## The line he ploughs into the floor, from where he came down on along `dir`, as fast as he slides: dust and chips that jump,
 ## and a cracked trail. For the eye only.
 class Plough extends Node3D:
+	const Smash := preload("res://scripts/duel/party_smash.gd")
 	var way := Vector3.ZERO
 	var v := 0.0
 	var gone := 0.0
@@ -558,4 +619,4 @@ class Plough extends Node3D:
 		fx.burst("debris", spot + Vector3.UP * 0.04, 4 + int(now), (Vector3.UP + way * 0.5).normalized(), 0.7 + now * 0.07, Color(0.42, 0.43, 0.5))
 		fx.burst("dust", spot + Vector3.UP * 0.04, 4, (Vector3.UP * 0.5 + way).normalized(), 0.6, Color(0.55, 0.54, 0.55, 0.4))
 		if is_instance_valid(VfxDirector.current) and is_instance_valid(VfxDirector.current.decals):
-			_on_scenery(VfxDirector.current.decals.place("swept", spot, Vector3.UP, 0.42, int(gone * 1000.0) + int(age * 1000.0)))
+			Smash._on_scenery(VfxDirector.current.decals.place("swept", spot, Vector3.UP, 0.42, int(gone * 1000.0) + int(age * 1000.0)))

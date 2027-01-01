@@ -117,3 +117,40 @@ func test_the_guest_draws_the_same_and_refuses_nonsense() -> void:
 			["smash", 0, "wood", Vector3.INF, Vector3.RIGHT, 9.0], ["smash", 0, "wood", Vector3.ONE, Vector3.RIGHT, 41.0], ["smash", 1, "wood", Vector3.ONE, Vector3.RIGHT, 9.0]]:
 		t.check(not wire.apply([bad]), "refused: %s" % [bad])
 	await Kit.close(self, m)
+
+
+## What he brings down comes down on him: sixteen blocks of the wall fall on his legs and his back as he lies there, and he has both legs
+## to stand on and gets up; the same stone is whole for one who was not thrown.
+func test_the_stone_that_falls_on_him_leaves_him_his_legs() -> void:
+	var m := await _room({"arena": "courtyard"})
+	m.court.get_node("PartyRules").set_physics_process(false)
+	var f := m.wizard(1).f
+	var r := await _fly(m, Vector3(7.6, 0, -4.8), PI / 2.0, 110.4, 150)
+	var fl: Dictionary = m.court.knock.flights.get(f.get_instance_id(), {})
+	t.check(r.gripped and fl.has("smash") and f.state != "stand", "he lies where the throw left him")
+	var other := HitEvent.new()
+	t.check(Smash.under(other, m.wizard(0).f, m.wizard(0).f.by_name.shinL, 50.0) == 50.0 and not other.has_meta("bone_safe"), "the thrower takes a falling stone whole")
+	var blocks := Breakable.all.filter(func(b): return m.court.is_ancestor_of(b) and b.masonry and not b.broken and b.model != "" and b.litres_total > 15.0 and b.litres_total < 80.0)
+	var struck := 0
+	var limbs := ["thighL", "shinL", "thighR", "shinR", "torso", "thighL", "thighR", "shinL"]
+	for i in mini(16, blocks.size()):
+		var fb := FallingBlock.make(blocks[i], 0)
+		fb.global_position = (f.by_name[limbs[i % 8]] as VoxelPart).global_position + Vector3.UP * 0.9
+		fb.linear_velocity = Vector3.DOWN * 7.0
+		for k in 14:
+			await Kit.steps(self, 1)
+			if is_instance_valid(fb) and not fb.crushed.is_empty():
+				struck += 1
+				break
+		if is_instance_valid(fb):
+			fb.queue_free()
+	for i in 360:
+		await Kit.steps(self, 1)
+		if f.state == "stand":
+			break
+	print("   ", struck, " stones struck him, legs ", snappedf(f.leg_func("L"), 0.01), " ", snappedf(f.leg_func("R"), 0.01), " cord ", f.cord_legs, " hp ", snappedf(f.torso.hp + f.head.hp, 0.1), " ", f.state)
+	t.check(struck >= 10, "they fell on him: %d" % struck)
+	t.check(f.alive and f.can_stand() and f.cord_legs == 1.0, "alive, on two legs that carry him")
+	t.check(f.parts.filter(func(p): return is_instance_valid(p) and p.severed).is_empty(), "all of him is still on him")
+	t.eq(f.state, "stand", "and he stands")
+	await Kit.close(self, m)

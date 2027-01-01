@@ -342,7 +342,11 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		Chunk.style = style.duplicate()
 		if ev.get_meta(&"pair","")=="metal+arcane" and ev.has_meta(&"ord_plate_bore"):
 			h[&"ord_plate_ticket"] = ev
+		var cord := Vector2(f.cord_legs, f.cord_arms)
 		res = f.apply_hit(part, h)
+		if ev.get_meta(&"wreck", false):
+			f.cord_legs = cord.x
+			f.cord_arms = cord.y
 		if h.has(&"ord_plate_ticket"):
 			h.erase(&"ord_plate_ticket")
 		Chunk.style = {}

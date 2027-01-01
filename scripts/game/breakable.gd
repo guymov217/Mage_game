@@ -253,8 +253,26 @@ static func piece_mesh(t: Dictionary, i: int) -> MeshInstance3D:
 	mi.lod_bias = 128.0
 	return mi
 
-static func _shape_of(mi: MeshInstance3D) -> Shape3D:
-	return _shape_of_mesh(mi.mesh)
+## The shape of piece `i` of a model, worked out once.
+static func piece_shape(model_: String, i: int) -> Shape3D:
+	var key := "%s:%d" % [model_, i]
+	var sh: Shape3D = _shapes.get(key)
+	if sh == null:
+		sh = _shape_of_mesh((template(model_).meshes as Array)[i])
+		_shapes[key] = sh
+	return sh
+
+
+## Works out the pieces of a model until `until` (Time.get_ticks_usec); true once there is nothing left to do.
+static func warm_some(model_: String, until: int) -> bool:
+	var t := template(model_)
+	for i in ((t.meshes as Array).size() if not t.is_empty() else 0):
+		if not _shapes.has("%s:%d" % [model_, i]):
+			if Time.get_ticks_usec() >= until:
+				return false
+			piece_shape(model_, i)
+	return true
+
 
 static func _shape_of_mesh(mesh: Mesh) -> Shape3D:
 	var sh: Shape3D = mesh.create_convex_shape(true, true)
@@ -552,13 +570,8 @@ func _assemble() -> void:
 		whole_shape.queue_free()
 		whole_shape = null
 	for i in _chunks.size():
-		var key := "%s:%d" % [model, i]
-		var sh: Shape3D = _shapes.get(key)
-		if sh == null:
-			sh = _shape_of(_chunks[i].node as MeshInstance3D)
-			_shapes[key] = sh
 		var cs := CollisionShape3D.new()
-		cs.shape = sh
+		cs.shape = piece_shape(model, i)
 		add_child(cs)
 		_chunks[i].shape = cs
 

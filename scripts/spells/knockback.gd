@@ -1163,6 +1163,8 @@ func _grips(dt: float) -> void:
 		var hold := String(g.mode) == "hold"
 		if g.has("thrower") and PartySmash.on() and float(g.t) <= float(PartySmash.cfg().wind_s) and PartyThrow.eligible(DuelMatch.current, g.thrower, f):
 			PartySmash.wind(f, PartyThrow.aimed(DuelMatch.current, g.thrower, 1.0), float(g.t), dt)
+		elif g.has("thrower") and PartySmash.on() and PartyThrow.eligible(DuelMatch.current, g.thrower, f):
+			PartySmash.warm(f, g, PartyThrow.aimed(DuelMatch.current, g.thrower, 1.0))
 		if g.has("part") and _by_part(g, f, up, rate, dt):
 			keep.append(g)
 			continue
