@@ -23,7 +23,7 @@ var dead := {}                # thing -> Wizard
 var bones := {}               # thing -> {bone: Bone}
 var _keeps: Array = []        # {thing, bone, f, slot, side, from, to, how, let}
 var _glances: Array = []      # (host) [the dead one, he who stands up beside him, the thing]
-var _unmask: Array = []       # [Fighter of the dead, the one he lies on, until (the thing's age), thing]
+var _unmask: Array = []       # [Fighter of the dead, the one he lies on, until (the thing's age), thing, he is off him]
 
 
 ## One bone, or the two of an arm. It snaps in the middle where something hits it hard, and splinters fly.
@@ -105,6 +105,74 @@ static func deal_out(b: Node3D, tombs: Array) -> Node3D:
 	return g
 
 
+## Nobody at home: one old moth comes up out of the dust, looks round, and sits down on the head of him who came in until he
+## walks off. Only for the eye, each machine its own.
+class Moth extends Node3D:
+	var _wings: Array = []
+	var _f: Fighter
+	var _from := Vector3.ZERO
+	var _t := 0.0
+	var _sat := 0.0
+	var _v := Vector3.UP * 0.5
+
+	func fly(t: Node3D, f: Fighter) -> void:
+		_f = f
+		scale = Vector3.ONE * 1.5
+		_from = t.global_position + Vector3.UP * 0.55
+		_t = -0.7 if t.kind == "grave" else -2.3
+		top_level = true
+		visible = false
+		global_position = _from
+		var shades := [Color("d9d0ba"), Color("a8997c"), Color("6f6250")]
+		for side: float in [-1.0, 1.0]:
+			var wing := Node3D.new()
+			for c: Array in [[0.05, 0.035, 0.07, 0.07, 0], [0.11, 0.05, 0.06, 0.06, 1], [0.05, -0.04, 0.06, 0.06, 1], [0.09, 0.03, 0.02, 0.02, 2]]:
+				wing.add_child(_box(Vector3(float(c[2]), 0.010 if c[4] != 2 else 0.014, float(c[3])), Vector3(side * float(c[0]), 0, float(c[1])), shades[c[4]]))
+			add_child(wing)
+			_wings.append([wing, side])
+		add_child(_box(Vector3(0.028, 0.028, 0.10), Vector3.ZERO, shades[2]))
+
+	func _box(size: Vector3, at: Vector3, colour: Color) -> MeshInstance3D:
+		var m := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = size
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = colour
+		mat.roughness = 1.0
+		b.material = mat
+		m.mesh = b
+		m.position = at
+		return m
+
+	func _process(dt: float) -> void:
+		_t += dt
+		if _t < 0.0:
+			return
+		visible = true
+		var goal := _from + Vector3(sin(_t * 3.1) * 0.45, minf(1.5, 0.2 + _t * 0.7) + 0.08 * sin(_t * 9.0), cos(_t * 3.1) * 0.45)
+		var sits := false
+		if is_instance_valid(_f) and _f.alive and _f.state == "stand" and _sat < 2.6 and not _f.head.severed:
+			goal = _f.head.global_position + Vector3.UP * (_f.head.half_ext.y + 0.03)
+			sits = global_position.distance_to(goal) < 0.07
+			_sat += dt if sits else 0.0
+		elif _sat > 0.0 or _t > 5.0:
+			goal = global_position + Vector3(sin(_t * 2.0), 1.2, cos(_t * 2.0))
+			if _t > 11.0:
+				queue_free()
+		if sits:
+			global_position = goal
+			_v = Vector3.ZERO
+		else:
+			var gap := goal - global_position
+			_v = _v.lerp((gap * 4.0).limit_length(2.0), 1.0 - exp(-7.0 * dt))
+			global_position += _v * dt
+			if _v.slide(Vector3.UP).length() > 0.05:
+				rotation.y = lerp_angle(rotation.y, atan2(_v.x, _v.z), 1.0 - exp(-6.0 * dt))
+		var beat := sin(_t * 34.0) * 0.95 + 0.25 if not sits else 0.25 + 0.2 * sin(_t * 3.0)
+		for w: Array in _wings:
+			w[0].rotation.z = float(w[1]) * beat
+
+
 ## Once the living are there: the dead of this round.
 func wake() -> void:
 	var n := 0
@@ -151,6 +219,11 @@ func open(t: Node3D, v: Vector3, f: Fighter, quiet := false) -> void:
 	var kind := inside(t)
 	t.set_meta(&"opened", int(t.get_meta(&"opened", 0)) + 1)
 	match kind:
+		EMPTY:
+			if not quiet and DisplayServer.get_name() != "headless":
+				var moth := Moth.new()
+				board.add_child(moth)
+				moth.fly(t, f)
 		BONES: _spill(t, v, f, quiet)
 		BODY:
 			var w: Variant = dead.get(t)
@@ -162,12 +235,12 @@ func open(t: Node3D, v: Vector3, f: Fighter, quiet := false) -> void:
 				if is_instance_valid(q):
 					q.linear_velocity = v * num("body_k") + Vector3.UP * 0.4
 					if f != null and not quiet and t.kind == "grave":
-						# He who comes in takes his legs, and he folds down over his back.
-						q.linear_velocity = v.normalized() * lerpf(1.2, -2.0, clampf((q.global_position.y - t.global_position.y) / 1.6, 0.0, 1.0)) + Vector3.UP * 0.8
+						# He who comes in takes his legs, and he folds down over him (_nuzzle).
+						q.linear_velocity = v.normalized() * lerpf(1.2, -1.3, clampf((q.global_position.y - t.global_position.y) / 1.6, 0.0, 1.0)) + Vector3.UP * 0.8
 					if f != null and not quiet:
 						q.collision_mask |= VoxelPart.LAYER_BODY   # (he comes to lie ON him; let through before he has to rise)
 			if f != null and not quiet:
-				_unmask.append([w.f, f, num("off_him_s"), t])
+				_unmask.append([w.f, f, num("off_him_s"), t, false])
 				_glances.append([w.f, f, t])
 
 
@@ -293,14 +366,23 @@ func kept(f: Fighter) -> String:
 func _physics_process(dt: float) -> void:
 	for i in range(_unmask.size() - 1, -1, -1):
 		var u: Array = _unmask[i]
-		if is_instance_valid(u[0]) and board.age_of(u[3]) < float(u[2]) and is_instance_valid(u[1]) and (u[1] as Fighter).state == "down":
+		var age_: float = board.age_of(u[3])
+		var both: bool = is_instance_valid(u[0]) and is_instance_valid(u[1])
+		if both and not u[4] and age_ < float(u[2]) and (u[1] as Fighter).state == "down":
+			_nuzzle(u[0], u[1], age_, dt)
 			continue
-		if is_instance_valid(u[0]):
-			var off: Vector3 = (u[3].way() as Vector3).cross(Vector3.UP) * (2.5 if board.things.find(u[3]) % 2 == 0 else -2.5) + Vector3.UP * 1.7
+		if both and not u[4]:
+			# He is shrugged off, to one side, and is in nobody's way while the other gets up.
+			u[4] = true
+			var off: Vector3 = (u[3].way() as Vector3).cross(Vector3.UP) * (1.7 if board.things.find(u[3]) % 2 == 0 else -1.7) + Vector3.UP * 1.5
 			for q: VoxelPart in (u[0] as Fighter).parts:
 				if is_instance_valid(q):
-					q.collision_mask &= ~VoxelPart.LAYER_BODY
-					q.linear_velocity = off      # (and is shrugged off, to one side)
+					q.linear_velocity = off
+			_pass(u[0], u[1], true)
+		if both and (u[1] as Fighter).alive and (u[1] as Fighter).state != "stand" and age_ < num("spare_s") + 1.0:
+			continue
+		if both:
+			_pass(u[0], u[1], false)
 		_unmask.remove_at(i)
 	if not board._replica:
 		_glance()
@@ -331,6 +413,24 @@ func _physics_process(dt: float) -> void:
 		k.k = minf(1.0, float(k.k) + dt / 0.35)
 		if not board._replica:
 			_gesture(k, age)
+
+
+func _pass(a: Fighter, b: Fighter, on: bool) -> void:
+	for p: VoxelPart in a.parts:
+		for q: VoxelPart in b.parts:
+			if is_instance_valid(p) and is_instance_valid(q):
+				if on:
+					p.add_collision_exception_with(q)
+				else:
+					p.remove_collision_exception_with(q)
+
+
+## Limp as he is, he comes down with his face by the face of him who came in: his head leads, the rest of him follows it.
+func _nuzzle(dead_: Fighter, f: Fighter, age: float, dt: float) -> void:
+	if age < 0.25 or dead_.head.severed or f.head.severed:
+		return
+	var want := ((f.head.global_position + Vector3.UP * 0.26 - dead_.head.global_position) * 5.0).limit_length(1.6)
+	dead_.head.linear_velocity += (want - dead_.head.linear_velocity).limit_length(9.0 * dt)
 
 
 ## The host: on his feet he looks at who lies there. Whatever he does comes first.

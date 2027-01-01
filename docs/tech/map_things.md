@@ -61,8 +61,8 @@ Numbers: `party.things` in `data/tuning.json`. Checks: `test_map_things`; `-- --
 | `things/grave_goods.gd` | What lies inside, dealt over all the tombs from the round's own seed; bones, dead wizards, and what a man comes up with |
 | `things/grave_art.gd`, `art/voxel/grave_things.json` | The stone and the bones, sculpted by `tools/gen_grave_art.py`: every part in cells, with the irregular lumps it breaks into and each lump's hull |
 
-- **The clock of the angel** (seconds since the blow): the side bursts at 0, he is inside at 0.24, it leans from 0.28, it is
-  off its foot at 1.2, down at 1.75; its head is beside the hole at 2.17; the hand is out from 1.5 to 2.7. All of it is
+- **The clock of the angel** (seconds since the blow): the side bursts at 0, he is inside at 0.24, it leans from 0.25, it is
+  off its foot at 1.15, down at 1.7; its head is beside the hole at 2.0; the hand is out from 1.45 to 2.7. All of it is
   `figure_at`, `wing_at`, `head_at` of `age`.
 - **Rubble and the man in it**: lumps and bones do not press on him who came in till he stands (`GraveGoods.spare`, `spare_s`).
   Else he lies on a heap in there, his hand does not reach, and he comes up too late.
@@ -71,6 +71,11 @@ Numbers: `party.things` in `data/tuning.json`. Checks: `test_map_things`; `-- --
 - **Which way it falls**: struck at the side, back towards him who threw; struck at the statue itself, on the way he flew.
 - **The dead** are real wizards (`Wizard.spawn`), dead before the fight, unseen and out of the simulation until their tomb opens.
   They are in `Combat.current.fighters` (so spells, blasts and grips find them) and in no list of the round's rules.
+- **The dead wizard on him**: he folds down over him who came in, his head leads (`_nuzzle`); at `off_him_s` he is shrugged off
+  and the two pass each other until the living one stands. So nobody is late on his feet because of the body on him.
+- **Nobody at home**: one old moth (`GraveGoods.Moth`, only for the eye, each machine its own) comes up and sits on his head.
+- **Events are once only**: `pose()` and `look()` both come to `_events()` in the step it is set off; `_over` is emptied only
+  when the thing stands again.
 - **Bones** are rubble (`Breakable.Piece`): counted, merged, blown about and thrown like all rubble, each machine its own. A jolt
   over `snap_mps` breaks one in two.
 - **The skull or the arm** he comes up with is held by the tomb's own clock (`keep_from_s`, `skull_to_s`, `arm_to_s`), so every

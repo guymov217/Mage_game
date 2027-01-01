@@ -547,9 +547,10 @@ func _carry(dt: float) -> void:
 			_match._log("map_thing_freed", {"kind": t.kind, "slot": f.slot})
 			t.freed(f, way)
 			continue
+		# (`lies_s`: he lies on the ground already, and is up sooner than after a fall.)
 		# (In time for the way down from where he is, and the rise.)
 		var down := sqrt(2.0 * maxf(0.0, f.torso.global_position.y - f.ground_level - 0.3) / f.gravity)
-		if _match.clock - float(lost[id].t0) > float(c.limit_s) - float(c.rise_s) - float(c.let_down_s) - down:
+		if _match.clock - float(lost[id].t0) > float(c.limit_s) - float(c.rise_s) - float(c.let_down_s) - down + float(h.get("lies_s", 0.0)):
 			release(f)
 			continue
 		f.down_timer = maxf(f.down_timer, 0.3)

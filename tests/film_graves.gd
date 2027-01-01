@@ -26,7 +26,6 @@ var _spot := Vector3.ZERO
 var _next := 0.0
 var _n := 0
 var _has := ""
-var _told := 1.2
 var _cut := 0
 
 
@@ -41,7 +40,7 @@ func _run() -> void:
 	seed(12)
 	# thing: 0 the angel, 1.. the tombs, in the order the map places them. side: of the flight, the camera's. from: he to it.
 	shots = [{"thing": 1, "in": Goods.BONES, "by": 0, "side": -1.0, "from": 2.5, "for": 5.4}, {"thing": 4, "in": Goods.BODY, "by": 1, "side": 1.0, "from": 2.5, "for": 4.0},
-		{"thing": 6, "in": Goods.EMPTY, "by": 1, "side": 1.0, "from": 2.5, "for": 3.4}]
+		{"thing": 6, "in": Goods.EMPTY, "by": 1, "side": 1.0, "from": 2.5, "for": 4.2}]
 	if scene == "angel":
 		shots = [{"thing": 0, "in": Goods.BONES, "by": 0, "side": 1.0, "from": 2.7, "for": 7.5}, {"thing": 1, "in": Goods.BONES, "by": 1, "side": -1.0, "from": 2.5, "for": 4.9}]
 	var fill := []
@@ -133,7 +132,7 @@ func _shoot(q: Dictionary) -> void:
 	while m.clock < minf(blow_at + float(q.for), t0 + 14.0) and m.phase == "fight":
 		_play(she, he)
 		if state in ["draw", "aim", "fired"] and m.clock > t1 + 3.5:      # (it did not come: once more)
-			_say("again, it stood at %s; %s to %s; %s" % [state, m.wizard(she).f.torso.global_position, m.wizard(he).f.torso.global_position, str(m.round_log.slice(-5)).left(1200)])
+			_say("again")
 			t1 = m.clock
 			m.casters[she].pool.mana = Tuning.f("mana.max")
 			_draw_c(she)
@@ -144,15 +143,6 @@ func _shoot(q: Dictionary) -> void:
 		if has != _has:
 			_has = has
 			_say("he has: %s" % has)
-		if t.kind == "tomb_angel" and m.clock - blow_at > _told and m.clock - blow_at < 3.0:
-			_told += 0.15
-			var him: Fighter = m.wizard(he).f
-			var o: Vector3 = t.out()
-			var in_ := func(p: Vector3) -> Array:
-				var l: Vector3 = t.global_transform.affine_inverse() * p
-				return [snappedf(l.dot(o), 0.01), snappedf(l.dot(Vector3.UP.cross(o)), 0.01), snappedf(l.y, 0.01)]
-			print("ARM %.2f %s held %s trunk %s head %s handL %s handR %s nose %s l %.2f %.2f" % [m.clock - blow_at, him.state, m.court.things.held(him), in_.call(him.torso.global_position), in_.call(him.head.global_position),
-				in_.call(him.hand_world("L")), in_.call(him.hand_world("R")), in_.call(t.nose()), (him.arm.L.fore.pa - him.arm.L.upper.ca).length(), (him.hand_point - him.arm.L.fore.ca).length()])
 		await get_tree().physics_frame
 	_say("shot over: he %s, his hand came within %.2f m, stood after %s" % [m.wizard(he).f.state, t._feel if t.kind == "tomb_angel" else -1.0, m.court.things.spans.map(func(r): return snappedf(r.s, 0.01))])
 
@@ -221,25 +211,33 @@ func _look(dt: float) -> void:
 	var quick := 3.0
 	var eye := foot - d * 1.0 + s * 4.3 + Vector3.UP * 1.45
 	var spot := foot - d * 0.45 + Vector3.UP * 0.95
-	if t.kind == "grave" and age > 0.9:
+	if t.kind == "grave" and age > (0.9 if int(shot["in"]) != Goods.BODY else 0.4):
 		# Nearer to where he lies and gets up.
 		var him := Knockback.com(m.wizard(1 - int(shot.by)).f)
 		spot = Vector3(him.x, 0.85, him.z)
 		eye = spot + s * 2.9 - d * 0.9 + Vector3.UP * 0.55
+		if int(shot["in"]) == Goods.BODY and age < 1.7:
+			quick = 5.0
+			spot = m.wizard(1 - int(shot.by)).f.head.global_position + Vector3.UP * 0.1
+			eye = spot + s * 2.3 - d * 0.5 + Vector3.UP * 0.6
 		if age > 2.5:
-			spot.y = 1.2
-			eye = spot + s * 3.3 - d * 0.9 + Vector3.UP * 0.35
+			spot.y = 1.2 if int(shot["in"]) != Goods.EMPTY else 1.3
+			eye = spot + s * (3.3 if int(shot["in"]) != Goods.EMPTY else 2.7) - d * 0.9 + Vector3.UP * 0.35
 			if int(shot["in"]) == Goods.BODY:      # (and to the dead one beside him)
 				spot.y = 0.9
 				eye = spot + s * 4.0 - d * 0.9 + Vector3.UP * 0.75
+			if int(shot["in"]) == Goods.EMPTY and m.wizard(1 - int(shot.by)).f.state == "stand":      # (and to who sits on her head)
+				quick = 4.5
+				spot = m.wizard(1 - int(shot.by)).f.head.global_position + Vector3.UP * 0.06
+				eye = spot + s * 1.5 + d * 0.75 + Vector3.UP * 0.25
 	if t.kind == "tomb_angel":
 		eye = foot - d * 6.0 + s * 3.0 + Vector3.UP * 1.5
 		spot = foot - d * 1.7 + Vector3.UP * 1.95
-		if age > 2.25:
+		if age > 2.0:
 			# (A cut.) Over the fallen trunk into the hole.
 			quick = 1.0
-			eye = foot - d * 2.0 + s * 2.1 + Vector3.UP * 1.3
-			spot = foot - d * 1.1 + s * 0.3 + Vector3.UP * 0.55
+			eye = foot - d * 2.35 + s * 1.75 + Vector3.UP * 1.4
+			spot = foot - d * 1.12 + s * 0.15 + Vector3.UP * 0.58
 			if _cut == 0:
 				_cut = 1
 				_eye = eye
@@ -260,5 +258,5 @@ func _look(dt: float) -> void:
 	_spot = _spot.lerp(spot, pull)
 	cam.global_position = _eye
 	cam.look_at(_spot)
-	cam.fov = 56.0 if t.kind == "tomb_angel" and age < 2.25 else 44.0
+	cam.fov = 56.0 if t.kind == "tomb_angel" and age < 2.0 else 44.0
 	cam.current = true

@@ -198,6 +198,11 @@ func test_the_dead_wizard_is_matter_and_no_fighter() -> void:
 	Knockback.blast_loose(ev)
 	await Kit.steps(self, 60)
 	print("   voxels of his trunk %d, then %d; blown %.2f m on" % [whole, w.f.torso.alive_count, Knockback.com(w.f).distance_to(lies)])
+	# The dead man about: the living are taken and thrown as before.
+	var other: Grave = _graves(m)[3]
+	while Knockback.guarded(m.wizard(1).f):
+		await Kit.steps(self, 1)
+	t.check(await _throw(m, other) >= 0, "and the next throw takes the living one")
 	t.check(w.f.torso.alive_count < whole and m.phase == "fight", "voxels out of him where he is struck, and it counts for nobody")
 	await _close(m)
 
@@ -259,6 +264,7 @@ func test_into_the_angels_tomb_weak_and_hard() -> void:
 			await Kit.steps(self, 1)
 		var spans := await _up(m)
 		print("   from %.1f m at %.2f m/s: deepest %.2f m, his hand came within %.2f m of the stone face, stands after %s" % [far, a.strength(), deep, a._feel, spans])
+		t.check(int(a.get_meta(&"opened", 0)) == 1, "it is opened once")
 		t.check(a._feel < 0.25, "a hand finds the stone face: %.2f m" % a._feel)
 		t.check(spans.size() == 1 and float(spans[0].s) <= 3.4, "on his feet within the limit, %s" % [spans])
 		while a.state == Things.ACTIVE:

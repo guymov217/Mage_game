@@ -237,8 +237,8 @@ func wing_at(age: float) -> Transform3D:
 func head_rest() -> Transform3D:
 	var o := out()
 	var side := Vector3.UP.cross(o)
-	var face := (side * 0.82 + o * 0.38 + Vector3.UP * 0.22).normalized()
-	return Transform3D(Basis.looking_at(-face, Vector3.UP - o * 0.2 + side * 0.1).orthonormalized(), o * num("head_m") + side * 0.34 + Vector3.UP * 0.47)
+	var face := (side * 0.90 + Vector3.UP * 0.34 + o * 0.06).normalized()
+	return Transform3D(Basis.looking_at(-face, Vector3.UP - o * 0.2 + side * 0.1).orthonormalized(), o * num("head_m") + side * 0.06 + Vector3.UP * 0.47)
 
 
 func head_at(age: float) -> Transform3D:
@@ -359,8 +359,7 @@ func look(to: int, old: int) -> void:
 				DustFx.specks(to_global(Vector3(0, H, 0.5)), Vector3.UP, 5.0, Color("b3b9c7"), 25.0)
 		ACTIVE, SPENT:
 			if old in [READY, LOOSE]:
-				_over.clear()
-				_events(board.age_of(self))
+				_events(board.age_of(self))      # (pose() may have been here first: each only once)
 			if to == SPENT:
 				_head_rolls_free()
 
@@ -513,6 +512,7 @@ func took(f: Fighter, _hit: Dictionary) -> void:
 		return
 	# In through the hole, and curled up on his side in there, his head to the hole.
 	var rel: Dictionary = board.holds[f.get_instance_id()].rel
+	board.holds[f.get_instance_id()]["lies_s"] = num("lies_s")
 	var o := out()
 	var side := Vector3.UP.cross(o)
 	var com := global_transform.affine_inverse() * Knockback.com(f)
@@ -530,7 +530,10 @@ func took(f: Fighter, _hit: Dictionary) -> void:
 	var turn := 1.0
 	var about := Quaternion.IDENTITY
 	var least := INF
-	for k: float in [1.0, -1.0]:
+	# (The hand on the side where the stone head comes to lie is the one that finds it, hurt or not.)
+	var able := [1.0, -1.0].filter(func(k: float) -> bool:
+		return CastBody.hand_there(board._match.wizard(f.slot), "L" if k > 0.0 else "R"))
+	for k: float in (able if not able.is_empty() else [1.0, -1.0]):
 		var q_ := (Basis(left, up_, left.cross(up_)) * Basis(side * k, o, (side * k).cross(o)).inverse()).orthonormalized().get_rotation_quaternion()
 		var a := absf(wrapf(q_.get_angle(), -PI, PI))
 		if a < least:
@@ -538,7 +541,7 @@ func took(f: Fighter, _hit: Dictionary) -> void:
 			turn = k
 			about = q_
 	set_meta(&"about", about)
-	_hand = "L" if turn > 0.0 else "R"      # (the one on the side where the stone head comes to lie)
+	_hand = "L" if turn > 0.0 else "R"
 	for q: VoxelPart in rel:
 		var spot: Variant = LIES.get(String(q.part_name))
 		if spot != null:
@@ -638,7 +641,7 @@ func _grope(age: float, dt: float) -> void:
 		return
 	var side := ""
 	for s: String in [_hand, CastBody.other(_hand)]:
-		if CastBody.hand_there(w, s) and not f.arm_broken(s):
+		if CastBody.hand_there(w, s):
 			side = s
 			break
 	if side == "":
@@ -652,9 +655,9 @@ func _grope(age: float, dt: float) -> void:
 	var there := land_s() + num("roll_s") - num("grope_s")
 	var goal := over.lerp(step_, smoothstep(0.12, 0.30, since)).lerp(on_it, smoothstep(there - 0.06, there + 0.10, since))
 	_feel = minf(_feel, f.hand_world(side).distance_to(face * Vector3(0, 0, 0.27)))
-	var spots := _arm_to(f, side, goal)
 	var id := f.get_instance_id()
-	if board.holds.has(id) and board.holds[id].thing == self:
+	var laid_there: bool = board.holds.has(id) and board.holds[id].thing == self
+	if laid_there:
 		var h: Dictionary = board.holds[id]
 		if not h.has("lay"):
 			h["lay"] = h.rel.duplicate()
@@ -663,17 +666,17 @@ func _grope(age: float, dt: float) -> void:
 		for q: VoxelPart in h.rel:
 			var laid: Transform3D = h.lay[q]
 			h.rel[q] = Transform3D(laid.basis, laid.origin + more)
-		for q: VoxelPart in spots:
-			if h.rel.has(q):
-				h.rel[q] = Transform3D((h.rel[q] as Transform3D).basis, global_transform.affine_inverse() * (spots[q] as Vector3))
-		return
+	# Firmly: his own arm is slack while he lies there, and draws in as he rises. His trunk takes the counterpart, as long as he
+	# lies: he reaches, he is not dragged out by his hand.
+	var spots := _arm_to(f, side, goal)
 	for q: VoxelPart in spots:
-		# (Firmly: his own arms go slack when he is let go, and draw in as he rises. His trunk takes the counterpart: he reaches,
-		# he is not dragged out by his hand.)
-		var pull := (((spots[q] as Vector3) - q.global_position) * 18.0).limit_length(5.0) - q.linear_velocity
+		if laid_there and board.holds[id].rel.has(q):
+			board.holds[id].rel[q] = Transform3D((board.holds[id].rel[q] as Transform3D).basis, global_transform.affine_inverse() * (spots[q] as Vector3))
+		var pull := (((spots[q] as Vector3) - q.global_position) * 20.0).limit_length(5.0) - q.linear_velocity
 		var push := (pull * minf(1.0, dt * 100.0) + Vector3.UP * f.gravity * dt) * q.mass
 		q.apply_central_impulse(push)
-		f.torso.apply_central_impulse(-push)
+		if f.state == "down":
+			f.torso.apply_central_impulse(-push)
 
 
 ## Where the middles of his upper arm and forearm are when his hand is at `goal`, or as near as they reach (Fighter._reach_arm).
@@ -683,7 +686,7 @@ static func _arm_to(f: Fighter, side: String, goal: Vector3) -> Dictionary:
 	if up.parent_part == null or up.severed or fore.severed:
 		return {}
 	var sh: Vector3 = up.parent_part.global_transform * up.pa
-	var el: Vector3 = up.global_transform * fore.pa + Vector3.UP * 0.05
+	var el: Vector3 = up.global_transform * fore.pa + Vector3.UP * 0.10
 	var l1 := (fore.pa - up.ca).length()
 	var l2 := (f.hand_point - fore.ca).length()
 	for i in 8:
