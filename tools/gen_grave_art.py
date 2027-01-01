@@ -71,6 +71,23 @@ class Vol:
             d = d + rough * noise(self.x, self.y, self.z, 14, rs + i)
             m = where & (d < best); best[m] = d[m]; self.lump[m] = base + i
 
+    def whole(self, c):
+        """What touches nothing of the rest, not even by a corner (a fingertip between two rows of cells), is joined to it."""
+        todo = {tuple(q) for q in np.argwhere(self.on).tolist()}; lots = []
+        while todo:
+            lot = [todo.pop()]
+            for i, j, k in lot:
+                near = {(i + a, j + b, k + d) for a in (-1, 0, 1) for b in (-1, 0, 1) for d in (-1, 0, 1)} & todo
+                todo -= near; lot += near
+            lots.append(np.array(lot))
+        lots.sort(key=len); body = lots.pop()
+        for lot in reversed(lots):
+            d = ((lot[:, None] - body[None]) ** 2).sum(-1); a, b = np.unravel_index(d.argmin(), d.shape); a, b = lot[a], body[b]
+            n = int(np.abs(b - a).max())
+            for t in range(1, n):
+                q = tuple(np.round(a + (b - a) * t / n).astype(int)); self.on[q] = True; self.col[q] = rgb(c)
+            body = np.concatenate([body, lot])
+
     def part(self, only=None, jitter=0.05, seed=1):
         on = self.on if only is None else self.on & only
         near = lambda a: np.pad(a, 1)
@@ -235,6 +252,7 @@ def bones():
     """As he stood: his feet at 0, his face to +z. Every long bone is two lumps: it snaps in the middle."""
     s = 0.022; out = {}
     def done(name, v, cut=None):
+        v.whole(BONE)
         n = noise(v.x, v.y, v.z, 18, 3); v.col *= (1 + 0.09 * n)[..., None]; v.paint(noise(v.x, v.y, v.z, 11, 8) > 0.62, BONE_D)
         if cut is not None:
             v.split(v.y < 99, cut, rough=0.02)
