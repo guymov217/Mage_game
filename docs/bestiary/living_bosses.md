@@ -38,6 +38,17 @@ player can be in place, which is time for a hand to draw and an orb to fly.
 - **Mercy.** A blow of the ground throws him and takes voxels, and leaves him alone for 0.8 s; a man on the floor is not struck (for 5 s: he who cannot rise has lost) and
   nothing new is aimed at him until 0.5 s after he stands. A blow of the ground meets the trunk, never the legs he needs to answer it.
   In the story no boss blow leaves the trunk a wound that bleeds him to death.
+  The blows land beside one another on his trunk (`rules.spots_m`), so that many of them never bore one hole clean through him.
+- **He stays in sight.** What rises between the camera and the wizard stands at a fifth of its height there (`boss_ground_look.gd`, `_low`).
+- **The tree's words can be read**: each line of the strip stays at least 0.8 s before his eyes (`acts.way.read_s`; not counted while he draws, when the
+  strip is away), whatever comes next. Dangers are not said there: they glow on the floor.
+- **The tree never leads him on past a free shot**: a line with room on every side that has been open for 0.8 s (`acts.way.give_s`) is promised from
+  wherever he stands. The Tab page says "Leave the glowing lane" only while one glows under him.
+- **The tree drinks** (`drink` in its `story` row): each root that strikes him makes the next one harder (25 % a time, three times at the
+  most), and he sees it: the roots stand higher and their points turn from green to red. Stepping out of one danger that was meant for
+  him empties it at once. So whoever never steps off the glowing floor loses most times, and one mistake costs what it did before.
+  In exchange its lanes are a fifth narrower (`slim`) and warn a quarter of a second longer after their aim has locked (`warn_s`), and one that he does not see shows at the edge
+  of his picture half a second earlier (`show_s`): he who steps off at once is not followed.
 - **Heard and, when he looks elsewhere, shown at the edge** of his picture (boss_fights.md, "A danger he does not see").
 - **Lumps.** What a blow knocks out of him lies on the floor for some seconds and can be fetched (boss_fights.md, "Getting back what was lost").
 - **Cover** (`cover`): a glare is cast from a height, and the rays on the floor stop at whatever stands in them.

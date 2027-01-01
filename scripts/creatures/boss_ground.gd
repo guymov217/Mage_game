@@ -9,7 +9,7 @@ extends Node3D
 ##   wedge   a slice round `at`: within `half` radians of `dir`, `r0`..`r1`
 ##   arm     a strip that turns round `at` at `spin` rad/s while it is live
 ## `cover` (metres): it is a glare from that high over `at`, and whoever stands behind something solid is safe from it.
-## `J` 0: no danger, a mark.
+## `J` 0: no danger, a mark. `shove`: its push on him, as KnockbackModel.set_push takes it (0: what its school pushes).
 const Look := preload("res://scripts/creatures/boss_ground_look.gd")
 const TABLES := ["res://data/creatures/living_bosses.json","res://data/creatures/living_fights.json"]
 const PAINT_HZ := 30.0
@@ -17,9 +17,11 @@ static var _data := {}
 var d
 var a: Creature
 var list: Array[Dictionary] = []
+var _landed := 0          # blows that have met his trunk (each lands beside the last: _spot)
 var lumps                    # what his blows knocked out of him (boss_lump.gd; the first ground of a fight steps it)
 var _wedged := false               # part of him is in the bound of the hall (_off_the_wall)
 var last_blow := -INF        # when the ground last hit him (the mercy after a blow)
+var fed := 0                 # how many blows of the ground he took since he last stepped out of one (`drink` in `story`)
 var _clock := 0.0
 var _n := 0
 signal opened(hazard: Dictionary)
@@ -75,19 +77,30 @@ static func tier(boss: Creature) -> Dictionary:
 	return tiers.get("hard" if boss.director.difficulty == "hard" else "story")
 
 
+## What a boss's own row (`story`) changes of its blows in the story: `J` times their strength, `rest_s` more between them, and
+## `drink`: each blow he takes without stepping out of one makes the next `J` stronger, `most` times.
+static func gentle(boss: Creature) -> Dictionary:
+	return {} if boss.director.difficulty == "hard" else cfg(boss.cid).get("story",{})
+
+
 ## One danger. `row` is an attack of living_bosses.json; `where` overrides its shape (at, dir, r0, r1, half, spin, track).
 func open(row: Dictionary, where: Dictionary) -> Dictionary:
 	var k := tier(a)
 	var h := {"id":_n,"name":"","shape":"disc","at":_flat(a.pos()),"dir":Vector3.FORWARD,"r0":0.0,"r1":1.0,"half":0.5,"spin":0.0,
 		"tell":0.9,"lock":0.0,"active":0.3,"stay":0.0,"every":0.0,"J":20.0,"push":"up","school":"","look":"root","low":false,
-		"slow":0.0,"hits":1,"wait":0.0,"cover":0.0,"spared":false,"sweeps":false,"track":Callable(),"when":Callable(),"cue":"","sound":""}
+		"slow":0.0,"hits":1,"wait":0.0,"cover":0.0,"spared":false,"sweeps":false,"track":Callable(),"when":Callable(),"cue":"","sound":"","shove":0.0,"fed":0.0,"meant":false}
 	h.merge(row,true)
 	h.merge(where,true)
 	# (whoever limps is warned earlier by as much as he is slower: a hurt leg is a trouble, not a sentence)
 	var limp := 1.0/legs(d)
 	h.tell = maxf(float(h.tell)*float(k.tell_k),float(cfg("rules").tell_floor_s))*limp+float(h.wait)
 	h.lock = float(h.lock)*limp
-	h.J = float(h.J)*float(k.damage_k)
+	h.J = float(h.J)*float(k.damage_k)*float(gentle(a).get("J",1.0))
+	# What its last blows drank from him makes the next one higher, redder and harder. Stepping off one danger empties it.
+	var drink: Dictionary = gentle(a).get("drink",{})
+	if not drink.is_empty() and float(h.J) > 0.0:
+		h.fed = clampf(float(fed)/float(drink.most),0.0,1.0)
+		h.J = float(h.J)*(1.0+float(drink.J)*float(mini(fed,int(drink.most))))
 	h.born = _clock
 	h.age = 0.0
 	h.phase = "tell"
@@ -218,9 +231,14 @@ func end(name_: String) -> void:
 ## He stands in a danger that is about to strike, and no part of it near him is in his picture (boss_edge.gd warns him then).
 func unseen(h: Dictionary) -> bool:
 	var p: Vector3 = d.player()
-	if not h.phase in ["tell","live"] or float(h.J) <= 0.0 or eta(h) > float(cfg("rules").edge.show_s) or not inside(h,p,0.3,eta(h)):
+	if not h.phase in ["tell","live"] or float(h.J) <= 0.0 or eta(h) > show_s() or not inside(h,p,0.3,eta(h)):
 		return false
 	return not (float(h.cover) > 0.0 and sheltered(h,p)) and not in_picture(h)
+
+
+## How long before the strike the edge of the picture warns him (a boss's `story` may give him longer).
+func show_s() -> float:
+	return float(gentle(a).get("show_s",cfg("rules").edge.show_s))
 
 
 ## Whether he can see it: at least three spots of it within three steps of him are in the picture (16 to 9, the camera's own height).
@@ -329,6 +347,7 @@ func _step(h: Dictionary, dt: float) -> void:
 				h.phase = "gone"
 				h.age = 0.0
 			else:
+				h.meant = h.meant or float(h.J) > 0.0 and inside(h,d.player(),float(cfg("rules").body_m))
 				if (h.track as Callable).is_valid() and float(h.tell)-float(h.age) > float(h.lock):
 					(h.track as Callable).call(h)
 				if float(h.get("ward_k",1.0)) > 1.0:
@@ -348,6 +367,8 @@ func _step(h: Dictionary, dt: float) -> void:
 			if not over:
 				_touch(h)
 			if over or h.age >= float(h.active)+float(h.stay):
+				if h.meant and h.landed == 0 and _clock-last_blow > float(cfg("rules").mercy_s) and not inside(h,d.player(),float(cfg("rules").body_m)):
+					fed = 0   # (it was meant for him, and he stepped out of it)
 				h.phase = "gone"
 				h.age = 0.0
 		"gone":
@@ -413,6 +434,7 @@ func _touch(h: Dictionary) -> void:
 	h.landed += 1
 	h.next = _clock+maxf(float(h.every),0.05)
 	last_blow = _clock
+	fed += int(landed)
 	struck.emit(h,landed)
 
 
@@ -437,4 +459,24 @@ func blow(h: Dictionary, p: Vector3) -> bool:
 		d.strike_at(from,String(h.school),j*float(h.ward_k)/float(d._balance.enemy_impulse))
 		if not d.warded():
 			j *= float(cfg("rules").ward_through)
-	return d.strike_at(from,String(h.school),j/float(d._balance.enemy_impulse))
+	var spot := _spot(from,way)
+	return d.strike_at(spot.get("from",from),String(h.school),j/float(d._balance.enemy_impulse),"",null,spot,Vector3.ZERO,null,0,float(h.shove))
+
+
+## Where on his trunk this blow lands. Blows that all met its very middle bored one hole clean through him (the floor strikes him
+## again and again, from in front and from behind): each lands beside the last one. {} where nothing of the trunk is met there.
+func _spot(from: Vector3, way: Vector3) -> Dictionary:
+	var spots: Array = cfg("rules").spots_m
+	var off: Array = spots[_landed%spots.size()]
+	_landed += 1
+	var start := from+way.cross(Vector3.UP).normalized()*float(off[0])+Vector3.UP*float(off[1])
+	var skip: Array[RID] = []
+	for i in 12:
+		var hit: Dictionary = d.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start,start+way*2.0,VoxelPart.LAYER_BODY,skip))
+		if hit.is_empty():
+			break
+		if hit.collider is VoxelPart and hit.collider.fighter == d.wizard.f and d._host_of(hit.collider,int(hit.get("shape",-1))) == d.wizard.f.torso:
+			hit.from = start
+			return hit
+		skip.append(hit.rid)
+	return {}

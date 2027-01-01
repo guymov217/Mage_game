@@ -109,7 +109,7 @@ instance uniform vec4 limb_b1 = vec4(0.0);
 // The clothes as their own breakable layer (docs/DESIGN.md "הגוף והבגדים"; docs/tech/clothes.md 2.3; ClothSurface): a part
 // whose cloth was struck is drawn with its own copy of the material, cloth_on, and cloth_tex: one texel a cell, read by
 // INSTANCE_ID (as smooth_tex is), 256 cells a row. R the cell's flags: 1 gone (a loose cell cut off or burnt away: drawn
-// as nothing, whatever the C++ core writes into its place), 2 a torn edge (frayed thread), 4 a burning edge (a dim ember
+// as nothing, whatever the C++ core writes into its place), 2 a torn edge (frayed thread; on linen: soaked round a wound), 4 a burning edge (a dim ember
 // line), 8 frozen stiff, 16 in a flap (drawn by the flap's own drawing), 32 the linen under it shows (the robe there is
 // gone: the shirt or the trousers, a little sunk), 64 it is cloth (its inside is the lining, never flesh), 128 leather.
 // G char, B wet, A frost (0..1). Off (cloth_on false), as every body was drawn before.
@@ -177,7 +177,8 @@ void vertex() {
 		int cf = int(cloth_st.r * 255.0 + 0.5);
 		if ((cf & 32) != 0 && (cf & 17) == 0) {
 			// (The robe gone over it: the linen under it, a little smaller and sunk, so the robe's cut edge stands over it.)
-			VERTEX *= cloth_linen_size;
+			// (Round a wound it is soaked and clings: no gaps, or the ring of it reads as a wall of bricks.)
+			VERTEX *= (cf & 2) != 0 ? 1.0 : cloth_linen_size;
 		}
 	}
 	box_pos = VERTEX;
@@ -579,20 +580,27 @@ void fragment() {
 	if (cloth_on && cflags != 0) {
 		if (cloth_in) {
 			// (Through a hole in the robe: its inside, the lining in its shade; never flesh.)
-			c = cloth_inside * (0.9 + 0.2 * seed);
+			// (Beside a wound it is wet with his blood: ClothSurface.SOAKED.)
+			c = ((cflags & 128) != 0 ? vec3(0.147, 0.006, 0.006) : cloth_inside) * (0.9 + 0.2 * seed);
 			k = 8;
 		} else if ((cflags & 32) != 0) {
 			// The linen under the robe: pale, woven, lit as the cloth.
 			c = cloth_linen * (0.92 + 0.12 * seed);
 			c *= 0.965 + 0.07 * (0.5 + 0.5 * sin(fuv.x * 28.0) * sin(fuv.y * 28.0));
+			if ((cflags & 2) != 0) {
+				// Round a wound: soaked with his blood, here and there a stain that has not taken all of it (cloth_surface.open_wound).
+				c *= mix(vec3(0.2, 0.014, 0.017), vec3(0.34, 0.1, 0.1), 0.6 * step(0.86, seed)) * (0.85 + 0.3 * seed2);
+			}
 			k = 1;
 		}
 		// Char: black, matte (a burnt patch, a scorch, dust at its lightest).
 		c = mix(c, cloth_char * (0.8 + 0.4 * seed2), clamp(cloth_st.g * 1.15, 0.0, 1.0));
-		// A torn edge: frayed threads across it, a shade lighter than the cloth (never a wound's red).
+		// A torn edge: frayed threads across it, some in shade and some catching the light, each of what the cloth there is (his
+		// blood where it has run over it). All of one pale colour they drew a light border round every wound in a dark robe.
 		if ((cflags & 2) != 0 && (cflags & 32) == 0) {
 			float fray = step(0.5, fract((fuv.x + fuv.y) * 3.0 + seed * 7.0));
-			c = mix(c, cloth_thread, 0.35 + 0.3 * fray);
+			fray = mix(fray, 0.5, clamp(fpx * 1.5, 0.0, 1.0));
+			c = mix(c * mix(0.6, 0.96, fray), cloth_thread, 0.08 * fray);
 		}
 		// Wet: darker and a little glossy.
 		c *= 1.0 - cloth_wet_dark * cloth_st.b;

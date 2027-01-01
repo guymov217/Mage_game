@@ -58,15 +58,22 @@ static func press(a: Creature, phase: int, open := false, skip := [], base := Ve
 		return ""
 	var row: Dictionary = cfg[id]
 	var slow: Array = cfg.get("tell_k",[])
-	if not slow.is_empty():
+	var story: Dictionary = Ground.gentle(a)
+	if not slow.is_empty() or story.has("warn_s"):
 		row = row.duplicate()
-		row.tell = float(row.tell)*float(slow[clampi(phase,0,slow.size()-1)])
+		var longer := float(row.tell)*(float(slow[clampi(phase,0,slow.size()-1)])-1.0) if not slow.is_empty() else 0.0
+		if story.has("warn_s") and row.has("lock"):
+			# The aim does not follow him the longer for it: whoever steps off as soon as he sees it is off.
+			longer += float(story.warn_s)
+			row.lock = float(row.lock)+longer
+			row.half = float(row.half)*float(story.get("slim",1.0))
+		row.tell = float(row.tell)+longer
 	if live != "" and String(row.shape) == "arm":
 		return ""
 	var last := strike(a,row,base)
 	var rests: Array = cfg.rest_s
 	var rest := float(cfg.open_rest_s) if open else float(rests[clampi(phase,0,rests.size()-1)])
-	m.beat_at = a.age+last+float(row.get("busy_s",row.active))+rest*float(Ground.tier(a).rest_k)
+	m.beat_at = a.age+last+float(row.get("busy_s",row.active))+rest*float(Ground.tier(a).rest_k)+float(Ground.gentle(a).get("rest_s",0.0))
 	return id
 
 

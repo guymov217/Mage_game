@@ -1509,8 +1509,10 @@ func _alert() -> String:
 				line = Loc.t("Stay on the stone bridge!") if m.page == "earth" else Loc.t("Step off the glowing page!")
 	if _boss():
 		var move: String = _boss().memory.get("phase_move","")
-		if move in ["thorn_volley","root_heave"]:
-			line = Loc.t("Thorns! Ward or sidestep." if move=="thorn_volley" else "Roots! Leave the gold lane.")
+		if move=="thorn_volley":
+			line = Loc.t("Thorns! Ward or sidestep.")
+		elif d.Boss.Green.in_lane(_boss()):   # (said only while a lane that will strike glows under him)
+			line = Loc.t("Roots! Leave the glowing lane.")
 		else:
 			var hint := _sap_hint(_boss())
 			if not hint.is_empty():
@@ -1622,14 +1624,44 @@ func _fight_ui(size: Vector2, title: String) -> void:
 	else:
 		_plate_at = Vector2.INF
 	if _story_pot() and not _lesson.is_empty() and not d.drawing() and not d.clue.step.is_empty():
-		pot_tip = Pot.hint(d.clue.step,_lesson,d.clue.pulls>0)
-		pot_tip.move = _pot_walk()
+		pot_tip = _pot_steady(Pot.hint(d.clue.step,_lesson,d.clue.pulls>0))
 		Pot.paint(self,pot_tip,d.clue.step,size)
 		if not pot_tip.move.is_zero_approx():
 			return
 	var point := _focus()
 	if point.is_finite() and not d.drawing() and not _seen(point,size):
 		_pointer(point,size)
+
+
+## New words come when they have held for words_s: a plank that flies through his line does not make them flicker. And what he is
+## shown stays for read_s of being seen (not while he draws, when the strip is away), whatever comes next: words that go sooner
+## cannot be read. (A danger has its own sign, on the floor: none of these lines warns of one.)
+var _pot_said := {}
+var _pot_new := ""
+var _pot_since := 0.0
+var _pot_seen_s := 0.0
+var _pot_last := 0.0
+func _pot_steady(tip: Dictionary) -> Dictionary:
+	tip.move = _pot_walk()
+	var way: Dictionary = d.Boss.Green.Acts.cfg().way
+	var goal := String(tip.get("goal",""))
+	if d.clock < _pot_last:   # (the fight began anew)
+		_pot_said = {}
+	if d.clock-_pot_last < 0.25:   # (longer: the strip was away)
+		_pot_seen_s += d.clock-_pot_last
+	_pot_last = d.clock
+	if goal != _pot_new:
+		_pot_new = goal
+		_pot_since = d.clock
+	if _pot_said.is_empty() or goal == _pot_said.goal \
+			or d.clock-_pot_since >= float(way.words_s) and _pot_seen_s >= float(way.read_s):
+		if goal != _pot_said.get("goal",""):
+			_pot_seen_s = 0.0
+		_pot_said = tip.duplicate()
+		return tip
+	if not (_pot_said.move as Vector2).is_zero_approx() and not (tip.move as Vector2).is_zero_approx():
+		_pot_said.move = tip.move   # (the arrow goes on showing the way as it is now)
+	return _pot_said.duplicate()
 
 
 func _seen(point: Vector3, size: Vector2) -> bool:
@@ -1691,6 +1723,7 @@ const PAGE_W := 440.0
 
 ## The tutorial's opening card, right of the lane: a line of story, what the creature does, the glyph to draw.
 func _card(size: Vector2, title: String) -> void:
+	_page_left = false
 	var guide: TrialGuide = d.guide
 	var how := controls(_lesson,d.yard.caster.swap_buttons,d.caster.draw_then_aim,false,false)
 	_page(size,title,[guide.story if not guide.idea.is_empty() else "",guide.idea],"",how if not guide.idea.is_empty() else "",
@@ -1704,9 +1737,10 @@ func _answer_page(size: Vector2, title: String) -> void:
 		goal = word(d.encounters()[d.room].lesson)
 	var how := controls(_lesson,d.yard.caster.swap_buttons,d.caster.draw_then_aim,d.yard.caster.charged(),d.warded())
 	var alert := _alert() if not d.mystery or _combat_first() else ""
+	_page_left = _story_pot() and _covers_less_left(size)
 	_page(size,title,[_tip() if alert.is_empty() else "",alert],goal,how,"",_course_keys())
 	if _story_pot() and _lesson.get("release",false):
-		Pot.arrows(_ui,Vector2(maxf(48,(size.x-PAGE_W-48)*0.5),size.y*0.5),_pot_walk(),MINT,INK,_beat)
+		Pot.arrows(_ui,Vector2(maxf(48,(size.x-PAGE_W-48)*0.5)+(PAGE_W+48.0 if _page_left else 0.0),size.y*0.5),_pot_walk(),MINT,INK,_beat)
 		return
 	var point := _focus() if not d.mystery or _combat_first() else Vector3.INF
 	if _snake_coach != null and _snake_coach.draw_head(_ui,size,String(_lesson.get("school",""))):
@@ -1715,15 +1749,26 @@ func _answer_page(size: Vector2, title: String) -> void:
 		_pointer(point,size)
 
 
+## The page lies on the right, unless the creature stands there and the left is free: he reads what to strike and sees it too.
+var _page_left := false
+func _covers_less_left(size: Vector2) -> bool:
+	var over := [0.0,0.0]
+	for box in _creature_boxes():
+		over[0] += box.intersection(Rect2(0.0,0.0,PAGE_W+96.0,size.y)).get_area()
+		over[1] += box.intersection(Rect2(size.x-PAGE_W-96.0,0.0,PAGE_W+96.0,size.y)).get_area()
+	return over[0] < over[1]
+
+
 func _page(size: Vector2, title: String, lines: Array, goal: String, how: String, ready: String, keys: String) -> void:
 	var inner := PAGE_W-48.0
 	var glyph := _lesson.has("school")
 	var rows := [[lines[0],19,Color("c3cbe6")],[lines[1],23,WHITE],[goal,23,WHITE],[how,18,MINT],[keys,16,Color("c3cbe6")]]
-	var height := 74.0+(128.0 if glyph else 0.0)+(48.0 if ready != "" else 6.0)
+	var above := 34.0 if glyph and (lines[0] != "" or lines[1] != "") else 0.0   # (the flick of the pen goes up past the glyph)
+	var height := 74.0+(128.0+above if glyph else 0.0)+(48.0 if ready != "" else 6.0)
 	for row: Array in rows:
 		if row[0] != "":
 			height += _tall(row[0],inner,row[1])+14.0
-	var at := Vector2(size.x-PAGE_W-48.0,maxf(20.0,(size.y-height)*0.5))
+	var at := Vector2(48.0 if _page_left else size.x-PAGE_W-48.0,maxf(20.0,(size.y-height)*0.5))
 	_ui.draw_rect(Rect2(at,Vector2(PAGE_W,height)),INK)
 	_ui.draw_rect(Rect2(at,Vector2(PAGE_W,height)),Color("aa894aab"),false,1.0)
 	_ui.draw_rect(Rect2(at,Vector2(3,height)),GOLD)
@@ -1731,6 +1776,7 @@ func _page(size: Vector2, title: String, lines: Array, goal: String, how: String
 	var y := at.y+66.0
 	for i in rows.size():
 		if i == 2 and glyph:
+			y += above
 			_glyph_row(Vector2(at.x+84.0,y+58.0),1.9)
 			var name_x := 178.0+(125.0 if _lesson.get("combo",false) else 0.0)
 			_block(TrialGuide.label_of(_lesson),Vector2(at.x+name_x,y+42.0),PAGE_W-name_x-16.0,24 if name_x<200.0 else 19,GOLD)

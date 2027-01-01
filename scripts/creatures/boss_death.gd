@@ -232,15 +232,30 @@ func _embers() -> void:
 ## A tree: the heart bursts, the trunk cracks over its root crown, the crown leans, goes and crashes. Its roots stay in the
 ## floor. It falls as a felled trunk does: a rod turning about its foot under its own weight.
 func _fell(dt: float) -> void:
+	_root_run()
 	if _step == 0:
 		_step = 1
 		take()
 		for id: String in ["roots"]:
 			held[id] = (a.visual._parts[a.visual._names.find(id)] as Node3D).global_transform
 		_sound("world.column_crack")
-		shed(["heart","glass_pot"],1.0,Vector3.UP,int(row.jar_pieces))
-		puff(a.part_target("mask"),[Color("a8123c"),Color("e0306a"),Color("fcbc32")],0.5,26)
 		_spin = float(row.push_rad)
+	if not _burst:
+		# One beat before it: the heart swells with all it has drunk.
+		var b: Dictionary = row.heart
+		var i: int = a.visual._names.find("heart")
+		if age < float(b.swell_s) and i >= 0:
+			var node: Node3D = a.visual._parts[i]
+			if _heart == Transform3D():
+				_heart = node.global_transform
+				_core = a.part_target("heart")
+				a.director.flash(_core,Color("ff4f86"),1.2)
+			var big := 1.0+float(b.swell)*sin(PI*0.5*age/float(b.swell_s))
+			held["heart"] = Transform3D(Basis.from_scale(Vector3.ONE*big),_core*(1.0-big))*_heart
+		else:
+			_burst = true
+			held.erase("heart")
+			_heart_bursts()
 	if down:
 		return
 	if age < float(row.hold_s):
@@ -285,6 +300,131 @@ func _fell(dt: float) -> void:
 		if _bounce > 0:
 			_flat = move_toward(_flat,float(row.crush_k),dt*2.6)
 		held[id] = Transform3D(Basis.from_scale(Vector3(1.0,_flat,1.0)),Vector3.ZERO)*frame*(_soft[id] as Transform3D)
+
+
+## The killing blow. The heart flies to pieces, its sap goes everywhere, the crown is shaken bare of its blossoms, and what it
+## held in its roots runs out through all of them: they burst open one length after the other, from the trunk to the tips.
+var _run := []        # [when, where, how much]
+var _burst := false
+var _heart := Transform3D()
+var _core := Vector3.ZERO
+func _heart_bursts() -> void:
+	var b: Dictionary = row.heart
+	var at := a.part_target("heart")
+	var had := a.get_tree().get_nodes_in_group(a.CHIP_GROUP)
+	shed(["heart","glass_pot"],1.0,Vector3.UP,int(row.jar_pieces))
+	var n := 0
+	for piece in a.get_tree().get_nodes_in_group(a.CHIP_GROUP):
+		if piece in had or not piece is RigidBody3D:
+			continue
+		var turn := n*2.4   # (the golden angle: they go every way, and the same way every time)
+		var out := Vector3(cos(turn),0.35+0.65*fmod(n*0.37,1.0),sin(turn)).normalized()
+		piece.linear_velocity = (out+way*0.35)*float(b.piece_mps)*(0.6+0.4*fmod(n*0.61,1.0))
+		piece.angular_velocity = Vector3(sin(turn*1.7),cos(turn),sin(turn*0.6))*9.0
+		n += 1
+	_sound("spell.water.impact",at)
+	_sound("world.rubble",at)
+	var c := Vector3(a.memory.crown.x,0.15,a.memory.crown.z) if a.memory.has("crown") else _foot()
+	for i in 6:
+		var dir := Vector3(sin(-PI*0.5+TAU*i/6.0),0.0,cos(-PI*0.5+TAU*i/6.0))
+		for j in int(b.root_steps):
+			var u := float(j+1)/float(b.root_steps)
+			_run.append([float(b.root_from_s)+float(b.root_run_s)*u,c+dir*lerpf(1.1,float(b.root_m),u),u])
+	if a.director.yard.headless:
+		return
+	spray(a,at,float(b.drops_mps),int(b.drops))
+	a.director.flash(at,Color("ff4f86"),2.2)
+	var lamp := OmniLight3D.new()
+	a.add_child(lamp)
+	lamp.top_level = true
+	lamp.global_position = at
+	lamp.light_color = Color("ff5a78")
+	lamp.omni_range = float(b.light_m)
+	lamp.light_energy = float(b.light)
+	lamp.create_tween().tween_property(lamp,"light_energy",0.0,float(b.light_s)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# Its blossoms let go, and are still coming down when it lies.
+	var petals := _grains(a,a.pos()+Vector3.UP*a.extent.y*0.22,[Color("fbe9f0"),Color("e8b8c8"),Color("ffffff"),Color("8fbf4a")],int(b.petals),4.2)
+	petals.explosiveness = 0.55
+	petals.emission_sphere_radius = 1.7
+	petals.direction = Vector3.DOWN
+	petals.spread = 110.0
+	petals.initial_velocity_min = 0.8
+	petals.initial_velocity_max = 3.2
+	petals.gravity = Vector3(0.25,-1.5,0.1)
+	petals.damping_min = 0.6
+	petals.damping_max = 1.2
+	petals.scale_amount_min = 0.06
+	petals.scale_amount_max = 0.14
+	petals.emitting = true
+
+
+func _root_run() -> void:
+	while not _run.is_empty():
+		var first := -1
+		for i in _run.size():
+			if age >= float(_run[i][0]):
+				first = i
+				break
+		if first < 0:
+			return
+		var spot: Array = _run.pop_at(first)
+		puff(spot[1],[Color("723b2b"),Color("8a5236"),Color("fcbc32"),Color("b0f000")],0.35,22)
+		if float(spot[2]) >= 1.0:
+			_sound("world.wood_hit",spot[1])
+			a.director.flash(spot[1],Color("fcbc32"),0.9)
+
+
+## Lit drops of sap that burst out of `at`, arc and fall.
+static func spray(c: Creature, at: Vector3, mps: float, n: int) -> void:
+	if c.director.yard.headless:
+		return
+	var p := _grains(c,at,[Color("ff2f63"),Color("e0306a"),Color("a8123c"),Color("ffb23e")],n,1.5)
+	p.explosiveness = 0.97
+	p.emission_sphere_radius = 0.25
+	p.spread = 180.0
+	p.initial_velocity_min = mps*0.25
+	p.initial_velocity_max = mps
+	p.gravity = Vector3.DOWN*9.81
+	p.scale_amount_min = 0.07
+	p.scale_amount_max = 0.26
+	p.emitting = true
+
+
+static func _grains(c: Creature, at: Vector3, colours: Array, n: int, last_s: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	c.add_child(p)
+	p.top_level = true
+	p.global_position = at
+	p.emitting = false
+	p.one_shot = true
+	p.amount = n
+	p.lifetime = last_s
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.direction = Vector3.UP
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	box.material = mat
+	p.mesh = box
+	var small := Curve.new()
+	small.add_point(Vector2(0.0,1.0))
+	small.add_point(Vector2(0.7,0.8))
+	small.add_point(Vector2(1.0,0.0))
+	p.scale_amount_curve = small
+	var ramp := Gradient.new()
+	ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	ramp.set_color(0,colours[0])
+	ramp.set_offset(1,float(colours.size()-1)/colours.size())
+	ramp.set_color(1,colours[colours.size()-1])
+	for i in range(1,colours.size()-1):
+		ramp.add_point(float(i)/colours.size(),colours[i])
+	p.color_initial_ramp = ramp
+	c.get_tree().create_timer(last_s+0.5,false).timeout.connect(func() -> void:
+		if is_instance_valid(p):
+			p.queue_free())
+	return p
 
 
 var _soft := {}

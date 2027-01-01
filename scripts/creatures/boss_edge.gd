@@ -47,8 +47,8 @@ func _draw_edge() -> void:
 		return
 	var h := _danger
 	var k := _shows
-	var tone: Color = Look.glow(h.look)
-	var near := 1.0-clampf(ground.eta(h)/float(c.show_s),0.0,1.0)
+	var tone: Color = Look.glow(h.look,float(h.get("fed",0.0)))
+	var near := 1.0-clampf(ground.eta(h)/ground.show_s(),0.0,1.0)
 	# Straight behind him or under his feet it comes from below; a danger at his side leans to that side.
 	var cam: Camera3D = ground.d.yard.magister
 	var to: Vector3 = ground._flat((h.at as Vector3)-ground.d.player())

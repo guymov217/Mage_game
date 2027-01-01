@@ -19,7 +19,7 @@ const FROZEN := 8
 const FLAP := 16
 const LINEN := 32
 const CLOTH := 64
-const LEATHER := 128
+const SOAKED := 128     # its inside is wet with his blood: beside a wound of the trunk (open_wound)
 const ROW := 256
 const FineSmooth := preload("res://scripts/fighter/fine_smooth.gd")
 static var _headless := DisplayServer.get_name() == "headless"   # (no drawn transforms to read back there)
@@ -67,7 +67,7 @@ static func make(part: VoxelPart, L: ClothLayout, h: WizardHat = null) -> ClothS
 	for c in s.n:
 		var k := ClothLayout.cls(L.cl[c])
 		if k != ClothLayout.NONE:
-			s.px[c * 4] = CLOTH | (LEATHER if k == ClothLayout.BOOT else 0)
+			s.px[c * 4] = CLOTH
 	if h == null:
 		s.fine_ref = part.fine
 		s.mi = part.fine.get("mi")
@@ -354,6 +354,28 @@ func open_all(cells: PackedInt32Array, fray := true) -> int:
 	if not done.is_empty():
 		events += 1
 	return done.size()
+
+
+## Opens the cloth round a wound. The linen that frames it is soaked with his blood (on a linen cell EDGE says that; a clean
+## pale ring round a wound read as a badge sewn on his robe). Returns how many opened.
+func open_wound(cells: PackedInt32Array) -> int:
+	var k := open_all(cells)
+	for s in cells:
+		if has(s, LINEN) and not has(s, FLAP):
+			set_flag(s, EDGE)
+	# (Slantwise through the wound one sees along him under the robe, which stands a little off him: there its inside is wet with
+	# his blood. In its own dark colour that strip read as an empty robe. Only near the wound: further off a gap at a seam shows the
+	# inside of the cloth and no wound. Not a loose sleeve's or skirt's: its lining is seen whole.)
+	if k > 0 and hat == null and not FineBody.lined(p):
+		var mid := Vector3.ZERO
+		for s in cells:
+			mid += lay.pos[s] / cells.size()
+		var r := 0.0
+		for s in cells:
+			r = maxf(r, lay.pos[s].distance_to(mid))
+		for s in lay.near(mid, r + Tuning.f("cloth.soak_inside_m") * p.part_scale):
+			set_flag(s, SOAKED)
+	return k
 
 
 func gone_count() -> int:

@@ -37,12 +37,7 @@ static func plan(s: Dictionary, memory: Dictionary, stalled := false) -> Diction
 	if not s.via.is_empty():
 		if stalled:
 			return {"goal":Loc.t("Press Space to jump over the obstacle or walk around it."), "release":true, "hop":true}
-		var goal := Loc.t("Follow the arrows for a clear shot at the heart.")
-		if part == "root":
-			goal = Loc.t("Follow the arrows for a clear shot at the root.")
-		elif part == "jar":
-			goal = Loc.t("Follow the arrows for a clear shot at the glass.")
-		return {"goal":goal, "release":true}
+		return {"goal":Loc.t("Follow the arrows to a better place to strike."), "release":true}
 	var show := Clue.shown(s)
 	match part:
 		"root":
@@ -61,10 +56,9 @@ static func plan(s: Dictionary, memory: Dictionary, stalled := false) -> Diction
 ## plan. If the guiding thread has already come on its own, offer that plan
 ## until the next successful interaction.
 static func hint(step: Dictionary, full: Dictionary, helped: bool) -> Dictionary:
-	if helped or full.get("hop",false) or step.is_empty():
+	# (on the way round it says at once what to do: "no clear shot" told him what was wrong, and left him standing there)
+	if helped or full.get("hop",false) or step.is_empty() or not step.via.is_empty():
 		return full.duplicate()
-	if not step.via.is_empty():
-		return {"goal":Loc.t("No clear shot from here."),"release":true}
 	var sign := ""
 	match String(step.id).trim_suffix("_behind"):
 		"root": sign = Loc.t("A root comes loose.") if full.goal==Loc.t("Hit the raised root in the gold ring.") else Loc.t("The roots are drinking.")

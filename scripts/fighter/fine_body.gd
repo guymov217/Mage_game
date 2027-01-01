@@ -423,6 +423,10 @@ static func build(f, p: VoxelPart, bn: String, on := true, staged := false) -> v
 	for i in bare:
 		_expose(p, i, false)
 	_wounds(p, bare, 0)
+	if not fine.get("beast", false) and (fine.d as Dictionary).has("k"):
+		_fill_look(p)
+	if p.alive_count < p.fx.size():
+		_fill(p, [], true)
 	if p.dangle_mm != null:
 		dangle_on(p)
 		if p.dangle_mesh:
@@ -1627,7 +1631,7 @@ static func clear(p: VoxelPart) -> void:
 	p.boxes_back()
 	if not p.skin_shapes.is_empty():
 		p.skin_set([])
-	for k in ["mi", "wmi", "jaw_mi"]:
+	for k in ["mi", "wmi", "fmi", "jaw_mi"]:
 		var mi = p.fine.get(k)
 		if mi != null and is_instance_valid(mi):
 			p.draw_with.erase(mi)
@@ -1777,6 +1781,7 @@ static func shown(p: VoxelPart, indices: Array, on: bool) -> void:
 			elif wounds.has(i):
 				_cover(p, i)
 		_wounds(p, bare, 0)
+		_fill(p, indices, on)
 		_crater_glow(p)
 		return
 	var of: Dictionary = fine.of
@@ -1807,6 +1812,7 @@ static func shown(p: VoxelPart, indices: Array, on: bool) -> void:
 			_expose(p, i)
 		elif fine.wound.has(i):
 			_cover(p, i)
+	_fill(p, indices, on)
 	_crater_glow(p)
 
 ## A cell as a MultiMesh holds it (its place, its colour, its data: 20 numbers), onto `buf`.
@@ -1909,6 +1915,240 @@ static func _crater_glow(p: VoxelPart) -> void:
 	fine.crater = mi   # (the wound's drawing it was set on: a drawing made anew is lit anew)
 	(mi as GeometryInstance3D).set_instance_shader_parameter("bare_glow", CRATER_GLOW_BEAST if fine.get("beast", false) else CRATER_GLOW)
 
+## --- The flesh behind a wound -------------------------------------------------------------------------
+## (Ordan: bodies are never hollow.) A wound bares the voxels face to face with those it took, each drawn where the map of his
+## slender body has it (`mapped`). That map draws them closer to his middle than the robe over them, and not all alike: between the
+## bared cells and the robe's torn edge, and in slits between the cells themselves, one saw past them into the empty shell, the
+## inside of his robe or clean through him, though every voxel there lived. So the living voxels round what is gone are drawn as
+## well, each as one box of its fat and flesh (never its skin: it stays under the robe), a little large, so that no slit is left
+## between them. Only the drawing. A limb drawn bent at a break goes without (its bared cells swing each frame, _lay_wound).
+const FILL_NEAR := 1      # voxels: this far from a voxel gone, every one
+const FILL_SKIN := 4      # and this far those just under his skin (seen past the robe's edge, along him)
+const FILL_BIG := 1.14
+const FILL_DARK := 0.3    # darker than what a wound bares: it lies deeper
+
+## Where the flesh of living voxel `i` behind a wound is drawn: the box round its cells that are not skin (none: an empty one).
+static func fill_at(p: VoxelPart, i: int) -> Transform3D:
+	var code: int = (p.fine.code as PackedInt32Array)[i]
+	var fsz: float = p.fine.fsz
+	var c := p.local_positions()[i]
+	var size := Vector3.ONE * 2.0
+	if code != DEEP:
+		var lo := Vector3.ONE * 2.0
+		var hi := Vector3.ZERO
+		for k in 8:
+			if (code >> (2 * k)) & 3 >= 2:
+				var q := Vector3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1))
+				lo = lo.min(q)
+				hi = hi.max(q + Vector3.ONE)
+		if hi.x <= lo.x:
+			return Transform3D(Basis.from_scale(Vector3.ZERO), c)
+		size = hi - lo
+		c += ((lo + hi) * 0.5 - Vector3.ONE) * fsz
+	var t := mapped(p, p.fine.d, c, FILL_BIG if code == DEEP else 1.0)
+	t.basis = t.basis * Basis.from_scale(size)
+	return t
+
+## A voxel deep in him with no voxel of the part beside it: the face the next part is jointed on, no skin of this one over it.
+static func _at_joint(p: VoxelPart, i: int) -> bool:
+	for dd in VoxelPart.AO_FACES:
+		var q: Vector3i = Vector3i(p.fx[i], p.fy[i], p.fz[i]) + (dd[0] as Vector3i)
+		if p._cell(q.x, q.y, q.z) < 0:
+			return true
+	return false
+
+## What `_may_fill` reads of a part, made once a build, a part and a size (as he is built, not in the first blow): its skin and robe as
+## a grid of fine voxels, the rows where his skin is bare, and what was answered so far.
+const FILL_PAD := 16
+static var _fill_looks := {}
+static func _fill_look(p: VoxelPart) -> Dictionary:
+	var fine: Dictionary = p.fine
+	if fine.has("flook"):
+		return fine.flook
+	var key := "%s|%s|%s" % [String(fine.build).get_slice("~", 0), p.part_name, snappedf(p.vf * p.part_scale, 0.00001)]
+	if not _fill_looks.has(key):
+		var cells: PackedInt32Array = fine.cells
+		var dim := p.grid * 2 + Vector3i.ONE * FILL_PAD * 2
+		var skin := PackedByteArray()
+		skin.resize(dim.x * dim.y * dim.z)
+		var bare_rows := {}
+		for s in range(0, cells.size(), CELL):
+			var x := cells[s] + FILL_PAD
+			var y := cells[s + 1] + FILL_PAD
+			var z := cells[s + 2] + FILL_PAD
+			if x >= 0 and y >= 0 and z >= 0 and x < dim.x and y < dim.y and z < dim.z:
+				skin[(x * dim.y + y) * dim.z + z] = 1
+			if cells[s + 8] == 1:
+				bare_rows[cells[s + 1]] = true
+		var said := PackedByteArray()
+		said.resize(p.fx.size())
+		said.fill(2)
+		_fill_looks[key] = {"skin": skin, "dim": dim, "bare_rows": bare_rows, "said": said}
+	fine.flook = _fill_looks[key]
+	return fine.flook
+
+## Whether living voxel `i` may be drawn behind a wound (asked of each once): only where his own skin or robe closes it in, outward
+## from his middle, and at the part's ends along it. At a shoulder the trunk's own voxels lie under the sleeve of the arm, mapped
+## anywhere: drawn, they stood out through it.
+static func _may_fill(p: VoxelPart, i: int) -> bool:
+	var look := _fill_look(p)
+	var said: int = look.said[i]
+	if said == 2:
+		said = int(_shut_in(p, i, look))
+		look.said[i] = said
+	return said == 1
+
+static func _shut_in(p: VoxelPart, i: int, look: Dictionary) -> bool:
+	var fine: Dictionary = p.fine
+	# (Where the map draws him wider than his voxels, at the shoulders, they overlap: no slit, and no room under the sleeve.)
+	if k_at(p, fine.d, p.local_positions()[i]) > 1.0:
+		return false
+	var t := fill_at(p, i)
+	if t.basis.x.x <= 0.0 or ((fine.code as PackedInt32Array)[i] == DEEP and _at_joint(p, i)):
+		return false
+	var at := t.origin / float(fine.fsz) + Vector3(p.grid)   # (in fine voxels)
+	# (Where his own skin is bare, a wrist or the neck, no robe stands off him: the wound's own cells are enough.)
+	var row := floori(at.y)
+	var bare_rows: Dictionary = look.bare_rows
+	if bare_rows.has(row) or bare_rows.has(row + 1) or bare_rows.has(row - 1):
+		return false
+	var ways := [Vector3(t.origin.x, 0.0, t.origin.z).normalized()]
+	for dd in VoxelPart.AO_FACES:
+		var q: Vector3i = Vector3i(p.fx[i], p.fy[i], p.fz[i]) + (dd[0] as Vector3i)
+		if p._cell(q.x, q.y, q.z) < 0:
+			ways.append(Vector3(dd[0] as Vector3i))
+	var skin: PackedByteArray = look.skin
+	var dim: Vector3i = look.dim
+	var half := maxf(t.basis.x.x, t.basis.z.z) * 0.5
+	for w: Vector3 in ways:
+		var met := false
+		for n in 30:
+			var c := Vector3i((at + w * (n * 0.5 + half)).floor()) + Vector3i.ONE * FILL_PAD
+			if c.x < 0 or c.y < 0 or c.z < 0 or c.x >= dim.x or c.y >= dim.y or c.z >= dim.z:
+				break
+			if skin[(c.x * dim.y + c.y) * dim.z + c.z] == 1:
+				met = true
+				break
+		if not met:
+			return false
+	return true
+
+## The flesh behind his wounds follows voxels `indices` gone (or come back, `anew`: all of it worked out again).
+static func _fill(p: VoxelPart, indices, anew: bool) -> void:
+	var fine: Dictionary = p.fine
+	if fine.get("beast", false) or not (fine.d as Dictionary).has("k"):
+		return
+	if not fine.has("fill"):
+		fine.fill = {}
+		fine.ffree = []
+		fine.fn = 0
+	var fill: Dictionary = fine.fill
+	var wound: Dictionary = fine.wound
+	if anew:
+		for i in fill.keys():
+			_fill_off(p, i)
+		indices = range(p.fx.size())
+	var code: PackedInt32Array = fine.code
+	var cm := p.cell_map()
+	var g := p.grid
+	var done := {}
+	var fresh := []
+	for i in indices:
+		if i < 0 or i >= p.fx.size() or p.alive[i] == 1:
+			continue
+		# (Taken two by two: what one of the eight has near it the others have.)
+		var b := Vector3i(p.fx[i] >> 1, p.fy[i] >> 1, p.fz[i] >> 1)
+		if done.has(b):
+			continue
+		done[b] = true
+		var from := (b * 2 - Vector3i.ONE * FILL_SKIN).max(Vector3i.ZERO)
+		var to := (b * 2 + Vector3i.ONE * (FILL_SKIN + 1)).min(g - Vector3i.ONE)
+		var near0 := b * 2 - Vector3i.ONE * FILL_NEAR
+		var near1 := b * 2 + Vector3i.ONE * (FILL_NEAR + 1)
+		for x in range(from.x, to.x + 1):
+			for y in range(from.y, to.y + 1):
+				var row := (x * g.y + y) * g.z
+				var mid: bool = x >= near0.x and x <= near1.x and y >= near0.y and y <= near1.y
+				for z in range(from.z, to.z + 1):
+					var k := cm[row + z] - 1
+					if k < 0 or p.alive[k] == 0 or fill.has(k) or wound.has(k):
+						continue
+					if code[k] == DEEP and not (mid and z >= near0.z and z <= near1.z) or not _may_fill(p, k):
+						continue
+					fill[k] = -1
+					fresh.append(k)
+	for i in indices:
+		if fill.has(i) and p.alive[i] == 0:
+			_fill_off(p, i)
+	for k: int in fresh:
+		_fill_on(p, k)
+
+static func _fill_off(p: VoxelPart, i: int) -> void:
+	var fine: Dictionary = p.fine
+	var slot: int = fine.fill[i]
+	(fine.fill as Dictionary).erase(i)
+	if slot < 0:
+		return
+	(fine.ffree as Array).append(slot)
+	var fm = fine.get("fmm")
+	if fm != null:
+		(fm as MultiMesh).set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
+static func _fill_on(p: VoxelPart, i: int) -> void:
+	var fine: Dictionary = p.fine
+	var t := fill_at(p, i)
+	var slot: int = (fine.ffree as Array).pop_back() if not (fine.ffree as Array).is_empty() else int(fine.fn)
+	fine.fn = maxi(int(fine.fn), slot + 1)
+	fine.fill[i] = slot
+	var fm := _fill_mm(p)
+	if fm == null:
+		return
+	if slot >= fm.instance_count:
+		var was := fm.buffer
+		fm.instance_count = fm.instance_count * 2
+		was.resize(fm.instance_count * 20)
+		fm.buffer = was
+	fm.visible_instance_count = int(fine.fn)
+	fm.set_instance_transform(slot, t)
+	var h := float(absi(hash(i)) % 1000) / 1000.0
+	var bone: bool = p.kinds[i] == 6 and not bone_flesh(p, i, 0)
+	fm.set_instance_color(slot, _layer(p, i, 0, 3, h).lerp(CLOT, FILL_DARK))
+	var cu := VoxelPart.kind_data(6 if bone else 9, 0, 0)
+	cu.g = -(WET_BONE if bone else float(WET[3]))
+	fm.set_instance_custom_data(slot, cu)
+
+static func _fill_mm(p: VoxelPart) -> MultiMesh:
+	var fine: Dictionary = p.fine
+	var fm = fine.get("fmm")
+	if fm != null or not _drawing():
+		return fm
+	fm = MultiMesh.new()
+	fm.transform_format = MultiMesh.TRANSFORM_3D
+	fm.use_colors = true
+	fm.use_custom_data = true
+	fm.mesh = _box(fine.fsz)
+	fm.instance_count = 512
+	fm.visible_instance_count = 0
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = fm
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	mi.top_level = true
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = (fine.mi as MultiMeshInstance3D).custom_aabb if fine.has("mi") else AABB()
+	fm.custom_aabb = mi.custom_aabb
+	p.add_child(mi)
+	p.draw_with.append(mi)
+	mi.global_transform = p.global_transform
+	mi.transparency = p.see_through
+	mi.visible = not fine.has("far_mm")
+	# (Lit no more than what the wound bares: HitChips._dim sets both.)
+	var wmi = fine.get("wmi")
+	var lit = (wmi as GeometryInstance3D).get_instance_shader_parameter("bare_glow") if wmi != null else null
+	mi.set_instance_shader_parameter("bare_glow", lit if lit != null else MAN_BARE_GLOW)
+	fine.fmm = fm
+	fine.fmi = mi
+	return fm
+
 ## An alive voxel with a dead one of the part beside it (a face open on the wound).
 static func _open(p: VoxelPart, i: int) -> bool:
 	if int((p.fine.code as PackedInt32Array)[i]) == 0:
@@ -1996,6 +2236,8 @@ static func _expose(p: VoxelPart, i: int, write := true) -> void:
 		slot = int(fine.wn)
 		fine.wn = slot + 1
 	wound[i] = slot
+	if fine.has("fill") and (fine.fill as Dictionary).has(i):
+		_fill_off(p, i)
 	if int((fine.hid as PackedByteArray)[i]) == 0:
 		# A voxel drawn as it is (wholly inside him): drawn as its cells now.
 		if p.shape_xf.size() > i:
@@ -2457,6 +2699,8 @@ static func dangle_on(p: VoxelPart) -> void:
 	p.add_child(mi)
 	fine.far_mm = far
 	fine.far_mi = mi
+	if fine.get("fmi") != null:
+		(fine.fmi as Node3D).visible = false
 	if fine.get("inner_on", false):
 		mi.set_instance_shader_parameter("inner_flesh", INNER_FLESH + (2.0 if lined(p) else 0.0))
 	fine.far_slot = fslot
@@ -2606,6 +2850,8 @@ static func dangle_off(p: VoxelPart) -> void:
 		mi.queue_free()
 	for k in ["far_mm", "far_mi", "far_slot", "rows", "ix", "band_was", "wpack"]:
 		fine.erase(k)
+	if fine.get("fmi") != null:
+		(fine.fmi as Node3D).visible = true
 	for i in fine.wound:
 		_write_wound(p, i)
 	if p.has_meta("cloth"):

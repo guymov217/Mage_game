@@ -7,6 +7,8 @@ const Course := preload("res://scripts/ordan/hub/academy_course.gd")
 const View := preload("res://scripts/creatures/trial_view.gd")
 const Edge := preload("res://scripts/creatures/boss_edge.gd")
 const PAGE := 6
+var page := PAGE            # (boss_person.gd opens the other bosses with the same hands)
+var chapter := "garden"
 var dice := RandomNumberGenerator.new()
 var start_tick := -1
 var stop_tick := -1
@@ -49,14 +51,14 @@ func _ready() -> void:
 	dice.seed = trial_seed
 	side = 1.0 if dice.randf()<0.5 else -1.0
 	get_viewport().scaling_3d_scale = clampf(_number("SCALE_3D",1.0),0.25,1.0)
-	current_beat = PAGE
+	current_beat = page
 	var course := Course.new()
 	course.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(course)
 	# Select the story room before it opens, without writing a save or
 	# changing any encounter settings, attacks, hands, gear or resources.
-	course.prepare(DisplayServer.get_name()=="headless",false,-1,"garden")
-	course.beat = PAGE
+	course.prepare(DisplayServer.get_name()=="headless",false,-1,chapter)
+	course.beat = page
 	course.open_prepared()
 	var d := course.trial
 	attach(d)
@@ -80,7 +82,7 @@ func _ready() -> void:
 		return
 	start_tick = Engine.get_physics_frames()
 	stop_tick = start_tick+roundi(limit*hz)
-	print("POT_START ",JSON.stringify({"seed":trial_seed,"limit":limit,"hz":hz,"page":PAGE,"live_hud":true,"limit_includes_tab":true}))
+	print("POT_START ",JSON.stringify({"seed":trial_seed,"limit":limit,"hz":hz,"page":page,"live_hud":true,"limit_includes_tab":true}))
 	await _rest(d,dice.randf_range(0.23,0.62))
 	while not stopped and not d.finished:
 		await _play(d)

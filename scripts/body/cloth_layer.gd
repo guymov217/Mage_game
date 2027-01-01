@@ -711,7 +711,7 @@ static func ring_cells(surf: ClothSurface, v: PackedInt32Array) -> PackedInt32Ar
 					break
 		if found:
 			keep.append(s)
-	return keep
+	return surf.open_wound(keep)
 
 
 func _shatter(f: Fighter, surf: ClothSurface, o: Dictionary) -> int:
@@ -1307,6 +1307,7 @@ func _flap(f: Fighter, surf: ClothSurface, c: Vector3, n: Vector3, a: Vector3, l
 	var looks := _piece_cells(surf, cells)
 	for s in cells:
 		surf.set_flag(s, ClothSurface.FLAP)
+		surf.set_flag(s, ClothSurface.EDGE, false)   # (on linen it says blood, and there is no wound here)
 		surf.set_flag(s, ClothSurface.LINEN)
 	var hinge := c + n * side * (w + depth)
 	var fl := ClothFlap.make(surf, looks, hinge, a, f)

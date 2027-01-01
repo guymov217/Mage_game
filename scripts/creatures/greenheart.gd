@@ -11,6 +11,7 @@ const Acts := preload("res://scripts/creatures/heart_acts.gd")
 const JAR_YAW := 1.36 # the jar hangs this far to the side of its face (the model)
 const ROOTS := 6 # body.arena_roots_x6
 const SEGMENTS := 3 # body.arena_roots_x6
+const DEAD := 0.45     # how much of its height a torn root keeps
 const LIFT := 1.2 # attacks.root_stab.read
 const PATCH := 0.8 # attacks.root_stab.area
 const UPDRAFT := 1.5 # mechanic.updraft
@@ -257,6 +258,7 @@ static func _lift(a: Creature, slot: int) -> void:
 		Life.of(a).lash(m.anchors[slot].global_position-a.pos(),0.8)
 		return
 	m.stage = 1
+	m.turns = 0
 	m.lifted = slot
 	Acts.sunk(a)
 	# (the first time it only hangs there, thirsty, and holds still: it turns its heart away from the second on)
@@ -264,6 +266,7 @@ static func _lift(a: Creature, slot: int) -> void:
 	m.beat_at = maxf(float(m.beat_at), a.age + float(Ground.cfg("pot_heart").open_rest_s))
 	m.thirst_until = a.age + Acts.thirst(a,float(_data.mechanic.thirst_s)) + Acts.drier(a)
 	m.thirst_from = a.age
+	m.owed = float(Ground.cfg("pot_heart").guard.owed_s)
 	a.director.flash(m.anchors[slot].global_position, LEAF, 0.65)
 	Life.of(a).hang(m.thirst_until-a.age)
 	if Acts.thin(a):
@@ -300,7 +303,9 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 		spec.subject = school
 		spec.payload = payload
 		spec.form = form
-		Acts.root_blow(a,_nearest(a,at),spec,a.last_spell_id)
+		# The knuckles of its roots heave while a spell flies and may catch it on the way: it still pulls at the root it was sent at.
+		var meant := int(d.clue.sent.get(a.last_spell_id,-1)) if is_instance_valid(d.clue) else -1
+		Acts.root_blow(a,meant if meant >= 0 and not meant in m.spent else _nearest(a,at),spec,a.last_spell_id)
 		return
 	if m.stage == 2:
 		if part != "heart" or Acts.shields(a,school,payload,at):
@@ -309,6 +314,8 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 		m.torn = 0
 		Acts.struck(a)
 		d.flash(at, HEART, 0.8)
+		if m.heart_hits < m.heart_goal:
+			preload("res://scripts/creatures/boss_death.gd").spray(a,at,5.0,60)
 		if m.heart_hits >= m.heart_goal:
 			d.defeat(a)
 			return
@@ -363,7 +370,7 @@ static func _set_lift(root: Area3D, raised: float) -> void:
 	var shaft: CollisionShape3D = root.get_meta("shaft")
 	var length := (shaft.shape as BoxShape3D).size.z
 	shaft.rotation.x = -asin(raised / length)
-	shaft.position = Vector3(0, raised * 0.5, -length + cos(shaft.rotation.x) * length * 0.5)
+	shaft.position = Vector3(0, raised * 0.5 - float(root.get_meta("sunk",0.0)), -length + cos(shaft.rotation.x) * length * 0.5)
 
 
 static func _wither(a: Creature, slot: int) -> void:
@@ -377,8 +384,17 @@ static func _wither(a: Creature, slot: int) -> void:
 		var paint := (part as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
 		paint.emission_enabled = false
 		paint.albedo_color = Color("5b5450").darkened(0.25)
-	if shaft.get_child_count() > 0:
-		(shaft.get_child(0) as Node3D).scale = Vector3(1.0,0.45,1.0)
+	# Dead wood shrinks into the floor, all of it and its solid body with it: it no longer stops a spell for the root behind it.
+	var full: Vector3 = (shaft.shape as BoxShape3D).size
+	var left := BoxShape3D.new()
+	left.size = Vector3(full.x*0.75,full.y*DEAD,full.z)
+	root.set_meta("sunk",full.y*(1.0-DEAD)*0.5)
+	for part in root.get_children():
+		if part is CollisionShape3D:
+			part.shape = left
+			part.position.y -= full.y*(1.0-DEAD)*0.5
+			if part.get_child_count() > 0 and part.get_child(0) is MeshInstance3D:
+				(part.get_child(0) as Node3D).scale = Vector3(1.0,DEAD,1.0)
 
 
 ## Which way its face must look for the jar to hang behind the trunk, seen from `eye`.
@@ -406,6 +422,9 @@ static func turn(a: Creature, dt: float) -> void:
 	match String(m.guard):
 		"":
 			_spin_to(a,m.facing,dt)
+			# It turns again only after he has come round and had a fair look at its heart.
+			if int(m.get("turns",0)) > 0 and is_finite(float(m.guard_at)) and Acts.on(a) and not Acts.open_line(a,a.part_target("heart")):
+				m.guard_at = maxf(float(m.guard_at),a.age+float(g.chance_s))
 			if a.age >= float(m.guard_at) and is_finite(a.next_attack):
 				m.guard = "tell"
 				m.guard_from = a.age
@@ -421,6 +440,7 @@ static func turn(a: Creature, dt: float) -> void:
 			_spin_to(a,m.facing,dt)
 			if a.age-float(m.guard_from) >= float(g.tell_s):
 				m.guard = "turn"
+				m.turns = int(m.get("turns",0))+1
 				m.guard_from = a.age
 				m.guard_yaw = m.facing
 				if m.lifted >= 0:
@@ -461,13 +481,16 @@ static func pressure(a: Creature) -> void:
 		Ground.of(a).end("root_arms")   # (the sweeping roots go slack with the one he tore out)
 		if int(m.heart_hits) < int(Ground.cfg("pot_heart").guard.from_hit) and Acts.on(a):
 			return   # (the first opening is his: nothing strikes while he looks for what has changed)
-	Beats.press(a,int(m.heart_hits),open,Ground.cfg("pot_heart").open_skip if open and not Acts.crowned(a) else [],Vector3(m.crown.x,0.0,m.crown.z))
+	var struck := Beats.press(a,int(m.heart_hits),open,Ground.cfg("pot_heart").open_skip if open and not Acts.crowned(a) else [],Vector3(m.crown.x,0.0,m.crown.z))
+	if struck != "" and open and Acts.on(a) and not Acts.open_line(a,a.part_target("heart")):
+		m.beat_at += float(Ground.gentle(a).walk_s)   # (he is running round it: he gets the steps between two blows)
 
 
 static func tick(a: Creature, dt: float) -> void:
 	_update_move(a)
 	Acts.step(a)
 	Acts.light(a)
+	Acts.waits(a,dt)
 	pressure(a)
 	var m := a.memory
 	var d = a.director
@@ -773,6 +796,22 @@ static func _lane(a: Creature) -> Vector3:
 	var end: Vector3 = base + m.line * float(_data.attacks.root_heave.range_m[1])
 	var hit := _obstruction(a, base, end)
 	return hit.get("position", end)
+
+
+## He stands in a lane of roots that glows now and will strike there: one of the floor's own, or the heave of its paired roots.
+static func in_lane(a: Creature) -> bool:
+	var m := a.memory
+	var p: Vector3 = a.director.player()
+	for h: Dictionary in Ground.of(a).list:
+		if h.phase in ["tell","live"] and h.shape in ["lane","arm"] and float(h.J) > 0.0 and Ground.inside(h,p,0.3,Ground.eta(h)):
+			return true
+	if m.phase_move != "root_heave":
+		return false
+	var feet := _floor_point(p)
+	var base := _floor_point(m.crown)
+	var start: Vector3 = base + m.line * float(_data.attacks.root_heave.range_m[0])
+	return feet.distance_to(Geometry3D.get_closest_point_to_segment(feet,start,_lane(a))) < float(_data.attacks.root_heave.push.radius_m)+0.2 \
+		and _obstruction(a,base,feet).is_empty()
 
 
 static func _heave(a: Creature) -> void:

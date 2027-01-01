@@ -1537,7 +1537,7 @@
  "Thorns! Ward or sidestep.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Roots! Leave the gold lane.": [
+ "Roots! Leave the glowing lane.": [
   "scripts/creatures/trial_view.gd"
  ],
  "A mirror shard is guarding the last lens.": [
@@ -3617,13 +3617,7 @@
  "Go round the tree: its heart hangs behind it.": [
   "scripts/creatures/heart_acts.gd"
  ],
- "Follow the arrows for a clear shot at the heart.": [
-  "scripts/creatures/pot_guidance.gd"
- ],
- "Follow the arrows for a clear shot at the root.": [
-  "scripts/creatures/pot_guidance.gd"
- ],
- "Follow the arrows for a clear shot at the glass.": [
+ "Follow the arrows to a better place to strike.": [
   "scripts/creatures/pot_guidance.gd"
  ],
  "Hit the raised root in the gold ring.": [
@@ -3654,9 +3648,6 @@
   "scripts/creatures/pot_guidance.gd"
  ],
  "Vines block the way.": [
-  "scripts/creatures/pot_guidance.gd"
- ],
- "No clear shot from here.": [
   "scripts/creatures/pot_guidance.gd"
  ],
  "A root comes loose.": [

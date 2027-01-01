@@ -100,16 +100,64 @@ static func way(a: Creature, from: Vector3, at: Vector3, root := false) -> Array
 	var me := Ground._flat(from)-c
 	var to := Ground._flat(at)-c
 	var turn := me.signed_angle_to(to,UP)
-	if absf(turn) < deg_to_rad(float(row.clear_deg)) and _clear(a,at) and Ground._flat(from).distance_to(Ground._flat(at)) > float(row.near_m):
+	if open_line(a,at) and Ground._flat(from).distance_to(Ground._flat(at)) > float(row.near_m):
 		return []
 	# Where he has it before him: in front of the glass, or a few steps out from the root (beside it, by the wall).
-	var stand := _stand(a,c,at) if root else c+to.normalized()*float(row.ring_m)
+	var stand := _stand(a,c,at) if root else _fore(a,c,at)
+	if Ground._flat(from).distance_to(stand) < float(row.off_m):
+		a.memory.there = a.age   # (there is no better place: whatever can pass from here is a shot)
 	var points := []
 	var steps := ceili(absf(turn)/deg_to_rad(float(row.step_deg)))
 	for i in range(1,steps):
 		points.append(c+me.normalized().rotated(UP,turn*i/steps)*lerpf(maxf(me.length(),float(row.ring_m)),float(row.ring_m),float(i)/steps))
 	points.append(stand)
-	return points
+	return _round(a,Ground._flat(from),points)
+
+
+## The place before its glass or its heart. The root it lifted, or a bench, may lie right there: his wand would be inside it and
+## the spell would end where it began. Then it is a few steps beside that, where a wand held low has the heart before it.
+static func _fore(a: Creature, c: Vector3, at: Vector3) -> Vector3:
+	var m := a.memory
+	var was: Array = m.get("fore",[-INF,Vector3.INF,0.0])
+	var row: Dictionary = cfg().way
+	var out := (Ground._flat(at)-c).normalized()
+	var turn := float(was[2])
+	if a.age-float(was[0]) >= 0.5 or a.age < float(was[0]) or at.distance_to(was[1]) >= 0.3:
+		var spells = a.director.projectiles
+		for deg: float in [turn]+(row.fore_deg as Array):
+			var side := out.rotated(UP,deg_to_rad(deg))
+			var wand := c+side*(float(row.ring_m)-0.9)+UP*0.6
+			if _meets(a,spells._sweep(wand,at-wand,float(row.fist_m),spells._parts(a.director.wizard.f),false)):
+				turn = deg
+				break
+		m.fore = [a.age,at,turn]
+	return c+out.rotated(UP,deg_to_rad(turn))*float(row.ring_m)
+
+
+## A bench or a thorn hedge stands in the first steps of that way: the arrow leads past its end, not into it.
+static func _round(a: Creature, from: Vector3, points: Array) -> Array:
+	var m := a.memory
+	var was: Array = m.get("detour",[-INF,Vector3.INF,Vector3.INF])
+	var side: Vector3 = was[1]
+	if a.age < float(was[0]) or a.age-float(was[0]) > float(cfg().way.detour_s) or from.distance_to(was[2]) > 0.5 \
+			or side.is_finite() and from.distance_to(side) < 0.35:
+		side = Vector3.INF
+		if not _walks(a,from,points[0]):
+			var least := INF
+			for i in 16:
+				for far: float in [1.0,1.8,2.8,3.8]:
+					var p := from+Vector3.FORWARD.rotated(UP,TAU*i/16.0)*far
+					var long := far+p.distance_to(points[0])
+					if long < least and maxf(absf(p.x),absf(p.z)) < float(cfg().way.edge_m)+0.3 and _walks(a,from,p) and _walks(a,p,points[0]):
+						least = long
+						side = p
+		m.detour = [a.age,side,from]
+	return [side]+points if side.is_finite() else points
+
+
+static func _walks(a: Creature, from: Vector3, to: Vector3) -> bool:
+	var beside := from.direction_to(to).cross(UP)*0.3
+	return [beside,-beside].all(func(o: Vector3) -> bool: return a.director.projectiles._ray(from+o+UP*0.5,to+o+UP*0.5).is_empty())
 
 
 ## A place a few steps from a root from which nothing hides it (the greenhouse has beds and benches): outside it first, then
@@ -140,16 +188,55 @@ static func _stand(a: Creature, c: Vector3, at: Vector3) -> Vector3:
 
 ## Use the same shot for the trellis and the way round the tree. Recheck
 ## immediately on an opening, a new target or a quick move of the wand.
-static func _contact(a: Creature, at: Vector3) -> Dictionary:
+static func _contact(a: Creature, at: Vector3, spare := 0.0) -> Dictionary:
 	var m := a.memory
 	var hand: Vector3 = a.director.hand()
-	var was: Array = m.get("clear",[])
+	var kept := "clear" if spare == 0.0 else "clear_room"   # (both are asked in the same step, by the vines and by the words)
+	var was: Array = m.get(kept,[])
 	if not was.is_empty() and was[3] == m.stage and a.age >= float(was[0]) and a.age-float(was[0]) < float(cfg().way.look_s) \
 			and at.distance_to(was[1]) < 0.3 and hand.distance_to(was[4]) < 0.3:
 		return was[2]
-	var hit: Dictionary = a.director.projectiles.raycast(hand,at)
-	m.clear = [a.age,at,hit,m.stage,hand]
+	var wand := hand
+	if m.stage == 0:
+		wand.y = minf(hand.y,a.director.player().y-0.3)   # (pointed at a root by his feet it hangs much lower than when he rests it)
+	var hit: Dictionary = line(a,wand,at,float(cfg().way.root_fist_m if m.stage == 0 else cfg().way.fist_m),spare).hit
+	m[kept] = [a.age,at,hit,m.stage,hand]
 	return hit
+
+
+## The way of a spell as wide as `r` from his hand to the marked place: it has a body, a bench close beside the line takes it
+## where a thin ray would pass. Straight if it can; else a lob over what lies low between them (`over`: the highest it goes above
+## the straight line). A wand pointed at a low root hangs a hand above the floor among the chips he has just made, so the way
+## may begin lift_m higher. {from, to, over, hit, open}; boss_clue.gd sends what he lets go inside the ring along it.
+## `spare`: room it must leave on every side besides (the tree leans and sways while the spell is on its way).
+static func line(a: Creature, hand: Vector3, at: Vector3, r: float, spare := 0.0) -> Dictionary:
+	var spells = a.director.projectiles
+	var own: Array = spells._parts(a.director.wizard.f)
+	var to := Vector3(at.x,maxf(at.y,r+0.1),at.z)
+	var low := Vector3(hand.x,maxf(hand.y,r+0.25),hand.z)
+	var first := {}
+	for go: Array in [[0.0,0.0],[1.0,0.0],[1.0,0.35],[1.0,0.7],[1.0,1.0]]:
+		var from := low+UP*float(cfg().way.lift_m)*float(go[0])
+		var over := float(cfg().way.over_m)*float(go[1])
+		if over > 0.0 and a.memory.stage > 0:
+			break   # (over a dead root, not over the tree: to its heart he has to come round)
+		var legs := 1 if over == 0.0 else 8
+		var hit := {}
+		var was := from
+		for k in legs:
+			var u := float(k+1)/legs
+			var p := from.lerp(to,u)+UP*4.0*over*u*(1.0-u)
+			var clear := UP*spare if a.memory.stage == 0 else Vector3.ZERO   # (the room is over the floor, not in it)
+			hit = spells._sweep(was+clear,p-was,r+spare,own,false)
+			if not hit.is_empty():
+				break
+			was = p
+		var out := {"from":from,"to":to,"over":over,"hit":hit,"open":_meets(a,hit)}
+		if out.open:
+			return out
+		if first.is_empty():
+			first = out
+	return first
 
 
 static func _reaches_root(m: Dictionary, hit: Dictionary) -> bool:
@@ -157,8 +244,11 @@ static func _reaches_root(m: Dictionary, hit: Dictionary) -> bool:
 	return hit.is_empty() or (slot >= 0 and hit.get("collider") == m.anchors[slot])
 
 
-static func _clear(a: Creature, at: Vector3) -> bool:
-	var hit := _contact(a,at)
+static func _clear(a: Creature, at: Vector3, spare := 0.0) -> bool:
+	return _meets(a,_contact(a,at,spare))
+
+
+static func _meets(a: Creature, hit: Dictionary) -> bool:
 	if hit.is_empty():
 		return true
 	# A long shaft may catch the shot well before its tip. A bench, dead
@@ -167,6 +257,64 @@ static func _clear(a: Creature, at: Vector3) -> bool:
 	if m.stage == 0:
 		return _reaches_root(m,hit)
 	return hit.get("actor") == a and (hit.get("part") == "heart" or (m.stage == 1 and hit.get("part") == "glass_pot"))
+
+
+## The same, held steady: the jar swings in and out behind the edge of the trunk, and words that change with every swing
+## cannot be followed. A new target or a new state is judged at once, and while
+## it swings its heart away from him what closes stays closed: the words say so in the same moment.
+## A shot that would graze the trunk is not promised: the words come only when it has room_m to spare on every side, because the
+## tree leans while the spell flies. Once it has turned its heart away he is led on until he has it
+## well before him (clear_deg), not told to strike at the first gap beside the trunk and to walk on again a moment later; and as
+## long as it is turning, what has closed stays closed. Once they have come they hold as long as a shot can still pass.
+## (He is never led on past a shot that stays free: _long_free.) From
+## farther than far_m nothing is promised: half a second later, when the spell arrives, the jar is somewhere else.
+static func open_line(a: Creature, at: Vector3) -> bool:
+	var m := a.memory
+	var key := [int(m.stage),int(m.get("clue_slot",-1)) if m.stage == 0 else -1,String(m.get("guard","")) == "turn"]
+	var s: Dictionary = m.get("sight",{})
+	var kept: bool = s.get("key") == key and s.open or a.age-float(m.get("there",-INF)) < 0.5
+	var far := Ground._flat(a.director.player()).distance_to(Ground._flat(at))
+	kept = kept or _long_free(a,at,far,key)
+	var now: bool = far < float(cfg().way.far_m)+(1.5 if kept else 0.0) and _clear(a,at,0.0 if kept else float(cfg().way.room_m)) and (kept or int(m.get("turns",0)) == 0 or m.stage == 0 or _before(a,at))
+	if key[2] and s.get("key") == key and not s.open:
+		now = false
+	if s.get("key") != key or a.age < float(s.at) or now == s.open:
+		m.sight = {"key":key,"open":now,"at":a.age}
+	elif s.open and key[2] or a.age-float(s.at) >= float(cfg().way.lose_s if s.open else cfg().way.gain_s):
+		m.sight = {"key":key,"open":now,"at":a.age}
+	return m.sight.open
+
+
+## He is led on to a better place only as long as he needs it: a shot that has had its full room for give_s without a break is a
+## shot, though the heart is still half round the trunk from him. Not while the tree is turning it away.
+static func _long_free(a: Creature, at: Vector3, far: float, key: Array) -> bool:
+	var m := a.memory
+	var was: Dictionary = m.get("free",{})
+	if key[2] or far >= float(cfg().way.far_m) or not _clear(a,at,float(cfg().way.room_m)):
+		m.free = {}
+		return false
+	var what := int(key[1])   # (the jar, the thorns over its heart and the heart hang in one place: one clock for the three)
+	if was.get("key") != what or a.age < float(was.at):
+		m.free = {"key":what,"at":a.age}
+		return false
+	return a.age-float(was.at) >= float(cfg().way.give_s)
+
+
+static func _before(a: Creature, at: Vector3) -> bool:
+	var c := Ground._flat(a.memory.crown)
+	return absf((Ground._flat(a.director.player())-c).signed_angle_to(Ground._flat(at)-c,UP)) < deg_to_rad(float(cfg().way.clear_deg))
+
+
+## It has hidden its heart from him and he has to run: that is his time, not its. The opening waits for him, up to a bound.
+static func waits(a: Creature, dt: float) -> void:
+	var m := a.memory
+	if not on(a) or m.stage == 0 or float(m.get("owed",0.0)) <= 0.0 or open_line(a,a.part_target("heart")):
+		return
+	m.owed = float(m.owed)-dt
+	if m.lifted >= 0:
+		m.thirst_until += dt
+	if m.stage == 2:
+		m.regrow_until += dt
 
 
 ## The root that is nearest to him on his way round, of those that still drink. One that hangs half out comes first.

@@ -19,11 +19,17 @@ const STYLE := {
 }
 const MOST := 150      # cubes of one danger at the most
 const GRAIN := 0.52    # metres between the standing pieces
+const DRUNK := Color("ff2f4a")   # the points of roots that have drunk from him (`fed`, boss_ground.gd)
 static var _tone := {}
 
 
-static func glow(style: String) -> Color:
-	return _style(style).tip
+static func glow(style: String, fed := 0.0) -> Color:
+	return _drunk(_style(style).tip,fed)
+
+
+## Red from the first blow it drank (halfway to red would be gold, the colour of what he should strike).
+static func _drunk(tip: Color, fed: float) -> Color:
+	return tip.lerp(DRUNK,0.75+0.25*fed) if fed > 0.0 else tip
 
 
 static func _style(style: String) -> Dictionary:
@@ -118,11 +124,37 @@ static func _scatter(h: Dictionary, rng: RandomNumberGenerator) -> Array:
 	return out
 
 
+## The camera and the wizard, on the floor in the shape's own frame: [from, to]. [] where nobody looks.
+static func _sight(v: VoxelShape) -> Array:
+	var d = v.get_parent().get("d")
+	if not is_instance_valid(d) or not is_instance_valid(d.yard.magister):
+		return []
+	var to_own := v.global_transform.affine_inverse()
+	var own := func(p: Vector3) -> Vector2:
+		var q := to_own*p
+		return Vector2(q.x,q.z)
+	return [own.call(d.yard.magister.global_position),own.call(d.player())]
+
+
+## What would rise between the camera and the wizard stays low there (0.2 of its height, whole a step beside that line): the
+## danger is seen, and so is he.
+static func _low(sight: Array, at: Vector3) -> float:
+	if sight.is_empty():
+		return 1.0
+	var p := Vector2(at.x,at.z)
+	var to: Vector2 = sight[1]
+	var back: Vector2 = sight[0]+(sight[0]-to).normalized()*0.6
+	to += (back-to).limit_length(0.45)
+	return lerpf(0.2,1.0,smoothstep(0.45,1.0,p.distance_to(Geometry2D.get_closest_point_to_segment(p,back,to))))
+
+
 static func paint(h: Dictionary) -> void:
 	var v: VoxelShape = h.art
 	if not is_instance_valid(v):
 		return
 	var s := _style(h.look)
+	var fed := float(h.get("fed",0.0))
+	var tip := _drunk(s.tip,fed)
 	var strip := String(h.shape) in ["lane","arm"]
 	var dir: Vector3 = h.dir
 	v.global_transform = Transform3D(Basis(dir.cross(Vector3.UP),Vector3.UP,-dir),h.at)
@@ -150,6 +182,7 @@ static func paint(h: Dictionary) -> void:
 	# Dull while there is time, bright only when it is about to strike: of several dangers the next one stands out, and the
 	# bare floor between them stays the calmest thing in the hall.
 	var hot := 0.18+0.67*p*p if h.phase == "tell" else 0.5*(1.0-sink)
+	var sight := _sight(v)
 	for i in h.grains.size():
 		var g: Array = h.grains[i]
 		var at := Vector3(g[0],0.0,-float(g[1])) if strip else Vector3(sin(float(g[0]))*float(g[1]),0.0,-cos(float(g[0]))*float(g[1]))
@@ -161,9 +194,9 @@ static func paint(h: Dictionary) -> void:
 			continue
 		var c: Color = s.body[i%3]
 		var grow := 1.0-0.65*sink
-		out.append([at+Vector3.UP*(0.035-0.08*sink),size*(1.15+0.5*float(g[3]))*open*grow,(s.crack as Color).lerp(s.tip,hot if rim else 0.1*p),
+		out.append([at+Vector3.UP*(0.035-0.08*sink),size*(1.15+0.5*float(g[3]))*open*grow,(s.crack as Color).lerp(tip,hot if rim else 0.1*p),
 			warn if rim else 0.0,0.0 if rim else 1.0])
-		var tall := float(s.high)*(0.55+0.75*float(g[3]))
+		var tall := float(s.high)*(0.55+0.75*float(g[3]))*(1.0+0.45*fed)*_low(sight,at)
 		var shake := 0.05*p*sin(age*34.0+i*2.1) if h.phase == "tell" else 0.0
 		var y := tall*up
 		if y > 0.04 and i%2 == 0 or rim and y > 0.1:
@@ -172,14 +205,14 @@ static func paint(h: Dictionary) -> void:
 			for k in n:
 				var f := float(k+1)/n
 				var top := k == n-1
-				out.append([at+lean*f+Vector3(shake,y*f-size*0.4,0.0),size*(1.12-0.42*f),s.tip if top else c,1.5 if top else 0.0,0.0 if top else 1.0])
+				out.append([at+lean*f+Vector3(shake,y*f-size*0.4,0.0),size*(1.12-0.42*f),tip if top else c,1.5 if top else 0.0,0.0 if top else 1.0])
 		elif h.phase == "tell" and rim and i%2 == 0:
 			# The points of what is coming already stand out of the floor along the whole rim, higher and higher: he sees them
 			# past his own feet while he looks up at the boss.
-			var peak := (0.10+0.42*p)*(0.7+0.6*float(g[3]))
+			var peak := (0.10+0.42*p)*(0.7+0.6*float(g[3]))*(1.0+0.9*fed)
 			out.append([at+Vector3(shake,peak*0.4,0.0),size*0.62,c,0.0,1.0])
-			out.append([at+Vector3(shake*1.6,peak,0.0),size*0.46,(c as Color).lerp(s.tip,0.35+0.65*p*p),0.5+2.4*p*p,0.0])
-		if spray >= 0.0 and spray < 0.75 and i%2 == 1:
+			out.append([at+Vector3(shake*1.6,peak,0.0),size*0.46,(c as Color).lerp(tip,0.35+0.65*p*p),0.5+2.4*p*p,0.0])
+		if spray >= 0.0 and spray < 0.75 and i%2 == 1 and _low(sight,at) > 0.9:
 			var fly := Vector3(cos(i*1.7)*1.3,3.0+2.4*float(g[4]),sin(i*1.7)*1.3)*spray+Vector3.DOWN*4.9*spray*spray
 			if fly.y > -0.05:
 				out.append([at+fly,size*0.62*(1.0-spray*0.8),s.spray,0.5,0.0 if i%4 == 1 else 1.0])

@@ -230,6 +230,25 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 	var generation := _epoch
 	var focus := target if enemy else ev.lock_point
 	var axis := tip.direction_to(target) if enemy else ev.aim_dir
+	if not enemy and spec.form == "bolt" and ev.stroke != null:
+		# After a stroke that ends low his wand hangs by his shins. A spell as wide as a fist that began there broke on the ice he
+		# stands on or on the chips at his feet, whatever he aimed at: it begins no lower than his belt.
+		# From there it is aimed anew at what the crosshair lies on (else it would pass above it by as much), and whatever had turned
+		# the shot aside turns it as far now.
+		var belt := maxf(tip.y,director.player().y-float(_cfg.belt_m))
+		var was := tip.direction_to(focus)
+		if belt > tip.y and focus.is_finite() and tip.distance_to(focus) > 0.3:
+			tip.y = belt
+			var now := tip.direction_to(focus)
+			var bend := axis.normalized().angle_to(was)
+			axis = now if bend < 0.001 else Quaternion(was,axis.normalized())*now
+	var led := {}   # (what is sent off inside the gold ring goes to its middle, along the line that was found open, not lobbed over it)
+	if not enemy and spec.form == "bolt" and ev.stroke != null and is_instance_valid(director.clue):
+		led = director.clue.lead(tip,focus,spec.speed_mps,spec.radius_m*float(_cfg.bolt_core))
+		if not led.is_empty():
+			tip = led.from
+			focus = led.to
+			axis = tip.direction_to(focus)
 	if not enemy and spec.form=="bolt" and director.yard.name=="Observatory":
 		axis = preload("res://scripts/creatures/storm_boss.gd").bend(director.active,tip,axis)
 	if enemy and not origin.is_finite() and source.has_meta(&"ord_sleeve") and spec.form in ["bolt","beam","burst"]:
@@ -258,11 +277,19 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 				var carry: Vector3 = Grammar.extras(spec).get("carry_lateral", Vector3.ZERO)
 				var velocity: Vector3 = aim * spec.speed_mps + (carry.rotated(Vector3.UP,PI) if enemy else carry)
 				var g := 0.0
-				if spec.arc:
+				if spec.arc and led.is_empty():
 					g = float(_cfg.arc_gravity)
 					velocity.y += 0.5 * g * distance / maxf(spec.speed_mps, 0.1)
+				elif not led.is_empty() and led.over > 0.0:
+					var flight := distance / maxf(spec.speed_mps, 0.1)
+					g = 8.0 * float(led.over) / (flight * flight)   # (over what lies low between them, and down on the marked place)
+					velocity.y += 0.5 * g * flight
 				var r := spec.radius_m * float(_cfg.bolt_core)
 				_shot(_clear(tip, velocity, r), velocity, r, spec.subject, spec.power, spec, _parts(shooter), g, enemy, spec.payload, hop, source.get_instance_id() if enemy else 0)
+				if not led.is_empty() and not _shots.is_empty() and _shots.back().id == _spell_id:
+					_shots.back().led = focus
+					if director.clue.step.has("slot"):
+						director.clue.sent[_spell_id] = int(director.clue.step.slot)
 			"burst":
 				_burst(tip, aim, spec, source)
 			"beam", "nova", "imbue":
@@ -458,6 +485,11 @@ func _travel(s: Dictionary, dt: float) -> bool:
 		var viewer: Creature = instance_from_id(seeker_id) as Creature if seeker_id!=0 and is_instance_id_valid(seeker_id) else null
 		var phantom: Vector3 = preload("res://scripts/duel/pairs/shadow_twin.gd").offer(viewer if viewer!=null and viewer.has_meta(&"ord_delusion") else null,director.wizard.f,start,director.player(),int(s.id))
 		v = _turn(v, phantom - start, float(_cfg.homing_turn)*dt)
+	if s.has("led") and is_instance_valid(director.clue):
+		# The marked place swings on while the spell is on its way: it bends after it, a little.
+		var mark: Vector3 = director.clue.focus()
+		if mark.is_finite() and mark.distance_to(s.led) < 1.6 and (float(s.gravity) == 0.0 or mark.distance_to(start) < 3.0) and mark.y > 1.0:
+			v = _turn(v,mark-start,float(_cfg.lead_turn)*dt)
 	if not enemy and director.has_effect("gravity"):
 		for a: Creature in director.active:
 			if a.cid == "star_grain":
