@@ -54,6 +54,14 @@ ordinary fall takes (2 s down, 1.5 s up), and in a few rounds somebody hung half
 26 s after, neither seen again with the same seed in another order). That is the old fault of the rise, mended in
 `game/freefall-leg-2026-12-31`: run the census again after the join, its `STUCK` lines say how he lies and what touches him.
 
+## The one suite that is red here
+
+`test_duel_bot.test_archmage_beats_initiate_by_the_body`: 4 body victories of twelve, it wants 7. The commit this branch was made from
+(1d12011a) has the same 4, and plays eleven of the twelve rounds step for step alike (in seed 4 its Ice and Blades does not compile;
+here it does): it is not the throwing. A search with seed 11 alone ends at
+5b990200 (rubble is fixed only on ground, more of it moves), which reshuffled the rounds. The integration branch, with that commit and the
+harder crash and with `game/base-red-2026-12-31` joined, has 9 of 12 (1 January 2027, 20:19). So: run it after the join, leave its number.
+
 ## Measure and film
 
 `-- --probe bots_census` (MAPS, ROUNDS, SEED, SEATS, BOTS=0 for how it was); `-- --probe film_bots film` (ORDAN_FILM_BOTS).
