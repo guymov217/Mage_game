@@ -369,6 +369,7 @@ func _next_round() -> void:
 	if opts.party:
 		load("res://scripts/duel/party_rules.gd").attach(self)
 		load("res://scripts/duel/party_magic.gd").attach(self)
+		load("res://scripts/duel/party_heave.gd").attach(self)
 		if not headless():
 			SpellPresenter.director(c).set_meta(&"social_impacts", true)
 			preload("res://scripts/duel/surf_fx.gd").prepare()

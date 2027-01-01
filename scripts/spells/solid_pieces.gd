@@ -119,6 +119,7 @@ class Piece:
 # Ward interception and before the single hit is delivered at its own point.
 var mark_boost: Callable
 var ward_window: Callable             # Optional host-only contact grace, in physics ticks.
+var prop_grip: Callable               # Social rooms, host only (PartyHeave.grip): this Bolt takes hold of that prop: no blow.
 var _waiting := {}                    # piece id -> the original, as yet uncommitted body contact
 var blade_walls: Array[Node] = []     # the live curtains of this courtyard only
 var pieces: Array = []               # Piece, in spawn order
@@ -908,6 +909,10 @@ func _contact(p: Piece, hit: Dictionary, dt: float, rechecked := false) -> void:
 	var law := SpellContact.resolve(p.cls, SpellPhysics.surface_of(col), p.mass_kg, p.vel, pv, ln, M,
 		SpellPhysics.action_target(self, p, part.fighter if body else null, at) != null, p.count_mult)
 	var brk := breakable_of(col)
+	if brk != null and law.ok and prop_grip.is_valid() and prop_grip.call(p, brk, at):
+		SpellPhysics.energy_contact(self, p, col, null, at, ln, law)
+		p.state = GONE
+		return
 	if brk != null and law.ok and not p.has_meta(&"ord_clear_needle"):
 		add_breakable(p, brk, at, law.J)
 		if is_instance_valid(Matter.current):

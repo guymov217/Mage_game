@@ -9,6 +9,7 @@ const MAX_FX := 128
 const Curl := preload("res://scripts/duel/party_shaving.gd")
 const Spring := preload("res://scripts/duel/party_spring.gd")
 const Smash := preload("res://scripts/duel/party_smash.gd")
+const Heave := preload("res://scripts/duel/party_heave.gd")
 const MAX_SLAMS := 16 # One landing per player across two physics ticks.
 const SHAPES := ["front", "cone", "corridor", "cloud", "pool", "roll", "ring", "burst", "fan",
 	"wave", "vortex", "star", "lift", "drip", "line", "plane", "orbit", "grip"]
@@ -27,6 +28,7 @@ var _shavings: Curl
 var _curls: Array = []
 var _prefer_curls := true
 var _slams: Array = []
+var _heaves: Heave
 var _slam_due := false
 var _live := {}
 var _last_id := 0
@@ -164,7 +166,10 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 			b.hit.connect(_hit.bind(i, _generation))
 			# Stacked drums and whole falling blocks leave without emitting broke.
 			b.tree_exiting.connect(_gone.bind(i, _generation))
+	_heaves = _court.get_node_or_null(^"PartyHeave")
 	if is_host:
+		if _heaves != null:
+			_heaves.told.connect(_heave.bind(_generation))
 		_court.matter.surface.reaction.connect(_surface.bind(_generation))
 		_court.knock.crash.wounded.connect(_crash.bind(_generation))
 		if _party:
@@ -233,6 +238,23 @@ func _smash(what: String, at: Vector3, dir: Vector3, mps: float, gen: int) -> vo
 	var event := ["smash", 0, what, at, dir.normalized(), mps]
 	if _slams.size() < MAX_SLAMS and _valid(event):
 		_slams.append(event)
+
+
+## A piece of furniture in somebody's telekinetic grip (PartyHeave). In the one queue with its blows: the place of the
+## break must come before the break.
+func _heave(b: Breakable, phase: String, slot: int, at: Vector3, yaw: float, v: Vector3, gen: int) -> void:
+	if not _host or gen != _generation or not is_instance_valid(_court) or _court.is_queued_for_deletion():
+		return
+	var event := ["heave", _props.find(b), phase, slot, at, yaw, v]
+	if _valid(event):
+		_pending.append(event)
+
+
+## For a guest who comes back into the round: where the furniture stands now.
+func again() -> void:
+	if _host and is_instance_valid(_heaves):
+		for row: Array in _heaves.rows():
+			_heave(row[0], row[1], row[2], row[3], row[4], row[5], _generation)
 
 
 func _crash(slot: int, part: int, on: Vector3, n: Vector3, kind: String, over: float, tear: float, gen: int) -> void:
@@ -451,6 +473,10 @@ func _valid(a: Variant) -> bool:
 		"smash":
 			return _party and a.size() == 6 and a[1] == 0 and a[2] is String and a[2] in Smash.KINDS and _vec(a[3]) and _vec(a[4]) \
 				and a[4].is_normalized() and _scalar(a[5], 40.0) and a[5] >= 0.1
+		"heave":
+			return _party and is_instance_valid(_heaves) and a.size() == 7 and a[1] < _props.size() and a[2] is String and a[2] in Heave.PHASES \
+				and a[3] is int and a[3] >= 0 and a[3] < _court.wizards.size() and _vec(a[4]) and a[5] is float and is_finite(a[5]) and absf(a[5]) <= 3.2 \
+				and _vec(a[6]) and a[6].length() <= 12.0 and (not is_instance_valid(_props[a[1]]) or _props[a[1]].is_in_group(Heave.GROUP))
 		"crash":
 			return a.size() == 8 and a[1] < _court.wizards.size() and a[2] is int and a[2] >= 0 and a[2] < _court.wizards[a[1]].f.parts.size() and _vec(a[3]) and a[3].length() <= 2.0 \
 				and _vec(a[4]) and a[4].is_normalized() and a[5] is String and (Tuning.value("knockback.crash").matter as Dictionary).has(a[5]) \
@@ -495,6 +521,9 @@ func apply(events: Array) -> bool:
 		match a[0]:
 			"hit", "gone":
 				_prop(a)
+			"heave":
+				if is_instance_valid(_props[a[1]]):
+					_heaves.receive(_props[a[1]], a[2], a[3], a[4], a[5], a[6])
 			"wood_curl", "wood_trim":
 				_shavings.receive(a)
 			"slide":

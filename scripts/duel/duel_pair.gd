@@ -283,6 +283,7 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 					return
 				_opening = false
 				_resume()
+				world.again()
 				DuelWard.of(m.wizard(1)).set_host_rtt_ms(host_rtt_ms)
 				_ping_at = -1
 				_send_pose(true)
