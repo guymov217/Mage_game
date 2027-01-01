@@ -226,9 +226,15 @@ func _room(f: Fighter, base: Vector3, rise: float, first: bool) -> bool:
 		# (A floor, though an earlier fall may have broken it and a wall may stand close on one side of him.)
 		var bad := 0
 		for o: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
-			var p := Path._floor(self, base + o * 0.53)
+			var p := Path._floor(self, base + o * 0.53, true)
+			print("DBG old ", Path._floor(self, base + o * 0.53))
+			print("DBG probe ", o, " ", p)
+			var dq := PhysicsRayQueryParameters3D.create(base + o * 0.53 + UP * 0.3, base + o * 0.53 - UP * 0.42, 1)
+			dq.hit_from_inside = true
+			print("DBG ray ", get_world_3d().direct_space_state.intersect_ray(dq))
 			if not p.is_finite() or absf(p.y - base.y) > float(cfg.uneven_m):
 				bad += 5 if o == Vector3.ZERO else 1
+		print("DBG bad ", bad, " base ", base, " state ", f.state, " guarded ", Knockback.guarded(f), " tor ", f.torso.global_position)
 		if bad > 1:
 			return false
 	var ext := Vector3(0.39, 1.92, 0.39)
@@ -254,6 +260,7 @@ func _room(f: Fighter, base: Vector3, rise: float, first: bool) -> bool:
 		q.collision_mask = Path.SOLID
 		q.transform = Transform3D(Basis.IDENTITY, here + UP * (float(part[1]) + box.size.y * 0.5))
 		for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, 12):
+			print("DBG hit ", hit.collider, " ", hit.collider.get_parent(), " at ", hit.collider.global_position, " box ", part, " layer ", hit.collider.collision_layer)
 			var on: Object = hit.collider
 			if on is RigidBody3D and not (on as RigidBody3D).freeze and not on is VoxelPart:
 				continue
@@ -290,6 +297,7 @@ func _begin(w: Dictionary, f: Fighter) -> void:
 	elif "step" in RuneTrap.takes(f) or f.in_air() or f.jump_t > 0.0:
 		permitted = false
 		flight.soft = true
+	print("DBG permitted ", permitted, " ", f.state, " g ", Knockback.guarded(f), " air ", f.in_air(), " jump ", f.jump_t, " hold ", f.holding)
 	# A blocked ceiling or an immovable boss receives only the weight at
 	# ground level. The creature director still checks the actual body part.
 	if not permitted or not (Path.clear(self, f, base, base, float(w.h)) if f is Creature else _room(f, base, float(w.h), true)):

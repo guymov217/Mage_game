@@ -7,13 +7,19 @@ const WORLD := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 const SOLID := WORLD | VoxelPart.LAYER_BODY | VoxelPart.LAYER_WEAPON | VoxelPart.LAYER_CORPSE
 
 
-static func _floor(c: Node, point: Vector3) -> Vector3:
+## (past_loose: the broken stones that lie about on the floor are looked through, the floor under them is what counts.)
+static func _floor(c: Node, point: Vector3, past_loose := false) -> Vector3:
 	var ward: Variant = c.court.ward
 	if ward != null and (point.x < ward.x0 + 0.22 or point.x > ward.x1 - 0.22 or point.z < ward.z0 + 0.22 or point.z > ward.z1 - 0.22):
 		return Vector3.INF
 	var query := PhysicsRayQueryParameters3D.create(point + UP * 0.3, point - UP * 0.42, WORLD)
 	query.hit_from_inside = true
 	var hit: Dictionary = c.get_world_3d().direct_space_state.intersect_ray(query)
+	for n in 8:
+		if not past_loose or hit.is_empty() or not hit.collider is RigidBody3D or (hit.collider as RigidBody3D).freeze:
+			break
+		query.exclude += [hit.rid]
+		hit = c.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty() or hit.normal.y < 0.8:
 		return Vector3.INF
 	var lake: Node = c.court.get_node_or_null("LakeIce")
