@@ -1,15 +1,15 @@
 extends RefCounted
 ## Brass inlay and a compass rose. book_view.gd turns what is drawn here into cells (_in_cells). A filled ribbon and a check
 ## distinguish earned medals even without colour.
-const INK := Color("263b46")
+const INK := Color("0d1330")
 const GILT := Color("ffdb83")
-const BRASS := Color("a57941")
+const BRASS := Color("b5843f")
 const IVORY := Color("fff5ce")
-const TEAL := Color("135251")
-const WAX := Color("943e27")
-const FAINT := Color("978465")
-const ETCH := Color("776451")
-const PARCHMENT := Color("ead9b1")
+const TEAL := Color("24407e")
+const WAX := Color("8a3b3a")
+const FAINT := Color("5b628c")
+const ETCH := Color("8f97c4")
+const PARCHMENT := Color("1c2450")
 const X := Vector2.RIGHT
 const Y := Vector2.DOWN
 

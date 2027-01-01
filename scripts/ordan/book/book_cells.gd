@@ -5,22 +5,24 @@ extends RefCounted
 ## (ink_line.gd).
 ## Nothing here knows of a screen, a wizard or a save.
 
-const PLUM := Color("43253a")
-const COVER := Color("8c4235")
-const COVER_DARK := Color("783830")
-const COVER_LIGHT := Color("9d503c")
-const GOLD := Color("eeb453")
-const GOLD_DARK := Color("c58237")
+const PLUM := Color("141a36")
+const COVER := Color("44558a")
+const COVER_DARK := Color("394878")
+const COVER_LIGHT := Color("5668a0")
+const GOLD := Color("d8a24c")
+const GOLD_DARK := Color("96682f")
 const GOLD_LIGHT := Color("ffdc92")
-const PAPER := Color("f6e5bf")
-const PAPER_DARK := Color("e9cf9d")
-const PAPER_LINE := Color("dcbd88")
-const SHEET := Color("c99a68")
-const TEAL := Color("2f6f70")
-const TEAL_DARK := Color("235558")
-const RED := Color("d23b33")
+const PAPER := Color("1b2348")
+const PAPER_DARK := Color("161d3d")
+const PAPER_LINE := Color("7d6240")
+const SHEET := Color("b98b48")                     # the edges of the leaves are gilt
+const SHEET_DARK := Color("6b4f34")
+const STAR := Color("3b4a80")
+const TEAL := Color("2f8f8f")
+const TEAL_DARK := Color("1d2c52")
+const RED := Color("6d3f8c")
 const CREAM := Color("fff0cf")
-const THREAD_DARK := Color("e8bd72")
+const THREAD_DARK := Color("d8a24c")
 
 ## A box of cells. x to the right, y down the page, z towards the reader.
 var size := Vector3i.ZERO
@@ -131,7 +133,7 @@ static func half(unit: int, side: int) -> RefCounted:
 		var k := page - 1 - z                                     # (0: the open leaf)
 		var out := mini(k, cut.sheets)
 		var over := mini(k, cut.ends)
-		var tone := PAPER if k == 0 else (SHEET if k % 2 == 1 else PAPER_DARK)
+		var tone := PAPER if k == 0 else (SHEET if k % 2 == 1 else SHEET_DARK)
 		for y in range(top - over, foot + over + 1):
 			for d in reach + out:
 				if d < cut.curve.size() and z >= cut.curve[d]:
@@ -146,9 +148,9 @@ static func half(unit: int, side: int) -> RefCounted:
 			if rim == 0 or (rim == 1 and n < 0.45) or (rim == 2 and n < 0.16):
 				tone = PAPER_DARK
 			elif n > 0.975:
-				tone = PAPER.lerp(PAPER_DARK, 0.35)
+				tone = PAPER.lerp(STAR, 0.22)
 			if d < cut.curve.size():
-				tone = PAPER.lerp(SHEET, [0.75, 0.55, 0.38, 0.30, 0.2, 0.17, 0.14, 0.1, 0.08, 0.06, 0.04, 0.03][d * (12 / cut.curve.size())])
+				tone = PAPER.lerp(PLUM.darkened(0.55), [0.75, 0.55, 0.38, 0.30, 0.2, 0.17, 0.14, 0.1, 0.08, 0.06, 0.04, 0.03][d * (12 / cut.curve.size())])
 			v.paint(X.call(d), y, tone, 0.012)
 	if unit == 6:
 		_page_frame(v, X, reach, top, foot)
@@ -282,20 +284,20 @@ static func slit(tall: int) -> RefCounted:
 	return v
 
 
-## The table the book lies on: planks.
+## The floor of a hall by night, for the book to lie on: slabs of stone.
 static func desk(w: int, h: int) -> RefCounted:
 	var v: RefCounted = new(w, h, 2)
-	var wood := [Color("4b3040"), Color("52343f"), Color("452c3d"), Color("573a40")]
+	var wood := [Color("2b3157"), Color("313860"), Color("272d50"), Color("343b62")]
 	for y in h:
-		var plank := y / 17
-		var gap := y % 17 == 0
+		var plank := y / 40
+		var gap := y % 40 < 2
 		for x in w:
-			var joint := (x + plank * 97) % 150 == 0
-			v.put(x, y, 0, Color("241826"), 0.03)
+			var joint := (x + plank * 47) % 66 < 2
+			v.put(x, y, 0, Color("12162b"), 0.03)
 			if not gap and not joint:
-				var tone: Color = wood[(plank * 7 + (x + plank * 97) / 150) % 4]
-				if chance(x / 9, y, 21) < 0.12:
-					tone = tone.darkened(0.10)
+				var tone: Color = wood[(plank * 7 + (x + plank * 47) / 66 * 3) % 4]
+				if chance(x / 4, y / 4, 21) < 0.14:
+					tone = tone.darkened(0.08)
 				v.put(x, y, 1, tone, 0.05)
 	return v
 

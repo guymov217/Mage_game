@@ -127,7 +127,7 @@ func _symbols() -> void:
 		sheet.draw.connect(func() -> void:
 			sheet.draw_rect(Rect2(0, 0, 1920, 1080), Look.Cells.PAPER)
 			for f: Rect2 in fields:
-				Look.skin("field").draw(sheet.get_canvas_item(), f))
+				Look.ground(sheet, f))
 		var hand := View.new()
 		hand.sheet = sheet
 		for i in TWELVE.size():
@@ -137,8 +137,6 @@ func _symbols() -> void:
 			fields.append(f)
 			hand._field = f
 			hand._big_line(row)
-			if hand._running.size() > 3:
-				hand._running[3].free()
 			if covered:
 				hand._label(str(i + 1), int(f.position.x) + 8, int(f.end.y) + 4, 428, 40, 28, Look.INK)
 			else:

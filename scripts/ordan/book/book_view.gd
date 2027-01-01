@@ -16,10 +16,11 @@ const AwardInk := preload("res://scripts/ordan/book/award_ink.gd")
 const Look := preload("res://scripts/ordan/book/book_look.gd")
 const Line := Look.Line
 const Ink := Look.Ink
+const Light := Look.Light
 const SIZE := Vector2(1440, 800)
 const INK := Look.INK
-const TEAL := Color("24484a")
-const RUST := Color("7d2f1c")
+const MOON := Look.MOON
+const GILT := Look.GILT
 const ROW_Y := 168                                 # the list: its first line and how far the lines stand apart
 const ROW_H := 101
 const TAB_W := 188
@@ -52,7 +53,7 @@ var _headed := false
 var _rules: Array[Rect2] = []                      # thin lines under what is listed
 var _field := Rect2()                              # the calm ground the open page's spell is drawn on
 var _cards: Array[Rect2] = []                      # and the small ones in the list
-var _running: Array = []                           # [the line, its timeline, how long the light has been under way, the light]
+var _running: Array = []                           # [the line, its timeline, how long the light has been under way]
 
 
 func _ready() -> void:
@@ -62,11 +63,12 @@ func _ready() -> void:
 	# The desk it lies on goes dark away from the lamp.
 	var lamp := GradientTexture2D.new()
 	lamp.gradient = Gradient.new()
-	lamp.gradient.set_color(0, Color(0.05, 0.03, 0.08, 0.10))
-	lamp.gradient.set_color(1, Color(0.030, 0.028, 0.075, 0.90))
+	lamp.gradient.set_color(0, Color(0.95, 0.50, 0.16, 0.30))          # (a candle from the upper left, and the night round it)
+	lamp.gradient.add_point(0.42, Color(0.30, 0.13, 0.12, 0.34))
+	lamp.gradient.set_color(2, Color(0.018, 0.022, 0.060, 0.86))
 	lamp.fill = GradientTexture2D.FILL_RADIAL
-	lamp.fill_from = Vector2(0.42, 0.40)
-	lamp.fill_to = Vector2(1.08, 0.92)
+	lamp.fill_from = Vector2(0.06, 0.10)
+	lamp.fill_to = Vector2(0.78, 0.74)
 	lamp.width = 128
 	lamp.height = 72
 	var shade := TextureRect.new()
@@ -144,19 +146,15 @@ func _clear() -> void:
 	_cards.clear()
 
 
-## A light runs along the big drawing as the wand does, and waits where the wand waits. Nothing else moves here.
+## A light runs along the big drawing as the wand does, and rests where the wand rests.
 func _process(dt: float) -> void:
 	if _running.is_empty() or not is_instance_valid(_running[0]):
 		return
 	_running[2] += dt
-	var line: MeshInstance2D = _running[0]
-	var now := Ink.light(_running[1], _running[2])
-	var mat := line.material as ShaderMaterial
+	var now := Light.light(_running[1], _running[2])
+	var mat := (_running[0] as MeshInstance2D).material as ShaderMaterial
 	mat.set_shader_parameter("head", now.x)
-	mat.set_shader_parameter("glow", now.y)
-	var spark: MeshInstance2D = _running[3]
-	spark.position = Ink.spot(line.get_meta("parts"), now.x)
-	spark.modulate.a = now.y
+	mat.set_shader_parameter("lamp", now.y)
 
 
 func _select(index: int) -> void:
@@ -185,26 +183,26 @@ func _select(index: int) -> void:
 		if not primer:
 			said = Loc.t("New glyph") if r.anew != "" else (Loc.t("Field notes") if filed else (Loc.t(STATE[r.state]) if r.state != "known" else ""))
 		_label(title, 182, y + 9, 452 if said == "" else 308, 43, 29, INK, false, false)
-		_label(subtitle, 182, y + 50, 430, 30, 21, TEAL, false, false)
+		_label(subtitle, 182, y + 50, 430, 30, 21, MOON, false, false)
 		if said != "":
-			_label(said, 498, y + 14, 138, 33, 20, RUST, filed and r.anew == "")
+			_label(said, 498, y + 14, 138, 33, 20, GILT, filed and r.anew == "")
 		_small_line(r, Rect2(69, y + 3, 102, ROW_H - 15))
 	if rows.size() > PAGE:
 		var prev := _button(Loc.t("Previous"), 74, 695, 150, 46, _select.bind(first - PAGE))
 		prev.disabled = first == 0
 		var nex := _button(Loc.t("Next"), 492, 695, 150, 46, _select.bind(first + PAGE))
 		nex.disabled = first + PAGE >= rows.size()
-		_label(page_count(), 262, 695, 192, 46, 23, RUST)
+		_label(page_count(), 262, 695, 192, 46, 23, GILT)
 	_award_button(_select.bind(active))
 	var heading := Loc.t(String(row.subject).capitalize()) if primer else Book.title(row)
 	_label(heading, 788, 46, 584, 60, 43 if heading.length() < 21 else 30, INK, true)
 	var compare: bool = not primer and row.form in ["bolt", "beam"]
 	if primer:
-		_label(Loc.t("Start at the red dot"), 793, 105, 574, 38, 25, RUST)
+		_label(Loc.t("Start at the star"), 793, 105, 574, 38, 25, GILT)
 	else:
 		_told_apart(row, Rect2(793, 101 if compare else 105, 574, 38), 25)
 	if compare:
-		_label(EndingHelp.comparison(), 793, 136, 574, 27, 19, TEAL)
+		_label(EndingHelp.comparison(), 793, 136, 574, 27, 19, MOON)
 	var notes := [] if primer else Book.observations(row)
 	var annotated := not notes.is_empty()
 	var top := 172 if compare else 156
@@ -212,11 +210,11 @@ func _select(index: int) -> void:
 	_big_line(row)
 	if annotated:
 		var copied := Scrolls.copied(row.subject)
-		_note = _label(Loc.t(NOTES[notes[0]]), 826, 380, 508, 56 if copied else 78, 23, RUST, false, true, true)
+		_note = _label(Loc.t(NOTES[notes[0]]), 826, 380, 508, 56 if copied else 78, 23, GILT, false, true, true)
 		_note.name = "Observation"
 	if primer:
 		_label(_primer_cue(row), 804, 475, 552, 117, 23, INK, false, true, true)
-		_label(Loc.t("Every spell can be cast before it appears here."), 795, 601, 570, 62, 22, TEAL, false, true, true)
+		_label(Loc.t("Every spell can be cast before it appears here."), 795, 601, 570, 62, 22, MOON, false, true, true)
 	else:
 		_details(row)
 	_button(Loc.t("Close the book") + "   [B]", 790, 693, 260, 50, closed.emit)
@@ -231,12 +229,12 @@ func _select(index: int) -> void:
 ## Under the title: whose page this is, and the sieve.
 func _head() -> void:
 	if primer:
-		_label(Loc.t("Choose a glyph to study its stroke."), 74, 116, 568, 40, 24, TEAL)
+		_label(Loc.t("Choose a glyph to study its stroke."), 74, 116, 568, 40, 24, MOON)
 		return
 	if school != "":
-		_label("%s   ·   %s   %d" % [Loc.t(school.capitalize()), Loc.t("Pairings tried"), Book.count_for(school)], 84, 118, 330, 40, 22, TEAL, false, false)
+		_label("%s   ·   %s   %d" % [Loc.t(school.capitalize()), Loc.t("Pairings tried"), Book.count_for(school)], 84, 118, 330, 40, 22, MOON, false, false)
 	else:
-		_label(Loc.t("Field notes"), 84, 118, 330, 40, 24, RUST, false, false)
+		_label(Loc.t("Field notes"), 84, 118, 330, 40, 24, GILT, false, false)
 	_button(Loc.t("All schools") if school != "" else Loc.t("Filter by school"), 432, 118, 210, 40, _filter)
 
 
@@ -293,15 +291,15 @@ func _award_page(index: int) -> void:
 		b.set_meta("medal",i)
 		b.tooltip_text = item.title
 		_label(item.title,144,y,365,54,24,INK,false,false)
-		_label("%d / %d" % [item.count,item.total],520,y,108,54,22,TEAL if item.earned else RUST)
+		_label("%d / %d" % [item.count,item.total],520,y,108,54,22,MOON if item.earned else GILT)
 		if i==index:
 			b.grab_focus()
-	_label("%d / %d" % [count,_medals.size()],441,59,139,55,29,TEAL,true)
+	_label("%d / %d" % [count,_medals.size()],441,59,139,55,29,MOON,true)
 	var selected_row: Dictionary = _medals[index]
 	_label(selected_row.title,788,54,584,61,40,INK,true)
-	_label(Loc.t("Completed") if selected_row.earned else Loc.t("In progress"),790,117,580,39,24,TEAL if selected_row.earned else RUST)
+	_label(Loc.t("Completed") if selected_row.earned else Loc.t("In progress"),790,117,580,39,24,MOON if selected_row.earned else GILT)
 	_label(selected_row.task,804,501,552,103,26,INK,false,true,true)
-	_label("%d   /   %d" % [selected_row.count,selected_row.total],802,607,556,50,30,TEAL,true)
+	_label("%d   /   %d" % [selected_row.count,selected_row.total],802,607,556,50,30,MOON,true)
 	_button(Loc.t("Close the book")+"   [B]",790,693,260,50,closed.emit)
 	_button(Loc.t("Back"),1071,693,295,50,_back_from_awards,true)
 	var centre: Vector2 = Look.snap(_ring[0]) + Vector2(3, 3)
@@ -335,11 +333,11 @@ func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 	var known := Scrolls.record()
 	var totals := scroll_progress()
 	_label(Loc.t("Ink scrolls"), 112, 47, 290, 61, 40, INK, true, false)
-	_label(Loc.t("Deciphered") + "   %d / %d" % [totals.decoded, totals.pages], 404, 49, 196, 61, 23, TEAL)
+	_label(Loc.t("Deciphered") + "   %d / %d" % [totals.decoded, totals.pages], 404, 49, 196, 61, 23, MOON)
 	var story := Loc.t("Story stages") + "  %d/%d" % [totals.beats, Course.ROOMS.size()]
 	var chapters := Loc.t("Chapters") + "  %d/%d" % [totals.chapters, Scrolls.PAGES.size()]
 	var trials := Loc.t("Academy trials") + "  %d/%d" % [totals.trials, totals.encounters]
-	_label(story + "    ·    " + chapters + "    ·    " + trials, 79, 106, 562, 56, 21, RUST, false, true, true)
+	_label(story + "    ·    " + chapters + "    ·    " + trials, 79, 106, 562, 56, 21, GILT, false, true, true)
 	for i in Scrolls.PAGES.size():
 		var y := 169 + i * 61
 		var accessible := Scrolls.available(i)
@@ -351,9 +349,9 @@ func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 		if not Scrolls.earned(i) and not accessible.is_empty():
 			total = "+   " + total
 		_button("", 70, y, 579, 53, _scroll_page.bind(i, 0), false, i == chapter)
-		_label("%02d" % (i+1), 84, y, 45, 53, 22, RUST, true)
+		_label("%02d" % (i+1), 84, y, 45, 53, 22, GILT, true)
 		_label(Loc.t(Course.TITLES[i]), 143, y, 385, 53, 24, INK, false, false)
-		_label(total, 536, y, 99, 53, 23, TEAL)
+		_label(total, 536, y, 99, 53, 23, MOON)
 	var group := Scrolls.available(chapter)
 	if not group.is_empty():
 		slot = clampi(slot, 0, group.size() - 1)
@@ -368,12 +366,12 @@ func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 		var clue := Loc.t(Scrolls.CLUES[id])
 		if Scrolls.returned(id):
 			clue += "   ·   " + Loc.t("Bolt reflected!")
-		_label(clue, 793, 109, 574, 43, 26, TEAL)
+		_label(clue, 793, 109, 574, 43, 26, MOON)
 		var pad := Scrolls.new()
 		_place(pad, 787, 154, 586, 336)
 		pad.prepare(id)
 		if not Scrolls.earned(chapter) and group.size() < Scrolls.PAGES[chapter].size():
-			_label(Loc.t("Complete this chapter to open its scrolls."), 787, 652, 586, 38, 19, RUST)
+			_label(Loc.t("Complete this chapter to open its scrolls."), 787, 652, 586, 38, 19, GILT)
 		pad.finished.connect(func(ok: bool) -> void: _scroll_page(chapter, slot, not ok))
 		var hand := Loc.t("right") if pad.pen == MOUSE_BUTTON_RIGHT else Loc.t("left")
 		var help := Loc.t("Hold the %s mouse button and copy the glyph in one stroke.") % hand
@@ -386,7 +384,7 @@ func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 			challenge.set_meta("scroll_duel", id)
 			if Contest.won(id):
 				help = Loc.t("Scroll sealed") + "    ·    " + Loc.t("Counter glyph") + "    " + Loc.t(String(Grammar.school(id).counter).capitalize())
-		_label(help, 803, 491, 554, 87, 23, RUST, false, true, true)
+		_label(help, 803, 491, 554, 87, 23, GILT, false, true, true)
 		for j in group.size():
 			var symbol: String = group[j]
 			var name_tag := Loc.t(symbol.capitalize()) if known.has(symbol) else "?"
@@ -394,10 +392,10 @@ func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 					_scroll_page.bind(chapter,j), j == slot)
 	else:
 		_label(Loc.t("Chapter %d") % (chapter+1), 797, 55, 566, 64, 39, INK, true)
-		_label(Loc.t(Course.TITLES[chapter]), 798, 120, 564, 42, 24, TEAL)
-		_label("%d / %d" % [Course.bookmark(chapter), Course.pages(chapter)], 935, 270, 290, 100, 52, RUST, true)
+		_label(Loc.t(Course.TITLES[chapter]), 798, 120, 564, 42, 24, MOON)
+		_label("%d / %d" % [Course.bookmark(chapter), Course.pages(chapter)], 935, 270, 290, 100, 52, GILT, true)
 		_label(Loc.t("Complete this chapter to open its scrolls."), 803, 492, 554, 85, 25, INK, false, true, true)
-		_label("F4    ·    " + Loc.t("Class journal"), 796, 598, 568, 54, 25, TEAL)
+		_label("F4    ·    " + Loc.t("Class journal"), 796, 598, 568, 54, 25, MOON)
 	Look.dress(_tab(0, Loc.t("Ink scrolls"), _open_scrolls), "tab", true)
 	_award_button(_scroll_page.bind(chapter, slot, retry))
 	_button(Loc.t("Close the book") + "   [B]", 790, 693, 260, 50, closed.emit)
@@ -423,17 +421,17 @@ func _seal_page() -> void:
 	_clear()
 	_seal_ink()
 	_label(Loc.t("Academy seal"),74,55,574,80,45,INK,true)
-	_label(Loc.t("Academy trials")+"    ·    8 / 8",74,135,574,46,25,TEAL)
+	_label(Loc.t("Academy trials")+"    ·    8 / 8",74,135,574,46,25,MOON)
 	for i in Course.TITLES.size():
 		var y := 193 + i*56
-		_label("%02d" % (i+1),86,y,50,42,21,RUST,true)
+		_label("%02d" % (i+1),86,y,50,42,21,GILT,true)
 		_label(Loc.t(Course.TITLES[i]),150,y,399,42,24,INK,false,false)
-		_label("%d / %d" % [Course.bookmark(i),Course.pages(i)],550,y,85,42,21,TEAL)
-	_label(Loc.t("Completed"),83,693,303,48,24,RUST,true)
+		_label("%d / %d" % [Course.bookmark(i),Course.pages(i)],550,y,85,42,21,MOON)
+	_label(Loc.t("Completed"),83,693,303,48,24,GILT,true)
 	_award_button(_seal_page)
 	_label(Loc.t("The Great Hall"),788,65,584,68,39,INK,true)
-	_label(Loc.t("The last page is yours. The Rector awaits your next challenge."),805,513,550,90,23,TEAL,false,true,true)
-	_label("F4    ·    R       "+Loc.t("Academy Rector"),792,611,576,46,25,RUST)
+	_label(Loc.t("The last page is yours. The Rector awaits your next challenge."),805,513,550,90,23,MOON,false,true,true)
+	_label("F4    ·    R       "+Loc.t("Academy Rector"),792,611,576,46,25,GILT)
 	_button(Loc.t("Close the book")+"   [B]",790,693,260,50,closed.emit)
 	_button(Loc.t("The Spellbook"),1071,693,295,50,_select.bind(active),true)
 	sheet.queue_redraw()
@@ -442,12 +440,11 @@ func _seal_page() -> void:
 ## The last seal: infinity within a wreath, one cell in the colour of every sign there is.
 func _seal_ink() -> void:
 	var ink := Ink.new(11.0)
-	ink.lip = 2.5
 	var path := GlyphShapes.build("infinity")
 	var out := PackedVector2Array()
 	for p in path:
 		out.append(_ring[0] + (p - Vector2(0.5, 0.5)) * 150.0)
-	ink.stroke(out, RUST)
+	ink.stroke(out, GILT)
 	_hold(Look.line(ink))
 
 
@@ -482,14 +479,14 @@ func _filter() -> void:
 
 func _details(row: Dictionary) -> void:
 	if Scrolls.copied(row.subject):
-		_label(Loc.t("Copied from a rival") + "    ·    " + Loc.t(String(row.subject).capitalize()), 793, 436 if not Book.observations(row).is_empty() else 421, 574, 36, 23, RUST, true)
+		_label(Loc.t("Copied from a rival") + "    ·    " + Loc.t(String(row.subject).capitalize()), 793, 436 if not Book.observations(row).is_empty() else 421, 574, 36, 23, GILT, true)
 	var known: bool = row.state == "known"
 	var detail := Loc.t("Seen across the court. Try the drawing yourself.") if row.state == "seen" else Loc.t("Try again. A successful cast reveals the name and effect.")
 	if row.anew != "":
 		detail = Loc.t("This school's glyph is drawn anew. The old one is no longer read.")
 	elif known:
 		detail = "%s   ·   %s" % [Loc.t(String(row.surface).capitalize()), Book.effect(row)]
-	_label(detail, 792, 473, 576, 76, 25, TEAL, false, true, true)
+	_label(detail, 792, 473, 576, 76, 25, MOON, false, true, true)
 	_label("%s    /    %s   %d    /    %s   %d" % [Loc.t(STATE[row.state]), Loc.t("Attempts"), row.attempts,
 		Loc.t("Successes"), row.hits], 795, 549, 570, 39, 22, INK)
 	if not known:
@@ -503,10 +500,10 @@ func _details(row: Dictionary) -> void:
 	edit.add_theme_font_size_override("font_size", 23)
 	edit.add_theme_color_override("font_color", INK)
 	edit.add_theme_color_override("font_placeholder_color", Color(INK, 0.7))
-	edit.add_theme_color_override("caret_color", RUST)
+	edit.add_theme_color_override("caret_color", GILT)
 	var line := StyleBoxFlat.new()          # (a line to write on)
-	line.bg_color = Color(1.0, 0.97, 0.86, 0.42)
-	line.border_color = Color(Look.SEPIA, 0.75)
+	line.bg_color = Color(Look.NIGHT, 0.6)
+	line.border_color = Color(Look.LINE, 0.9)
 	line.border_width_bottom = 2
 	line.content_margin_left = 10.0
 	edit.add_theme_stylebox_override("normal", line)
@@ -529,27 +526,43 @@ func _rename(_typed := "") -> void:
 		edit.grab_focus()
 
 
-## The same words as _formula, each in the colour its part of the line has.
+## The same words as _formula, each behind its own part of the line and in its light: read from left to right they are the order.
 func _told_apart(row: Dictionary, where: Rect2, px: int) -> void:
-	var hues := Look.hues(row.subject, row.payload)
-	var words := [[Loc.t(String(row.subject).capitalize()), hues[0]]]
+	var hues := Light.hues(row.subject, row.payload)
+	var words := [Loc.t(String(row.subject).capitalize())]
 	if row.payload != "":
-		words.append_array([["  +  ", INK], [Loc.t(String(row.payload).capitalize()), hues[1]]])
-	words.append_array([["    /    ", INK], [EndingHelp.form_name(row.form), hues[2].darkened(0.12)]])
+		words.append(Loc.t(String(row.payload).capitalize()))
+	words.append(EndingHelp.form_name(row.form))
 	var face := HubFonts.face(true)
+	var parts := _parts(row)
+	var icon := where.size.y * 1.12
+	var gap := 9.0
 	var wide := func(size_: int) -> float:
-		return words.reduce(func(sum: float, w: Array) -> float: return sum + face.get_string_size(w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x, 0.0)
+		return words.reduce(func(sum: float, w: String) -> float: return sum + icon + gap + face.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x, 0.0) + 40.0 * (words.size() - 1)
 	while px > 15 and wide.call(px) > where.size.x:
 		px -= 1
 	var x: float = where.get_center().x - wide.call(px) * 0.5
-	for w: Array in words:
-		var n := face.get_string_size(w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-		if w[0].strip_edges() != "":
-			var l := _label(w[0], floori(x), int(where.position.y), ceili(n) + 2, int(where.size.y), px, w[1], false, false)
-			l.add_theme_font_override("font", face)
-			l.add_theme_font_size_override("font_size", px)
-			l.clip_text = false
-		x += n
+	for i in words.size():
+		var hue: Color = hues[2 if i == words.size() - 1 else i]
+		var here := Rect2(x, where.position.y, icon, where.size.y)
+		if i < parts.size():
+			_hold(Look.drawing([parts[i]], here, 3.6, hues, {"star": 0.0, "cells": 0, "breath": 0.7, "end": parts[i].role == "ending", "still": true}, 40.0))
+		elif not parts.is_empty():
+			_hold(Look.drawing([{"role": "ending", "school": "", "form": "burst", "points": PackedVector2Array([Vector2.ZERO, Vector2(0.01, 0)])}], here, 3.6, hues,
+				{"star": 0.0, "cells": 0, "breath": 0.7, "still": true}, 40.0))
+		x += icon + gap
+		var n := face.get_string_size(words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var l := _label(words[i], floori(x), int(where.position.y), ceili(n) + 2, int(where.size.y), px, hue.lerp(INK, 0.28), false, false)
+		l.add_theme_font_override("font", face)
+		l.add_theme_font_size_override("font_size", px)
+		l.clip_text = false
+		x += n + 20.0
+		if i < words.size() - 1:
+			var mark := Control.new()
+			mark.mouse_filter = MOUSE_FILTER_IGNORE
+			mark.draw.connect(func() -> void: Look.diamond(mark, Vector2.ZERO, 5.0))
+			_place(mark, int(x), int(where.get_center().y) + 1, 0, 0)
+		x += 20.0
 
 
 func _formula(row: Dictionary) -> String:
@@ -623,40 +636,18 @@ func _small_line(row: Dictionary, where: Rect2) -> void:
 	_cards.append(where)
 	var parts := _parts(row)
 	if not parts.is_empty():
-		_hold(Look.drawing(parts, where.grow(-11.0), 5.4, Look.hues(row.subject, row.get("payload", "")), {"end": not primer}))
+		_hold(Look.drawing(parts, where.grow(-8.0), 4.6, Light.hues(row.subject, row.get("payload", "")), {"end": not primer, "cells": 0, "breath": 0.8, "still": true}))
 
 
-## What has to be drawn, as large as the page allows: start dot, signs, ending, each in its own colour; beside it the parts one by
-## one, in order. A light shows it; for who wants stillness, arrowheads do.
+## What has to be drawn, as large as the page allows, between two arcs of a rune's seal. A light shows it, unless the player wants stillness.
 func _big_line(row: Dictionary) -> void:
 	var parts := _parts(row)
 	if parts.is_empty():
 		return
-	var hues := Look.hues(row.subject, row.get("payload", ""))
-	var room := _field.grow_individual(-24.0, -20.0, -24.0, -20.0)
-	if parts.size() > 1:
-		room.size.x -= 138.0
-		_steps(parts, hues, Rect2(room.end.x + 26.0, _field.position.y + 50.0, 104.0, _field.size.y - 62.0))
-	var line := Look.drawing(parts, room, 14.0, hues, {"lip": 3.0, "end": not primer, "signs": Look.still()}, 330.0)
+	var line := Look.drawing(parts, _field.grow_individual(-64.0, -20.0, -64.0, -20.0), 13.0, Light.hues(row.subject, row.get("payload", "")),
+		{"end": not primer, "still": Look.still(), "seal": _field.grow(-12.0)}, 330.0)
 	_hold(line)
-	_running = []
-	if Look.still():
-		return
-	var ink := Ink.new(1.0)
-	ink.dot(Vector2.ZERO, 11.0, Color("ffb01f"))
-	ink.dot(Vector2.ZERO, 7.5, Color("fffbe6"))
-	var spark := Look.line(ink)
-	_hold(spark)
-	_running = [line, Ink.timeline(line.get_meta("parts")), 0.0, spark]
-
-
-func _steps(parts: Array, hues: Array, where: Rect2) -> void:
-	var high := where.size.y / 3.0
-	for i in parts.size():
-		var y := where.position.y + high * (i + (3 - parts.size()) * 0.5)
-		_label(str(i + 1), int(where.position.x), int(y), 22, int(high), 21, hues[["first", "second", "ending"].find(parts[i].role)], false, false)
-		_hold(Look.drawing([parts[i]], Rect2(where.position.x + 24.0, y + 5.0, where.size.x - 24.0, high - 12.0), 5.0, hues,
-			{"dot": false, "end": parts[i].role == "ending"}, 74.0))
+	_running = [] if Look.still() else [line, Light.timeline(line.get_meta("parts")), 0.0]
 
 
 func _hold(node: Node) -> void:
@@ -668,16 +659,13 @@ func _paint() -> void:
 	if _headed:
 		_ornament(358, 110, 36)
 	_ornament(1080, 680, 42)
-	for r in _rules:          # (a row of stitches under what is listed)
-		var y := Look.snap(Vector2(0, r.position.y)).y
-		var n := floori(r.size.x / 12.0)
-		for i in n:
-			sheet.draw_rect(Rect2(r.position.x + i * 12.0, y, 6, 6), Look.LINE)
+	for r in _rules:          # (a hairline under what is listed)
+		sheet.draw_rect(Rect2(r.position + Vector2(0, 1), Vector2(r.size.x, 1.2)), Color(Look.LINE, 0.38))
 	var at := sheet.get_canvas_item()
 	for r in _cards:
 		Look.skin("card").draw(at, r)
 	if _field.has_area():
-		Look.skin("field").draw(at, _field)
+		Look.ground(sheet, _field)
 	if is_instance_valid(_note) and _note.visible:
 		Look.skin("slip").draw(at, Rect2(800, 377, 560, _note.size.y + 6))
 	if _field.has_area():
@@ -695,11 +683,10 @@ func _paint() -> void:
 			AwardInk.small(sheet, Look.snap(Vector2(86, 166 + i * 62)), _medals[i].earned)
 
 
-## A line of single cells with a small diamond in its middle.
+## A hairline of gold with the small diamond in its middle.
 func _ornament(x: int, y: int, cells: int) -> void:
-	var at := Look.snap(Vector2(x, y))
-	for i in range(3, cells):
-		for side: float in [-1.0, 1.0]:
-			sheet.draw_rect(Rect2(at + Vector2(side * i * 6.0 - 3.0, -3.0), Vector2(6, 6)), Look.LINE)
-	for p: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]:
-		sheet.draw_rect(Rect2(at + Vector2(p) * 6.0 - Vector2(3, 3), Vector2(6, 6)), Look.Cells.GOLD_DARK if p != Vector2i.ZERO else Look.Cells.GOLD)
+	var p := Vector2(x, y)
+	for side: float in [-1.0, 1.0]:
+		var far := side * cells * 6.0
+		sheet.draw_rect(Rect2(Vector2(minf(p.x + side * 16.0, p.x + far), y - 0.8), Vector2(absf(far) - 16.0, 1.6)), Color(Look.GILT, 0.75))
+	Look.diamond(sheet, p, 7.0)

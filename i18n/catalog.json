@@ -389,8 +389,10 @@
   "scripts/ordan/book/book_view.gd:96",
   "scripts/ordan/hub/tower_lesson.gd"
  ],
+ "Start at the star": [
+  "scripts/ordan/book/book_view.gd"
+ ],
  "Start at the red dot": [
-  "scripts/ordan/book/book_view.gd:101",
   "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Trace and release for a Burst. For a Bolt, flick diagonally, release, aim and click.": [

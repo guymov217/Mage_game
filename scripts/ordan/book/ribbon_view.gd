@@ -195,7 +195,7 @@ func _details(row: Dictionary) -> void:
 	if asking == "" or row.key != asking:
 		super(row)
 		return
-	_label(says.full, 792, 480, 576, 38, 25, RUST)
+	_label(says.full, 792, 480, 576, 38, 25, GILT)
 	for i in LIMIT:
 		var r := _of(favourites[i])
 		var x := 795 + 144 * i

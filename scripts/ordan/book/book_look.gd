@@ -1,28 +1,22 @@
 extends RefCounted
-## The one look of the spellbook, for the big book at the lectern and for the small one in the hand: it is made of cells, like
-## everything else in the world. book_cells.gd has the recipes, tools/bake_book.gd turns the book, the ring and the plates into the
-## pictures of art/book/; lines and ribbons are laid out once, when a page is opened. A frame costs only the light that runs along.
-## What has to be drawn and read is not: a spell's line is as crisp as the letters (spell_line.gd, ink_line.gd).
+## The one look of the spellbook, for the big book at the lectern and for the small one in the hand: a book of the night, made of cells like
+## everything else in the world, its pages as dark as the floor a rune burns in. What is written in it is light (light_line.gd) and the
+## game's own lettering and panels: pale cream, a hairline of gold, a small gold diamond. book_cells.gd has the recipes of its body,
+## tools/bake_book.gd turns them into art/book/.
 ##   drawing()   a spell's line on the page       silk()   the ribbon's material (silk_ribbon.gd is the one that moves)
-##   skin()   brass plate, cloth tab, paper tag, list entry, as a style box          dress()  a button in one of them
+##   skin()   a panel: button, list entry, the deep ground a spell shines on       dress()  a button in one of them
 const Cells := preload("res://scripts/ordan/book/book_cells.gd")
+const Light := preload("res://scripts/ordan/book/light_line.gd")
 const CELL := 6.0                                  # page units
 const PLATE := Rect2(-108, -71, 1656, 942)         # the open book's picture on the 1440 x 800 sheet
 const DESK := Vector2(1980, 1200)
-const INK := Color("2c1f33")
-const SEPIA := Color("6a3b20")
-const LINE := Cells.PAPER_LINE
-const GILT := Color("ffe6ac")
+const INK := Color("ffedcb")                       # letters
+const MOON := Color("a9bce6")                      # quieter letters
+const GILT := Color("f2bd62")                      # letters that matter
+const LINE := Color("b5843f")                      # hairlines
+const NIGHT := Color("090d20")                     # the deepest ground
 const THREAD := Cells.CREAM
-const SKINS := {     # its picture; how much of it, seen from its edge, does not stretch; how far it reaches out of its button
-	"brass": ["button_brass", 42, 18],
-	"tab": ["button_tab", 36, 18],
-	"slip": ["button_slip", 30, 18],
-	"entry": ["entry", 36, 18],
-	"focus": ["focus", 30, 24],
-	"field": ["field", 42, 18],                     # the calm ground a spell is drawn on
-	"card": ["card", 24, 18],                       # the same, small, in the list
-}
+const TAB := ["button_tab", 36, 18]                # its picture; how much of it, seen from its edge, does not stretch; how far it reaches out
 
 static var _tex := {}
 static var _grid := {}
@@ -53,7 +47,7 @@ static func luma(c: Color) -> float:
 
 ## A school's colour as dyed silk: light thread must stand out on it.
 static func dye(school: Color) -> Color:
-	var c := school.lerp(Color("3a1a20"), 0.34)
+	var c := school.lerp(Color("1a1c44"), 0.30)
 	var l := luma(c)
 	var k := clampf(l, 0.20, 0.335) / maxf(l, 0.01)
 	return Color(minf(c.r * k, 0.9), minf(c.g * k, 0.9), minf(c.b * k, 0.9))
@@ -65,14 +59,14 @@ const Line := preload("res://scripts/ordan/book/spell_line.gd")
 const Ink := preload("res://scripts/ordan/book/ink_line.gd")
 
 
-## A spell's line on the page: crisp, each part its own colour, its middle in the middle of `room`. Returns the node; its parts, as laid
-## out, are its meta "parts". opts: see Ink.spell; most: no larger than this.
-static func drawing(parts: Array, room: Rect2, width: float, colours: Array, opts := {}, most := INF) -> MeshInstance2D:
-	var there: Array = Ink.laid(Ink.apart(parts), room, width, most)
-	var ink := Ink.new(width)
-	ink.lip = opts.get("lip", 0.0)
-	ink.spell(there, colours, opts)
-	var node := line(ink)
+## A spell's line on the page in the middle of `room`. Returns the node; its parts, as laid out, are its meta "parts". opts: see
+## Light.build; most: no larger than this.
+static func drawing(parts: Array, room: Rect2, width: float, hues: Array, opts := {}, most := INF) -> MeshInstance2D:
+	var there: Array = Light.laid(Light.apart(parts), room, width, most)
+	var made := Light.build(there, hues, width, opts)
+	var node := MeshInstance2D.new()
+	node.mesh = made.mesh
+	node.material = made.matter
 	node.set_meta("parts", there)
 	return node
 
@@ -82,15 +76,8 @@ static func line(ink: Ink) -> MeshInstance2D:
 	node.mesh = ink.mesh()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://art/shaders/book/line_page.gdshader")
-	mat.set_shader_parameter("trail", maxf(40.0, ink.length * 0.22))
-	mat.set_shader_parameter("rim", ink.wide * 0.20)
 	node.material = mat
 	return node
-
-
-## The colours of a spell's three parts (first sign, second sign, ending).
-static func hues(subject: String, payload: String) -> Array:
-	return Ink.colours(subject, payload)
 
 
 # ------------------------------------------------------------------------------------------------ silk
@@ -202,18 +189,46 @@ class PlateBox extends StyleBox:
 	const REPEAT := 18.0
 
 
-static func skin(kind: String, tint := Color.WHITE, shift := Vector2.ZERO) -> PlateBox:
+static func tab(tint := Color.WHITE, shift := Vector2.ZERO) -> PlateBox:
 	var s := PlateBox.new()
-	var row: Array = SKINS[kind]
-	s.tex = picture(row[0])
-	s.keep = row[1]
-	s.reach = row[2]
+	s.tex = picture(TAB[0])
+	s.keep = TAB[1]
+	s.reach = TAB[2]
 	s.tint = tint
 	s.shift = shift
+	_margins(s, shift)
+	return s
+
+
+static func _margins(s: StyleBox, shift := Vector2.ZERO) -> void:
 	s.content_margin_left = 12.0
 	s.content_margin_right = 12.0
 	s.content_margin_top = 2.0 + maxf(0.0, shift.y)
 	s.content_margin_bottom = 2.0
+
+
+## A panel as everywhere in the game: night blue in a hairline of gold. kind: its ground, its line, how much of the line is seen.
+const PANELS := {
+	"slip": ["131a38", "b5843f", 0.75],             # a small thing to press
+	"brass": ["4a3517", "f2bd62", 1.0],             # what the page wants you to do
+	"entry": ["2a2c4c", "f2bd62", 0.85],            # the chosen line of the list
+	"field": ["090d20", "b5843f", 0.80],            # the deep ground a spell shines on
+	"card": ["0b1026", "b5843f", 0.45],
+	"focus": ["00000000", "ffdc92", 1.0],
+}
+
+
+static func skin(kind: String, bright := 1.0, seen := 1.0) -> StyleBoxFlat:
+	var row: Array = PANELS[kind]
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(row[0]) * Color(bright, bright, bright, seen)
+	s.border_color = Color(Color(row[1]), row[2] * seen)
+	s.set_border_width_all(2 if kind == "focus" else 1)
+	s.set_corner_radius_all(5)
+	s.anti_aliasing_size = 0.8
+	if kind == "focus":
+		s.set_expand_margin_all(3.0)
+	_margins(s)
 	return s
 
 
@@ -222,19 +237,35 @@ static func dress(b: Button, kind: String, chosen := false) -> void:
 	match kind:
 		"entry":
 			b.add_theme_stylebox_override("normal", skin("entry") if chosen else StyleBoxEmpty.new())
-			b.add_theme_stylebox_override("hover", skin("entry", Color(1.05, 1.04, 1.0) if chosen else Color(1, 1, 1, 0.50)))
-			b.add_theme_stylebox_override("pressed", skin("entry", Color(0.88, 0.84, 0.80), Vector2(0, 1.5)))
+			b.add_theme_stylebox_override("hover", skin("entry", 1.12 if chosen else 1.0, 1.0 if chosen else 0.5))
+			b.add_theme_stylebox_override("pressed", skin("entry", 0.8))
+		"tab":
+			b.add_theme_stylebox_override("normal", tab(Color(1.5, 1.4, 1.2) if chosen else Color.WHITE))
+			b.add_theme_stylebox_override("hover", tab(Color(1.25, 1.2, 1.1), Vector2(0, -1.5)))
+			b.add_theme_stylebox_override("pressed", tab(Color(0.84, 0.81, 0.79), Vector2(0, 2.0)))
 		_:
-			b.add_theme_stylebox_override("normal", skin(kind, Color(1.35, 1.35, 1.25) if chosen else Color.WHITE))
-			b.add_theme_stylebox_override("hover", skin(kind, Color(1.14, 1.12, 1.04), Vector2(0, -1.5)))
-			b.add_theme_stylebox_override("pressed", skin(kind, Color(0.84, 0.81, 0.79), Vector2(0, 2.0)))
-	b.add_theme_stylebox_override("disabled", StyleBoxEmpty.new() if kind == "entry" else skin(kind, Color(1, 1, 1, 0.30)))
+			b.add_theme_stylebox_override("normal", skin(kind, 1.5 if chosen else 1.0))
+			b.add_theme_stylebox_override("hover", skin(kind, 1.5))
+			b.add_theme_stylebox_override("pressed", skin(kind, 0.75))
+	b.add_theme_stylebox_override("disabled", StyleBoxEmpty.new() if kind == "entry" else (tab(Color(1, 1, 1, 0.3)) if kind == "tab" else skin(kind, 1.0, 0.35)))
 	b.add_theme_stylebox_override("focus", skin("focus"))
-	var word := {"brass": Color("2b1506"), "tab": GILT}.get(kind, INK) as Color
+	var word := {"brass": Color("ffdc92"), "tab": Color("ffdc92")}.get(kind, INK) as Color
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(k, word)
 	b.add_theme_color_override("font_disabled_color", Color(word, 0.38))
-	if kind in ["brass", "tab"]:          # (cut into the metal; stamped in gold)
-		b.add_theme_color_override("font_shadow_color", Color(1.0, 0.92, 0.66, 0.55) if kind == "brass" else Color(0, 0.05, 0.05, 0.8))
-		b.add_theme_constant_override("shadow_offset_x", 0)
-		b.add_theme_constant_override("shadow_offset_y", 1)
+
+
+## The game's small gold diamond, standing in a line.
+static func diamond(c: CanvasItem, p: Vector2, r: float, tone := GILT) -> void:
+	c.draw_colored_polygon(PackedVector2Array([p - Vector2(0, r), p + Vector2(r, 0), p + Vector2(0, r), p - Vector2(r, 0)]), tone)
+
+
+## The deep ground of the open page's spell: a hairline that a diamond breaks above and below.
+static func ground(c: CanvasItem, r: Rect2) -> void:
+	skin("field").draw(c.get_canvas_item(), r)
+	for y: float in [r.position.y, r.end.y]:
+		var p := Vector2(r.get_center().x, y)
+		c.draw_rect(Rect2(p - Vector2(16, 2), Vector2(32, 4)), NIGHT.lerp(Cells.PAPER, 0.5))
+		diamond(c, p, 6.5)
+		for side: float in [-1.0, 1.0]:
+			diamond(c, p + Vector2(side * 15.0, 0), 2.4, LINE)

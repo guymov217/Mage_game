@@ -82,7 +82,7 @@ func _swap(slot: int) -> void:
 
 
 func _ask() -> void:
-	_label("All four ribbons are in use. Which one comes out?", 792, 478, 576, 40, 25, RUST)
+	_label("All four ribbons are in use. Which one comes out?", 792, 478, 576, 40, 25, GILT)
 	for i in LIMIT:
 		var r := _of(favourites[i])
 		var b := _button("", 793 + 145 * i, 524, 139, 124, _swap.bind(i))
