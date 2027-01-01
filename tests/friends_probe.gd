@@ -146,6 +146,11 @@ func _host() -> void:
 			break
 	if not await _until("glass boots", func(): return home.boots_left(1) > 0.0, 2.0):
 		return
+	print("HOST table ", b.global_position, " broken ", b.broken, " guest at ", m.wizard(1).f.torso.global_position)
+	m.court.solid.contacted.connect(func(p, h):
+		if p.caster == m.wizard(1).f:
+			print("HOST ", p.school, " of the guest lands at ", h.at, " on ", h.get("collider"), " table whole ", is_instance_valid(b) and not b.broken))
+	m.casters[1].fizzled.connect(func(_s, _at, why): print("HOST the guest's drawing ", why))
 	if not await _until("a table that walks", func(): return home.march != null and home.march.rows.any(func(r): return int(r.hops) >= 2), 50.0):
 		return
 	await get_tree().create_timer(3.0).timeout
@@ -211,10 +216,9 @@ func _throw(ids: Array, at: Vector3, seen: Callable) -> bool:
 			await get_tree().physics_frame
 		if not pair.commands.charged:
 			continue
-		var from: Vector3 = pair.m.cams[1].global_position
-		var delta := at - from
-		pair.commands.aim(atan2(delta.x, delta.z), atan2(delta.y, Vector2(delta.x, delta.z).length()))
-		for i in 30:
+		for i in 60:      # (the eye goes round him as he turns)
+			var delta: Vector3 = at - pair.m.cams[1].global_position
+			pair.commands.aim(atan2(delta.x, delta.z), atan2(delta.y, Vector2(delta.x, delta.z).length()))
 			await get_tree().physics_frame
 		pair.commands.press(st.hand)
 		pair.commands.unpress(st.hand)

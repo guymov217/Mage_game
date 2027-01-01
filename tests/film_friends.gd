@@ -5,7 +5,7 @@ extends Node
 ## Prints "CUT in/out <frame>": building the court and settling are not drawn and are cut out by these numbers.
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Room := preload("res://tests/friends_kit.gd")
-const NOTES := {"march": "Animation twice: the furniture gets up", "doors": "Space: in by one door, out by the other",
+const NOTES := {"stall": "Animation: the fruit stall gets up and comes for him", "march": "Animation twice: the furniture gets up", "doors": "Space: in by one door, out by the other",
 	"boots": "Alchemy rune: boots of glass", "moths": "Beasts twice: moths eat a slow drawing",
 	"field": "Levitation twice: a field without weight", "crush": "Gravity twice: everything falls to one point", "cage": "Necromancy twice: a cage of ribs",
 	"geyser": "Water raised: a geyser under his boots", "pillar": "Ice raised: a pillar under his boots", "wind": "Air raised: the wind carries him"}
