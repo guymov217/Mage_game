@@ -4,29 +4,27 @@ extends "res://tests/pair_beast_kit.gd"
 
 ## The creature rooms are bare. A pair that wakes, lifts or charges a loose thing is given one here, at the places its own suite
 ## gives it (clutter_kit, test_pairs_live_conductor, test_pairs_steered_prop): without one it rightly says so and does nothing.
-const IRON := ["iron_guard", "live_conductor"]
-var _id := ""
+const LOOSE := ["iron_guard", "live_conductor", "prop_drop", "steered_prop"]
 
 
-func room(key: String) -> CreatureDirector:
-	var d := await super(key)
-	var at := d.active[0].pos() as Vector3
-	var way := (d.player() - at).slide(UP).normalized()
-	if _id == "prop_drop":
+func _furnish(d: CreatureDirector, id: String) -> void:
+	var at := (d.active[0].pos() as Vector3).slide(UP)
+	var me := d.player()
+	var way := (me - at).slide(UP).normalized()
+	if id == "prop_drop":
 		for gap: float in [1.31, 2.63, 4.83]:
 			_thing(d, "wood", at + way * gap + way.cross(UP) * 1.12, Vector3(0.43, 0.62, 0.46), UP * 0.36)
-	elif _id == "steered_prop":
+	elif id == "steered_prop":
 		# (It walks there by itself: one bench before the wizard, on the open side, and no nearer litter for the hand to take.)
 		const Stock := preload("res://scripts/duel/pairs/prop_stock.gd")
 		for i in 120:
-			var item := Stock.nearest(d.yard, d.player().slide(UP) + UP, false)
+			var item := Stock.nearest(d.yard, me.slide(UP) + UP, false)
 			if item.is_empty() or float(item.d) > 6.0 or not Stock.take(item):
 				break
-		_thing(d, "wood", d.player().slide(UP) - way * 0.85 - way.cross(UP) * 0.64, Vector3(0.43, 0.62, 0.46), UP * 0.36)
-	elif _id in IRON:
+		_thing(d, "wood", me.slide(UP) - way * 0.85 - way.cross(UP) * 0.64, Vector3(0.43, 0.62, 0.46), UP * 0.36)
+	else:
 		_thing(d, "iron", d.wizard.f.torso.global_position - way * 1.34 - way.cross(UP) * 0.19, Vector3(0.18, 0.21, 0.21), Vector3.ZERO)
 	await Kit.steps(self, 3)
-	return d
 
 
 func _thing(d: CreatureDirector, matter: String, at: Vector3, size: Vector3, mid: Vector3) -> void:
@@ -38,7 +36,6 @@ func _thing(d: CreatureDirector, matter: String, at: Vector3, size: Vector3, mid
 func answers(key: String, forms := ["bolt"], ids := BOOK.keys()) -> void:
 	for id: String in ids:
 		for form: String in forms:
-			_id = id
 			var d: CreatureDirector
 			if id=="washdown" and form=="bolt" and key=="moth_mother":
 				d=await preload("res://tests/test_pairs_washdown_height.gd").mother_hall(self)
@@ -53,6 +50,21 @@ func answers(key: String, forms := ["bolt"], ids := BOOK.keys()) -> void:
 			# subsequent paid crest, starting with a fresh cell baseline.
 			var tide := id=="washdown" and form=="bolt" and key in ["living_bell","moth_mother"]
 			var landed := []
+			if id == "steered_prop" and key == "living_bell":
+				# (A bench that walks on the floor meets the bell once it is down. In some swings it dies by its clapper as the mount gives way: another room then.)
+				var down := false
+				for attempt in 4:
+					down = await preload("res://tests/test_pairs_washdown_height.gd").prepare(self, d, a, key, true)
+					if down:
+						break
+					await shut(d)
+					d = await room(key)
+					d.caster.draw_then_aim = true
+					a = d.active[0]
+					await Kit.steps(self, attempt)
+				if not t.check(down, "the bell is down before the bench is called"):
+					await shut(d)
+					continue
 			if tide:
 				var prepared: bool = await preload("res://tests/test_pairs_washdown_height.gd").prepare(self,d,a,key,true)
 				if not t.check(prepared and is_instance_valid(a) and a.alive,"the live target comes into reach before the paid crest"):
@@ -61,6 +73,8 @@ func answers(key: String, forms := ["bolt"], ids := BOOK.keys()) -> void:
 				d.impact_landed.connect(func(h: HitEvent, victim: Creature, part: VoxelPart, answer: Dictionary, trial: int):
 					if victim==a and trial>0 and is_instance_valid(part):
 						landed.append({"trial":trial,"loss":answer.get("dmg",0.0),"dv":victim.last_knock.get("dv",0.0),"at":h.point}))
+			if id in LOOSE:
+				await _furnish(d, id)
 			var cells: int = a.visual.cell_count()
 			var start := a.pos()
 			var c := await cast_at(d, a, BOOK[id], form)
