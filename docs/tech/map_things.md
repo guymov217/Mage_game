@@ -32,7 +32,8 @@ One ordinary physical thing stands in each social map (Guy, 31 Dec 2026). The sh
   off. A dash into its face; not past it.
 - **What it does to him.** He is hurt where he met it, as on a wall or a table: `_meet` calls `crash.crash` (crash_wounds.gd), by what the shell is made of
   (`add_shell`'s matter), and an aimed throw's harder crash is told as everywhere (`Knockback.smashed`, party_smash.gd). Taken along by a hold he gets the rest of
-  his wounds there, and the crash and the floor are one bill (`release`). Whom a thing throws (`release(f, v, true)`, `push(..., true)`) smashes on into whatever
+  his wounds there, and the crash and the floor are one bill (`release`). While it holds him, and until he is up, his arms pass his own
+  trunk (`PartyRise.arms_pass`): a hard throw leaves one behind his back, and no pull brings it round. Whom a thing throws (`release(f, v, true)`, `push(..., true)`) smashes on into whatever
   comes next. All of it inside the limit.
 - **The limit.** From the first touch to standing 3.4 s at most. It is enforced, not only planned (`_in_time`): a rise that begins late or is knocked down again is
   hurried (`rise_least_s`), in the last 0.4 s his back is straightened, and at the limit he is on his feet. Coming down from a thing's throw never cuts his spine, nor does the next scratch there (`_struck_down`, `Fighter.cord_mark` and `cord_back`: what was torn then never counts, and a blade into that hole

@@ -40,6 +40,7 @@ var log_: Array = []          # (tests) {what, slot, t}
 var _match: DuelMatch
 var _replica := false
 var _jumps := {}              # slot -> true: Space since the last step
+var _arms: Dictionary = {}    # Fighter id -> {f, pairs, clear}: whose arms pass his own trunk (PartyRise.arms_pass), from a hold till he is up
 var _apart: Array = []        # men let go inside the solid that held them: [f, shell], till they are clear of it
 var _after := 0.0             # seconds since the round was decided (the match's own count starts again between "over" and "match_over")
 var _let_go := false          # whoever a thing still held then has been let go
@@ -476,6 +477,13 @@ func _watch(dt: float) -> void:
 		if f.state == "stand" and not holds.has(id) and gone > 0.05:
 			spans.append({"slot": f.slot, "by": row.by, "s": gone})
 			lost.erase(id)
+	for id: int in _arms.keys():
+		var a: Dictionary = _arms[id]
+		var up: bool = not is_instance_valid(a.f) or not (a.f as Fighter).alive or ((a.f as Fighter).state == "stand" and not holds.has(id))
+		a.clear = float(a.clear) + dt if up else 0.0
+		if float(a.clear) > Tuning.f("party.rise_apart_s"):
+			Rise.arms_meet(a.pairs)
+			_arms.erase(id)
 	if Engine.get_physics_frames() % 4 != 0:
 		return                                             # (whether he is clear of it: often enough)
 	for i in range(_apart.size() - 1, -1, -1):
@@ -584,6 +592,8 @@ func hold(t: Thing, f: Fighter, loose := 0.35) -> bool:
 	for b: Breakable in t.shells:
 		_through(f, b, true)
 		_apart.append([f, b])
+	if not _arms.has(id):
+		_arms[id] = {"f": f, "pairs": Rise.arms_pass(f), "clear": 0.0}
 	var w := _match.wizard(f.slot)
 	holds[id] = {"f": f, "thing": t, "rel": rel, "loose": loose, "was": w.move_world.length() > 0.3, "t": _match.clock, "fl": fl}
 	_jumps.erase(f.slot)

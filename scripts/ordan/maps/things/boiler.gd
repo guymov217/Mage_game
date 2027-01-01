@@ -227,11 +227,13 @@ func took(f: Fighter, _hit: Dictionary) -> void:
 	var turn := deg_to_rad(roll())
 	var u := across * cos(turn) - Vector3.UP * sin(turn)
 	var v := across * sin(turn) + Vector3.UP * cos(turn)
-	var arms := Vector3.ZERO
-	for q: VoxelPart in rel:
-		arms += (rel[q] as Transform3D).origin * (1.0 if String(q.part_name).ends_with("L") else (-1.0 if String(q.part_name).ends_with("R") else 0.0))
-	var hand := 1.0 if arms.dot(u) >= 0.0 else -1.0
 	var face := 1.0 if (rel[f.torso] as Transform3D).basis.z.dot(out) >= 0.0 else -1.0
+	# (Which side his left is on goes by his trunk, as it will lie: limbs that swing across it in a hard throw gave a place on the
+	# wrong side, and an arm stayed there folded behind him.)
+	var hand := 1.0
+	for q: VoxelPart in rel:
+		if q.part_name == &"upperArmL" or q.part_name == &"upperArmR":
+			hand = face * signf(q.pa.x) * (1.0 if q.part_name == &"upperArmL" else -1.0)
 	for q: VoxelPart in rel:
 		var spot: Variant = SPLAYED.get(String(q.part_name))
 		if spot == null:

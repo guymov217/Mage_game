@@ -85,6 +85,16 @@ func _creep(dt: float) -> void:
 
 func _apart() -> void:
 	f._legs_apart(false)   # (as standing: Fighter.fall sets them against each other again)
+	pairs = arms_pass(f)
+
+
+func _meet_again() -> void:
+	arms_meet(pairs)
+
+
+## His arms pass the rest of him (an arm caught behind his back came round by no force): the pairs that do from now on, for arms_meet.
+static func arms_pass(f: Fighter) -> Array:
+	var new := []
 	for a: VoxelPart in f.parts:
 		if not is_instance_valid(a) or a.severed or not (String(a.part_name).begins_with("forearm") or String(a.part_name).begins_with("upperArm")):
 			continue
@@ -92,14 +102,15 @@ func _apart() -> void:
 			if b == a or not is_instance_valid(b) or b.severed or b in a.get_collision_exceptions():
 				continue
 			a.add_collision_exception_with(b)
-			pairs.append([a, b])
+			new.append([a, b])
+	return new
 
 
-func _meet_again() -> void:
-	for pr: Array in pairs:
+static func arms_meet(those: Array) -> void:
+	for pr: Array in those:
 		if is_instance_valid(pr[0]) and is_instance_valid(pr[1]):
 			pr[0].remove_collision_exception_with(pr[1])
-	pairs.clear()
+	those.clear()
 
 
 ## Which way out from under what is over or against him: to the nearest of the places round him where a man stands upright
