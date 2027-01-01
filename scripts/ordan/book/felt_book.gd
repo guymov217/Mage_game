@@ -15,7 +15,7 @@ const PAGE_DARK := Color("c9ac7c")
 const THREAD := Color("f4e6c4")
 const BRASS := Color("dca53c")
 const BRASS_DARK := Color("7c5220")
-const BRICK := Color("a9322c")                     # every ending: the red of the market's target board
+const BRICK := Color("a9322c")                     # the red of the market's target board
 
 
 static func _wobble(a: int, b := 0) -> float:
@@ -69,8 +69,6 @@ static func half(side: int) -> Felt:
 				var tone := PAGE_TONE
 				if d < 2.6 and z < top - 1:          # (the cut edge: sheet by sheet)
 					tone = PAGE_TONE if sheet % 2 == 0 else PAGE_DARK
-				elif absf(d - 4.0) < 0.55 and posmod(x + y, 7) < 4 and x > 7:
-					tone = PAGE_DARK
 				var k := 0.985 + 0.03 * _wobble(x / 4, y / 4)
 				put.call(x, y, z, Color(tone.r * k, tone.g * k, tone.b * k))
 	# A tongue of his sash's cloth with a brass button: what keeps it shut.
@@ -124,21 +122,21 @@ static func leaf() -> Felt:
 
 # ------------------------------------------------------------------------------------------------ what is sewn on
 
-static func _button(put: Callable, at: Vector2, radius: float, z: int) -> void:
+## A round button sewn on with a cross of thread. tones: its back, its rim, its middle, the thread.
+static func _button(put: Callable, at: Vector2, radius: float, z: int, tones := [BRASS_DARK, BRASS.lightened(0.18), BRASS, Color("6a3b20")]) -> void:
 	for x in range(floori(at.x - radius - 1), ceili(at.x + radius + 1)):
 		for y in range(floori(at.y - radius - 1), ceili(at.y + radius + 1)):
 			var p := Vector2(x + 0.5, y + 0.5) - at
 			var r := p.length()
 			if r > radius:
 				continue
-			put.call(Vector3i(x, y, z), BRASS_DARK if r > radius - 1.1 else BRASS)
+			put.call(Vector3i(x, y, z), tones[0])
 			if r < radius - 0.5:
-				put.call(Vector3i(x, y, z + 1), BRASS.lightened(0.12) if r > radius - 2.0 else BRASS)
-			if r < radius - 0.9 and r > radius - 2.1:
-				put.call(Vector3i(x, y, z + 2), BRASS.lightened(0.18))
-			# (Sewn on with a cross of thread.)
-			if radius > 3.5 and r < radius * 0.48 and (absf(p.x) < 0.8 or absf(p.y) < 0.8):
-				put.call(Vector3i(x, y, z + 2), Color("6a3b20"))
+				put.call(Vector3i(x, y, z + 1), tones[1] if r > radius - 2.2 else tones[2])
+			if r < radius - 0.9 and r > radius - 2.2:
+				put.call(Vector3i(x, y, z + 2), tones[1])
+			if r < radius * 0.48 and (absf(p.x) < 0.8 or absf(p.y) < 0.8):
+				put.call(Vector3i(x, y, z + 2), tones[3])
 
 
 ## What is cut out of felt is given by its edge: {"cells", "corners"}: place -> [how far outside the edge (inside: under 0), the way
@@ -197,6 +195,14 @@ static func applique(parts: Array, hues: Array, pen: float, opts := {}) -> Felt:
 		var points := PackedVector2Array()
 		for p: Vector2 in part.points:
 			points.append(Vector2(p.x, -p.y))
+		if part.form == "wall":          # (the sweep is the wall one raises: a low battlement)
+			var step := (points[-1] - points[0]).normalized()
+			var far := points[0].distance_to(points[-1])
+			var n := maxi(2, roundi((far - pen) / (pen * 1.5)))
+			for m in n:
+				var c := points[0] + step * (pen * 0.75 + (far - pen * 1.0) * m / (n - 1.0) * 0.86) + Vector2(0, pen * 0.72)
+				_cut(f, high, _patch(PackedVector2Array([c + Vector2(-0.42, -0.5) * pen, c + Vector2(-0.42, 0.42) * pen, c + Vector2(0.42, 0.42) * pen,
+					c + Vector2(0.42, -0.5) * pen])), tone, false)
 		_cut(f, high, _strip(points, pen * 0.5), tone, true)
 		if opts.get("end", true) and i == parts.size() - 1:
 			if part.role == "ending":
@@ -209,7 +215,7 @@ static func applique(parts: Array, hues: Array, pen: float, opts := {}) -> Felt:
 					var w := Vector2(pen * 0.78, 0)
 					var h := Vector2(0, pen * 1.02)
 					var neck := Vector2(pen * 0.14, 0)
-					_cut(f, high, _patch(PackedVector2Array([c + h - w, c + h + w, c + neck, c - h + w, c - h - w, c - neck])), tone.lightened(0.10), false)
+					_cut(f, high, _patch(PackedVector2Array([c + h - w, c + h + w, c + neck, c - h + w, c - h - w, c - neck])), THREAD.darkened(0.12), false)
 					for up: float in [-1.0, 1.0]:
 						_cut(f, high, _strip(PackedVector2Array([c + h * up - w * 1.1, c + h * up + w * 1.1]), pen * 0.20), BRASS, false)
 			else:
@@ -228,7 +234,8 @@ static func applique(parts: Array, hues: Array, pen: float, opts := {}) -> Felt:
 			if Vector2(q).distance_to(at) < pen * 0.72:
 				for z in top:
 					f.put(Vector3i(q.x, q.y, z), BRASS_DARK)
-		_button(func(q: Vector3i, c: Color) -> void: f.put(q, c), at, maxf(4.0, pen * 0.76), top)
+		_button(func(q: Vector3i, c: Color) -> void: f.put(q, c), at, maxf(4.0, pen * 0.78), top,
+			[BRICK.darkened(0.5), THREAD, BRICK, THREAD] if opts.get("red", false) else [BRASS_DARK, BRASS.lightened(0.18), BRASS, BRASS_DARK])
 		for q: Vector2i in f.outline.keys():
 			if Vector2(q).distance_to(at) < pen * 0.80 + 1.2:
 				f.outline.erase(q)
@@ -242,14 +249,13 @@ static func _heading(points: PackedVector2Array) -> Vector2:
 	return (points[-1] - points[i]).normalized()
 
 
-## Lay one piece down: its backing, two cells of felt and a third in its middle; over what lies there already it climbs.
+## Lay one piece down: its backing, two cells of felt and a third in its middle; over what lies there already it climbs. Dyed felt is
+## sewn down with its own dark thread, a little inside its edge; his own cloth has the trim of his sleeves round it.
 static func _cut(f: Felt, high: Dictionary, piece: Dictionary, tone: Color, sewn: bool, hem := HEM) -> void:
-	var dark := tone.darkened(0.45)
-	var light := tone.lightened(0.42)
-	var half := 99.0
+	var his := tone.a < 0.9
+	var dark := Color(tone.r * 0.5, tone.g * 0.5, tone.b * 0.5, tone.a)
+	var thread := Color(tone.r * 0.74, tone.g * 0.74, tone.b * 0.74, tone.a)
 	var new := {}
-	for q: Vector2i in piece.cells:
-		half = minf(half, piece.cells[q][0])
 	for q: Vector2i in piece.cells:
 		var d: float = piece.cells[q][0]
 		var from: int = high.get(q, 0)
@@ -266,8 +272,10 @@ static func _cut(f: Felt, high: Dictionary, piece: Dictionary, tone: Color, sewn
 			f.put(Vector3i(q.x, q.y, z), tone if z > 0 else dark)
 		for z in range(top, high.get(q, 0)):
 			f.cells.erase(Vector3i(q.x, q.y, z))
-		if sewn and d < half + 0.95 and fposmod(piece.cells[q][1] - 2.0, 7.0) < 4.2:
-			f.put(Vector3i(q.x, q.y, top - 1), light)
+		if his and d > -1.5:
+			f.put(Vector3i(q.x, q.y, top - 1), Felt.of(1.25, Felt.TRIM))
+		elif sewn and not his and absf(d + 1.7) < 0.5 and fposmod(piece.cells[q][1], 5.0) < 3.0:
+			f.put(Vector3i(q.x, q.y, top - 1), thread)
 		new[q] = top
 	high.merge(new, true)
 	for q: Vector2i in piece.corners:
@@ -314,15 +322,31 @@ static func ribbon(schools: Array, long: int, tall: int, tone: Color) -> Felt:
 	return f
 
 
+## A needle standing on its point, a little aslant.
+static func needle() -> Felt:
+	var f := Felt.new()
+	for k in 26:
+		for x in 2:
+			for y in 2:
+				if k > 2 or x + y == 0:
+					f.put(Vector3i(x + k / 4, y + k / 2, 1 + k), Color("f3ead2") if k % 9 < 6 else Color("b9b2a6"))
+	return f
+
+
 # ------------------------------------------------------------------------------------------------ dyes
 
 ## A school's dye. They are the cloths of this world (awnings, robes, carpets), one for each school, all far enough from the page.
 const DYES := {
-	"fire": "cf5f17", "water": "2b5fb8", "earth": "6b4526", "air": "6f8f8c", "ice": "1f93ad", "lightning": "a88407",
-	"telekinesis": "8e44b4", "levitation": "8272b4", "metal": "5c6b80", "psychic": "b8357f", "shadow": "4c3f7c", "necromancy": "1d8060",
-	"life": "4a8f24", "blood": "7a1034", "arcane": "3f4778", "time": "96682f", "blades": "747044", "gravity": "3a2a6c",
-	"space": "0f7159", "alchemy": "ad6a0e", "size": "b0592f", "illusion": "7761bd", "sound": "23877c", "nature": "567a25",
-	"light": "93803a", "animation": "9c6040", "beasts": "7c4020", "chaos": "b41a74"}
+	"fire": "b76631", "water": "3b5d99", "earth": "634730", "air": "788b86", "ice": "3a8999", "lightning": "9f8228",
+	"telekinesis": "844e9a", "levitation": "8375a1", "metal": "626a76", "psychic": "a14374", "shadow": "4d426b", "necromancy": "33765d",
+	"life": "578538", "blood": "661a33", "arcane": "444868", "time": "8d6a3f", "blades": "746e4d", "gravity": "3a2d5a",
+	"space": "246755", "alchemy": "9e6c2a", "size": "9e5f3f", "illusion": "7865a3", "sound": "3a7d73", "nature": "5d7336",
+	"light": "8f7f4b", "animation": "90644b", "beasts": "70442c", "chaos": "982a68"}
+
+
+## Every ending is a strip of his robe's own cloth, edged as his sleeves are: the school gives the sign, the hand gives the ending.
+const HIS_OWN := Color(0.80, 0.80, 0.80, Felt.ROBE)
+const WORD_OF_ENDING := Color("3f4358")
 
 
 static func dye(school: String) -> Color:
@@ -330,4 +354,4 @@ static func dye(school: String) -> Color:
 
 
 static func hues(a: String, b: String) -> Array:
-	return [dye(a), dye(b), BRICK]
+	return [dye(a), dye(b), HIS_OWN]

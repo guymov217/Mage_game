@@ -13,11 +13,6 @@ static func dye(row: Dictionary) -> Color:
 	return Caster.school_color(row.subject).lerp(Color("3a1a20"), 0.42)
 
 
-func _fit() -> void:
-	super()
-	sheet.position.x += 50.0 * sheet.scale.x
-
-
 func _reload() -> void:
 	super()
 	_order()

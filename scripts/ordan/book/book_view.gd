@@ -1,6 +1,8 @@
 extends Control
 ## The same journal at the lectern and over a paused lab. Rows are spells that were really drawn; the line shown for each is the
 ## one the recognizer knows it by (spell_line.gd).
+## It is no panel: this control lays the page out and hears the mouse and the keys; what one sees is the book itself (felt_spread.gd),
+## a thing that lies in the world where `lay_on` puts it, or before the reader's eyes.
 ## The four examples on an empty page are a primer, never written to the save.
 signal closed
 signal practice(first_lesson: bool)
@@ -14,6 +16,8 @@ const Contest := preload("res://scripts/ordan/book/scroll_duel.gd")
 const Awards := preload("res://scripts/ordan/book/academy_awards.gd")
 const AwardInk := preload("res://scripts/ordan/book/award_ink.gd")
 const Look := preload("res://scripts/ordan/book/book_look.gd")
+const Spread := preload("res://scripts/ordan/book/felt_spread.gd")
+const Recipe := Spread.Recipe
 const Line := Look.Line
 const Ink := Look.Ink
 const SIZE := Vector2(1440, 800)
@@ -45,68 +49,97 @@ var edit: LineEdit
 var sheet: Control
 var primer := false
 var _title: Font
-var _desk: Control
 var _note: Label
 var _ring := [Vector2(1080, 312), 0.94]            # the ring round a chapter's number or a medal: its middle and its size
-var _headed := false
 var _rules: Array[Rect2] = []                      # thin lines under what is listed
 var _field := Rect2()                              # the calm ground the open page's spell is drawn on
-var _cards: Array[Rect2] = []                      # and the small ones in the list
-var _running: Array = []                           # [the line, its timeline, how long the light has been under way, the light]
+var _running: Array = []                           # [the line, its timeline, how long the needle has been under way, the needle]
+var spread: Spread                                  # the book itself; null where nothing is drawn
+var _port: SubViewport
+var _place_at: Node3D
+var _how := Transform3D.IDENTITY
+const SHARP := 1.6
+
+
+## Where the book lies: on `thing` (a lectern), its spine's middle and its leaves as `how` says; without it, in front of the camera.
+func lay_on(thing: Node3D, how: Transform3D) -> void:
+	_place_at = thing
+	_how = how
+
+
+## The book in its owner's own cloth.
+func dress_as(w: Node) -> void:
+	if spread != null and is_instance_valid(w):
+		spread.book.dress_as(w)
 
 
 func _ready() -> void:
 	name = "Spellbook"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# The desk it lies on goes dark away from the lamp.
-	var lamp := GradientTexture2D.new()
-	lamp.gradient = Gradient.new()
-	lamp.gradient.set_color(0, Color(0.05, 0.03, 0.08, 0.10))
-	lamp.gradient.set_color(1, Color(0.030, 0.028, 0.075, 0.90))
-	lamp.fill = GradientTexture2D.FILL_RADIAL
-	lamp.fill_from = Vector2(0.42, 0.40)
-	lamp.fill_to = Vector2(1.08, 0.92)
-	lamp.width = 128
-	lamp.height = 72
-	var shade := TextureRect.new()
-	shade.texture = lamp
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shade.mouse_filter = MOUSE_FILTER_STOP
-	_desk = Control.new()
-	_desk.mouse_filter = MOUSE_FILTER_IGNORE
-	_desk.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_desk.draw.connect(_paint_desk)
-	add_child(_desk)
-	add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_STOP
 	_title = load("res://art/fonts/Cinzel.ttf")
 	sheet = Control.new()
-	sheet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sheet.size = SIZE
 	sheet.draw.connect(_paint)
-	add_child(sheet)
-	resized.connect(_fit)
-	_fit()
+	_port = SubViewport.new()
+	_port.name = "Page"
+	_port.size = Vector2i(Vector2(SIZE.x, SIZE.y + Spread.HEAD) * SHARP)
+	_port.canvas_transform = Transform2D(0.0, Vector2(SHARP, SHARP), 0.0, Vector2(0, Spread.HEAD * SHARP))
+	_port.transparent_bg = true
+	_port.disable_3d = true
+	_port.gui_embed_subwindows = true
+	_port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_port.add_child(sheet)
+	add_child(_port)
+	if DisplayServer.get_name() != "headless":
+		spread = Spread.new()
+		add_child(spread)
+		spread.print_on(_port.get_texture())
+		_settle()
 	_reload()
 
 
-func _fit() -> void:
-	var k := minf(size.x / 1600.0, size.y / 900.0)
-	sheet.scale = Vector2(k, k)
-	sheet.position = (size - SIZE * k) * 0.5
-	_desk.queue_redraw()
+func _settle() -> void:
+	if is_instance_valid(_place_at):
+		spread.global_transform = _place_at.global_transform * _how
+		return
+	var eye := get_viewport().get_camera_3d()
+	if eye != null:          # (held up before his eyes, a little below them and leaning back)
+		var far := 0.60 / tan(deg_to_rad(eye.fov) * 0.5) * 0.5
+		spread.global_transform = eye.global_transform * Transform3D(Basis(Vector3.RIGHT, -0.16), Vector3(0.05, -0.015, -far - 0.02))
 
 
-func _paint_desk() -> void:
-	var step := Look.DESK * sheet.scale
-	var from := sheet.position + (SIZE * 0.5 - Look.DESK * 0.5) * sheet.scale
-	var wood := Look.picture("desk")
-	for x in range(-2, 3):
-		for y in range(-1, 2):
-			var r := Rect2(from + Vector2(x, y) * step, step)
-			if r.intersects(Rect2(Vector2.ZERO, size)):
-				_desk.draw_texture_rect(wood, r, false)
+func _page_at(ev: InputEventMouse) -> Vector2:
+	var eye := get_viewport().get_camera_3d()
+	var at := spread.point(eye, ev.global_position) if spread != null and eye != null else Vector2.INF
+	return Vector2(-500, -500) if at == Vector2.INF else at
+
+
+func _gui_input(ev: InputEvent) -> void:
+	if ev is InputEventMouse:
+		var on := ev.duplicate() as InputEventMouse
+		on.position = (_page_at(ev) + Vector2(0, Spread.HEAD)) * SHARP
+		on.global_position = on.position
+		if ev is InputEventMouseMotion:
+			on.relative = ev.relative * SHARP
+		_port.push_input(on, true)
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND if _port.gui_get_hovered_control() is Button else CURSOR_ARROW
+		accept_event()
+
+
+## The keys belong to the page while it is open (what it does not use goes on to whoever opened it).
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventMouse or not is_visible_in_tree():
+		return
+	var writing := edit != null and is_instance_valid(edit) and edit.has_focus()
+	var turns := ev.is_action("ui_focus_next") or ev.is_action("ui_focus_prev") or ev.is_action("ui_accept") or ev.is_action("ui_up") or ev.is_action("ui_down") \
+		or ev.is_action("ui_left") or ev.is_action("ui_right")
+	if not writing and not turns:
+		return
+	_port.push_input(ev.duplicate())
+	if (writing and ev is InputEventKey and ev.keycode != KEY_ESCAPE) or _port.gui_get_focus_owner() != null:
+		get_viewport().set_input_as_handled()
 
 
 func _reload() -> void:
@@ -138,25 +171,24 @@ func _clear() -> void:
 	edit = null
 	_rules.clear()
 	_running.clear()
-	_headed = false
 	_ring = [Vector2(1080, 320), 1.08]
 	_field = Rect2()
-	_cards.clear()
+	if spread != null:
+		spread.clear()
 
 
-## A light runs along the big drawing as the wand does, and waits where the wand waits. Nothing else moves here.
+## A needle goes along the big drawing as the wand does, and waits where the wand waits. Nothing else moves here.
 func _process(dt: float) -> void:
-	if _running.is_empty() or not is_instance_valid(_running[0]):
+	if spread == null:
+		return
+	if not is_instance_valid(_place_at):
+		_settle()
+	if _running.is_empty() or not is_instance_valid(_running[3]):
 		return
 	_running[2] += dt
-	var line: MeshInstance2D = _running[0]
 	var now := Ink.light(_running[1], _running[2])
-	var mat := line.material as ShaderMaterial
-	mat.set_shader_parameter("head", now.x)
-	mat.set_shader_parameter("glow", now.y)
-	var spark: MeshInstance2D = _running[3]
-	spark.position = Ink.spot(line.get_meta("parts"), now.x)
-	spark.modulate.a = now.y
+	(_running[3] as Node3D).visible = now.y > 0.4
+	spread.needle(_running[0], _running[3], now.x, 0.5 + 0.5 * sin(_running[2] * 16.0))
 
 
 func _select(index: int) -> void:
@@ -170,7 +202,6 @@ func _select(index: int) -> void:
 	if Exam.graduated():
 		_tab(2, Loc.t("Academy seal"), _seal_page)
 	_label(Loc.t("The Spellbook"), 74, 44, 568, 62, 44, INK, true)
-	_headed = true
 	_head()
 	for i in range(first, mini(first + PAGE, rows.size())):
 		var r: Dictionary = rows[i]
@@ -192,8 +223,10 @@ func _select(index: int) -> void:
 	if rows.size() > PAGE:
 		var prev := _button(Loc.t("Previous"), 74, 695, 150, 46, _select.bind(first - PAGE))
 		prev.disabled = first == 0
+		_faint(prev)
 		var nex := _button(Loc.t("Next"), 492, 695, 150, 46, _select.bind(first + PAGE))
 		nex.disabled = first + PAGE >= rows.size()
+		_faint(nex)
 		_label(page_count(), 262, 695, 192, 46, 23, RUST)
 	_award_button(_select.bind(active))
 	var heading := Loc.t(String(row.subject).capitalize()) if primer else Book.title(row)
@@ -254,7 +287,7 @@ func _award_button(back: Callable) -> void:
 ## The other parts of the book stand out over its head, as leather tabs.
 func _tab(slot: int, line: String, action: Callable) -> Button:
 	var b := _button(line, 88 + slot * (TAB_W + 8), -34, TAB_W, 54, action)
-	Look.dress(b, "tab")
+	_dress(b, "tab")
 	return b
 
 
@@ -398,7 +431,7 @@ func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 		_label("%d / %d" % [Course.bookmark(chapter), Course.pages(chapter)], 935, 270, 290, 100, 52, RUST, true)
 		_label(Loc.t("Complete this chapter to open its scrolls."), 803, 492, 554, 85, 25, INK, false, true, true)
 		_label("F4    ·    " + Loc.t("Class journal"), 796, 598, 568, 54, 25, TEAL)
-	Look.dress(_tab(0, Loc.t("Ink scrolls"), _open_scrolls), "tab", true)
+	_dress(_tab(0, Loc.t("Ink scrolls"), _open_scrolls), "tab", true)
 	_award_button(_scroll_page.bind(chapter, slot, retry))
 	_button(Loc.t("Close the book") + "   [B]", 790, 693, 260, 50, closed.emit)
 	_button(Loc.t("The Spellbook"), 1071, 693, 295, 50, _select.bind(active), true)
@@ -504,14 +537,13 @@ func _details(row: Dictionary) -> void:
 	edit.add_theme_color_override("font_color", INK)
 	edit.add_theme_color_override("font_placeholder_color", Color(INK, 0.7))
 	edit.add_theme_color_override("caret_color", RUST)
-	var line := StyleBoxFlat.new()          # (a line to write on)
-	line.bg_color = Color(1.0, 0.97, 0.86, 0.42)
-	line.border_color = Color(Look.SEPIA, 0.75)
-	line.border_width_bottom = 2
+	var line := StyleBoxEmpty.new()
 	line.content_margin_left = 10.0
 	edit.add_theme_stylebox_override("normal", line)
-	edit.add_theme_stylebox_override("focus", Look.skin("focus"))
+	edit.add_theme_stylebox_override("focus", line)
 	_place(edit, 798, 606, 385, 49)
+	if spread != null:          # (a line of stitches to write on)
+		spread.stitches(Vector2(802, 652), 372)
 	edit.text_submitted.connect(_rename)
 	_button(Loc.t("Rename"), 1197, 606, 166, 49, _rename)
 
@@ -531,11 +563,11 @@ func _rename(_typed := "") -> void:
 
 ## The same words as _formula, each in the colour its part of the line has.
 func _told_apart(row: Dictionary, where: Rect2, px: int) -> void:
-	var hues := Look.hues(row.subject, row.payload)
+	var hues := [Recipe.dye(row.subject).darkened(0.24), Recipe.dye(row.payload).darkened(0.24), Recipe.WORD_OF_ENDING]
 	var words := [[Loc.t(String(row.subject).capitalize()), hues[0]]]
 	if row.payload != "":
 		words.append_array([["  +  ", INK], [Loc.t(String(row.payload).capitalize()), hues[1]]])
-	words.append_array([["    /    ", INK], [EndingHelp.form_name(row.form), hues[2].darkened(0.12)]])
+	words.append_array([["    /    ", INK], [EndingHelp.form_name(row.form), hues[2]]])
 	var face := HubFonts.face(true)
 	var wide := func(size_: int) -> float:
 		return words.reduce(func(sum: float, w: Array) -> float: return sum + face.get_string_size(w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x, 0.0)
@@ -557,6 +589,11 @@ func _formula(row: Dictionary) -> String:
 	if row.payload != "":
 		line += "  +  " + Loc.t(String(row.payload).capitalize())
 	return line + "    /    " + EndingHelp.form_name(row.form)
+
+
+func _faint(b: Button) -> void:
+	if b.disabled and b.has_meta("felt"):
+		(b.get_meta("felt") as Node3D).visible = false
 
 
 func _place(c: Control, x: int, y: int, w: int, h: int) -> void:
@@ -605,12 +642,56 @@ func _button(line: String, x: int, y: int, w: int, h: int, action: Callable, dar
 	while px > 15 and HubFonts.face(true).get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > w - (52 if dark else 24):
 		px -= 1
 	b.add_theme_font_size_override("font_size", px)
-	Look.dress(b, "entry" if line == "" else ("brass" if dark else "slip"), selected)
-	if line == "":
-		_rules.append(Rect2(x + 14, y + h + 4, w - 28, 0))
 	b.pressed.connect(action)
 	_place(b, x, y, w, h)
+	_dress(b, "entry" if line == "" else ("brass" if dark else "slip"), selected)
+	if line == "":
+		_rules.append(Rect2(x + 14, y + h + 4, w - 28, 0))
+		if spread != null:
+			spread.stitches(Vector2(x + 14, y + h + 4), w - 28)
 	return b
+
+
+## What can be pressed is a piece of felt: it lifts under the mouse and gives under the finger. entry: a line of the list, felt only
+## when it is the open one; slip: small things; brass: what the page wants you to do; tab: another part of the book; bare: none.
+func _dress(b: Button, kind: String, chosen := false) -> void:
+	for k in ["normal", "hover", "pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(k, StyleBoxEmpty.new())
+	var word := {"tab": Color("fff0cf"), "brass": Color("3a1c0a")}.get(kind, INK) as Color
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(k, word)
+	b.add_theme_color_override("font_disabled_color", Color(word, 0.35))
+	if b.has_meta("felt"):
+		var old: Variant = b.get_meta("felt")
+		if is_instance_valid(old):
+			old.queue_free()
+	if spread == null or kind == "bare":
+		return
+	var felt: MeshInstance3D = spread.patch(Rect2(b.position, b.size).grow(3.0 if kind != "entry" else 0.0), kind)
+	_moves(b, felt, kind == "entry" and not chosen)
+	if chosen and kind == "tab":
+		(felt.material_override as ShaderMaterial).set_shader_parameter("own_tint", Color(1.25, 1.25, 1.2))
+
+
+func _moves(b: Button, felt: MeshInstance3D, shy := false) -> void:
+	b.set_meta("felt", felt)
+	felt.visible = not shy
+	var flat := felt.position.z
+	var go := func(up: float, light: float) -> void:
+		if not is_instance_valid(felt):
+			return
+		if b.disabled:
+			light = 1.0
+			up = 0.0
+		felt.visible = not shy or light > 1.0
+		felt.position.z = flat + up * Spread.CELL
+		(felt.material_override as ShaderMaterial).set_shader_parameter("own_tint", Color(light, light, light))
+	for on: Signal in [b.mouse_entered, b.focus_entered]:
+		on.connect(go.bind(0.5, 1.14))
+	for off: Signal in [b.mouse_exited, b.focus_exited]:
+		off.connect(go.bind(0.0, 1.0))
+	b.button_down.connect(go.bind(-0.8, 1.05))
+	b.button_up.connect(go.bind(0.5, 1.14))
 
 
 func _parts(row: Dictionary) -> Array:
@@ -620,66 +701,44 @@ func _parts(row: Dictionary) -> Array:
 
 
 func _small_line(row: Dictionary, where: Rect2) -> void:
-	_cards.append(where)
 	var parts := _parts(row)
-	if not parts.is_empty():
-		_hold(Look.drawing(parts, where.grow(-11.0), 5.4, Look.hues(row.subject, row.get("payload", "")), {"end": not primer}))
+	if not parts.is_empty() and spread != null:
+		spread.sew(parts, Recipe.hues(row.subject, row.get("payload", "")), where.grow(-4.0), 6.0, 0.30, {"end": not primer, "red": primer})
 
 
-## What has to be drawn, as large as the page allows: start dot, signs, ending, each in its own colour; beside it the parts one by
-## one, in order. A light shows it; for who wants stillness, arrowheads do.
+## What has to be drawn, as large as the page allows: a brass button where one starts, signs, ending, each of its own felt; beside it
+## the parts one by one, in order. A needle shows the way.
 func _big_line(row: Dictionary) -> void:
 	var parts := _parts(row)
-	if parts.is_empty():
+	if parts.is_empty() or spread == null:
 		return
-	var hues := Look.hues(row.subject, row.get("payload", ""))
-	var room := _field.grow_individual(-24.0, -20.0, -24.0, -20.0)
+	var hues := Recipe.hues(row.subject, row.get("payload", ""))
+	var room := _field.grow_individual(-6.0, -12.0, -6.0, -8.0)
 	if parts.size() > 1:
-		room.size.x -= 138.0
-		_steps(parts, hues, Rect2(room.end.x + 26.0, _field.position.y + 50.0, 104.0, _field.size.y - 62.0))
-	var line := Look.drawing(parts, room, 14.0, hues, {"lip": 3.0, "end": not primer, "signs": Look.still()}, 330.0)
-	_hold(line)
-	_running = []
+		room.size.x -= 128.0
+		_steps(parts, hues, Rect2(room.end.x + 18.0, _field.position.y + 50.0, 104.0, _field.size.y - 62.0))
+	var line := spread.sew(parts, hues, room, 7.6, Spread.FINE, {"end": not primer, "red": primer}, 330.0)
 	if Look.still():
 		return
-	var ink := Ink.new(1.0)
-	ink.dot(Vector2.ZERO, 11.0, Color("ffb01f"))
-	ink.dot(Vector2.ZERO, 7.5, Color("fffbe6"))
-	var spark := Look.line(ink)
-	_hold(spark)
-	_running = [line, Ink.timeline(line.get_meta("parts")), 0.0, spark]
+	var n := spread.lay(Recipe.needle().mesh(Vector3.ZERO, Spread.CELL), room.get_center(), 0.5)
+	_running = [line, Ink.timeline(line.parts), 0.0, n]
 
 
 func _steps(parts: Array, hues: Array, where: Rect2) -> void:
 	var high := where.size.y / 3.0
 	for i in parts.size():
 		var y := where.position.y + high * (i + (3 - parts.size()) * 0.5)
-		_label(str(i + 1), int(where.position.x), int(y), 22, int(high), 21, hues[["first", "second", "ending"].find(parts[i].role)], false, false)
-		_hold(Look.drawing([parts[i]], Rect2(where.position.x + 24.0, y + 5.0, where.size.x - 24.0, high - 12.0), 5.0, hues,
-			{"dot": false, "end": parts[i].role == "ending"}, 74.0))
+		_label(str(i + 1), int(where.position.x), int(y), 22, int(high), 21, INK, false, false)
+		spread.sew([parts[i]], hues, Rect2(where.position.x + 24.0, y + 5.0, where.size.x - 24.0, high - 12.0), 5.4, 0.30,
+			{"button": false, "end": parts[i].role == "ending"}, 74.0)
 
 
 func _hold(node: Node) -> void:
 	sheet.add_child(node)
 
 
+## What the other parts of the book still print on the page: a medal's or a chapter's ring.
 func _paint() -> void:
-	sheet.draw_texture_rect(Look.picture("open_book"), Look.PLATE, false)
-	if _headed:
-		_ornament(358, 110, 36)
-	_ornament(1080, 680, 42)
-	for r in _rules:          # (a row of stitches under what is listed)
-		var y := Look.snap(Vector2(0, r.position.y)).y
-		var n := floori(r.size.x / 12.0)
-		for i in n:
-			sheet.draw_rect(Rect2(r.position.x + i * 12.0, y, 6, 6), Look.LINE)
-	var at := sheet.get_canvas_item()
-	for r in _cards:
-		Look.skin("card").draw(at, r)
-	if _field.has_area():
-		Look.skin("field").draw(at, _field)
-	if is_instance_valid(_note) and _note.visible:
-		Look.skin("slip").draw(at, Rect2(800, 377, 560, _note.size.y + 6))
 	if _field.has_area():
 		return
 	var ring := Look.picture("ring")
@@ -693,13 +752,3 @@ func _paint() -> void:
 	elif _medal >= 0:
 		for i in _medals.size():
 			AwardInk.small(sheet, Look.snap(Vector2(86, 166 + i * 62)), _medals[i].earned)
-
-
-## A line of single cells with a small diamond in its middle.
-func _ornament(x: int, y: int, cells: int) -> void:
-	var at := Look.snap(Vector2(x, y))
-	for i in range(3, cells):
-		for side: float in [-1.0, 1.0]:
-			sheet.draw_rect(Rect2(at + Vector2(side * i * 6.0 - 3.0, -3.0), Vector2(6, 6)), Look.LINE)
-	for p: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]:
-		sheet.draw_rect(Rect2(at + Vector2(p) * 6.0 - Vector2(3, 3), Vector2(6, 6)), Look.Cells.GOLD_DARK if p != Vector2i.ZERO else Look.Cells.GOLD)

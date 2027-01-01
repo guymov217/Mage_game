@@ -294,13 +294,16 @@ func show_card(title: String, body: String) -> void:
 
 # ================================================================================================ the book
 
-func show_book(open: bool, in_course := false) -> void:
+## `hub`: the academy, when it is the book of its lectern that opens.
+func show_book(open: bool, in_course := false, hub: Node = null) -> void:
 	if book != null:
 		book.queue_free()
 		book = null
 	if open:
 		book = load("res://scripts/ordan/book/book_view.gd").new()
 		book.set("in_course",in_course)
+		if hub != null and hub.book_open and hub.book_stand() != null:
+			book.lay_on(hub.book_stand(), hub.BOOK_ON)
 		add_child(book)
 
 

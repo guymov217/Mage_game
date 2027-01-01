@@ -386,7 +386,10 @@ func _on_book(open: bool) -> void:
 		if not get_tree().paused:
 			_paused_world = true
 			get_tree().paused = true
-		ui.show_book(true, state == "course")
+		ui.show_book(true, state == "course", scene if scene is AcademyHub else null)
+		var reader: Variant = scene.get("wizard") if scene is AcademyHub else null
+		if reader is Node:
+			ui.book.dress_as(reader)
 		ui.book.connect("closed", close_book)
 		ui.book.connect("practice", _book_to_lab)
 		if state == "hub" and in_hub and boot != "demo":

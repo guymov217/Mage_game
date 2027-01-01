@@ -1087,6 +1087,21 @@ func practice_bolt(target: Vector3, school := "fire") -> PracticeBolt:
 	return PracticeBolt.fire(self, wizard.tip(), target, Wizard.school_color(school), magister.own_rids(), visuals)
 
 
+## How the open spellbook stands on its lectern (from the lectern's foot: its spine's middle, its leaves leant back to the reader).
+const BOOK_ON := Transform3D(Basis(Vector3.RIGHT, -0.66), Vector3(0, 1.40, 0.02))
+
+
+func book_stand() -> Node3D:
+	return get_node_or_null("Lectern") as Node3D if visuals else null
+
+
+## The reader's eyes: over the book, low enough that the library behind it is still seen.
+func book_view_from() -> Transform3D:
+	var middle := HubKit.at(LECTERN.x - 0.02, LECTERN.y, BOOK_ON.origin.y)
+	var eye := middle + Vector3(cos(0.44), sin(0.44), 0.0) * 0.98
+	return Transform3D(Basis.looking_at(middle + Vector3(0, 0.035, 0.035) - eye, Vector3.UP), eye)
+
+
 func _toggle_book() -> void:
 	book_open = not book_open
 	if visuals:
@@ -1096,11 +1111,10 @@ func _toggle_book() -> void:
 				book_cam.name = "BookCam"
 				book_cam.fov = 40.0
 				add_child(book_cam)
-			var over := HubKit.at(LECTERN.x + 0.55, LECTERN.y, 1.95)
 			book_cam.global_transform = magister.global_transform
 			book_cam.current = true
 			var tw := create_tween()
-			tw.tween_property(book_cam, "global_transform", Transform3D(Basis.looking_at(HubKit.at(LECTERN.x, LECTERN.y, 1.12) - over, Vector3.UP), over), 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw.tween_property(book_cam, "global_transform", book_view_from(), 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		else:
 			magister.current = true
 	book_toggled.emit(book_open)
