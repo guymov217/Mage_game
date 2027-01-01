@@ -265,7 +265,11 @@ func _quad(p: Array, out: Vector3, c: Color, k: Array) -> void:
 		_i.append(n + (t[[0, 2, 1, 3, 5, 4][j]] if turned else t[j]))
 
 
-func mesh(origin := Vector3.ZERO) -> ArrayMesh:
+func pieces() -> Array:
+	return [0]
+
+
+func mesh(origin := Vector3.ZERO, _piece := -1) -> ArrayMesh:
 	if _v.is_empty():
 		add(origin)
 	var a := []

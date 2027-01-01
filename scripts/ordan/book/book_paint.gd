@@ -1,10 +1,23 @@
 extends RefCounted
-## The sign painter's hand: which paints the spellbook has, and how he puts a spell on a page. His model is the market's hanging sign
-## (relic_models.gd, _sign): a field of cloth in a brass frame, short cream lines at its head and foot, and on it ONE bold emblem cut from
-## board. A spell is such an emblem: the first sign cream, like the bell; the second in its own school's paint; the ending a brass arrow,
-## as on a signpost; a brass nail where the wand begins.
-##   field(parts, subject, payload, w, h)     the whole panel as a Relief, parts as Line.parts gives them
-##   cloth(school), paint(school)             a school's dyed cloth and its paint: one hue each, wherever it stands
+## The sign painter's hand: which paints the spellbook has, and how he puts a spell on cloth. His model is the market's hanging sign
+## (relic_models.gd, _sign): a field of cloth in a brass frame and on it ONE bold emblem cut from board. He knows nothing of pages,
+## leaves, hands or wizards: whoever has a book asks for a relief and lays it where he wants.
+##   cloths(subject, payload, form, backwards) -> Array     what a spell is made of: one cloth for each sign, left is first. Each is
+##        {school, symbol, first: bool, last: bool, form: the ending's id ("" if it does not end here), backwards, key: String}
+##   cut(all, size, which, dims) -> Relief                  the cloths with their signs, cut from cells
+##        size: "page" (246 x 150 cells, two cloths side by side), "list" (110 x 64), "ribbon" (74 x 30), "hand" (130 x 126, one cloth)
+##        which: -1 all of `all` side by side; 0 or 1: only that one (the leaves of the hand's book). Always hand over ALL cloths
+##        of the spell: a sign's size depends on the other one.        dims: another size in cells (Vector2i.ZERO: the usual one)
+##        opts: {"ending": false}   without the ending (ribbons seen from afar)
+##   Relief.pieces(): which pieces it has; Relief.mesh(origin, piece): BASE the cloth with its frame and the signs' dark seats, then
+##        SIGN_A, SIGN_B, ENDING as things of their own, lying in their seats at the same origin (-1: all in one mesh, without seats)
+##   spell_cloth.gd                                         a Node3D that does all this and lets the signs stand up in the order of the hand
+##   cloth(school), paint(school)                           a school's dyed cloth and its paint: one hue each, wherever it stands
+const BASE := 0
+const SIGN_A := 1
+const SIGN_B := 2
+const ENDING := 3
+const SIZES := {"page": Vector2i(246, 150), "list": Vector2i(110, 64), "ribbon": Vector2i(74, 30), "hand": Vector2i(130, 126)}
 const Relief := preload("res://scripts/ordan/book/book_relief.gd")
 const Line := preload("res://scripts/ordan/book/spell_line.gd")
 const Ink := preload("res://scripts/ordan/book/ink_line.gd")
@@ -38,6 +51,40 @@ static func paint(school: String) -> Color:
 
 static func tones(payload: String) -> Dictionary:
 	return {"first": CREAM, "second": paint(payload), "ending": ARROW}
+
+
+
+static func cloths(subject: String, payload: String, form: String, backwards := false) -> Array:
+	var out := []
+	for id: String in [subject, payload]:
+		if id != "" and String(Grammar.school(id).get("symbol", "")) != "":
+			out.append({"school": id, "symbol": String(Grammar.school(id).symbol), "first": out.is_empty(), "last": false, "form": "",
+				"backwards": backwards and out.is_empty(), "key": ""})
+	if not out.is_empty():
+		out[-1].last = true
+		out[-1].form = form
+	for c: Dictionary in out:
+		c.key = "%s %s %s %s" % [c.school, c.form, c.first, c.backwards]
+	return out
+
+
+## (the names stand; the drawing of the plan follows)
+static func cut(all: Array, size: String, which := -1, dims := Vector2i.ZERO, _opts := {}) -> Relief:
+	var d: Vector2i = SIZES[size] if dims == Vector2i.ZERO else dims
+	var some := all if which < 0 else [all[which]]
+	var r := Relief.new(d.x, d.y)
+	for i in some.size():
+		var x := d.x * i / some.size()
+		var w := d.x / some.size()
+		var c: Dictionary = some[i]
+		r.rect(x, 0, w, d.y, 2, FRAME, 0.07, Vector2i(9, 2))
+		r.rect(x + 2, 2, w - 4, d.y - 4, 1, cloth(c.school), 0.05, Vector2i(3, 5))
+		var parts := Line.parts(c.school, "", c.form if c.last else "", c.backwards)
+		if not c.last:
+			parts = [parts[0].merged({"lone": false}, true)]
+		var pen_ := pen(parts, d.y * 0.09)
+		emblem(r, laid(parts, Rect2(x + 6, 6, w - 12, d.y - 12), pen_), tones(""), pen_, {"start": c.first, "end": c.last})
+	return r
 
 
 ## The frame and the cloth in it. Level 1: the cloth, 2: what is nailed round it.
