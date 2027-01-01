@@ -291,7 +291,7 @@ Branch `integration/2026-12-30-cc`. Head of the game code: 89ce8304 (a0c30f27 ch
 - FAIL, and red before the join too (equally on 046b4069): test_party_shaving (2 tests: fresh_wood_catches_the_caster_once_and_a_guest_only_draws_the_warning, only_the_first_wizard_on_the_strip_rides_it), test_lifeline.test_a_hauled_foe_stops_at_a_flower_bed ("he is dragged at the bed"; the test then waits on a freed cast and prints 194 'Lambda capture' lines of its own).
 - test_passage passes but prints one 'Lambda capture at index 1' line, from the test's own wait (tests/pair_kit.gd until); it did so on freefall-leg alone.
 - Nothing is known to be red because of the join.
-- Not finished: test_pair_beasts ran into my limit of 900 s with no failure up to there (alchemy_toad). Give it more time.
+- Not finished: test_pair_beasts ran into my limit of 900 s with no failure up to there (alchemy_toad). Run apart, its three shorter tests (a placed pair under a great beast, the room's own spells, the room's own furniture walks to the creature: the one base-red mended) are green. test_small only in part, test_large, test_pot_heart and test_moth_mother were not seen to their end: give them more time.
 - Not run: the full gate; suites that no merged branch touches; the three-in-a-row throws of a boiler, angel or tomb; a network match by hand.
 
 ### Next steps, in order
