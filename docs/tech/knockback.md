@@ -1050,4 +1050,14 @@ the old way through every line of `Knockback`.
 - **Wire.** `Knockback.smashed` -> `["smash", 0, what, at, dir, mps]` (DuelWorld) -> `PartySmash.show`: picture, sound and camera.
   No hitstop. FeelService keeps the player's motion setting.
 
-Measured by `-- --probe harder_probe`; tests in `tests/test_party_smash.gd`.
+- **What falls on him** (`under`: FallingBlock, FallingShaft) is on the same bill, breaks no bone and spares a leg that is bad already.
+- **Up** (`up`): followed until he stands straight. Past `lie_s` he is helped up and turned upright; what he leans on lets him a step
+  away; pieces of the wreck, and his own arms against his own body, do not meet him until then (`_past`, `_arms_free`, `done`).
+- **The ward** (`fence`): no part of him goes into it further than its own skin.
+- **The step's cost.** `warm`: while he hangs, the models on the line of his flight are read and their pieces' shapes worked out,
+  `WARM_US` a step; the room's own benches and urns when it is furnished. A smash's wounds come every fourth step, the robe two steps later.
+- **Light.** Pieces keep the whole's render layers (`Breakable.lit_layers`), else the wizards' key light turns them white; flying chips:
+  `DustFx.grit`.
+
+Measured by `-- --probe harder_probe` and, over edges, corners and every room, `-- --probe harder_edges` (LIST=arena:mode:seed,...);
+tests in `tests/test_party_smash.gd` and `tests/test_crash_wounds.gd`.
