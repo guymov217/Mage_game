@@ -572,6 +572,10 @@ func _strike(s: Thing, f: Fighter, parts: Array, at: Vector3, way: Vector3) -> v
 	var flight: Dictionary = knock.flights.get(f.get_instance_id(), {})
 	if not flight.is_empty():
 		flight.heave = true   # (what he falls against spares a bad leg as an aimed throw's crash does: CrashWounds)
+	for e: Dictionary in _felled.duplicate():
+		if is_same(e.f, f):
+			_solid_again(e.fl)
+			_felled.erase(e)
 	_felled.append({"f": f, "fl": {"smash": {}, "age": 0.0, "t": 1.0}})
 	# (Not in the step in which the thing bursts, nor two in one drawn frame.)
 	_soft.append({"s": 0.015, "who": f.get_instance_id(), "part": parts[0].get_instance_id(), "way": way, "mps": mps})
@@ -628,7 +632,8 @@ func _raise(dt: float) -> void:
 	for e: Dictionary in _felled.duplicate():
 		var f: Variant = e.f
 		e.fl.age += dt
-		if not Knockback._tracked_body(f) or not f.alive or e.fl.age > float(Smash.cfg().help_s) or float(e.fl.smash.get("tall", 0.0)) > 0.5:
+		if not Knockback._tracked_body(f) or not f.alive or e.fl.age > float(Smash.cfg().help_s) and f.state == "stand" or float(e.fl.smash.get("tall", 0.0)) > 0.5:
+			_solid_again(e.fl)
 			_felled.erase(e)
 			continue
 		if not duel.court.knock.flights.get(f.get_instance_id(), {}).has("smash"):
@@ -636,21 +641,43 @@ func _raise(dt: float) -> void:
 			_free(f, e.fl, dt)
 
 
-## Wedged where his own legs and Smash.up do not get him out: he is drawn up and towards the middle of the court until he can stand.
+## Wedged where his own legs and Smash.up do not get him out (under a board, in the hole of a wall): he is drawn up and towards
+## the middle of the court, and what holds him lets him by, until he stands in the open.
 func _free(f: Fighter, fl: Dictionary, dt: float) -> void:
 	if float(fl.age) < float(cfg().free_s) or f.state == "stand" or not f.can_stand() or f.limp:
 		return
+	var by: Array = fl.get_or_add("by", [])
 	var at := f.torso.global_position
-	var v := -at.slide(Vector3.UP).normalized() * 1.2 + Vector3.UP * clampf((f.ground_level + 1.35 * f.S - at.y) * 6.0, -1.0, 2.4)
+	var v := -at.slide(Vector3.UP).normalized() * 2.0 + Vector3.UP * clampf((f.ground_level + 1.2 * f.S - at.y) * 8.0, -1.0, 2.6)
 	for p: VoxelPart in f.parts:
-		if is_instance_valid(p) and not p.severed and not p.missing:
-			p.linear_velocity += (v - p.linear_velocity) * minf(1.0, dt * 14.0)
+		if not is_instance_valid(p) or p.severed or p.missing or not p.is_inside_tree():
+			continue
+		p.linear_velocity += (v - p.linear_velocity) * minf(1.0, dt * 20.0)
+		var st := PhysicsServer3D.body_get_direct_state(p.get_rid())
+		for i in (st.get_contact_count() if st != null else 0):
+			var o := st.get_contact_collider_object(i) as PhysicsBody3D
+			if o != null and not o is VoxelPart and st.get_contact_local_normal(i).y < 0.6 and not by.has([p, o]):
+				p.add_collision_exception_with(o)
+				by.append([p, o])
 	if f.state == "down":
 		f.help_up()
 		f.down_timer = minf(f.down_timer, 0.02)
-	elif at.y > f.ground_level + 0.8 * f.S and f.torso.global_basis.y.y > 0.5:
+		return
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = SphereShape3D.new()
+	(q.shape as SphereShape3D).radius = 0.24 * f.S
+	q.transform.origin = at
+	q.collision_mask = VoxelPart.LAYER_WORLD
+	if at.y > f.ground_level + 0.8 * f.S and f.torso.global_basis.y.y > 0.5 and f.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 		f.set_standing(true)
 		f.rise_stall = 0.0
+
+
+static func _solid_again(fl: Dictionary) -> void:
+	for pair: Array in fl.get("by", []):
+		if is_instance_valid(pair[0]) and is_instance_valid(pair[1]):
+			(pair[0] as VoxelPart).remove_collision_exception_with(pair[1])
+	fl.erase("by")
 
 
 func _harden(dt: float) -> void:
