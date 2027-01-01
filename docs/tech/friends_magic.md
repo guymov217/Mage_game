@@ -48,4 +48,6 @@ Not open yet: the other marks, the Air and Nature tethers, ordered pairs with an
 
 `tests/test_friends_*.gd`, and `tools/magic_pair_probe.py` (two real instances, 120 ms, `--rejoin`).
 
+The pair probe also compares the guest's eye and the point under his crosshair at his click with the host's copy at the shot (standing still: 2 cm and 3 cm apart). A script that plays a guest has to turn his own camera with mouse motion through `DuelCommands.input()`; a bare `aim()` turns only the host's copy, and the script then aims from a place where the host never saw him.
+
 Films: `-- --probe film_friends pillar boots doors stall march` (and `guest`, through a guest's own eyes).
