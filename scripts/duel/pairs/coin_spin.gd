@@ -81,7 +81,7 @@ func _begin(o: Dictionary) -> void:
 	var ax := h.b.global_basis.x if along_x else -h.b.global_basis.z
 	yaw = atan2(-ax.z, ax.x)
 	from = h.b.global_transform * Vector3(h.mid.x, h.tall - off, h.mid.z)
-	var floor_: Vector3 = cast.ground(h.middle(), 4.0)
+	var floor_ := _floor(h.middle(), 4.0)
 	from.y = floor_.y if floor_.is_finite() else h.b.global_position.y
 	at = o.get("at", from)
 	way = (o.get("way", cast.flat_aim()) as Vector3).slide(UP).normalized()
@@ -130,6 +130,12 @@ func alive() -> bool:
 	return state != GONE
 
 
+## The floor there, itself left out.
+func _floor(p: Vector3, down: float) -> Vector3:
+	var hit := mover.ray(p + UP * 0.3, p + UP * -down, VoxelPart.LAYER_WORLD, [h.b.get_rid()])
+	return hit.position if not hit.is_empty() and (hit.normal as Vector3).y > 0.5 else Vector3.INF
+
+
 ## How it stands at this moment.
 func pose(lift := 0.0) -> Transform3D:
 	var q := Basis(UP, yaw) * Basis(Vector3.RIGHT, tip) * Basis(UP, roll)
@@ -172,7 +178,7 @@ func step(dt: float) -> void:
 
 
 func _standing(dt: float) -> void:
-	var u := clampf(t / float(cfg.stand_s), 0.0, 1.0)
+	var u := clampf(t / (float(cfg.stand_s) + maxf(0.0, from.distance_to(at) - 0.9) / float(cfg.rush_mps)), 0.0, 1.0)
 	_due -= dt
 	if _due <= 0.0:
 		_due = 0.03
@@ -219,7 +225,7 @@ func _run(dt: float) -> void:
 		_glance(wall)
 		next = at
 	else:
-		var floor_: Vector3 = cast.ground(next, 1.2)
+		var floor_ := _floor(next, 1.2)
 		if not floor_.is_finite() or absf(floor_.y - at.y) > float(cfg.step_m):
 			next = at      # (the edge of a bridge, a pool, a stair: it stays up here and rings down)
 			_slow()
@@ -291,7 +297,7 @@ func _meet() -> void:
 		if not _may(f):
 			continue
 		# Who has stepped out of its line is missed by it, whatever hangs off him.
-		if state in [RUN, SLOW] and not f is Creature and absf(d.dot(way.cross(UP).normalized())) > half + float(cfg.miss_m):
+		if state in [RUN, SLOW] and not f is Creature and absf(d.dot(way.cross(UP).normalized())) > half + float(cfg.graze_m if light else cfg.miss_m):
 			continue
 		# (Things that stand in a row or go round him turn like cogs: nobody slips through between two edges.)
 		var parts := _touched(f) if not hands.is_valid() else ([f.torso] if d.length() < half + float(cfg.cog_m) else [])
@@ -359,7 +365,7 @@ func slap(f: Fighter, parts: Array, v := -1.0) -> void:
 		f.reel_t = maxf(f.reel_t, float(cfg.stumble_s))
 		f.reel_s = maxf(f.reel_s, float(cfg.stumble_s))
 	else:
-		said = mover.strike(h, f, parts, on, side, v, {"v": side * v + UP * float(cfg.slap_up), "school": "animation"})
+		said = mover.strike(h, f, parts, on, side, v, {"v": side * v + UP * float(cfg.slap_up), "school": "animation", "from": way if state in [RUN, SLOW] else side})
 	if said == "ward":
 		cast.blocked[f.get_instance_id()] = true
 		cast.note("ward")
@@ -492,6 +498,9 @@ func whole_lost(_h: Whole.Held) -> void:
 
 ## Who hits it. On its way: flat on its face and hard, and it goes over at once. As a coin: off it runs along his blow.
 func whole_struck(_h: Whole.Held, on: Vector3, J: float, dir: Vector3) -> float:
+	for id: int in h.hit:
+		if h.age - float(h.hit[id]) < 0.5:
+			return 0.0        # (he whom it has just struck does not break it as he goes)
 	if J > float(cfg.break_J) or state in [DOWN, GONE, WAIT]:
 		return J
 	var flat := dir.slide(UP).normalized()

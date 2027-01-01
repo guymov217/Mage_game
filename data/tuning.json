@@ -22602,18 +22602,18 @@
   },
   "lab.lane_spinner": {
     "value": {
-      "stand_s": 0.45, "edge_mps": 6.0, "turn_max": 3.2, "run_mps": 5.5, "run_m": 8.0, "rush_mps": 9.0, "off_m": 0.25, "miss_m": 0.02,
+      "stand_s": 0.45, "edge_mps": 6.0, "turn_max": 3.2, "run_mps": 5.5, "run_m": 8.0, "rush_mps": 9.0, "off_m": 0.25, "miss_m": 0.02, "graze_m": 0.25, "look_m": 0.7,
       "slap_mps": 5.0, "slap_up": 1.6, "brace_mps": 1.2, "ankle_mps": 1.6, "stumble_s": 0.3, "slow_s": 0.3, "glance_m": 3.0, "knock_J": 30.0, "step_m": 0.3,
       "coin_s": 2.5, "lean_pow": 0.55, "coin_turn": 1.1, "coin_max": 4.2, "send_J": 12.0, "send_mps": 5.0, "send_m": 6.0,
       "fell_J": 40.0, "keep_J": 11.0, "break_J": 160.0, "crack_J": 14.0, "crack_hp": 6.0, "bat_J": 90.0, "small_J": 60.0, "again_s": 1.2, "cog_m": 0.3,
       "bow_m": 2.0, "bow_alpha": 0.3, "light_kg": 12.0,
-      "find_m": 8.0, "near_m": 2.2, "ratio": 1.8, "long_m": 1.75, "broad_m": 0.6, "high_m": 1.1, "clear_m": 0.4,
+      "find_m": 8.0, "hall_m": 10.0, "near_m": 2.2, "ratio": 1.8, "long_m": 1.75, "broad_m": 0.6, "high_m": 1.1, "clear_m": 0.4,
       "burst_m": 3.5, "burst_mps": 5.0, "burst_find_m": 2.5, "fan_deg": 20.0, "shield_m": 1.8, "shield_mps": 4.5, "beam_s": 3.0, "beam_run_m": 5.0, "beam_m": 12.0,
       "wall_m": 4.5, "wall_s": 6.0, "pass_s": 1.2, "pass_mps2": 60.0, "ring_m": 2.2, "nova_s": 1.4, "round_mps": 5.0,
       "rune_find_m": 4.0, "rune_r": 0.8, "rune_s": 0.5, "arm_s": 0.5, "raise_s": 8.0, "raise_turn_s": 0.8, "coat_s": 6.0, "imbue_m": 4.0, "kick_m": 1.6, "touch_m": 0.5, "life_s": 9.0
     },
     "impl": true,
-    "doc": "Spinner (Animation + Air; lane_spinner.gd, coin_spin.gd). stand_s: the thing gets up; edge_mps: its free edge goes round so fast (turn_max: a small one no more turns a second); run_mps, run_m: down the lane (rush_mps: at most, out of a mark); off_m: the upright line goes so far behind its top; miss_m: who is further than half of it and this from its line is missed. slap_mps, slap_up: he leaves it sideways and up; brace_mps: braced; ankle_mps, stumble_s: a small one; slow_s: it stops in this time; glance_m: and off a wall it goes no further; knock_J: to a thing it runs into; step_m: no higher step. coin_s, lean_pow, coin_turn, coin_max (turns a second): how it rings down; send_J, send_mps, send_m: a blow sends it off. fell_J: hard on the flat of it lays it down; keep_J: no blow costs it more, but over break_J it breaks; crack_J, crack_hp: what a slap costs itself; bat_J, small_J: shots it bats aside (raise and lane, held shield); cog_m: a row or a ring hands on who is so near; again_s: a standing one bats the same man again. bow_m, bow_alpha: the air behind it. light_kg: below this it takes an ankle. find_m, near_m, ratio, long_m, broad_m, high_m, clear_m: which of the hall's things (clear_m: and so far from its caster). The rest: each ending's own places and seconds."
+    "doc": "Spinner (Animation + Air; lane_spinner.gd, coin_spin.gd). stand_s: the thing gets up; edge_mps: its free edge goes round so fast (turn_max: a small one no more turns a second); run_mps, run_m: down the lane (rush_mps: at most, out of a mark); off_m: the upright line goes so far behind its top; miss_m: who is further than half of it and this from its line is missed (graze_m: by a small one). look_m: whom the caster's look passes so near is meant. slap_mps, slap_up: he leaves it sideways and up; brace_mps: braced; ankle_mps, stumble_s: a small one; slow_s: it stops in this time; glance_m: and off a wall it goes no further; knock_J: to a thing it runs into; step_m: no higher step. coin_s, lean_pow, coin_turn, coin_max (turns a second): how it rings down; send_J, send_mps, send_m: a blow sends it off. fell_J: hard on the flat of it lays it down; keep_J: no blow costs it more, but over break_J it breaks; crack_J, crack_hp: what a slap costs itself; bat_J, small_J: shots it bats aside (raise and lane, held shield); cog_m: a row or a ring hands on who is so near; again_s: a standing one bats the same man again. bow_m, bow_alpha: the air behind it. light_kg: below this it takes an ankle. find_m, near_m, ratio, long_m, broad_m, high_m, clear_m: which of the hall's things, and none with a longer way than hall_m (clear_m: and so far from its caster). The rest: each ending's own places and seconds."
   },
   "lab.gilt_arc": {
     "value": {

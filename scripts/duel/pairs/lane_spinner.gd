@@ -54,12 +54,16 @@ func _hall(from: Vector3, reach: float, to: Vector3, ok: Callable) -> Breakable:
 		var r := maxf(box.size.x, box.size.z) * 0.5
 		var skip: Array[RID] = [b.get_rid()]
 		var mid := b.global_transform * Vector3(box.get_center().x, 0, box.get_center().z)
-		for k in 17:
-			var off := Vector3.ZERO if k == 0 else Vector3(cos(TAU * k / 8.0), 0, sin(TAU * k / 8.0)) * (0.45 if k < 9 else 0.85)
+		for k in 33:
+			var off: Vector3 = Vector3.ZERO if k == 0 else Vector3(cos(TAU * k / 8.0), 0, sin(TAU * k / 8.0)) * float([0.45, 0.85, 1.5, 2.2][(k - 1) / 8])
 			var a := mid + off
+			if k > 8 and not _free_way(mid + off * 0.4, off * 0.6, 0.3, skip):
+				continue
 			var d := (to - a).slide(UP)
 			if d.length() < 1.2:
 				break
+			if d.length() > float(cfg.hall_m):
+				continue
 			var me := (source.torso.global_position - a).slide(UP)
 			var on := me.dot(d.normalized())
 			if on > -0.5 and on < d.length() and absf(me.cross(d.normalized()).y) < r + float(cfg.clear_m):
@@ -107,12 +111,21 @@ func _table(to: Vector3, reach := -1.0) -> Breakable:
 		note("hall", b.get_instance_id())
 		return b
 	var f := flat_aim()
-	var r := f.cross(UP).normalized()
-	for k: float in [side, -side]:
-		b = _own("round", feet_point() + r * k * 1.35 + f * 0.75, ev.caster.face_yaw)
-		if b != null:
-			note("own", b.get_instance_id())
-			return b
+	# Beside him, from where it has a free way; where there is none at all, simply beside him.
+	for pass_ in 2:
+		for a: float in [1.1, -1.1, 0.75, -0.75, 1.5, -1.5, 2.0, -2.0]:
+			for far: float in [1.55, 2.2]:
+				var spot := feet_point() + f.rotated(UP, a * -side) * far
+				var d := (to - spot).slide(UP)
+				if pass_ == 0 and not _free_way(spot, d.limit_length(maxf(0.1, d.length() - 0.95)), 0.75, []):
+					continue
+				if not sees(source.torso.global_position, spot + UP * 0.7):
+					continue
+				b = mover.bring("round", ground(spot + UP * 0.4), ev.caster.face_yaw)
+				if b != null:
+					stand = b.global_position
+					note("own", b.get_instance_id())
+					return b
 	note("no_room")
 	return null
 
@@ -131,9 +144,23 @@ func _spin(b: Breakable, o: Dictionary) -> Coin:
 	return c
 
 
+## Where it is to go: to the floor he points at, or to the feet of whom his look passes on the way there. Read once.
 func _mark() -> Vector3:
 	var at := ground(ev.lock_point + UP * 0.2, 6.0)
-	return at if at.is_finite() else feet_point() + flat_aim() * 8.0
+	if not at.is_finite():
+		at = feet_point() + flat_aim() * 8.0
+	var a := feet_point()
+	var d := (at - a).slide(UP)
+	var best := INF
+	for f: Fighter in others():
+		var to := (f.torso.global_position - a).slide(UP)
+		var on := to.dot(d.normalized())
+		if on > 0.5 and on < best and on < d.length() + 1.5 and absf(to.cross(d.normalized()).y) < float(cfg.look_m):
+			var foot := ground(f.torso.global_position, 4.0)
+			if foot.is_finite():
+				best = on
+				at = foot
+	return at
 
 
 # ------------------------------------------------------------------------------------------------ the eight
@@ -144,12 +171,12 @@ func bolt() -> void:
 		to = feet_point() + flat_aim() * 6.0
 	var b := _table(to)
 	if b != null:
-		_spin(b, {"way": to - stand, "at": stand})
+		_spin(b, {"way": to - stand, "at": stand, "m": maxf(float(cfg.run_m), (to - stand).slide(UP).length() + 0.5)})
 
 
 ## Up to four small round things low over the floor in a fan: each one ankle.
 func burst() -> void:
-	var f := flat_aim()
+	var f := (_mark() - feet_point()).slide(UP).normalized()
 	var near_ := mover.find(source.torso.global_position, float(cfg.burst_find_m), _small, null, source.slot)
 	for i in 4:
 		var way := f.rotated(UP, deg_to_rad(float(cfg.fan_deg)) * [0.0, 1.0, -1.0, 2.0][i])
@@ -297,7 +324,7 @@ func _ring(dt: float) -> void:
 		var a := float(c.get_meta(&"turn")) - side * TAU / float(cfg.nova_s) * dt
 		c.set_meta(&"turn", a)
 		var next := centre + flat_aim().rotated(UP, a) * float(cfg.ring_m)
-		var floor_ := ground(next, 1.2)
+		var floor_: Vector3 = c._floor(next, 1.2)
 		c.way = (next - c.at).slide(UP).normalized()
 		if c.t >= float(cfg.nova_s) or not floor_.is_finite() or absf(floor_.y - centre.y) > 0.4 or not c.bar(next).is_empty():
 			c.ring()

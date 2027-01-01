@@ -181,6 +181,8 @@ func find(from: Vector3, reach: float, ok := Callable(), by: Object = null, slot
 ## A wooden thing of the spell's own ("round", "stool", "bucket"), standing at `foot`. It is an ordinary Breakable like the
 ## hall's; `own_s` after it has come to rest it falls apart into its boards. Null where there is no room for it.
 func bring(kind: String, foot: Vector3, yaw: float) -> Breakable:
+	if not foot.is_finite():
+		return null
 	brought += 1
 	var b := _made(kind, foot, yaw, brought)
 	var h := Held.new()
@@ -822,7 +824,7 @@ static func _big(p: RigidBody3D, k: float) -> void:
 
 ## ONE MAN A THING. He falls as from any knockdown and is hurt where it met him, by wood's own wound: voxels, torn robe, slivers;
 ## it takes no part off and never kills. `o`: {v: the speed he leaves with (else by its weight and speed), wound: 0 to 1, stagger:
-## he keeps his feet}. Its caster is no exception unless the spell leaves him out. Returns what he did: felled, ward, guarded, untouched.
+## he keeps his feet, from: the way it came, which a Ward faces}. Its caster is no exception unless the spell leaves him out. Returns what he did: felled, ward, guarded, untouched.
 func strike(h: Held, f: Fighter, parts: Array, at: Vector3, way: Vector3, mps: float, o := {}) -> String:
 	var c := cfg()
 	var kn: Knockback = court.knock
@@ -844,7 +846,7 @@ func strike(h: Held, f: Fighter, parts: Array, at: Vector3, way: Vector3, mps: f
 		(f as Creature).chip(at, way, minf(float(c.wound_J), 3.0 * mps), "", "", Vector3.ZERO, false, false, false)
 		CreatureKnock.receive(kn, null, f as Creature, parts[0], P, flat, at, false, at)
 		return "felled"
-	if DuelWard.covers(f, way):
+	if DuelWard.covers(f, o.get("from", way)):
 		DuelWard.take(f, float(o.get("ward", c.ward_cost)), at, String(o.get("school", "telekinesis")))
 		Knockback._push(kn, f, P * 0.5, flat, Vector3.ZERO, parts[0], at, false, null, true)
 		h.row.answer = "ward"
@@ -865,7 +867,7 @@ func strike(h: Held, f: Fighter, parts: Array, at: Vector3, way: Vector3, mps: f
 		# (The law of a push is soft at the top; a thing that carries a man off gives him its own speed, every part of him alike.)
 		if f.state != "down":
 			f.fall(float(Tuning.arr("knockback.down_s")[1]), true)
-		var more: Vector3 = (o.v as Vector3).limit_length(float(c.slap_max)) - Knockback.com_velocity(f)
+		var more: Vector3 = (o.v as Vector3).limit_length(float(c.slap_max)) - _now(f)
 		for p: VoxelPart in f.parts:
 			if is_instance_valid(p) and not p.missing and not p.severed and not p.freeze:
 				p.apply_central_impulse(p.mass * more)
@@ -873,6 +875,7 @@ func strike(h: Held, f: Fighter, parts: Array, at: Vector3, way: Vector3, mps: f
 	h.row.felled = f.state != "stand"
 	var flight: Dictionary = kn.flights.get(f.get_instance_id(), {})
 	if not flight.is_empty():
+		(flight.get_or_add("struck", {}) as Dictionary)[h.b.get_instance_id()] = true   # (he does not break it in leaving it)
 		flight.heave = true   # (what he falls against spares a bad leg as an aimed throw's crash does: CrashWounds)
 		if o.has("v"):
 			flight.thrower = h.slot      # (what stands in his way breaks under him, and it is this seat's doing)
@@ -889,6 +892,17 @@ func strike(h: Held, f: Fighter, parts: Array, at: Vector3, way: Vector3, mps: f
 		if parts.size() > 1:
 			_soft.append({"s": 0.055, "who": f.get_instance_id(), "part": parts[1].get_instance_id(), "way": way, "mps": mps * 0.75 * k})
 	return "felled"
+
+
+## How fast his middle goes, the blows of this very step counted (a part's own `linear_velocity` is a step old).
+static func _now(f: Fighter) -> Vector3:
+	var sum := Vector3.ZERO
+	var kg := 0.0
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.missing and not p.severed and not p.freeze and p.is_inside_tree():
+			sum += p.mass * PhysicsServer3D.body_get_direct_state(p.get_rid()).linear_velocity
+			kg += p.mass
+	return sum / maxf(kg, 0.1)
 
 
 ## He is moved over the floor toward `way` at `mps` and keeps his feet.
