@@ -276,12 +276,14 @@ func open_all(cells: PackedInt32Array, fray := true) -> int:
 	return done.size()
 
 
-## The linen that frames a wound: torn and soaked with his blood (on a linen cell EDGE says that; a clean pale ring round a
-## wound read as a badge sewn on his robe).
-func bleed_through(cells: PackedInt32Array) -> void:
+## Opens the cloth round a wound. The linen that frames it is soaked with his blood (on a linen cell EDGE says that; a clean
+## pale ring round a wound read as a badge sewn on his robe). Returns how many opened.
+func open_wound(cells: PackedInt32Array) -> int:
+	var k := open_all(cells)
 	for s in cells:
-		if has(s, LINEN):
+		if has(s, LINEN) and not has(s, FLAP):
 			set_flag(s, EDGE)
+	return k
 
 
 func gone_count() -> int:

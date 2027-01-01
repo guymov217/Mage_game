@@ -63,3 +63,29 @@ func test_a_blade_drawn_along_him_slits_the_cloth_only() -> void:
 	t.check((cl.get("ops", []) as Array).has("slit") and int(cl.get("opened", 0)) > 0, "it slit the cloth (%s)" % [cl])
 	t.check(Kit.removed_n(res) == 0 and tor.alive_count == alive0, "and no wound (%d)" % Kit.removed_n(res))
 	c.queue_free()
+
+
+func _bloody(surf: ClothSurface) -> Vector2i:
+	var k := Vector2i.ZERO   # (linen shown, of it soaked with blood)
+	for s in surf.n:
+		if surf.has(s, ClothSurface.LINEN):
+			k += Vector2i(1, int(surf.has(s, ClothSurface.EDGE)))
+	return k
+
+
+## The linen round a wound is soaked with his blood; where only the cloth was torn it stays clean (a slit beside another slit
+## too: its flap is cut out of cells that were the first one's frayed edge).
+func test_only_a_wound_soaks_the_linen() -> void:
+	var c := Courtyard.open(self, true)
+	await _steps(90)
+	var f: Fighter = (c.wizards[1] as Wizard).f
+	var src: Vector3 = (c.wizards[0] as Wizard).f.torso.global_position
+	var took := 0
+	for up: float in [0.12, 0.1, 0.14]:
+		took += Kit.removed_n(Kit.strike(f, f.torso, src, "cut", "air", Kit.light_cut_J("air", 15.0), up))
+	var torn := _bloody(ClothLayer.surface(f.torso, false))
+	t.check(took == 0 and torn.x > 0 and torn.y == 0, "three slits, no wound: clean linen (%d voxels, %d shown, %d bloody)" % [took, torn.x, torn.y])
+	took = Kit.removed_n(Kit.strike(f, f.torso, src, "blunt", "earth", 36.0, -0.12))
+	var hurt := _bloody(ClothLayer.surface(f.torso, false))
+	t.check(took > 0 and hurt.y > 0, "a wound: the linen round it is bloody (%d voxels, %d cells)" % [took, hurt.y])
+	c.queue_free()

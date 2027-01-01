@@ -62,6 +62,7 @@ func _stage(headless_: bool) -> void:
 	Wizard.stage(court, headless_)
 	court.matter = Matter.attach(court)
 	court.hits = HitQueue.attach(court)
+	court.rules = RoundRules.attach(court)
 	court.cloth = ClothLayer.attach(court)
 	court._light()
 	court._floor()

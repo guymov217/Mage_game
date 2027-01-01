@@ -109,7 +109,7 @@ instance uniform vec4 limb_b1 = vec4(0.0);
 // The clothes as their own breakable layer (docs/DESIGN.md "הגוף והבגדים"; docs/tech/clothes.md 2.3; ClothSurface): a part
 // whose cloth was struck is drawn with its own copy of the material, cloth_on, and cloth_tex: one texel a cell, read by
 // INSTANCE_ID (as smooth_tex is), 256 cells a row. R the cell's flags: 1 gone (a loose cell cut off or burnt away: drawn
-// as nothing, whatever the C++ core writes into its place), 2 a torn edge (frayed thread), 4 a burning edge (a dim ember
+// as nothing, whatever the C++ core writes into its place), 2 a torn edge (frayed thread; on linen: soaked round a wound), 4 a burning edge (a dim ember
 // line), 8 frozen stiff, 16 in a flap (drawn by the flap's own drawing), 32 the linen under it shows (the robe there is
 // gone: the shirt or the trousers, a little sunk), 64 it is cloth (its inside is the lining, never flesh), 128 leather.
 // G char, B wet, A frost (0..1). Off (cloth_on false), as every body was drawn before.
@@ -177,7 +177,8 @@ void vertex() {
 		int cf = int(cloth_st.r * 255.0 + 0.5);
 		if ((cf & 32) != 0 && (cf & 17) == 0) {
 			// (The robe gone over it: the linen under it, a little smaller and sunk, so the robe's cut edge stands over it.)
-			VERTEX *= cloth_linen_size;
+			// (Round a wound it is soaked and clings: no gaps, or the ring of it reads as a wall of bricks.)
+			VERTEX *= (cf & 2) != 0 ? 1.0 : cloth_linen_size;
 		}
 	}
 	box_pos = VERTEX;
@@ -547,9 +548,8 @@ void fragment() {
 			c = cloth_linen * (0.92 + 0.12 * seed);
 			c *= 0.965 + 0.07 * (0.5 + 0.5 * sin(fuv.x * 28.0) * sin(fuv.y * 28.0));
 			if ((cflags & 2) != 0) {
-				// Round a wound: soaked with his blood and torn, here and there a pale thread of it left (cloth_surface.bleed_through).
-				float thread = step(0.8, fract((fuv.x - fuv.y) * 2.0 + seed * 7.0));
-				c = mix(c * vec3(0.25, 0.045, 0.04) * (0.75 + 0.5 * seed2), c * vec3(0.42, 0.25, 0.22), thread * 0.7);
+				// Round a wound: soaked with his blood, here and there a stain that has not taken all of it (cloth_surface.open_wound).
+				c *= mix(vec3(0.2, 0.014, 0.017), vec3(0.34, 0.1, 0.1), 0.6 * step(0.86, seed)) * (0.85 + 0.3 * seed2);
 			}
 			k = 1;
 		}
