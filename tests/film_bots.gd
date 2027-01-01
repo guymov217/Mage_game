@@ -94,6 +94,8 @@ func _follow(m: DuelMatch, row: Array, broke: Array) -> void:
 	var hit := -1
 	var let := -1
 	var hid := 0
+	var cut := false
+	var moved := false
 	_from(m, [me.torso.global_position, him.torso.global_position], him.torso.global_position - me.torso.global_position, 3.0, [me, him])
 	for k in 1400:
 		await Kit.steps(self, 1)
@@ -105,24 +107,30 @@ func _follow(m: DuelMatch, row: Array, broke: Array) -> void:
 			goal = s.goal.at
 		if held and let < 0:
 			let = 0
-			_from(m, [at, at.lerp(goal, 0.5), goal - (goal - at).slide(Vector3.UP).normalized() * 0.4], goal - at, 3.2, [him])
 			print("FILM grip frame ", frame, " t ", snappedf(m.clock, 0.01))
+		# (The bot chooses its thing anew once he hangs: no cut before that.)
+		if let == 0 and not cut and (not held or s.state == Throws.TURN and not s.log_.is_empty() and s.log_.back().kind != ""):
+			cut = true
+			_from(m, [at, at.lerp(goal, 0.5), goal - (goal - at).slide(Vector3.UP).normalized() * 0.4], goal - at, 3.7, [him])
+			print("FILM cut frame ", frame, " goal ", goal)
 		if let == 0 and not held:
 			let = k
 			print("FILM goes frame ", frame, " to ", s.goal.get("kind"))
 		var aim := me.torso.global_position.lerp(at, 0.5)
 		if let == 0:
 			aim = at.lerp(goal, 0.35)
+		if let == 0 and not cut:
+			aim = me.torso.global_position.lerp(at, 0.6)
 		elif let > 0:
 			aim = at + him.torso.linear_velocity.slide(Vector3.UP).limit_length(9.0) * (0.15 if hit < 0 else 0.0)
 			var off := (cam_at - at).slide(Vector3.UP)
-			if off.length() > 2.7:
-				var to := cam_at - off.normalized() * minf(off.length() - 2.7, 1.8 / 120.0)
+			if hit > 0 and off.length() > 2.9:
+				var to := cam_at - off.normalized() * minf(off.length() - 2.9, 1.2 / 120.0)
 				if not _inside(m, to, []):
 					cam_at = to
 			hid = 0 if _sees(m, cam_at, at, [him]) else hid + 1
-			if hid > 24 and hit > 0:
-				hid = 0
+			if hid > 40 and hit > 0 and k - hit > 50 and not moved:
+				moved = true
 				_from(m, [at, at + Vector3.UP * 0.3], cam_at - at, 2.7, [him])
 				print("FILM other side, frame ", frame)
 		cam_to = cam_to.lerp(aim + Vector3.UP * 0.05, 0.03 if let < 0 else (0.14 if hit < 0 and let > 0 else 0.05))
