@@ -26,7 +26,7 @@ TRIM = (0.74, 0.55, 0.33)
 CLOTH = (0.60, 0.275, 0.205)
 YELLOW = (0.88, 0.63, 0.29)
 CREAM = (0.93, 0.80, 0.55)
-PINK = (0.76, 0.35, 0.43)
+PINK = (0.68, 0.34, 0.41)
 BLUE = (0.25, 0.47, 0.70)
 W, H = 82, 54            # a leaf: its width, and half its height
 CW, CH = 89, 61          # the cover
@@ -119,7 +119,7 @@ def spine():
     tail = (y < -CH - 9) & (np.abs(x - lean + 0.5) < (-CH - 9 - y))
     lit = np.cos(y * 0.16)[...] > 0
     m = band & ~tail & (z == -7 + fold)
-    s.put(m, lambda ix, iy, iz, X, Y, Z: pack("cloth", np.where((np.cos(np.floor(Y / VS + 0.001) * 0.16) > 0)[:, None], PINK, (0.62, 0.22, 0.31))))
+    s.put(m, lambda ix, iy, iz, X, Y, Z: pack("cloth", np.where((np.cos(np.floor(Y / VS + 0.001) * 0.16) > 0)[:, None], PINK, (0.53, 0.20, 0.28))))
     return s
 
 
@@ -140,9 +140,9 @@ def stand():
     for yy in (0.20, 0.86):
         s.put((np.abs(x) < 0.14) & (np.abs(z) < 0.14) & (np.abs(y - yy) < 0.026), pack("cloth", YELLOW))
     top = 1.15 - z * 1.35
-    desk = (np.abs(x) < 0.62) & (np.abs(z) < 0.27) & (y >= top - 0.14) & (y < top)
+    desk = (np.abs(x) < 0.47) & (np.abs(z) < 0.27) & (y >= top - 0.14) & (y < top)
     s.put(desk, wood(WALNUT, 0, 4))
-    s.recolor(desk & (np.abs(x) > 0.57), wood(OAK, 2, 5))
+    s.recolor(desk & (np.abs(x) > 0.42), wood(OAK, 2, 5))
     s.put((np.abs(x) < 0.62) & (z >= 0.22) & (z < 0.38) & (y >= 0.74) & (y < 0.80), wood(OAK, 0, 6))
     s.put((np.abs(x) < 0.62) & (z >= 0.355) & (z < 0.38) & (y >= 0.74) & (y < 0.85), wood(OAK, 0, 7))
     return s, vs
@@ -151,14 +151,16 @@ def stand():
 def rack():
     """A leaning board of planks, for a row of books."""
     vs = 0.025
-    s = V.Sculpt(vs, (-1.80, -0.90, -0.10), (1.80, 0.90, 0.10))
+    s = V.Sculpt(vs, (-1.80, -1.35, -0.10), (1.80, 0.90, 0.10))
     x, y, z = np.broadcast_arrays(*s.grids())
-    plank = np.floor((y + 0.9) / 0.15).astype(int)
+    plank = np.floor((y + 0.9 + 1e-6) / 0.15).astype(int)
     for i in range(12):
         s.put((plank == i) & (z < 0.0) & (np.abs(x) < 1.78), wood(WALNUT if i % 2 else BARK, 0, 50 + i))
-    s.put((np.abs(x) > 1.72) & (z < 0.03), wood(OAK, 1, 70))
+    s.put((np.abs(x) > 1.72) & (y > -0.9) & (z < 0.03), wood(OAK, 1, 70))
     for yy in (-0.84, 0.02):
         s.put((np.abs(y - yy) < 0.026) & (z >= 0.0) & (np.abs(x) < 1.72), wood(OAK, 0, 71))
+    for xx in (-1.3, 1.3):          # two feet
+        s.put((np.abs(x - xx) < 0.05) & (y < -0.9) & (np.abs(z + 0.02) < 0.06), wood(OAK, 1, 72))
     return s
 
 

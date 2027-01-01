@@ -19,9 +19,10 @@ const LEAF := Vector2i(82, 108)                    # cells of a leaf ..
 const GUTTER := 9                                  # .. of which these go down into the spine
 const FOLD := 0.105
 const TURN_S := 0.38
+const WAIT_S := 1.6                                 # (first one looks, then the bead shows the way)
 const TALL := 3                                    # a sign stands this many fine cells proud of the page
 const PEN := 13.0                                  # its stroke, in fine cells
-const ROOM := Rect2(12, -30, 69, 76)               # what it may take of a right leaf, in cells, y down
+const ROOM := Rect2(12, -31, 67, 77)               # what it may take of a right leaf, in cells, y down
 const TITLE_Y := 42.0
 const TITLE := 0.104
 const LETTERS := Color("33243a")
@@ -30,7 +31,7 @@ var right: Node3D
 var _turn: Node3D
 var _signs: Array[MeshInstance3D] = []
 var _names: Array[Label3D] = []
-var _hold: Label3D
+var _tag: Node3D
 var _ribbons: Array[Node3D] = []
 var _bead: MeshInstance3D
 var _parts := [[], []]
@@ -42,6 +43,8 @@ var _still := false
 
 func _init() -> void:
 	name = "BookModel"
+	_bead = bead()
+	add_child(_bead)
 	var whole := Art.make("spellbook")
 	left = _half(whole, "left", -1.0)
 	right = _half(whole, "right", 1.0)
@@ -74,7 +77,9 @@ func _half(whole: Node3D, part: String, side: float) -> Node3D:
 	_signs.append(sign)
 	_names.append(word(hinge, Vector3(side * middle(), TITLE_Y * CELL, 0), TITLE))
 	if side > 0.0:
-		_hold = word(hinge, Vector3(side * middle(), -44.0 * CELL, 0), 0.08)
+		_tag = tag("hold")
+		_tag.visible = false
+		hinge.add_child(_tag)
 	return hinge
 
 
@@ -123,14 +128,13 @@ func show_spell(card: Dictionary) -> void:
 	_names[0].position.y = 0.06 if one else TITLE_Y * CELL
 	_names[1].position = Vector3(-middle(), -0.06, 0.0012) if one else Vector3(middle(), TITLE_Y * CELL, 0.0012)
 	var beam: bool = card.get("form", "") == "beam" and not all.is_empty()
-	_hold.text = "hold" if beam else ""          # (a Ray is the same flick, held)
 	_parts = [all.slice(0, 0 if one else 1), all.slice(0 if one else 1)]
 	var k := INF          # (the signs are about as large as each other, as they are drawn)
 	var rooms := []
 	for i in 2:
 		var room := ROOM if i == 1 else Rect2(-ROOM.end.x, ROOM.position.y, ROOM.size.x, ROOM.size.y)
 		if beam and i == 1:
-			room.size.y -= 9.0
+			room = room.grow_side(SIDE_TOP, -13.0)
 		rooms.append(Rect2(room.position * 2.0, room.size * 2.0))
 		if not _parts[i].is_empty():
 			var at := Print.laid(_parts[i], rooms[i], PEN)
@@ -141,6 +145,9 @@ func show_spell(card: Dictionary) -> void:
 			continue
 		_parts[i] = Print.laid(_parts[i], rooms[i], PEN, k * 1.35)
 		_signs[i].mesh = drawing(_parts[i], PEN, Print.tones(card.get("school_a", ""), card.get("school_b", "")), {"start": i == 0 or one, "end": i == 1}).mesh()
+	_tag.visible = beam          # (a Ray is the same flick, held)
+	if beam:
+		_tag.position = tag_spot(_parts[1])
 	_times = Ink.timeline(_parts[0] + _parts[1]) if not all.is_empty() else []
 
 
@@ -153,7 +160,14 @@ func show_one(i: int, card: Dictionary, names: Array) -> void:
 	if i == 0:
 		room.position.x = -room.end.x
 	_signs[i].visible = true
-	_signs[i].mesh = drawing(Print.laid(parts, Rect2(room.position * 2.0, room.size * 2.0), PEN), PEN, Print.tones(card.school_a, card.school_b)).mesh()
+	if card.form == "beam":
+		room = room.grow_side(SIDE_TOP, -12.0)
+	var there := Print.laid(parts, Rect2(room.position * 2.0, room.size * 2.0), PEN)
+	if card.form == "beam":
+		var t := tag(Loc.t("hold"))
+		leaf.add_child(t)
+		t.position = tag_spot(there)
+	_signs[i].mesh = drawing(there, PEN, Print.tones(card.school_a, card.school_b)).mesh()
 	_names[i].text = ""
 	spoken(leaf, names, Vector2(side * middle(), -44.0 * CELL), 0.060, (LEAF.x - 18) * CELL)
 
@@ -182,6 +196,32 @@ static func drawing(parts: Array, pen: float, tones: Array, opts := {}) -> Print
 	var p := Print.new(FINE, TALL)
 	p.spell(parts, pen, tones, opts)
 	return p
+
+
+## A Ray's own sign: a small dark cloth tag with the word on it, sewn on over the arrow's tip.
+static func tag(words: String, big := 1.0) -> Node3D:
+	var p := Print.new(CELL, 1)
+	p.crease = 1
+	var wide := ceili(27 * big)
+	var high := ceili(11 * big)
+	for x in wide:
+		for y in high:
+			var rim := x == 0 or y == 0 or x == wide - 1 or y == high - 1
+			if not rim or (x + y) % 3 != 0:
+				p.put(x - wide / 2, y - high / 2, Print.PALE.darkened(0.12) if rim else Print.INK.lightened(0.05))
+	var out := p.node("cloth")
+	var l := word(out, Vector3(0.5, 0.9, 1) * CELL, 0.062, Print.PALE)
+	write(l, words, 0.068 * big, (wide - 5) * CELL)
+	return out
+
+
+## Over the tip of the last part, and inside the leaf.
+static func tag_spot(parts: Array, big := 1.0) -> Vector3:
+	var tip: Vector2 = parts[-1].points[-1] * 0.5
+	var way := Ink._heading(parts[-1].points)
+	var left_leaf := tip.x < 0.0
+	var x := clampf(absf(tip.x + way.x * 7.0), 11 + 14 * big, 79 - 14 * big)
+	return Vector3((-x if left_leaf else x), -(tip.y + (way.y * 9.5 - 7.5 * big if way.y < 0.0 else 9.5 + 7.5 * big)), 0) * CELL
 
 
 # ------------------------------------------------------------------------------------------------ ribbons
@@ -224,7 +264,7 @@ static func ribbon(to: Node3D, a: String, b: String, size := SILK) -> void:
 				continue
 			p.put(-1 - x, y, Print.PALE.darkened(0.08) if ay == h - 2 else dye.darkened(0.04 * (hash(Vector2i(x / 5, y)) % 3)), 2, -1 if x > long - 7 else 0)
 	to.add_child(p.node("cloth"))
-	var e := emblem([a, b], size.y * CELL * 0.66 / FINE, 6.0)
+	var e := emblem([a, b], size.y * CELL * 0.58 / FINE, 5.0)
 	var mid := Print.Line.bounds(e[1])
 	var sign: MeshInstance3D = (e[0] as Print).node("cloth")
 	sign.position = Vector3(-(14 + size.x * 0.44) * CELL - mid.get_center().x * FINE, -mid.get_center().y * FINE, 2 * CELL)
@@ -267,9 +307,35 @@ func turn_page() -> void:
 
 func tick(dt: float) -> void:
 	_clock += dt
+	if _bead != null:
+		_roll()
 	if _turning >= 0.0:
 		_turning += dt
 		_turn.rotation.y = lerpf(-FOLD, -PI + FOLD, smoothstep(0.0, TURN_S, _turning))
 		if _turning >= TURN_S:
 			_turn.visible = false
 			_turning = -1.0
+
+
+## A small brass bead rolls along the line as the wand goes, rests where the wand rests, and is gone while one looks.
+static func bead() -> MeshInstance3D:
+	var p := Print.new(FINE, 2)
+	p.crease = 0
+	p.disc(Vector2.ZERO, 4.0, Print.BRASS, 2)
+	p.disc(Vector2.ZERO, 3.0, Print.PALE, 3)
+	var out := p.node("cloth")
+	out.visible = false
+	return out
+
+
+func _roll() -> void:
+	_bead.visible = false
+	if _still or _times.is_empty() or _turning >= 0.0 or _clock < WAIT_S:
+		return
+	var all: Array = _parts[0] + _parts[1]
+	var now := Ink.light(_times, _clock - WAIT_S)
+	if now.y < 1.0 or now.x < PEN * 0.8:
+		return
+	var p := Ink.spot(all, now.x)
+	_bead.transform = (left if p.x < 0.0 else right).transform * Transform3D(Basis.IDENTITY, Vector3(p.x, -p.y, TALL) * FINE)
+	_bead.visible = true

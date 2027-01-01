@@ -25,6 +25,9 @@ func _run() -> void:
 	for i in 40:
 		await get_tree().process_frame
 	hub.find_child("Lectern", true, false).visible = false
+	for l: OmniLight3D in hub.find_children("*", "OmniLight3D", true, false):          # (the lectern's lamp hangs close over the taller stand)
+		if l.global_position.distance_to(HubKit.at(HALL.x + 0.6, HALL.y, 2.6)) < 0.1:
+			l.light_energy *= 0.62
 	var a := OS.get_cmdline_user_args()
 	if a.has("open") or a.has("words"):
 		_set_up()

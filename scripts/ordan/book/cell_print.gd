@@ -6,6 +6,7 @@ extends RefCounted
 ##   p.spell(parts, width, tones, opts)              a spell's whole line: nail, signs, ending, arrow
 ##   p.node("plaster")                               the mesh in the world's own material
 const Line := preload("res://scripts/ordan/book/spell_line.gd")
+const Print := preload("res://scripts/ordan/book/cell_print.gd")
 const Ink := preload("res://scripts/ordan/book/ink_line.gd")
 const Art := preload("res://scripts/game/voxel_art.gd")
 const AO := [0.42, 0.62, 0.82, 1.0]                  # (voxlib.py)
@@ -34,7 +35,7 @@ func put(x: int, y: int, tone: Color, high := 0, from := 0) -> void:
 	cells[Vector2i(x, y)] = [high if high > 0 else tall, tone, from]
 
 
-## A bold even stroke, cut square at its ends and sharp at its corners as with a sign painter's flat brush; its rim one shade darker.
+## A bold even stroke, cut square at its ends and sharp at its corners as with a sign painter's flat brush (round at a hairpin); its rim one shade darker.
 func line(points: PackedVector2Array, width: float, tone: Color, rim := RIM) -> void:
 	var half := width * 0.5
 	var p := _corners(points)
@@ -46,20 +47,24 @@ func line(points: PackedVector2Array, width: float, tone: Color, rim := RIM) -> 
 		if long < 0.001:
 			continue
 		var way := (b - a) / long
-		var more := [half * 0.5, half * 0.5]          # how far the brush goes on at each end
-		if i > 1:
-			more[0] = _past(p[i - 2], a, b, half)
-		if i < p.size() - 1:
-			more[1] = _past(a, b, p[i + 1], half)
+		var first := i == 1
+		var last := i == p.size() - 1
+		var more := [half * 0.5 if first else _past(p[i - 2], a, b, half), half * 0.5 if last else _past(a, b, p[i + 1], half)]
 		var lo := (a.min(b) - Vector2.ONE * (half * 2.3)).floor()
 		var hi := (a.max(b) + Vector2.ONE * (half * 2.3)).ceil()
 		for x in range(int(lo.x), int(hi.x)):
 			for y in range(int(lo.y), int(hi.y)):
 				var q := Vector2(x + 0.5, y + 0.5) - a
 				var u := q.dot(way)
-				if u < -more[0] or u > long + more[1]:
-					continue
-				var d := maxf(absf(q.cross(way)), maxf(-u - more[0] + half, u - long - more[1] + half))
+				var d := absf(q.cross(way))
+				if u < -more[0]:
+					d = q.length() if more[0] == 0.0 else INF          # (a hairpin is round)
+				elif u > long + more[1]:
+					d = q.distance_to(b - a) if more[1] == 0.0 else INF
+				elif first and u < 0.0:
+					d = maxf(d, half - more[0] - u)
+				elif last and u > long:
+					d = maxf(d, half - more[1] + u - long)
 				if d <= half:
 					var key := Vector2i(x, y)
 					near[key] = minf(near.get(key, INF), d)
@@ -81,7 +86,7 @@ static func _corners(points: PackedVector2Array) -> PackedVector2Array:
 
 static func _past(a: Vector2, b: Vector2, c: Vector2, half: float) -> float:
 	var turn := absf((b - a).angle_to(c - b))
-	return minf(half * tan(minf(turn * 0.5, 1.2)), half * 1.15)
+	return half * tan(turn * 0.5) if turn < deg_to_rad(98.0) else 0.0
 
 
 func disc(at: Vector2, radius: float, tone: Color, high := 0, hole := 0.0) -> void:
@@ -98,7 +103,7 @@ func nail(at: Vector2, radius: float) -> void:
 	disc(at, radius + 1.0, BARK)
 	disc(at, radius, BRASS.darkened(0.18), tall + 1)
 	disc(at, radius * 0.74, BRASS, tall + 2)
-	disc(at + Vector2(-0.5, 0.5), maxf(1.0, radius * 0.34), PALE, tall + 3)
+	disc(at + Vector2(-0.5, 0.5), maxf(1.0, radius * 0.34), PALE, tall + 2)
 
 
 ## A painted arrowhead, as on a signpost. tip: its point; way: where it looks.
@@ -128,9 +133,21 @@ func _fill(at: Vector2, far: float, inside: Callable, tone: Color, high := 0) ->
 ## into a wall of stone, a Rune points at a ring on the floor, a Burst flies apart.
 func spell(parts: Array, width: float, tones: Array, opts := {}) -> void:
 	for i in range(parts.size() - 1, -1, -1):          # (the first sign lies on top: it is where one begins)
-		var part: Dictionary = parts[i]
-		var tone: Color = tones[["first", "second", "ending"].find(part.role)]
-		line(up(part.points), width * (0.86 if part.role == "ending" else 1.0), tone)
+		if parts[i].role != "ending":
+			line(up(parts[i].points), pen_of(parts[i], width), tones[0 if parts[i].role == "first" else 1])
+	var tail: Dictionary = parts[-1]
+	if tail.role == "ending":          # (under the sign it starts from; where it goes back over that sign, a narrower line on top of it)
+		var own := Print.new(vs, tall)
+		own.line(up(tail.points), width * 0.86, tones[2])
+		var over := 0
+		for key: Vector2i in own.cells:
+			over += int(cells.has(key))
+		if over > own.cells.size() * 0.45:
+			line(up(tail.points), width * 0.46, tones[2])
+		else:
+			for key: Vector2i in own.cells:
+				if not cells.has(key):
+					cells[key] = own.cells[key]
 	var last: Dictionary = parts[-1]
 	if opts.get("end", true):
 		var tip := up(last.points)[-1]
@@ -139,7 +156,7 @@ func spell(parts: Array, width: float, tones: Array, opts := {}) -> void:
 			var point := tip + way * width * 1.6
 			arrow(point, way, width * 1.95, width * 1.18, tones[2])
 			match last.form:
-				"wall": _wall(point + way * width * 0.30, signf(way.x), width)
+				"wall": _wall(point + way * width * 0.16, signf(way.x), width)
 				"rune": _floor_ring(point - Vector2(0, width * 0.85), width)
 		else:          # (a Burst: let go here)
 			disc(tip, width * 1.62, tones[2], 0, width * 1.05)
@@ -147,11 +164,11 @@ func spell(parts: Array, width: float, tones: Array, opts := {}) -> void:
 				var out := Vector2.from_angle(TAU * i / 8.0 + PI / 8.0)
 				line(PackedVector2Array([tip + out * width * 2.15, tip + out * width * 2.65]), width * 0.55, tones[2])
 	if opts.get("start", true):
-		nail(up(parts[0].points)[0], width * float(opts.get("nail", 0.60)))
+		nail(up(parts[0].points)[0], maxf(3.0, pen_of(parts[0], width) * float(opts.get("nail", 0.60))))
 
 
 func _wall(at: Vector2, side: float, width: float) -> void:
-	var wide := roundi(width * 0.95)
+	var wide := roundi(width * 0.85)
 	var half := roundi(width * 1.9)
 	var x0 := roundi(at.x) - (wide if side < 0.0 else 0)
 	var y0 := roundi(at.y)
@@ -168,6 +185,27 @@ func _floor_ring(at: Vector2, width: float) -> void:
 		var q := (p - at) / Vector2(width * 2.1, width * 0.85)
 		var inner := (p - at) / Vector2(width * 1.5, width * 0.42)
 		return q.length() <= 1.0 and inner.length() >= 1.0 and not cells.has(Vector2i(p.floor())), BRASS.darkened(0.10))
+
+
+## The stroke of this sign: thinner where its own turns lie close together (a spiral must not run full of paint).
+static func pen_of(part: Dictionary, width: float) -> float:
+	if part.role == "ending":
+		return width
+	if not _gaps.has(part.school):
+		var p := Line.sign_of(part.school)
+		var gap := 1.0
+		for i in range(1, p.size()):
+			var way := p[i] - p[i - 1]
+			var far := 0.0
+			for j in range(i + 1, p.size()):
+				far += p[j].distance_to(p[j - 1])
+				if far > 0.3 and absf(way.angle_to(p[j] - p[j - 1])) < 0.5:
+					gap = minf(gap, maxf(0.03, absf((p[j] - p[i]).cross(way.normalized()))) if (p[j] - p[i]).length() < 0.25 else 1.0)
+		_gaps[part.school] = gap
+	return minf(width, _gaps[part.school] * Line.bounds(part.points).size.length() * 0.56)
+
+
+static var _gaps := {}
 
 
 ## The parts moved and scaled (y down) so that they lie with all that belongs to them in the middle of `room`. most: no larger than this.
@@ -190,7 +228,7 @@ static func reach(parts: Array, k: float, width: float) -> Rect2:
 		var way := Ink._heading(last.points)
 		out = out.merge(Rect2(tip + way * width * 1.4, Vector2.ZERO).grow(width * 0.3))
 		if last.form == "wall":
-			out = out.merge(Rect2(tip + way * width * 2.4 - Vector2(width * 0.5, width * 1.9), Vector2(width, width * 3.8)))
+			out = out.merge(Rect2(tip + way * width * 2.2 - Vector2(width * 0.5, width * 1.9), Vector2(width, width * 3.8)))
 		elif last.form == "rune":
 			out = out.merge(Rect2(tip + Vector2(-2.1, 1.6) * width, Vector2(4.2, 1.7) * width))
 	elif last.form == "":
@@ -349,11 +387,11 @@ static func _film() -> StandardMaterial3D:
 
 ## One paint for each school, mixed from what the market and the furniture are painted with (terracotta, slate blue, teal, plum, brass).
 const PAINT := {
-	"fire": "b94e28", "water": "3a5c92", "earth": "6e4a30", "air": "64857f", "ice": "2f7c8c", "lightning": "a67f26",
-	"telekinesis": "7b4887", "levitation": "7c72a2", "metal": "5b6877", "psychic": "a63f70", "shadow": "55497c", "necromancy": "2f7560",
-	"life": "55823a", "blood": "8a2638", "arcane": "444c6e", "time": "8f6840", "blades": "6f6b42", "gravity": "4c3f7e",
-	"space": "206c60", "alchemy": "a3682a", "size": "a2553a", "illusion": "7565a6", "sound": "37827e", "nature": "5b7834",
-	"light": "8a763a", "animation": "93603f", "beasts": "7a4228", "chaos": "a23a68"}
+	"fire": "b04c2a", "water": "43598a", "earth": "6a4931", "air": "62807b", "ice": "37737e", "lightning": "a07c30",
+	"telekinesis": "73497e", "levitation": "7a7199", "metal": "5b6672", "psychic": "9c4068", "shadow": "564b76", "necromancy": "37705f",
+	"life": "587d3f", "blood": "84283a", "arcane": "464d6a", "time": "8c6742", "blades": "6c6844", "gravity": "4d4276",
+	"space": "2a685d", "alchemy": "996430", "size": "98543d", "illusion": "73669c", "sound": "3d7a77", "nature": "5b7438",
+	"light": "84723e", "animation": "8c5e42", "beasts": "74422b", "chaos": "984066"}
 
 
 static func paint(school: String) -> Color:

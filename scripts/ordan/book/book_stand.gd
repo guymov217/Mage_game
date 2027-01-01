@@ -11,12 +11,11 @@ const EndingHelp := preload("res://scripts/ordan/book/ending_help.gd")
 const Print := Model.Print
 const Ink := Model.Ink
 const Line := Model.Line
-const CAPITALS := preload("res://art/fonts/Cinzel.ttf")
 const C := Model.CELL
 const LEAN := deg_to_rad(36.5)                     # how far the page looks up
 const ROWS := 5
-const PITCH := 15.5
-const FIRST := 27.0
+const PITCH := 15.0
+const FIRST := 27.5
 signal pressed(what: String)
 var says := {"title": "The Spellbook", "in": "Put a ribbon in", "out": "Take ribbon out", "close": "Close the book  [B]", "lab": "Enter the lab",
 	"scrolls": "Ink scrolls", "awards": "Achievements", "filter": "Filter by school", "next": "Next", "back": "Previous", "hold": "hold"}
@@ -28,15 +27,19 @@ var active := 0
 var _things := []                                   # [node, half size in metres, what, resting z]
 var _mine: Array[Node] = []
 var _hot := -1
+var _capitals := FontVariation.new()
 
 
 func _init() -> void:
 	name = "BookStand"
+	_capitals.base_font = preload("res://art/fonts/Cinzel.ttf")
+	_capitals.variation_embolden = 0.9          # (no hairlines: this is a painted book)
 	add_child(Model.Art.make("spellbook_stand"))
 	var tilt := Basis(Vector3.RIGHT, -LEAN)
 	book.transform = Transform3D(tilt, Vector3(0, 1.165, 0) + tilt.z * 0.135)
 	add_child(book)
 	eye.fov = 44.0
+	eye.v_offset = 0.045          # (the book a little low, the hall over it)
 	var low := Basis(Vector3.RIGHT, -LEAN + deg_to_rad(13.0))
 	add_child(eye)
 	eye.position = book.position + low.z * 1.20 + Vector3(0, 0.005, 0)
@@ -65,45 +68,52 @@ func show_page(at: int) -> void:
 # ------------------------------------------------------------------------------------------------ the two leaves
 
 func _list() -> void:
-	_say(book.left, -44, 44, says.title, 0.052, 64, CAPITALS)
-	_rule(book.left, -44, 37.5, 52)
+	_say(book.left, -44.5, 42.5, says.title, 0.049, 56, _capitals)
+	_rule(book.left, -44, 36.5, 52)
 	for i in mini(ROWS, rows.size()):
 		var row: Dictionary = rows[i]
 		var y := FIRST - i * PITCH
 		if i == active:
 			var strip := Print.new(C)
+			strip.crease = 1
 			for x in range(-76, -11):
 				for dy in range(-7, 7):
 					if not ((x == -76 or x == -12) and (dy == -7 or dy == 6)):
 						strip.put(x, dy, Color("d6a355") if dy > -7 else Color("b07c3c"))
 			_lay(book.left, strip.node(), 0, y)
 		var patch := Node3D.new()
-		_sewn(patch, row.subject, row.payload, Vector2i(23, 12))
+		_sewn(patch, row.subject, row.payload, Vector2i(24, 12))
 		_lay(book.left, patch, -63.5, y, C if i == active else 0.0)
 		var z := C if i == active else 0.0
 		_say(book.left, -49.5, y + 2.6, Book.title(row), 0.0300, 37, Model.FONT, Model.LETTERS, z, true)
 		_say(book.left, -49.5, y - 3.2, _plain(row), 0.0225, 37, Model.FONT, Color("6b3a2a"), z, true)
 		_things.append([patch, Vector2(33, 7) * C, "row:%d" % i, 0.0, Vector2(20, 0) * C])
-	_say(book.left, -44, -47, "1 / 3", 0.024, 12)
-	_plate("slip", book.left, -66, -46.5, 20, 8, says.back, "back")
-	_plate("slip", book.left, -22, -46.5, 20, 8, says.next, "next")
+	_say(book.left, -44, -45.5, "1 / 3", 0.024, 12)
+	_plate("slip", book.left, -66, -45.0, 20, 8, says.back, "back")
+	_plate("slip", book.left, -22, -45.0, 20, 8, says.next, "next")
 
 
 func _page(row: Dictionary) -> void:
 	var tones := Print.tones(row.subject, row.payload)
-	_say(book.right, 45, 44, Book.title(row), 0.052, 64, CAPITALS)
+	_say(book.right, 45, 42.5, Book.title(row), 0.049, 58, _capitals)
 	_mine.append_array(Model.spoken(book.right, spoken(row.subject, row.payload, row.form), Vector2(45, 35) * C, 0.031, 64 * C))
 	var parts := Line.parts(row.subject, row.payload, row.form, row.get("inverse", false))
-	var there := Print.laid(Ink.apart(parts), Rect2(26, -60, 132, 88), 11.0)
+	var there := Print.laid(Ink.apart(parts), Rect2(26, -60 if row.form != "beam" else -44, 132, 90 if row.form != "beam" else 74), 11.0)
 	_lay(book.right, Model.drawing(there, 11.0, tones).node())
 	if row.form == "beam":
-		_say(book.right, 68, -12, says.hold, 0.030, 20, Model.FONT, Print.INK)
-	var lines := _wrap("%s  ·  %s" % [Loc.t(String(row.surface).capitalize()), Book.effect(row)], 0.0235, 64 * C)
+		var t := Model.tag(says.hold, 0.7)
+		_lay(book.right, t)
+		t.position = Model.tag_spot(there, 0.7)
+	var high := 0.0235
+	var lines := _wrap("%s  ·  %s" % [Loc.t(String(row.surface).capitalize()), Book.effect(row)], high, 65 * C)
+	while lines.size() > 3 and high > 0.018:
+		high -= 0.0005
+		lines = _wrap(" ".join(lines), high, 65 * C)
 	for i in lines.size():
-		_say(book.right, 45, -19.5 - i * 4.6, lines[i], 0.0235, 66)
-	_say(book.right, 45, -35.5, "%s   /   %s  %d   /   %s  %d" % [Loc.t("Discovered"), Loc.t("Attempts"), row.attempts, Loc.t("Successes"), row.hits], 0.0205, 64, Model.FONT, Color("6b3a2a"))
-	_plate("wood", book.right, 27, -45.5, 31, 9, says.close, "close")
-	_plate("brass", book.right, 61, -45.5, 31, 9, says.lab, "lab")
+		_say(book.right, 45, -18.5 - i * high / C * 1.12, lines[i], high, 67)
+	_say(book.right, 45, -34.0, "%s   /   %s  %d   /   %s  %d" % [Loc.t("Discovered"), Loc.t("Attempts"), row.attempts, Loc.t("Successes"), row.hits], 0.0205, 64, Model.FONT, Color("6b3a2a"))
+	_plate("wood", book.right, 27, -43.5, 31, 9, says.close, "close")
+	_plate("brass", book.right, 62, -43.5, 31, 9, says.lab, "lab")
 
 
 ## What hangs out of the book: the ribbons of the spells that are kept, the tabs of its other parts, and the free end of a ribbon.
@@ -118,7 +128,7 @@ func _edge() -> void:
 	_plate("tab", book.left, -26, 59.5, 32, 13, says.awards, "awards", -7)
 	_plate("tab", book.right, 30, 59.5, 36, 13, says.filter, "filter", -7)
 	var inside: bool = favourites.any(func(x: Dictionary) -> bool: return x.key == rows[active].key)
-	_plate("cloth", book.right, 94, 22, 40, 11, says.out if inside else says["in"], "ribbon", -5, Print.paint(rows[active].subject))
+	_plate("cloth", book.right, 97, 20, 44, 11, says.out if inside else says["in"], "ribbon", -5, Print.paint(rows[active].subject), 11)
 
 
 # ------------------------------------------------------------------------------------------------ things
@@ -140,6 +150,7 @@ func _say(leaf: Node3D, x: float, y: float, words: String, height: float, room: 
 
 func _rule(leaf: Node3D, x: float, y: float, long: int) -> void:
 	var p := Print.new(C)
+	p.crease = 1
 	for i in long:
 		if absi(i - long / 2) > 2:
 			p.put(i - long / 2, 0, Color("c9a067"))
@@ -175,6 +186,7 @@ static func _wrap(words: String, height: float, room: float) -> PackedStringArra
 ## A patch of the school's cloth, sewn on with cream stitches, its signs as one light emblem.
 static func _sewn(to: Node3D, a: String, b: String, size: Vector2i) -> void:
 	var p := Print.new(C)
+	p.crease = 1
 	var dye := Print.paint(a)
 	for x in size.x:
 		for y in size.y:
@@ -184,15 +196,16 @@ static func _sewn(to: Node3D, a: String, b: String, size: Vector2i) -> void:
 				tone = Print.PALE.darkened(0.10) if (x + y) % 3 != 0 else dye.darkened(0.25)
 			p.put(x - size.x / 2, y - size.y / 2, tone)
 	to.add_child(p.node("cloth"))
-	var e := Model.emblem([a, b], 17.0 if b != "" else 18.0, 4.0)
+	var e := Model.emblem([a, b], 15.0, 4.0)
 	var mid := Line.bounds(e[1]).get_center()
 	var sign: MeshInstance3D = (e[0] as Print).node("cloth")
 	sign.position = Vector3(-mid.x * Model.FINE, -mid.y * Model.FINE, C)
 	to.add_child(sign)
 
 
-func _plate(kind: String, leaf: Node3D, x: float, y: float, w: int, h: int, words: String, what: String, z := 0, dye := Color.WHITE) -> void:
+func _plate(kind: String, leaf: Node3D, x: float, y: float, w: int, h: int, words: String, what: String, z := 0, dye := Color.WHITE, hidden := 0) -> void:
 	var p := Print.new(C)
+	p.crease = 1
 	var tone: Color = {"wood": Color("7a4527"), "brass": Color("e8ad3a"), "tab": Color("2c7f83"), "slip": Color("e6cb98"), "cloth": dye}[kind]
 	var ink: Color = {"wood": Print.PALE, "brass": Color("3a2018"), "tab": Print.PALE, "slip": Model.LETTERS, "cloth": Print.PALE}[kind]
 	var tall := 1 if kind == "slip" else 2
@@ -214,8 +227,8 @@ func _plate(kind: String, leaf: Node3D, x: float, y: float, w: int, h: int, word
 			p.put(i - w / 2, j - h / 2, t if not stud else (Print.BRASS if kind == "wood" else Color("8a5a2c")), tall + int(stud))
 	var node := p.node("wood" if kind == "wood" else "cloth")
 	_lay(leaf, node, x, y, z * C)
-	var l := Model.word(node, Vector3((0.5 if w % 2 else 0.0) * C, 0.15 * C, tall * C), 0.027, ink)
-	Model.write(l, words, 0.0275 if kind != "slip" else 0.024, (w - (7 if kind in ["wood", "brass"] else 4)) * C)
+	var l := Model.word(node, Vector3((0.5 * (w % 2) + hidden * 0.5) * C, 0.3 * C, tall * C), 0.027, ink)
+	Model.write(l, words, 0.0275 if kind != "slip" else 0.024, (w - hidden - (7 if kind in ["wood", "brass"] else 4)) * C)
 	_things.append([node, Vector2(w, h) * 0.5 * C, what, z * C, Vector2.ZERO])
 
 
