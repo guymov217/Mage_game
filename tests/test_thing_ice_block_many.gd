@@ -54,7 +54,7 @@ func _told(m: DuelMatch, cords: Dictionary, what: Array) -> void:
 			var th: Variant = m.court.things
 			print("   hurt %s slot %d: cord %.2f pelvis %.1f at age %.3f, %s, lost %s, at %s, last %s" % [what, w.slot, now.x, now.y, th.age_of(Ices.of(m)), w.f.state,
 				th.lost.has(w.f.get_instance_id()), (w.f.torso.global_position - Ices.of(m).position).snappedf(0.01), th.log_.slice(-2)])
-			print("      torso %d of %d, blows %s, pushes %s" % [w.f.torso.alive.count(1), w.f.torso.alive.size(), m.court.knock.hits.slice(-3).map(func(h): return [h.f.slot, h.get("J"), h.get("speed"), str(h.get("what"))]),
+			print("      torso %d of %d, blows %s, pushes %s" % [w.f.torso.alive.count(1), w.f.torso.alive.size(), m.court.knock.hits.slice(-3).map(func(h): return [h.f.slot if is_instance_valid(h.f) else -1, h.get("J"), h.get("speed"), str(h.what) if is_instance_valid(h.get("what")) else ""]),
 				m.court.wizards.map(func(o): return [o.slot, o.f.state, (o.f.torso.global_position - Ices.of(m).position).snappedf(0.1)])])
 		cords[w.slot] = now
 

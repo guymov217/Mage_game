@@ -42,7 +42,8 @@ static func clear_of(m: DuelMatch, who: Array, r := 5.4) -> void:
 	for w: Wizard in m.court.wizards:
 		if not w.slot in who:
 			var a: float = float(b.cracks[(k * 2 + 1) % b.cracks.size()]) + b.lane
-			w.f.teleport(b.position + Ice.dir(a) * r, true)
+			# (Two never in the same place: they would cut each other open.)
+			w.f.teleport(b.position + Ice.dir(a) * (r + 1.1 * (k * 2 / b.cracks.size())), true)
 			k += 1
 
 

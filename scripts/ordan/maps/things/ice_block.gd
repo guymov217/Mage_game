@@ -642,7 +642,7 @@ func _spot_for(f: Fighter, toward: Vector3) -> Vector3:
 	for k in cracks.size():
 		for far: float in [2.3, 2.9, 3.5, 4.2, 5.0]:
 			var p := dir(float(cracks[k]) + lane + 0.04) * far
-			if last != Vector3.INF and p.distance_to(last * Vector3(1, 0, 1)) < 0.85:
+			if last != Vector3.INF and p.distance_to(last * Vector3(1, 0, 1)) < 1.3:
 				continue
 			var q := to_global(p)
 			var cost := (q - at).slide(Vector3.UP).length() - 0.25 * (q - at).slide(Vector3.UP).normalized().dot(toward)
@@ -701,7 +701,7 @@ func _where_to() -> int:
 	var far := 0
 	var out := dir(float(cracks[best]) + lane)
 	for j in STOPS.size():
-		if float(STOPS[j]) < to.length() - 0.7 and _free(out, STOPS[j]):
+		if float(STOPS[j]) < to.length() - 1.0 and _free(out, STOPS[j]):
 			far = j
 	return best * 4 + far
 
@@ -720,7 +720,7 @@ func _free(out: Vector3, to: float) -> bool:
 		return false
 	return board.court.wizards.all(func(w: Wizard) -> bool:
 		var p: Vector3 = w.f.torso.global_position - global_position
-		return not w.f.alive or p.dot(out) < 0.8 or p.dot(out) > to + 0.55 or absf(p.dot(Vector3.UP.cross(out))) > 0.55)
+		return not w.f.alive or p.dot(out) < 0.8 or p.dot(out) > to + 0.9 or absf(p.dot(Vector3.UP.cross(out))) > 0.55)
 
 
 ## Everybody's eyes: on the block; after the boom on the floor, where the white runs; then they are their own again.
