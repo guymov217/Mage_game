@@ -25,7 +25,7 @@ func _put(m: DuelMatch, b: Breakable, caster: int, prey: int, gap := 3.4) -> Vec
 
 
 func _wake(m: DuelMatch, seat: int, b: Breakable) -> bool:
-	var ev := await Room.cast(self, m, seat, ["animation"], "bolt", b.global_position + Vector3.UP * 0.6)
+	var ev := await Room.cast(self, m, seat, ["animation"], "bolt", b.global_position + Vector3.UP * 0.87)     # (its top: between the legs a bolt goes through)
 	if not t.check(ev != null and ev.spec.subject == "animation", "seat %d draws it" % seat):
 		return false
 	for i in 120:

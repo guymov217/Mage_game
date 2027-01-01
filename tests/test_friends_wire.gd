@@ -132,6 +132,9 @@ func test_a_guest_and_a_late_one_see_what_the_host_plays() -> void:
 		if r[0] == "cross":
 			crossed.append(r))
 	for i in 200:
+		var to: Vector3 = home.gate_rows(2)[0] - m.wizard(1).f.torso.global_position
+		if to.slide(Vector3.UP).dot(way) > 0.25:
+			m.cams[1].yaw = atan2(to.x, to.z)
 		await _roll(m, 1)
 		if not crossed.is_empty():
 			break
@@ -155,7 +158,7 @@ func test_a_guest_and_a_late_one_see_what_the_host_plays() -> void:
 	# And the table wakes.
 	Room.put(m, 2, Room.place(m, 2, b.global_position, 3.0, 0.6))
 	await _roll(m, 40)
-	ev = await Room.cast(self, m, 2, ["animation"], "bolt", b.global_position + Vector3.UP * 0.6)
+	ev = await Room.cast(self, m, 2, ["animation"], "bolt", b.global_position + Vector3.UP * 0.87)
 	t.check(ev != null and ev.spec.subject == "animation", "seat 2 wakes the table")
 	for i in 160:
 		await _roll(m, 1)

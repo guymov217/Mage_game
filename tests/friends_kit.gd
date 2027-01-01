@@ -122,6 +122,10 @@ static func cast(holder: Node, m: DuelMatch, seat: int, ids: Array, form: String
 	cs.pool.mana = Tuning.f("mana.max")
 	cs.pool.focus = Tuning.f("focus.max")
 	var before := cs.last_event
+	for i in 240:      # (the wand rests a moment after the last one)
+		if m.inputs[seat].can_begin(m.inputs[seat].wand_hand()):
+			break
+		await holder.get_tree().physics_frame
 	await draw(holder, m, seat, st)
 	if cs.charge != null:
 		cs.fire({"point":at})

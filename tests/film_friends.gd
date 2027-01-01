@@ -301,7 +301,7 @@ func _doors() -> void:
 	# (whoever comes through the first flies out along -front, at the stall)
 	print("FILM doors marks ", d.mark(into, -side, false, m.wizard(0).f), " ", d.mark(out, -front, false, m.wizard(0).f), " denied ", d.denied)
 	var f := m.wizard(1).f
-	_shot(into + front * 4.6 - side * 1.4 + Vector3.UP * 1.8, (into + out) * 0.5 + Vector3.UP * 1.0, 64.0, [f], 0.3)
+	_shot(into + front * 3.5 + side * 1.9 + Vector3.UP * 1.3, into + side * 0.9 + Vector3.UP * 1.0, 50.0, [f], 0.5)
 	_roll(true)
 	await Kit.steps(self, 20)
 	var crossed := []
@@ -309,22 +309,24 @@ func _doors() -> void:
 	var ev := await Room.cast(self, m, 0, ["telekinesis"], "bolt", f.torso.global_position, {"size": 0.42})
 	print("FILM doors tk ", ev != null, " at ", frame)
 	var broke := -1
+	var through := -1
 	for i in 620:
 		await _gaze(m, 0, into - side * 6.0 + Vector3.UP * 1.3)
-		if not crossed.is_empty() and broke < 0:
-			cam_at = out + front * 3.0 + side * 1.2 + Vector3.UP * 1.4
-			look_k = 0.75
-		if table.broken and broke < 0:
+		if not crossed.is_empty() and through < 0:
+			# (a cut: the same man comes out of the other door)
+			through = i
+			_shot(out - front * 0.5 + side * 3.5 + Vector3.UP * 1.25, out - front * 0.9 + Vector3.UP * 0.9, 56.0, [f], 0.35)
+		if broke < 0 and (not is_instance_valid(table) or table.broken):
 			broke = i
 			print("FILM doors stall gone at ", frame)
-		if broke >= 0 and i > broke + 230:
+		if through >= 0 and i > maxi(through, broke) + 190:
 			break
-	print("FILM doors crossed ", crossed, " table broken ", table.broken, " ", f.state, " phase ", m.phase)
+	print("FILM doors crossed ", crossed, " stall gone ", broke, " ", f.state, " phase ", m.phase)
 	_roll(false)
 	await Kit.close(self, m)
 
 
-## The rune under a runner's feet: he runs on, wants to stop before the stall, and cannot. A puff of Air behind him does the rest.
+## The rune under a runner's feet: down he goes, and up again on boots of glass that will not stop before the stall.
 func _boots() -> void:
 	var m := await _court("boots", "bell_market", {"players": 2})
 	var home := Room.home(m)
@@ -338,7 +340,7 @@ func _boots() -> void:
 	_stand(m, 0, start + front * 2.4 - side * 1.2, start)
 	await Kit.steps(self, 90)
 	var f := m.wizard(1).f
-	_shot(start + side * 3.4 - front * 1.4 + Vector3.UP * 1.1, start + Vector3.UP * 0.7, 52.0, [f], 0.85)
+	_shot(start + side * 3.1 - front * 1.2 + Vector3.UP * 1.0, start + Vector3.UP * 0.8, 46.0, [f], 0.85)
 	_roll(true)
 	await Kit.steps(self, 16)
 	var feet := RuneTrap.feet_of(f)
@@ -348,27 +350,22 @@ func _boots() -> void:
 		if home.boots_left(1) > 0.0:
 			print("FILM boots on at ", frame, " cast ", ev != null)
 			break
-	await Kit.steps(self, 40)
-	var blown := false
-	var most := 0.0
-	for i in 900:
+	var up := -1
+	for i in 700:
 		var gap := (f.torso.global_position - table.global_position).slide(Vector3.UP).length()
-		most = maxf(most, f.torso.linear_velocity.length())
-		if gap > 3.4:
+		if gap > 2.9:
 			_walk(m, 1, table.global_position)
 		else:
 			_walk(m, 1, f.torso.global_position + front, table.global_position)     # (back! back!)
-			if not blown:
-				blown = true
-				print("FILM boots he brakes at ", frame, " speed ", f.torso.linear_velocity.length())
-				Room.cast(self, m, 0, ["air"], "bolt", f.torso.global_position - front * 0.5, {"size": 0.42})   # (not waited for)
-		cam_at = f.torso.global_position.slide(Vector3.UP) + side * 3.3 - front * 0.9 + Vector3.UP * 1.1
+		cam_at = f.torso.global_position.slide(Vector3.UP) + side * 3.1 - front * 0.9 + Vector3.UP * 1.0
 		await Kit.steps(self, 1)
-		if table.broken or (blown and f.state == "down" and f.torso.linear_velocity.length() < 0.4):
+		if up < 0 and i > 60 and f.state == "stand":
+			up = i
+			print("FILM boots up again at ", frame, " glass for ", home.boots_left(1))
+		if up >= 0 and i > up + 200:
 			break
-	print("FILM boots gap ", (f.torso.global_position - table.global_position).slide(Vector3.UP).length(), " hp ", table.hp, "/", table.hp_max, " most ", most, " ", f.state)
+	print("FILM boots gap ", (f.torso.global_position - table.global_position).slide(Vector3.UP).length(), " ", f.state)
 	_stop(m, 1)
-	await Kit.steps(self, 200)
 	_roll(false)
 	await Kit.close(self, m)
 
@@ -389,7 +386,7 @@ func _duo(label: String, near := false) -> DuelMatch:
 	_stand(m, 1, at, at + toward * 5.0)
 	_stand(m, 0, at + toward * 4.2 - side * 0.5, at)
 	await Kit.steps(self, 90)
-	_shot(at + side * 4.2 + toward * 1.0 + Vector3.UP * 1.5, at + toward * 0.4 + Vector3.UP * 1.2, 54.0, [m.wizard(1).f], 0.6)
+	_shot(at + side * 3.7 + toward * 0.8 + Vector3.UP * 1.0, at + toward * 0.3 + Vector3.UP * 1.3, 52.0, [m.wizard(1).f], 0.6)
 	_roll(true)
 	await Kit.steps(self, 24)
 	return m

@@ -116,7 +116,7 @@ func _host() -> void:
 	Room.put(m, 1, (spots[0] + spots[1]) * 0.5 + Vector3(0, 0, 3.6))
 	Room.put(m, 0, Vector3(-b.global_position.x * 0.6, 0, -b.global_position.z * 0.6))
 	var f := FileAccess.open(plan_file, FileAccess.WRITE)
-	f.store_var({"doors":spots, "table":b.global_position + Vector3.UP * 0.6})
+	f.store_var({"doors":spots, "table":b.global_position + Vector3.UP * 0.87})
 	f.close()
 	if not await _until("both doors", func(): return home.gate_rows(1).size() == 4, 60.0):
 		return
