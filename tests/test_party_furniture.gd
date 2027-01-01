@@ -6,8 +6,8 @@ extends "res://tests/party_furniture_kit.gd"
 func test_places_leave_the_starts_and_the_wall_lanes_open() -> void:
 	var m := await _room()
 	var all := Breakable.all.filter(func(b): return m.court.is_ancestor_of(b) and b.is_in_group(Furniture.GROUP))
-	t.eq(all.map(func(b): return b.model), ["party_tea", "party_tea", "party_study", "party_study"], "one order on every peer")
-	for i in [0, 2]:
+	t.eq(all.map(func(b): return b.model), ["party_tea", "party_tea", "party_study", "party_study", "party_tea", "party_tea", "party_study", "party_study"], "one order on every peer: behind the two, then in the court (PartyHeave)")
+	for i in [0, 2, 4, 6]:
 		t.check((all[i].position + all[i + 1].position * Vector3(1, -1, 1)).length() < 0.001, "a half turn apart: neither side has the closer table")
 		t.check(absf(angle_difference(all[i].rotation.y + PI, all[i + 1].rotation.y)) < 0.001, "and turned with it")
 	var space := m.court.get_world_3d().direct_space_state
@@ -266,7 +266,7 @@ func test_the_next_round_is_laid_again() -> void:
 	t.check(await Kit.wait_phase(self, m, "over", 30), "round over with the pieces still flying")
 	t.check(await Kit.wait_round(self, m, 2), "next round")
 	var all := Breakable.all.filter(func(b): return is_instance_valid(b) and m.court.is_ancestor_of(b) and b.is_in_group(Furniture.GROUP))
-	t.check(all.size() == 4 and all.all(func(b): return not b.broken and b.hp == b.hp_max and not b._assembled), "all four stand whole")
+	t.check(all.size() == 8 and all.all(func(b): return not b.broken and b.hp == b.hp_max and not b._assembled), "all eight stand whole")
 	t.eq(get_tree().get_nodes_in_group(Mess.DEBRIS).filter(func(n): return not n.is_queued_for_deletion()).size(), 0, "and nothing of the last round's lies about")
 	await Kit.close(self, m)
 
