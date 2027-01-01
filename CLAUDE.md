@@ -98,6 +98,10 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   WHAT A SPELL IS FOR (Guy, 31 Dec): a spell may be IMPRESSIVE, or FUNNY, or ENTERTAINING, or any mix of them. Not every spell must be a
   joke: name which it is and make it excel at that. An impressive spell keeps its weight and is never turned into slapstick; a
   spell that is none of the three is the one to rebuild.
+  WAVE 1 IS THE BAR (Guy, 1 Jan 2027, on the films of wave 1, team b: Rainbow, Fool's Gold, Smoke Lid, Amber Statue, Late Light, Black Sun:
+  "you are making very impressive spells now; I want you to put the same into all the other spells that have to be sharpened or rebuilt"): every
+  one of the 464 pairs and 290 single spells of the review gets the care of those six: a real thing in the room, seen from across the hall, that
+  both wizards can use, with an end of its own, filmed and judged. The spells are the main work after the join, before new maps and bosses.
 - THE LAB'S SPELLS OPEN IN FRIENDS' BATTLES (Guy's yes, 31 Dec): what works today only in the School Lab and in practice (waking furniture,
   space doors, glass boots, the doubles, marks, tethers, orbits, raises that do something) also works in friends' rooms. Ranked, exams and
   the campaign stay closed to it until each is measured fair and Guy says so.
