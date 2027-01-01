@@ -132,8 +132,11 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   edges, painted light, rich but never photographic leather, metal or parchment. Letters stay a readable font. The same holds for every new screen.
   THE BOOKS SPEAK THE GAME'S OWN MAGIC (Guy, 1 Jan 2027, on the crisp symbols: "the symbols are completely clear, but the style does not
   fit the style of the game at all; run several rounds of improvements with agents who criticise your work"): the clarity is approved and
-  stays; flat coloured lines with red dots and red arrows on beige are rejected. Magic in Ordan is light in the dark (the wand's trail, the
-  floor sigils, the title). No look of a book is final before independent critics for fit, reading and craft have passed it in rounds.
+  stays; flat coloured lines with red dots and red arrows on beige are rejected. 
+  THE BOOKS ARE THINGS OF THIS WORLD (Guy, 1 Jan 2027, on three drafts with glowing symbols on night blue, in parchment seals and in stone
+  windows: "I did not connect to the style. I wanted something that blends in better with the look of the map, the players and the
+  graphics"): glowing neon signs are rejected too. The book is a solid thing of cells, painted and lit like the market's sign, the furniture
+  and the robes, and the open book is rendered in the place where he stands, never a panel laid over the game. No look of a book is final before independent critics for fit, reading and craft have passed it in rounds.
   THE SYMBOLS IN THEM ARE CRISP (Guy, 1 Jan 2027: "the drawings in the book are too blurred, it is not so clear what one has to draw"): a symbol is
   treated like a letter, a smooth, thick, dark line on a calm ground, big, never stepped or soft; the line's parts (first symbol, second, ending) are
   told apart by colour, one start dot, one arrow at the end, and a light shows the order. Whoever sees it can copy it at once.
