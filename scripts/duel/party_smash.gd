@@ -521,7 +521,7 @@ static func show(what: String, at: Vector3, dir: Vector3, mps: float) -> void:
 		match what:
 			"wood":
 				fx.burst("dust", at, 10 + int(16 * h), (dir + Vector3.UP * 0.4).normalized(), 0.8 + 0.5 * h, Color(0.6, 0.46, 0.3, 0.35))
-				fx.burst("debris", at, 14 + int(26 * h), (dir + Vector3.UP * 0.35).normalized(), 1.0 + 0.9 * h, Color(0.55, 0.38, 0.2))
+				fx.burst("debris", at, 14 + int(26 * h), (dir + Vector3.UP * 0.35).normalized(), 1.0 + 0.9 * h, DustFx.grit(Color(0.55, 0.38, 0.2)))
 				Sfx.play("crunch", at, 0.75 + 0.25 * h)
 				Sfx.play("thud", at, 0.7 + 0.3 * h)
 				Sfx.play("crack", at, 0.35 + 0.4 * h)
@@ -529,7 +529,7 @@ static func show(what: String, at: Vector3, dir: Vector3, mps: float) -> void:
 			"stone":
 				var out := -dir
 				fx.burst("dust", at + out * 0.05, 12 + int(22 * h), (out + Vector3.UP * 0.3).normalized(), 0.8 + 0.6 * h, Color(0.66, 0.62, 0.55, 0.5))
-				fx.burst("debris", at + out * 0.05, 12 + int(30 * h), (out + Vector3.UP * 0.4).normalized(), 1.0 + 0.8 * h, Color(0.62, 0.58, 0.5))
+				fx.burst("debris", at + out * 0.05, 12 + int(30 * h), (out + Vector3.UP * 0.4).normalized(), 1.0 + 0.8 * h, DustFx.grit(Color(0.62, 0.58, 0.5)))
 				_mark("cracks", at, out, 0.7 + 1.5 * h)
 				Sfx.play("thud", at, 1.0)
 				Sfx.play("crunch", at, 0.7 + 0.3 * h)

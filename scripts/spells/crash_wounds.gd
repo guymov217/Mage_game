@@ -113,18 +113,19 @@ func crash(f: Fighter, fl: Dictionary, thing: Object, at: Vector3, came: float) 
 	if fl.has("crash"):   # (the next stone of the same wall)
 		return
 	fl.crash = {"kind": kind, "t": float(Tuning.value("knockback.crash").window_s)}
-	if fl.has("smash"):
-		fl.crash.rest = false   # (the step in which the thing itself bursts is that thing's alone: his wound is the next one's)
 
 
 ## Every step after `feel`: the open crash gives its wounds, the hardest first, one every second step (a wound opens voxels and
-## cloth: never two of them in one drawn frame).
+## cloth: never two of them in one drawn frame). A smash's are larger: one every fourth step, the robe over it two steps later, so
+## that flesh, robe and the next stone of the wall (PartySmash.settle) never fall on one drawn frame either
+## (nor his first wound on the step in which the thing itself bursts).
 func step(f: Fighter, fl: Dictionary, dt: float) -> void:
 	if not fl.has("crash"):
 		return
 	var c: Dictionary = fl.crash
 	c.t = float(c.t) - dt
-	c.rest = not c.get("rest", true)
+	c.n = int(c.get("n", -1)) + 1
+	c.rest = int(c.n) % (4 if fl.has("smash") else 2) != (1 if fl.has("smash") else 0)
 	if c.rest:
 		return
 	var best: VoxelPart = null
@@ -190,17 +191,10 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 	HitChips.after(f, part, h, res)
 	f.cord_legs = cord.x   # (however deep in his back: a throw into a thing never takes his legs from him for good)
 	f.cord_arms = cord.y
-	# (A smash's wound is large: the robe over it opens in the next step, 1/120 s later, not in the step that opened the flesh.)
+	# (A smash's wound is large: the robe over it opens 1/60 s later, not in the step that opened the flesh.)
 	var entry := {}
 	if fl.has("smash") and f.is_inside_tree():
-		var who := f.get_instance_id()
-		var where := part.get_instance_id()
-		f.get_tree().physics_frame.connect(func() -> void:   # (by their numbers: the round may end in between)
-			var man := instance_from_id(who) as Fighter
-			var limb := instance_from_id(where) as VoxelPart
-			if man != null and limb != null and not limb.severed and not limb.missing:
-				ClothLayer.after_chips(man, limb, res)
-				entry.opened = int((res.get("cloth", {}) as Dictionary).get("opened", 0)), CONNECT_ONE_SHOT)
+		_robe(f.get_tree(), f.get_instance_id(), part.get_instance_id(), res, entry)
 	else:
 		ClothLayer.after_chips(f, part, res)
 	var took := 0
@@ -214,6 +208,17 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 	_show(at, dir, m, over)
 	_stick(f, part, at, dir, m, over)
 	wounded.emit(int(f.slot), f.parts.find(part), e.at, e.n, String(e.kind), over, float(h.tear))
+
+
+## (By their numbers: the round may end in between.)
+static func _robe(tree: SceneTree, who: int, where: int, res: Dictionary, entry: Dictionary) -> void:
+	await tree.physics_frame
+	await tree.physics_frame
+	var f := instance_from_id(who) as Fighter
+	var part := instance_from_id(where) as VoxelPart
+	if f != null and part != null and not part.severed and not part.missing:
+		ClothLayer.after_chips(f, part, res)
+		entry.opened = int((res.get("cloth", {}) as Dictionary).get("opened", 0))
 
 
 ## A guest is told of a wound the host gave (the voxels come with the host's pose): the robe tears there, the thing's bits

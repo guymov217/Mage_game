@@ -155,13 +155,20 @@ static func burst_cloud(at: Vector3, col: Color, litres: float, kind: String) ->
 	_emit("cloud", at, n, 2.2, _dust_col(col, Tuning.f("debris.dust_head_alpha")), Vector3.ONE * clampf(pow(litres / 1000.0, 0.33) * 0.5, 0.15, 0.8))
 
 
+## The colour of flying bits in Ordan's night courts: the light that picks out the wizards falls on them too, and the grey of a
+## dark wall flew off it as white cubes.
+static func grit(col: Color) -> Color:
+	var k := Tuning.f("fx.dust_lit_dark") if Fx.lit_dust else 1.0
+	return Color(col.r * k, col.g * k, col.b * k, col.a)
+
+
 ## A blow on a standing block: chips of the material flung from the contact (glints for marble and glass).
 static func chips(at: Vector3, dir: Vector3, J: float, col: Color, kind: String) -> void:
 	var fx := _fx()
 	if fx == null:
 		return
 	var away := (-dir.normalized() + Vector3(0, 0.5, 0)).normalized() if dir.length() > 0.01 else Vector3.UP
-	fx.burst("debris", at, int(clampf(J * 0.15, 3.0, 18.0)), away, 0.8 + J / 120.0, col)
+	fx.burst("debris", at, int(clampf(J * 0.15, 3.0, 18.0)), away, 0.8 + J / 120.0, col if kind in ["glass", "ice"] else grit(col))
 	if kind in ["marble", "glass", "ice"]:
 		fx.burst("hidegleam", at, int(clampf(J * 0.05, 2.0, 8.0)), away, 1.0)
 
@@ -171,4 +178,4 @@ static func specks(at: Vector3, dir: Vector3, litres: float, col: Color, J: floa
 	var fx := _fx()
 	if fx == null:
 		return
-	fx.burst("debris", at, clampi(int(litres * 1.2) + 3, 3, 30), dir, clampf(0.7 + J / 100.0, 0.5, 2.0), col)
+	fx.burst("debris", at, clampi(int(litres * 1.2) + 3, 3, 30), dir, clampf(0.7 + J / 100.0, 0.5, 2.0), grit(col))
