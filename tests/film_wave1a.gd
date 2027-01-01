@@ -9,13 +9,13 @@ const Furniture := preload("res://scripts/ordan/maps/party_furniture.gd")
 const TAKES := {
 	"even_step": {"form": "bolt", "gap": 4.6, "x": 4.8, "eye": Vector3(4.4, 1.9, 4.7), "mark": Vector3(3.7, 0.95, -0.2), "fov": 54.0, "secs": 3.6, "foe": "still",
 		"room": [["tea", 1.7, -1.15, 0.0], ["catch", 2.9, -1.35, 0.0]]},
-	"tumble": {"form": "bolt", "gap": 5.0, "x": 2.4, "z": 2.6, "eye": Vector3(5.0, 1.7, -4.3), "mark": Vector3(5.0, 1.2, 0.0), "fov": 58.0, "secs": 3.8, "foe": "still",
-		"room": [["tea", 4.4, 0.0, 1.57]]},
+	"tumble": {"form": "bolt", "gap": 5.0, "x": 0.9, "z": 2.6, "eye": Vector3(5.6, 1.6, -4.0), "mark": Vector3(4.6, 1.2, 0.4), "fov": 58.0, "secs": 3.6, "foe": "still",
+		"eye2": Vector3(6.6, 1.25, -0.9), "move": [0.5, 1.5], "follow": 0.8, "room": [["tea", 4.4, 0.0, 1.57]]},
 	"springboard": {"form": "bolt", "gap": 4.6, "x": 4.8, "eye": Vector3(2.6, 1.3, 5.0), "mark": Vector3(1.7, 1.7, 0.0), "fov": 60.0, "secs": 4.8, "foe": "still"},
-	"carousel": {"form": "bolt", "gap": 5.0, "x": 4.4, "eye": Vector3(1.7, 2.2, -4.9), "mark": Vector3(2.0, 1.2, 0.0), "fov": 64.0, "secs": 4.2, "foe": "still",
+	"carousel": {"form": "bolt", "gap": 5.0, "x": 4.4, "eye": Vector3(2.5, 1.9, -3.9), "mark": Vector3(1.55, 1.3, 0.0), "fov": 66.0, "secs": 4.2, "foe": "still",
 		"room": [["tea", -0.2, 1.9, 0.4], ["catch", 2.1, 1.7, 0.0], ["study", 4.0, 3.5, 3.66]]},
-	"momentum_mine": {"form": "bolt", "gap": 5.6, "x": 5.0, "z": 2.4, "cz": 1.1, "eye": Vector3(-0.9, 1.8, -4.7), "mark": Vector3(-0.9, 1.1, 0.0), "fov": 62.0, "secs": 3.8, "foe": "charge", "to": -5.0, "at": Vector3(0.5, 1.15, 0.0),
-		"room": [["study", -3.7, -0.1, 1.57]]},
+	"momentum_mine": {"form": "wall", "gap": 8.8, "x": -5.4, "z": -2.5, "cz": -1.2, "eye": Vector3(-1.8, 1.6, 4.1), "mark": Vector3(-1.8, 1.05, 0.0), "fov": 62.0, "secs": 5.0, "foe": "charge", "to": -6.0, "at": Vector3(-1.0, 0.02, -1.2),
+		"room": [["study", -3.5, 0.1, 1.57]]},
 	"repelling_palm": {"form": "nova", "gap": 4.4, "x": 7.2, "eye": Vector3(0.2, 2.2, 5.3), "mark": Vector3(-0.5, 0.95, 0.0), "fov": 66.0, "secs": 4.2, "foe": "still",
 		"room": [["tea", -0.6, 0.0, 1.57], ["still", -2.3, -1.9, 0.3], ["catch", -3.9, 0.5, 1.2]]},
 	"wall_wrestler": {"form": "bolt", "gap": 5.0, "x": 4.4, "eye": Vector3(3.2, 1.7, 5.2), "mark": Vector3(3.9, 1.2, 0.0), "fov": 58.0, "secs": 4.2, "foe": "still",
@@ -34,6 +34,7 @@ var stills := OS.get_environment("STILLS")
 var _due: Array = []
 var _shooting := false
 var _done := {}
+var look_ := Vector3.INF
 
 
 func _ready() -> void:
@@ -123,6 +124,7 @@ func _at(x: float, z := 0.0) -> Vector3:
 
 func _take() -> void:
 	since = -1.0
+	look_ = Vector3.INF
 	_done = {}
 	_told = {}
 	_heard = {}
@@ -193,6 +195,7 @@ func _process(_dt: float) -> void:
 	if since < 0.0 or lens == null or not is_instance_valid(lens):
 		return
 	lens.current = true
+	_hold_camera(_dt)
 	if stills != "" and not _shooting and not _due.is_empty() and since >= float(_due[0]):
 		_shooting = true
 		var at := float(_due.pop_front())
@@ -227,12 +230,32 @@ func _physics_process(dt: float) -> void:
 		m.inputs[1].move_axis = Vector2(way * 0.7, 0.0)
 	elif take.foe == "charge":
 		aim_at(m, _at(float(take.to)) + UP * 1.1, 1)
-		m.inputs[1].move_axis = Vector2(0.0, 1.0) if since > 0.35 and foe.f.state == "stand" and not _told.has("boosted") else Vector2.ZERO
+		# (at a run, as everybody goes forward in a friends' battle; a two-seat duel only knows the walk)
+		var goes: bool = since > 0.5 and foe.f.state == "stand" and not _told.has("boosted")
+		m.inputs[1].move_axis = Vector2(0.0, 1.0) if goes else Vector2.ZERO
+		foe.sprint = goes
 	elif take.foe == "step" and since > 0.1 and absf(foe.f.torso.global_position.z - _at(0).z) > 0.2:
 		m.inputs[1].move_axis = Vector2(signf(foe.f.torso.global_position.z - _at(0).z), 0.0)
 	else:
 		m.inputs[1].move_axis = Vector2.ZERO
 	_act(maxf(since, 0.0) if since >= 0.0 else -1.0)
+
+
+## eye2, move: the camera walks there between these two seconds; follow: how much of the look stays on the rival.
+func _hold_camera(dt: float) -> void:
+	if not take.has("eye2") and not take.has("follow"):
+		return
+	var u := 0.0
+	if take.has("eye2"):
+		u = smoothstep(float(take.move[0]), float(take.move[1]), maxf(0.0, since))
+	var eye: Vector3 = (take.eye as Vector3).lerp(take.get("eye2", take.eye), u)
+	lens.global_position = _at(eye.x, eye.z) + UP * eye.y
+	var goal := _at(take.mark.x, take.mark.z) + UP * float(take.mark.y)
+	var f := m.wizard(1).f
+	if since > 0.15 and is_instance_valid(f.torso):
+		goal = goal.lerp(f.torso.global_position, float(take.get("follow", 0.0)))
+	look_ = goal if not look_.is_finite() else look_.lerp(goal, 1.0 - exp(-7.0 * dt))
+	lens.look_at(look_)
 
 
 ## True once, when the clock of the take has passed `at`.
