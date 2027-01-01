@@ -175,6 +175,8 @@ func _fighter(m: DuelMatch, s: int, recipient: int, batch: BodyBatch) -> Diction
 			data.held = held
 	if f.has_meta(DuelMatch.HatHand.META):
 		data.cuff = f.get_meta(DuelMatch.HatHand.META).cuff()
+	if DuelMatch.Book.is_open(w):
+		data.book = true   # (open, and nothing more: what he reads is his own)
 	if cs.charge != null:
 		var ch := cs.charge
 		var spec := ch.ev.spec
@@ -343,6 +345,9 @@ func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
 		Knockback.GripFx.hold(f.parts[held[0]], m.wizard(held[1]))
 	var cuff: Variant = data.get("cuff")
 	WizardLook.sleeves_back(w, clampf(cuff, -1.0, 1.0) if cuff is float and is_finite(cuff) else 0.0)
+	var book := DuelMatch.Book.of(w)
+	if book != null:
+		book.told(is_same(data.get("book"), true), hurt)
 	cs.clock = data.time
 	cs.pool.time = data.time
 	cs.pool.last_cast_time = data.spent

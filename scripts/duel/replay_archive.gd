@@ -14,6 +14,7 @@ const MAX_POINTS := 64
 const MAX_NAME := 96
 const SHOT_SIZE := 8
 const EXTRA := 3  # camera, wand and hat
+const BOOK := 1 << (2 * EXTRA)   # a frame's flags, one bit a seat: his book was open in his empty hand
 
 var reels: Array = []
 var frames := 0
@@ -126,6 +127,8 @@ func capture(m: DuelMatch, sample: Dictionary) -> void:
 		if is_instance_valid(w.hat) and is_instance_valid(w.hat.mi) and w.hat.mi.visible:
 			_put(poses, extra+2, w.hat.mi.global_transform)
 			flags |= 4 << (s * EXTRA)
+		if DuelMatch.Book.is_open(w):
+			flags |= BOOK << s
 		var tr: Dictionary = sample.traces[s]
 		var pts: PackedVector3Array = tr.get("pts", PackedVector3Array())
 		traces.append({} if pts.size() < 2 else {"pts": pts.slice(0, MAX_POINTS), "color": tr.get("color", Color.WHITE)})

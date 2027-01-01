@@ -1,177 +1,150 @@
-extends Control
-## Input only. The sole copy of the recipe lives on the pages at the wrist.
-## Experimental. Installed only by the off-hand book trial.
-const Volume := preload("res://scripts/ordan/book/held_volume.gd")
+extends Node
+## The reader's own half of the book in his empty hand (docs/tech/spellbook.md): the keys, the page and the leafing, on his
+## own machine only. F or the left shoulder opens it and holds it up close; let go, it stays beside him, lower, until the
+## spell on the page has been cast; pressed again it is put away. The wheel leafs as long as it is open. There is nothing
+## on the screen: the recipe is drawn on the pages. Whether the hand can hold it is OffHandBook's (and the host's) word.
+const Hand := preload("res://scripts/ordan/book/off_hand_book.gd")
 const Pages := preload("res://scripts/ordan/book/glance_pages.gd")
-const COLOURS := {"fire":"f38541", "water":"64d1f2", "ice":"b0efff", "earth":"d79e60",
-	"air":"85e4c3", "blades":"e2e1d4", "light":"fff396","telekinesis":"daa7f6",
-	"lightning":"d4b2ff", "necromancy":"77e4ad","blood":"ff7684"}
-var showing := false
-var pinned := false
-var page := 0
+
+var input: CasterInput
+var caster: Caster
 var cards: Array = []
-var volume: Node3D
-var _trial: DuelMatch
-var _input_hand: CasterInput
+var page := 0
+var showing := false             ## the key is down: held up close
 var _preset: Array
-var _stowed := false
+var _stale := true               ## he has learned something since the pages were chosen
+var _hand: Node                  ## the book of the body he has now (a return brings a new one)
 
 
-func bind(m: DuelMatch, recipes: Array = []) -> void:
-	name = "QuickBook"
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	focus_mode = Control.FOCUS_NONE
-	# No HUD surface, even when a recipe is selected.
-	hide()
-	set_process(false)
-	_trial = m
-	_input_hand = m.inputs[0]
-	_preset = recipes.slice(0, Pages.LIMIT)
-	volume = Volume.new()
-	m.court.add_child(volume)
-	volume.bind(m.wizard(0))
-	_input_hand.stroke_started.connect(_started)
-	_input_hand.ward_button.connect(_ward)
-	m.casters[0].cast.connect(_fired)
-	m.casters[0].hands_lost.connect(func(_w: Wizard): cancel())
-	m.phase_changed.connect(func(p: String, _i: int):
-		if p != "fight": cancel())
-	_refresh()
+static func attach(court: Node, ci: CasterInput, cs: Caster, recipes: Array = []) -> Node:
+	var g := new()
+	g.name = "QuickBook"
+	g.input = ci
+	g.caster = cs
+	g._preset = recipes.slice(0, Pages.LIMIT)
+	court.add_child(g)
+	ci.book_key.connect(g._key)
+	ci.book_leaf.connect(g.step_page)
+	ci.stroke_started.connect(func(_h: int, _at: Vector3): g.lower())
+	cs.cast.connect(func(ev: CastEvent):
+		if ev.spec != null:
+			g.spoke(ev.spec.subject, ev.spec.payload, ev.spec.form))
+	if DisplayServer.get_name() != "headless":
+		g._prepare.call_deferred()
+	return g
 
 
-func _refresh() -> void:
-	var old: Dictionary = cards[page] if page < cards.size() else {}
-	cards = Pages.pages(_trial.casters[0]) if _preset.is_empty() else _preset
+static func of(court: Node) -> Node:
+	return court.get_node_or_null(^"QuickBook") if is_instance_valid(court) else null
+
+
+## His hand's book, whichever body he is in.
+func hand() -> Node:
+	var b := Hand.of(input.wizard) if is_instance_valid(input) else null
+	if b != _hand:
+		_hand = b
+		if b != null:
+			b.opened.connect(_opened)
+			b.shut.connect(_shut)
+	return b
+
+
+func is_open() -> bool:
+	var b := hand()
+	return b != null and b.open
+
+
+## The pages are chosen and built, and the book drawn once too small to see, before he first needs it: nothing is compiled
+## or built in the middle of a fight.
+func _prepare() -> void:
+	var b := hand()
+	if b == null:
+		return
+	_choose()
+	var v: Node3D = b._body()
+	v.reader = input.cam
+	for card: Dictionary in cards:
+		v.set_recipe(card)
+	await v.warm()
+	var record := get_parent().get_node_or_null(^"CastRecord")
+	if record != null:
+		record.entry.connect(func(_row: Dictionary): _stale = true)
+
+
+func _choose() -> void:
+	_stale = false
+	var old := _key_of(cards[page]) if page < cards.size() else ""
+	cards = Pages.pages(caster) if _preset.is_empty() else _preset
 	page = 0
 	for i in cards.size():
-		if cards[i].a == old.get("a") and cards[i].b == old.get("b") and cards[i].form == old.get("form"):
+		if _key_of(cards[i]) == old:
 			page = i
-			break
 
 
-func _ready_for_book() -> bool:
-	if not is_instance_valid(_trial) or _trial.phase != "fight" or get_tree().paused or not is_instance_valid(_input_hand):
-		return false
-	var w := _input_hand.wizard
-	return is_instance_valid(w) and is_instance_valid(w.f) and w.f.alive \
-			and CastBody.hand_there(w, "L") and CastBody.hand_there(w, "R")
+static func _key_of(card: Dictionary) -> String:
+	return "%s>%s/%s" % [card.school_a, card.school_b, card.form]
 
 
-func show_book() -> void:
-	if showing or _stowed or not _ready_for_book() or _input_hand.drawing or _input_hand.ward_held() or _input_hand.charged():
-		return
-	_refresh()
-	showing = true
-	pinned = false
-	set_process(true)
-	_set_ink()
-	volume.set_reading(true)
-	volume.set_open(true)
+func _key(down: bool) -> void:
+	if down:
+		if is_open() or (hand() != null and _hand.stowed):
+			showing = false
+			input.book(false)
+		elif hand() != null and not get_tree().paused:
+			showing = true
+			input.book(true)
+			showing = _hand.open
+	else:
+		lower()
 
 
-func _set_ink() -> void:
-	if cards.is_empty():
-		volume.set_recipe(PackedVector2Array(), PackedVector2Array(), Color.WHITE, Color.WHITE, "", "")
-		return
-	var card: Dictionary = cards[page]
-	var a := GlyphBank.canonical_path(card.a)
-	var b := GlyphBank.canonical_path(card.b) if card.b != "" else PackedVector2Array()
-	volume.set_recipe(a, b, Color(COLOURS.get(card.school_a, "efa365")),
-			Color(COLOURS.get(card.school_b, "b3d5fa")), card.form, card.name)
-
-
-func step_page(direction: int) -> void:
-	if not showing or cards.size() < 2:
-		return
-	page = posmod(page + direction, cards.size())
-	_set_ink()
-	volume.turn_page()
-
-
-func release_book() -> void:
+## He lets the key go, or begins to draw: the book comes down beside him, still open. A book with nothing in it is put away.
+func lower() -> void:
 	if not showing:
 		return
-	if cards.is_empty():
-		cancel()
+	showing = false
+	if is_open():
+		_hand.volume.reading = false
+		if cards.is_empty():
+			input.book(false)
+
+
+func _opened() -> void:
+	if _stale or DisplayServer.get_name() == "headless":
+		_choose()
+	var v: Node3D = _hand.volume
+	v.reader = input.cam
+	v.reading = showing
+	v.set_recipe(cards[page] if page < cards.size() else {})
+
+
+func _shut(why: String) -> void:
+	showing = false
+	if why not in Hand.KEPT:
+		page = 0   # (the blow lost him his page)
+
+
+func step_page(way: int) -> void:
+	if not is_open() or cards.size() < 2:
 		return
-	showing = false
-	pinned = true
-	volume.set_reading(false)
+	page = posmod(page + way, cards.size())
+	_hand.volume.turn_page(way)
+	_hand.volume.set_recipe(cards[page])
 
 
-func _started(_hand: int, _point: Vector3) -> void:
-	release_book()
+## A spell left his wand (a guest's: the host said so). The one on the open page: he has used it, the book goes back.
+func spoke(school: String, payload: String, form: String) -> void:
+	if is_open() and page < cards.size() and _key_of(cards[page]) == "%s>%s/%s" % [school, payload, form]:
+		showing = false
+		put_away("cast")
 
 
-func _ward(down: bool) -> void:
-	if down:
-		release_book()
-		if pinned:
-			_stowed = true
-			volume.set_open(false)
-	elif _stowed:
-		_stowed = false
-		if pinned and _ready_for_book():
-			volume.set_open(true)
-		else:
-			cancel()
-
-
-func cancel() -> void:
-	pinned = false
-	showing = false
-	_stowed = false
-	set_process(false)
-	if is_instance_valid(volume):
-		volume.set_reading(false)
-		volume.set_open(false)
-
-
-func _exit_tree() -> void:
-	if is_instance_valid(volume) and not volume.is_queued_for_deletion():
-		volume.queue_free()
-
-
-func cast_result(success: bool) -> void:
-	if success:
-		cancel()
-
-
-func _fired(ev: CastEvent) -> void:
-	if pinned and ev.spec != null:
-		var card: Dictionary = cards[page]
-		cast_result(ev.spec.subject == card.school_a and ev.spec.payload == card.school_b and ev.spec.form == card.form)
+func put_away(why: String) -> void:
+	_hand.put_away(why)
+	if _hand.replica:
+		input.book(false)
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		cancel()
-
-
-func _input(e: InputEvent) -> void:
-	if not _ready_for_book() or e.is_echo():
-		return
-	if e is InputEventKey and (e.physical_keycode == KEY_F or e.keycode == KEY_F):
-		if e.pressed:
-			show_book()
-		else:
-			release_book()
-	elif e is InputEventJoypadButton and e.button_index == JOY_BUTTON_LEFT_SHOULDER:
-		if e.pressed:
-			show_book()
-		else:
-			release_book()
-	elif (showing or pinned) and e is InputEventKey and e.keycode == KEY_ESCAPE and e.pressed:
-		cancel()
-	elif showing and e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP]:
-		step_page(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
-	elif showing and e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]:
-		step_page(1 if e.button_index == JOY_BUTTON_DPAD_RIGHT else -1)
-	else:
-		return
-	get_viewport().set_input_as_handled()
-
-
-func _process(_dt: float) -> void:
-	if not _ready_for_book() or not is_instance_valid(volume) or (not _stowed and not volume.visible):
-		cancel()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_open():
+		input.book(false)

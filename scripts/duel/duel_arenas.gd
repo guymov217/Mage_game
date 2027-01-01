@@ -1,7 +1,7 @@
 extends RefCounted
 ## All network arena IDs are data, never resource paths supplied by a peer.
 ## First-time lake play is casual while the environmental rule is playtested.
-const VERSION := 16 # Joined: a market bell tells how hard, which way and how high a body rang it, an aimed throw smashes ("smash" on the wire, DuelWorld; 15), and each social map has its special thing (maps/map_things.gd, "things" in the pose; 14). 11 to 15 were single branches: an older room would refuse them.
+const VERSION := 17 # 17: a wizard opens his book ("book" in the pose, BOOK among the input ops). 16, joined: a market bell tells how hard, which way and how high a body rang it, an aimed throw smashes ("smash" on the wire, DuelWorld; 15), and each social map has its special thing (maps/map_things.gd, "things" in the pose; 14). 11 to 15 were single branches: an older room would refuse them.
 const COOP_WAVES := 10
 const COLLEGES := ["alchemy_lab", "greenhouse", "graveyard"]
 const EXHIBITS := COLLEGES + ["bell_market"]

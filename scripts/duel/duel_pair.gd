@@ -360,6 +360,8 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 			"hud":
 				if _same_round(data) and is_instance_valid(m.court.hud):
 					m.court.hud.apply_notice(data.get("event"))
+				if _same_round(data):
+					_read_out(data.get("event"))
 			"ice":
 				if _same_round(data) and arena == "lake":
 					Arenas.apply_ice(m.court, data)
@@ -450,6 +452,14 @@ func _journal(data: Dictionary, which: int) -> void:
 
 func _notice(ev: CastEvent, refused: bool, which: int, charge := "") -> void:
 	_send_notice(OrdanHud.duel_notice(ev, refused, charge), which)
+
+
+## (Guest) his own spell left the wand: if it was the one on his open page, the book goes back (CombatGlance).
+func _read_out(event: Variant) -> void:
+	var glance := DuelMatch.Glance.of(m.court)
+	if glance != null and event is Dictionary and event.get("charge") == "" and event.get("school") is String \
+			and event.get("payload") is String and event.get("form") is String and not event.get("refused", false):
+		glance.spoke(event.school, event.payload, event.form)
 
 
 func _charge_notice(_ev: CastEvent, how: String, which: int) -> void:

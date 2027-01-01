@@ -1,175 +1,551 @@
-extends Node
-## Opt-in combat book. All input goes through the ordinary duel controller.
-const Kit := preload("res://tests/duel_c_kit.gd")
-const Book := preload("res://scripts/ordan/book/grimoire.gd")
-const Glance := preload("res://scripts/ordan/book/combat_glance.gd")
-var t
+extends "res://tests/pair_duel_kit.gd"
+## The spellbook in the empty hand (docs/tech/spellbook.md): real key and mouse events in a local duel, a friends' room of
+## four over the packets, and a boss's room. What opens it, what shuts it, what it must never touch, and who sees what.
+const Grimoire := preload("res://scripts/ordan/book/grimoire.gd")
+const Pages := preload("res://scripts/ordan/book/glance_pages.gd")
+const Volume := preload("res://scripts/ordan/book/held_volume.gd")
+const Book := preload("res://scripts/ordan/book/off_hand_book.gd")
+const Commands := preload("res://scripts/duel/duel_commands.gd")
+const Pose := preload("res://scripts/duel/duel_pose.gd")
+const SAVED := ["grimoire", "trial_read_v1", "academy_story_glyphs_v1"]
+var _before := {}
 
 
-func _fight() -> DuelMatch:
-	var m := Kit.start(self, {"round_s": 30.0, "final_test_at_s": 25.0})
+func _learn() -> void:
+	for key: String in SAVED:
+		_before[key] = Save.get_value(key, null)
+	Save.set_value(Grimoire.SAVE_KEY, [])
+	for p: Array in [["telekinesis", "", "bolt"], ["ice", "water", "beam"], ["earth", "fire", "wall"], ["fire", "", "bolt"]]:
+		Grimoire.record({"subject": p[0], "payload": p[1], "form": p[2], "outcome": "known"})
+
+
+func _forget() -> void:
+	for key: String in SAVED:
+		Save.set_value(key, _before[key] if _before[key] != null else ([] if key == "grimoire" else {}))
+
+
+func _fight(o := {}) -> DuelMatch:
+	_learn()
+	var m := Kit.start(self, {"round_s": 60.0, "final_test_at_s": 50.0, "clear_lane": true, "probe": true}.merged(o, true))
 	t.check(await Kit.fight(self, m), "both wizards bowed")
+	await Kit.steps(self, 40)
 	return m
 
 
-func _mount(m: DuelMatch, recipes: Array = []) -> Glance:
-	var layer := CanvasLayer.new()
-	m.court.add_child(layer)
-	var g := Glance.new()
-	layer.add_child(g)
-	g.bind(m, recipes)
-	return g
-
-
-func _cards() -> Array:
-	var cards := []
-	for form: String in ["bolt", "beam", "burst", "wall", "rune"]:
-		cards.append({"name": "Steam " + form, "form": form, "a": "M", "b": "wave",
-			"school_a": "fire", "school_b": "water"})
-	return cards
-
-
-func _read_leaf(g: Glance, heading: String, finish: String, cue: String) -> void:
-	var ink: Array[String] = []
-	for line: Label3D in g.volume.find_children("*", "Label3D", true, false):
-		t.check(line.is_visible_in_tree() and line.get_parent() is MultiMeshInstance3D, "ink rides the actual board")
-		ink.append(line.text)
-	t.eq(ink, [heading, "Pause", finish, cue], "one copy, in reading order, on the two leaves")
-
-
-func _in_hand(g: Glance, label: String) -> void:
-	t.check(not g.visible and g.get_child_count() == 0, label + " has no second drawing on the HUD")
-	t.check(g.volume.is_visible_in_tree(), label + " has an open physical book")
-
-
-func test_empty_grimoire_cannot_pin_a_missing_card() -> void:
-	var m := await _fight()
-	var snapshot: Variant = Save.get_value(Book.SAVE_KEY, [])
-	Save.set_value(Book.SAVE_KEY, [])
-	var g := _mount(m)
-	g.show_book()
-	g.step_page(-1)
-	g.step_page(1)
-	g.release_book()
-	g.cast_result(false)
-	t.check(g.cards.is_empty() and not g.pinned and not g.visible and not g.volume.visible, "no imaginary recipe")
-	g.cancel()
-	Save.set_value(Book.SAVE_KEY, snapshot)
+func _end(m: DuelMatch) -> void:
+	_forget()
 	await Kit.close(self, m)
 
 
-func test_default_cards_come_from_personally_learned_spells() -> void:
-	var m := await _fight()
-	var snapshot: Variant = Save.get_value(Book.SAVE_KEY, [])
-	Save.set_value(Book.SAVE_KEY, [])
-	var first := Book.record({"subject": "fire", "payload": "water", "form": "bolt", "outcome": "known"})
-	t.check(Book.rename_spell(first.key, "My steam"), "named favorite")
-	Book.record({"subject": "water", "payload": "fire", "form": "bolt", "outcome": "known"})
-	Book.record({"subject": "fire", "payload": "water", "form": "beam", "outcome": "seen"})
-	Book.record({"subject": "fire", "payload": "water", "form": "wall", "outcome": "tried"})
-	var before := Book.entries()
-	var g := _mount(m)
-	g.show_book()
-	if t.check(g.cards.size() == 2, "only learned spells"):
-		var card: Dictionary = g.cards[0]
-		t.check(card.name == "My steam" and card.form == "bolt" and card.a == "M" and card.b == "wave", "named spell first")
-		_read_leaf(g, "My steam", "Bolt", "Flick, let go")
-		t.check(g.cards[1].a == "wave" and g.cards[1].b == "M", "the other order remains distinct")
-	g.cancel()
-	m.court.casting.schools_banned.append("water")
-	g.show_book()
-	t.check(g.cards.is_empty(), "a ban on either glyph removes that page on reopening")
-	g.cancel()
-	t.eq(Book.entries(), before, "browsing never writes to the book")
-	Save.set_value(Book.SAVE_KEY, snapshot)
-	await Kit.close(self, m)
+func _glance(m: DuelMatch) -> Node:
+	return DuelMatch.Glance.of(m.court)
 
 
-func test_wrap_pin_retry_and_clear() -> void:
-	var m := await _fight()
-	var g := _mount(m, _cards())
-	g.show_book()
-	t.check(g.showing and g.cards.size() == 4, "four recipes at most")
-	_in_hand(g, "browsing")
-	var first := g.page
-	g.step_page(-1)
-	t.eq(g.page, posmod(first - 1, 4), "backward wrap")
-	g.step_page(1)
-	t.eq(g.page, first, "forward wrap")
-	g.step_page(1)
-	var chosen := g.page
-	g.release_book()
-	t.check(g.pinned and not g.showing and chosen != first and g.page == chosen, "release keeps the selected page")
-	_in_hand(g, "resting")
-	_read_leaf(g, "Steam beam", "Ray", "Flick & hold")
-	for i in 2:
-		g.cast_result(false)
-		t.check(g.pinned and g.page == chosen, "retry keeps the same recipe")
-	_in_hand(g, "retry")
-	g.cast_result(true)
-	t.check(not g.pinned and not g.showing and not g.volume.visible, "successful match puts the book away")
-	await Kit.close(self, m)
+func wheel(way := 1) -> void:
+	var b := MOUSE_BUTTON_WHEEL_DOWN if way > 0 else MOUSE_BUTTON_WHEEL_UP
+	await button_ev(b, true)
+	await button_ev(b, false)
 
 
-func test_browsing_keeps_the_live_wand_and_aim_and_cleans_up() -> void:
+func pad(b: int, down: bool) -> void:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = b
+	ev.pressed = down
+	Input.parse_input_event(ev)
+	await frames(1)
+
+
+func _inks(v: Node3D) -> Array:
+	return v.find_children("*", "Label3D", true, false).map(func(l: Label3D) -> String: return l.text)
+
+
+# ------------------------------------------------------------------------------------------------ his keys, a local duel
+
+func test_hold_let_go_leaf_and_put_away() -> void:
 	var m := await _fight()
 	var ci := m.court.caster
-	var hand := ci.wand_hand()
-	var wand := ci.wizard.held_wand()
-	t.check(hand >= 0 and is_instance_valid(wand), "live wand before browsing")
-	var aim := Vector2(ci.cam.yaw, ci.cam.pitch)
-	var locked_at := ci.lock_point
-	var mouse := Input.mouse_mode
-	var speed := Engine.time_scale
-	var clock := m.clock
-	var g := _mount(m, _cards())
-	g.show_book()
-	g.step_page(1)
-	t.check(not get_tree().paused and Engine.time_scale == speed, "no pause or slow motion")
-	# If a regression paused the tree, keep the runner able to finish.
-	get_tree().paused = false
-	Engine.time_scale = speed
-	t.check(g.mouse_filter == Control.MOUSE_FILTER_IGNORE and Input.mouse_mode == mouse, "no mouse capture change")
-	t.check(Vector2(ci.cam.yaw, ci.cam.pitch) == aim and ci.lock_point == locked_at and not ci.cam.frozen, "aim stays put")
-	t.check(ci.holds.is_empty() and not ci.drawing and not ci.ward_held() and not ci.charged(), "no cast, hold or Ward")
+	var b := Book.of(m.wizard(0))
+	var g := _glance(m)
+	var hand := m.wizard(0).f.hand_world("L")
+	await key_ev(KEY_F, true)
+	t.check(b.open and g.showing and g.cards.size() == 4, "F opens it on his four pages")
+	t.check(b.volume.visible and b.volume.reading, "held up")
+	await wheel()
+	t.eq(g.page, 1, "the wheel leafs")
+	await key_ev(KEY_F, false)
+	t.check(b.open and not g.showing and g.page == 1 and not b.volume.reading, "let go, it stays beside him on that page")
+	await Kit.steps(self, 50)
+	var at := m.wizard(0).f.hand_world("L")
+	t.check(at.y > hand.y + 0.12, "the empty arm holds it up (%.2f m higher)" % (at.y - hand.y))
+	t.check(b.volume.global_position.distance_to(at) < 1.2, "and it is at that hand")
+	await wheel(-1)
+	await wheel(-1)
+	t.eq(g.page, 3, "round the other way")
+	await key_ev(KEY_F, true)
+	await key_ev(KEY_F, false)
+	t.check(not b.open and b.last == "key", "pressed again, it is put away")
+	await key_ev(KEY_F, true)
+	t.check(b.open and g.page == 3, "and opens where he left it")
+	await key_ev(KEY_ESCAPE, true)
+	await key_ev(KEY_ESCAPE, false)
+	t.check(not b.open, "Esc lets the mouse go: no book without it")
+	await key_ev(KEY_F, false)
+	# The pad's own.
+	await pad(JOY_BUTTON_LEFT_SHOULDER, true)
+	await pad(JOY_BUTTON_DPAD_RIGHT, true)
+	t.check(b.open and g.page == 0, "the left shoulder, and the cross to the right")
+	await pad(JOY_BUTTON_LEFT_SHOULDER, false)
+	t.check(b.open and m.court.hud.get_children().all(func(n: Node) -> bool: return n != g) if is_instance_valid(m.court.hud) else b.open, "nothing of it on the screen")
+	ci.book(false)
+	# The wheel is his own again once it is shut.
+	var page: int = g.page
+	await wheel()
+	t.eq(g.page, page, "the wheel does nothing to a shut book")
+	await _end(m)
+
+
+func test_the_ward_takes_the_hand_at_once_and_gives_the_page_back() -> void:
+	var m := await _fight()
+	var w := m.wizard(0)
+	var b := Book.of(w)
+	var ward := DuelWard.of(w)
+	var g := _glance(m)
+	var n := [0, 0]
+	for with in 2:
+		if with == 1:
+			await key_ev(KEY_F, true)
+			await wheel()
+			await key_ev(KEY_F, false)
+			await Kit.steps(self, 30)
+			t.check(b.open, "open")
+		_button(MOUSE_BUTTON_RIGHT, true)
+		while not ward.up and n[with] < 60:
+			await Kit.steps(self, 1)
+			n[with] += 1
+			t.check(not (ward.up and (b.open or (b.volume != null and b.volume.visible))), "never both")
+		if with == 1:
+			await key_ev(KEY_G, true)
+			t.check(b.stowed and not b.volume.visible, "the book is out of the hand")
+			await wheel()
+		await button_ev(MOUSE_BUTTON_RIGHT, false)
+		await Kit.steps(self, 20)
+	t.eq(n[0], n[1], "the Ward rises as soon with a book in the hand as without (%d steps)" % n[0])
+	t.check(not ward.up and b.open and g.page == 1, "lowered, the same page is back")
+	# Under the Ward F does not open it, and calls a waiting one off.
+	await button_ev(MOUSE_BUTTON_RIGHT, true)
+	await Kit.steps(self, 6)
+	await key_ev(KEY_F, true)
+	t.check(ward.up and not b.open and not b.stowed, "no reading behind a Ward")
+	await key_ev(KEY_F, false)
+	await button_ev(MOUSE_BUTTON_RIGHT, false)
+	await Kit.steps(self, 6)
+	t.check(not b.open, "and it stays away")
+	await _end(m)
+
+
+func test_drawing_with_it_open_is_the_same_drawing() -> void:
+	var got := []
+	for with: bool in [false, true]:
+		var m := await _fight({"seed": 23})
+		var ci := m.court.caster
+		ci.frame_clock = true
+		ci.cam.frame_clock = true
+		if with:
+			await key_ev(KEY_F, true)
+			await key_ev(KEY_F, false)
+		else:
+			await frames(2)
+		await Kit.steps(self, 80)
+		await button_ev(MOUSE_BUTTON_LEFT, false)
+		var at: Dictionary = ci.cam.aim_hit()
+		await mouse_draw(stroke("M", "bolt", 0.25, 0.4, 31))
+		var s := ci.last_stroke
+		var b := Book.of(m.wizard(0))
+		if not t.check(s != null and ci.charged(), "drawn and charged"):
+			await _end(m)
+			return
+		t.check(b.open == with, "the book is as it was")
+		var ev: CastEvent = m.casters[0].charge.ev
+		got.append([s.points, s.times, ev.spec.subject, ev.spec.form, ev.spec.quality, ev.result.accuracy, Vector2(ci.cam.yaw, ci.cam.pitch), ev.mana_before - ev.mana_after])
+		got.append([at.point, ci.wizard.f.torso.global_position])
+		await button_ev(MOUSE_BUTTON_LEFT, true)
+		await button_ev(MOUSE_BUTTON_LEFT, false)
+		await Kit.steps(self, 4)
+		t.check(not ci.charged(), "fired")
+		if with:
+			t.check(not b.open and b.last == "cast" and ev.spec.subject == "fire", "the spell on the page left the wand: the book goes back")
+		await _end(m)
+	t.eq(got[0], got[2], "every sample, its time, the reading, the aim and the price: the same")
+	print("   the point under the crosshair moved %.4f m, his trunk %.4f m" % [got[1][0].distance_to(got[3][0]), got[1][1].distance_to(got[3][1])])
+	t.check(got[1][0].distance_to(got[3][0]) < 0.06, "and it looks at the same point")
+
+
+func test_another_spell_leaves_it_open() -> void:
+	var m := await _fight()
+	var b := Book.of(m.wizard(0))
+	await key_ev(KEY_F, true)
+	await wheel()
+	await key_ev(KEY_F, false)
+	_glance(m).spoke("fire", "", "bolt")
+	t.check(b.open, "not the one on the page")
+	_glance(m).spoke("earth", "fire", "wall")
+	t.check(not b.open, "the one on the page")
+	await _end(m)
+
+
+# ------------------------------------------------------------------------------------------------ what shuts it
+
+func test_what_shuts_it_and_loses_the_page() -> void:
+	for what: String in ["blow", "push", "grip", "ice", "hand", "round"]:
+		var m := await _fight()
+		var w := m.wizard(0)
+		var b := Book.of(w)
+		var g := _glance(m)
+		await key_ev(KEY_F, true)
+		await wheel()
+		await wheel()
+		await key_ev(KEY_F, false)
+		await Kit.steps(self, 20)
+		t.check(b.open and g.page == 2, "reading before the " + what)
+		match what:
+			"blow": Kit.cut(w.f, "R", 10.0)
+			"push": Knockback.push_only(w.f, 260.0, Vector3.RIGHT, w.f.torso.global_position)
+			"grip": m.court.knock.grips.append({"f": w.f, "t": 0.5, "v": Vector3.ZERO, "tier": 2, "mode": "hang", "parts": []})
+			"ice": w.f.set_meta(&"frost_cocoon", self)
+			"hand": w.f.sever(w.f.by_name.forearmL, {"removed": [], "severed": []}, PackedInt32Array(), true)
+			"round": m.inputs[0].holds["round_over"] = true
+		await Kit.steps(self, 1)
+		t.check(not b.open and not b.stowed and not w.f.has_meta(Book.META), "%s: shut in a step (%s)" % [what, b.last])
+		t.check(what in ["round", "hand"] or b.volume._flap, what + ": it claps shut in the hand")
+		t.eq(g.page, 2 if what == "round" else 0, what + ": the page he was on")
+		if what == "grip":
+			m.court.knock.grips.clear()
+		await key_ev(KEY_F, true)
+		await key_ev(KEY_F, false)
+		if what in ["ice", "hand", "round"]:
+			t.check(not b.open, "and it does not open: " + what)
+		if what == "ice":
+			w.f.remove_meta(&"frost_cocoon")
+		await Kit.steps(self, 90)
+		t.check(b.open or not b.volume.visible, "and out of sight")
+		await _end(m)
+
+
+func test_a_jump_and_a_dash_keep_it() -> void:
+	var m := await _fight()
+	var b := Book.of(m.wizard(0))
+	await key_ev(KEY_F, true)
+	await key_ev(KEY_F, false)
+	await key_ev(KEY_W, true)
+	await key_ev(KEY_SHIFT, true)
+	await key_ev(KEY_SHIFT, false)
+	await Kit.steps(self, 30)
+	await key_ev(KEY_W, false)
+	m.wizard(0).f.hit_taken.connect(func(_f: Fighter, res: Dictionary): print("   struck: ", res))
 	await Kit.steps(self, 40)
-	var model := g.volume
-	t.check(is_instance_valid(model) and model.is_visible_in_tree(), "3D book opened")
-	t.check(m.phase == "fight" and m.clock > clock, "the duel kept running")
-	t.check(ci.wand_hand() == hand and ci.wizard.held_wand() == wand, "book leaves the wand in place while open")
-	ci.look(Vector2(16.0, 0.0))
-	t.check(ci.cam.yaw != aim.x, "the player can still turn")
-	g.cancel()
-	t.check(not g.showing and not g.pinned, "escape while browsing")
-	await Kit.steps(self, 45)
-	t.check(not is_instance_valid(model) or not model.is_visible_in_tree(), "the closing animation has finished")
-	g.show_book()
-	g.release_book()
-	t.check(g.pinned and ci.can_begin(hand), "the pinned recipe leaves the wand free to draw")
-	# Use the real off-hand input. It must stow the book before the Ward rises.
-	var chosen := g.page
-	var free_hand := 1 - hand
-	ci.press(free_hand)
-	t.check(not model.visible and not g.visible, "the book leaves the hand on press")
-	await Kit.steps(self, 12)
-	g.show_book()
-	t.check(ci.ward_held() and not g.showing and not model.visible, "cannot browse with a raised shield")
-	ci.unpress(free_hand)
-	await Kit.steps(self, 12)
-	t.check(not ci.ward_held() and g.pinned and g.page == chosen, "lowering the shield returns the same page")
-	_in_hand(g, "after guarding")
-	ci.press(hand)
-	t.check(ci.drawing and ci.stroke.hand == hand, "the ordinary wand button still starts a stroke")
-	_in_hand(g, "drawing")
-	# An empty tap through the real reader must not erase the reference.
-	ci.unpress(hand)
-	await Kit.steps(self, 12)
-	t.check(not ci.drawing and not ci.charged() and g.pinned and g.page == chosen, "empty stroke leaves the page ready to retry")
-	_in_hand(g, "after a missed stroke")
-	g.cancel()
-	t.check(not g.showing and not g.pinned and not model.visible, "escape while pinned")
-	t.check(ci.wand_hand() == hand and ci.wizard.held_wand() == wand, "the same hand still holds the same wand")
-	g.show_book()
-	model = g.volume
-	await Kit.close(self, m)
-	t.check(not is_instance_valid(g) and not is_instance_valid(model), "no orphan book on round teardown")
+	t.check(b.open, "his own dash shuts nothing (%s)" % b.last)
+	await key_ev(KEY_SPACE, true)
+	await key_ev(KEY_SPACE, false)
+	await Kit.steps(self, 100)
+	t.check(b.open and m.phase == "fight", "his own leap shuts nothing (%s)" % b.last)
+	await _end(m)
+
+
+# ------------------------------------------------------------------------------------------------ the pages
+
+func test_which_pages() -> void:
+	var m := await _fight()
+	var cs := m.court.casting
+	Save.set_value(Grimoire.SAVE_KEY, [])
+	Save.set_value("trial_read_v1", {})
+	Save.set_value("academy_story_glyphs_v1", {})
+	var bare: Array = Pages.pages(cs)
+	var known: Dictionary = Pages.Taught.known()
+	t.check(bare.all(func(c: Dictionary) -> bool: return known.has(c.school_a)), "never a symbol he was not taught")
+	if known.is_empty():
+		await key_ev(KEY_F, true)
+		t.check(Book.of(m.wizard(0)).open and _inks(Book.of(m.wizard(0)).volume).has(Loc.t("No spells yet")), "an empty book says so")
+		await key_ev(KEY_F, false)
+		t.check(not Book.of(m.wizard(0)).open, "and does not stay")
+	# What the first chapter showed him, and what he drew in the margins.
+	Save.set_value("trial_read_v1", {"read water>/bolt": 1})
+	Save.set_value("academy_story_glyphs_v1", {"fire": true})
+	var taught: Array = Pages.pages(cs).filter(func(c: Dictionary) -> bool: return not known.has(c.school_a))
+	t.eq(taught.map(func(c: Dictionary) -> String: return c.school_a + c.school_b + "/" + c.form), ["water/bolt", "fire/bolt"], "taught, never cast: single spells, the last taught first")
+	# Named first, then the latest, and the rule stays as it was.
+	for p: Array in [["fire", "water", "bolt"], ["water", "fire", "bolt"], ["earth", "", "wall"], ["ice", "", "beam"], ["air", "", "burst"]]:
+		Grimoire.record({"subject": p[0], "payload": p[1], "form": p[2], "outcome": "known"})
+	t.check(Grimoire.rename_spell(Grimoire.entries()[4].key, "My steam"), "named")
+	Grimoire.record({"subject": "fire", "payload": "", "form": "wall", "outcome": "tried"})
+	var four: Array = Pages.pages(cs)
+	t.eq(four.map(func(c: Dictionary) -> String: return c.school_a + c.school_b + "/" + c.form), ["firewater/bolt", "air/burst", "ice/beam", "earth/wall"], "named, then latest, four at most")
+	t.eq(four[0].name, "My steam", "by his own name for it")
+	cs.schools_banned.append("water")
+	t.check(Pages.pages(cs).all(func(c: Dictionary) -> bool: return c.school_a != "water" and c.school_b != "water"), "a ban takes its pages out")
+	await _end(m)
+
+
+## The whole cost of opening it in one frame, with a grimoire of every pair in every form and nothing got ready beforehand
+## (in the game the pages and the book are built before the bow: _prepare).
+func test_opening_it_costs_less_than_a_frame() -> void:
+	var m := await _fight()
+	var book := []
+	var ids: Array = Pages.Taught.LINES.keys()
+	for one: String in ids:
+		for two: String in ids:
+			if one != two:
+				Grimoire.record({"subject": one, "payload": two, "form": "bolt", "outcome": "known"})
+				book.append(one + two)
+	var ms := []
+	for i in 6:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = KEY_F
+		ev.keycode = KEY_F
+		for down: bool in [true, false]:
+			ev.pressed = down
+			var t0 := Time.get_ticks_usec()
+			m.court.caster.read_book(ev)
+			if down:
+				ms.append((Time.get_ticks_usec() - t0) / 1000.0)
+		await Kit.steps(self, 3)
+	var b := Book.of(m.wizard(0))
+	print("   opened with %d spells known: %s ms (1st, 3rd, 5th; putting away the others)" % [Grimoire.entries().size(), ms])
+	t.check(b.last == "key" and not b.is_physics_processing() and not b.volume.open, "shut, it does nothing")
+	t.check(ms[2] < 16.0 and ms[4] < 16.0, "no frame is lost")
+	await _end(m)
+
+
+func test_every_line_fits_the_page_in_every_language() -> void:
+	var previous := Loc.code()
+	var names := 0
+	var cut := []
+	for lang: Array in Loc.LANGS:
+		Loc.apply(lang[0])
+		var font := OrdanFonts.name_font(Loc.code())
+		for line: String in Volume.GUIDE.values() + ["Pause", "No spells yet"]:
+			var said := Loc.t(line)
+			t.check(lang[0] == "en" or said != line or line == "Pause", "%s: %s is translated" % [lang[0], line])
+			t.check(not Volume.fit(font, said, 0.056, 2 if line != "Pause" else 1).cut, "%s: %s fits" % [lang[0], said])
+		for form: String in ["bolt", "beam", "wall", "burst", "nova", "rune", "raise", "imbue"]:
+			var finish: String = preload("res://scripts/ordan/book/ending_help.gd").form_name(form)
+			t.check(not Volume.fit(font, finish, 0.072, 1).cut, "%s: %s fits" % [lang[0], finish])
+			for one: String in Pages.Taught.LINES:
+				for two: String in ["", "water", "telekinesis", "necromancy"]:
+					names += 1
+					var name_ := SpellNames.render(Grammar.name_parts(one, two, form, false))
+					var f: Dictionary = Volume.fit(font, Volume.short_name(name_, finish), 0.066, 2)
+					if f.cut:
+						cut.append("%s %s" % [lang[0], name_])
+	print("   %d names, %d cut: %s" % [names, cut.size(), cut.slice(0, 6)])
+	t.check(cut.size() * 100 <= names, "under one name in a hundred is shortened")
+	Loc.apply(previous)
+
+
+# ------------------------------------------------------------------------------------------------ the wire
+
+## His keys go through Commands as on a guest's machine.
+class Hands extends Node:
+	var commands: Variant
+	var ci: CasterInput
+
+	func _input(ev: InputEvent) -> void:
+		if commands.input(ev, ci):
+			get_viewport().set_input_as_handled()
+
+
+func _room(players: int, guest: bool, seat := 1, o := {}) -> DuelMatch:
+	var opts := {"mode": "net", "players": players, "round_s": 60.0, "final_test_at_s": 50.0, "replica": guest, "dedicated": not guest,
+		"local_slot": seat, "probe": true, "party": true}
+	if players > 2:
+		opts.arena = "library"
+	var m := Kit.start(self, opts.merged(o, true))
+	m._fight()
+	return m
+
+
+func _pair(players: int, seat := 1, o := {}) -> Dictionary:
+	_learn()
+	var guest := _room(players, true, seat, o)
+	var host := _room(players, false, seat, o)
+	await Kit.steps(self, 30)
+	var g_pose := Pose.new()
+	g_pose.freeze(guest, seat)
+	guest.set_physics_process(false)
+	var hands := Hands.new()
+	hands.commands = Commands.new()
+	hands.ci = guest.inputs[seat]
+	add_child(hands)
+	return {"host": host, "guest": guest, "seat": seat, "send": hands, "take": Commands.new(), "pose": Pose.new(), "see": g_pose}
+
+
+func _swap(r: Dictionary, n := 1) -> void:
+	for i in n:
+		t.check(r.take.apply(r.host, r.send.commands.sample(r.host.round_i), r.seat), "the host takes the packet")
+		await Kit.steps(self, 4)
+		t.check(r.see.apply(r.guest, r.pose.capture(r.host, r.seat)), "the guest takes the pose")
+
+
+func _close(r: Dictionary) -> void:
+	_forget()
+	r.send.queue_free()
+	r.guest.queue_free()
+	await Kit.close(self, r.host)
+
+
+func test_a_guest_reads_in_a_room_of_two() -> void:
+	var r := await _pair(2)
+	var mine := Book.of(r.guest.wizard(1))
+	var his := Book.of(r.host.wizard(1))
+	await key_ev(KEY_F, true)
+	t.check(mine.open and mine.volume.visible and not his.open, "his own screen does not wait for the host")
+	await wheel()
+	await key_ev(KEY_F, false)
+	await _swap(r)
+	t.check(his.open and mine.open, "the host has it a packet later")
+	var snap: Dictionary = r.pose.capture(r.host, 0)
+	t.check(is_same(snap.fighters[1].get("book"), true) and not snap.fighters[0].has("book"), "one fact in the pose, and none for a shut one")
+	t.check(not var_to_str(snap).contains("earth"), "what he reads is in nobody's packet")
+	# The Ward.
+	await button_ev(MOUSE_BUTTON_RIGHT, true)
+	t.check(not mine.open and not mine.volume.visible, "his Ward's button stows it on his screen at once")
+	await _swap(r, 4)
+	t.check(DuelWard.of(r.host.wizard(1)).up and not his.open and not mine.open, "and on the host")
+	await button_ev(MOUSE_BUTTON_RIGHT, false)
+	await _swap(r, 4)
+	t.check(his.open and mine.open and _glance(r.guest).page == 1, "lowered: back on both, the same page")
+	# Struck on the host: it claps shut on the guest's screen too.
+	Kit.cut(r.host.wizard(1).f, "R", 14.0)
+	t.check(not his.open, "struck")
+	OS.delay_msec(int(1000.0 * Tuning.f("book.confirm_s")) + 20)
+	await _swap(r, 2)
+	t.check(not mine.open and mine.volume._flap and _glance(r.guest).page == 0, "his page is lost")
+	# His spell leaves the wand: the host's notice puts it away.
+	await key_ev(KEY_F, true)
+	await key_ev(KEY_F, false)
+	await _swap(r, 2)
+	t.check(his.open, "open again")
+	_glance(r.guest).spoke("fire", "", "bolt")
+	t.check(not mine.open, "the page is used")
+	await _swap(r, 2)
+	t.check(not his.open and not mine.open, "and the host knows")
+	# An old packet has no such letter, a bad one is refused.
+	var bad := {"round": r.host.round_i, "seq": 900, "move": Vector2.ZERO, "ops": PackedVector3Array([Vector3(Commands.BOOK, 2.0, 0.0)])}
+	t.check(not Commands._valid(bad), "open or not, nothing else")
+	bad.ops = PackedVector3Array([Vector3(Commands.BOOK + 1, 0.0, 0.0)])
+	t.check(not Commands._valid(bad), "and no letter after it")
+	await _close(r)
+
+
+func test_a_friends_room_of_four() -> void:
+	var r := await _pair(4, 2)
+	var mine := Book.of(r.guest.wizard(2))
+	await key_ev(KEY_F, true)
+	await key_ev(KEY_F, false)
+	# Another man at the table opens his.
+	r.host.inputs[3].book(true)
+	await _swap(r, 3)
+	t.check(Book.of(r.host.wizard(2)).open and mine.open, "his own, over the packets")
+	var other := Book.of(r.guest.wizard(3))
+	t.check(other.open and other.volume.visible, "the third man's book is open on his screen")
+	t.check(_inks(other.volume).all(func(s: String) -> bool: return s == "") and other.volume._inks.all(func(i: Node3D) -> bool: return not i.visible or i.multimesh == null), "and there is nothing to read in it")
+	t.check(not Book.of(r.guest.wizard(0)).open and not Book.of(r.guest.wizard(1)).open, "nobody else's")
+	t.check(DuelMatch.Glance.of(r.host.court) == null, "a server has no reader")
+	r.host.inputs[3].book(false)
+	await _swap(r, 2)
+	t.check(not other.open, "put away on his screen too")
+	await _close(r)
+
+
+func test_a_new_body_in_the_open_arena_has_its_own() -> void:
+	_learn()
+	var m := Kit.start(self, {"mode": "net", "players": 8, "open_arena": true, "arena": "graveyard", "party": true, "dedicated": true, "round_s": 60.0, "final_test_at_s": 50.0})
+	m._fight()
+	await Kit.steps(self, 20)
+	m.inputs[2].book(true)
+	t.check(Book.is_open(m.wizard(2)), "open")
+	var old := Book.of(m.wizard(2))
+	m.respawn(2, m.court.spawns[2].global_position, 0.0)
+	await Kit.steps(self, 20)
+	t.check(not is_instance_valid(old) and Book.of(m.wizard(2)) != null and not Book.is_open(m.wizard(2)), "the new body, a shut book")
+	m.inputs[2].book(true)
+	t.check(Book.is_open(m.wizard(2)) and m.inputs[2].book_asked.get_connections().size() == 1, "which opens, and no dead one listens")
+	await _end(m)
+
+
+# ------------------------------------------------------------------------------------------------ a boss's room, the lessons
+
+func test_a_boss_room() -> void:
+	_learn()
+	var d := CreatureDirector.open(self, CreatureDirector.index_of("moth_mother"), true)
+	await Kit.steps(self, 30)
+	var b := Book.of(d.wizard)
+	var g := DuelMatch.Glance.of(d.yard)
+	if not t.check(b != null and g != null, "his book is with him"):
+		d.yard.queue_free()
+		_forget()
+		return
+	d.yard.caster.holds.clear()
+	await key_ev(KEY_F, true)
+	await wheel()
+	await key_ev(KEY_F, false)
+	t.check(b.open and g.page == 1, "open, and the wheel leafs")
+	await button_ev(MOUSE_BUTTON_RIGHT, true)
+	await Kit.steps(self, 2)
+	t.check(d.warded() and not b.open, "the room's own Ward takes the hand as well")
+	await key_ev(KEY_F, true)
+	t.check(not b.open, "no reading behind it")
+	await key_ev(KEY_F, false)
+	await button_ev(MOUSE_BUTTON_RIGHT, false)
+	await key_ev(KEY_F, true)
+	await key_ev(KEY_F, false)
+	t.check(b.open, "open again")
+	Kit.cut(d.wizard.f, "R", 12.0)
+	await Kit.steps(self, 1)
+	t.check(not b.open, "a blow shuts it")
+	d.yard.queue_free()
+	_forget()
+	await frames(3)
+
+
+func test_he_is_told_once_and_only_in_the_first_chapter() -> void:
+	for beat: int in [1, 9]:
+		_learn()
+		Save.set_value("trial_read_v1", {})
+		var d := CreatureDirector.open(self, CreatureDirector.index_of("ink_drops"), true)
+		d.set_meta("story_beat", beat)
+		d.guide.open()
+		await Kit.steps(self, 3)
+		d.guide.go()
+		await Kit.steps(self, 2)
+		var said := []
+		for i in 4:
+			d.caster.fizzled.emit(null, Vector3.ZERO, "unreadable")
+			for k in 90:
+				await Kit.steps(self, 1)
+				if d.guide.line.contains("F") and d.guide.line == Loc.t("Forgot the symbol? Hold F to open your book.") and not said.has(i):
+					said.append(i)
+				if d.guide.calm():
+					d.guide.go()
+			if not said.is_empty() and i >= 2:
+				break
+		t.eq(said.size(), 1 if beat == 1 else 0, "chapter of page %d: told %s" % [beat, said])
+		d.yard.queue_free()
+		_forget()
+		await frames(3)
+
+
+## Three duels of one seed: twice with no book on anybody's body, once with both carrying theirs shut.
+func test_a_duel_without_it_is_the_duel_it_was() -> void:
+	var logs := []
+	for with: bool in [false, false, true]:
+		var m := await _fight({"seed": 17, "foe": "bot", "bot_tier": 3})
+		if not with:
+			for s in 2:
+				Book.of(m.wizard(s)).free()
+			_glance(m).free()
+		await Kit.steps(self, 900)
+		logs.append([var_to_str(m.round_log), m.court.rules.losses(), m.casters[1].pool.mana, m.casters[1].pool.focus, m.wizard(0).f.torso.global_position, m.wizard(1).f.torso.global_position])
+		await _end(m)
+	for k: int in [4, 5]:
+		print("   body %d: %.5f m between the two without, %.5f m with" % [k - 4, logs[0][k].distance_to(logs[1][k]), logs[1][k].distance_to(logs[2][k])])
+	t.check(logs.all(func(l: Array) -> bool: return l.slice(0, 4) == logs[0].slice(0, 4)), "log, voxels, mana and focus, 7.5 s against a bot")

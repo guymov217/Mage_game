@@ -42,6 +42,10 @@ signal hold_committed()                 ## the held flick became a Beam: the hol
 # (duel core, docs/tech/duel_core.md: the interface stub; package A owns this file and wires the mouse and keys onto it)
 signal ward_button(down: bool)          ## the EMPTY hand's button went down / up (package B: DuelWard raises / lowers the Ward)
 signal hat_pressed                       ## H: he straightens his hat (social rooms: HatGesture)
+signal off_hand(down: bool)             ## the EMPTY hand's button, with the Ward or without one: what it holds makes room (OffHandBook)
+signal book_key(down: bool)             ## F or the left shoulder, as pressed: the reader's own screen decides (CombatGlance)
+signal book_leaf(way: int)              ## the wheel or the pad's left and right, while his book is open
+signal book_asked(open: bool)           ## book(): he wants it open or put away (OffHandBook)
 signal dodge_pressed(dir: Vector3)      ## Shift: a dash along his move (world, flat; zero: backwards) (package B: DuelDodge)
 signal jump_pressed()                   ## Space (package B: Wizard.jump)
 signal bow_pressed()                    ## either hand's button while holds["bow"] is set: he bows (package C: DuelMatch)
@@ -276,6 +280,8 @@ func _input(ev: InputEvent) -> void:
 	if ev is InputEventKey and (ev as InputEventKey).pressed and (ev as InputEventKey).keycode == KEY_ESCAPE:
 		if drawing:
 			cancel("esc")   # (letting the mouse go casts nothing; it is the cancel, at the cancel's price)
+		if not book_asked.get_connections().is_empty():
+			book(false)
 		if capture_mouse:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_viewport().set_input_as_handled()
@@ -293,6 +299,8 @@ func _input(ev: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			return
 		if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
+			if read_book(ev):
+				get_viewport().set_input_as_handled()
 			return
 		var h := mouse_hand(mb)
 		# (The wand hand's button is this input's own; the empty hand's is left to others too: the trials read it as
@@ -304,6 +312,8 @@ func _input(ev: InputEvent) -> void:
 			unpress(h)
 		if mine:
 			get_viewport().set_input_as_handled()
+	elif read_book(ev):
+		get_viewport().set_input_as_handled()
 	elif ev is InputEventKey:
 		var k := ev as InputEventKey
 		var code := k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
@@ -617,6 +627,7 @@ func press(h: int) -> void:
 		return
 	if not wand:
 		_ward_down[h] = true
+		off_hand.emit(true)
 		ward_button.emit(true)   # (with a charge waiting: the Ward rises, the charge waits; only the auto-fire leaves)
 		return
 	match st:
@@ -655,6 +666,7 @@ func unpress(h: int) -> void:
 		_ward_down.erase(h)
 		if not holds.has("bow"):
 			ward_button.emit(false)
+			off_hand.emit(false)
 
 
 ## The mouse moved `rel` px: the pen's motion while a stroke is drawn, else the camera turns (free aim, a charge waiting
@@ -777,3 +789,41 @@ static func rune_image(n: int) -> Image:
 			if a > 0.0:
 				img.set_pixel(x, y, Color(1, 1, 1, a))
 	return img
+
+
+## The book's keys, his own hand's or a guest's (DuelCommands): F or the left shoulder held, the wheel or the pad's left and
+## right to leaf while it is open. True: it was one of them. Nobody listens where there is no book (the academy's halls).
+func read_book(ev: InputEvent) -> bool:
+	if book_key.get_connections().is_empty() or ev.is_echo():
+		return false
+	if ev is InputEventKey:
+		var code: Key = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
+		if code != KEY_F or ev.alt_pressed or ev.ctrl_pressed or ev.meta_pressed:
+			return false
+		book_key.emit(ev.pressed)
+		return true
+	if ev is InputEventJoypadButton and ev.button_index == JOY_BUTTON_LEFT_SHOULDER:
+		book_key.emit(ev.pressed)
+		return true
+	if not is_instance_valid(wizard) or wizard.f == null or not wizard.f.has_meta(&"ord_book"):
+		return false
+	var way := 0
+	if ev is InputEventMouseButton:
+		way = int(ev.button_index == MOUSE_BUTTON_WHEEL_DOWN) - int(ev.button_index == MOUSE_BUTTON_WHEEL_UP)
+	elif ev is InputEventJoypadButton:
+		way = int(ev.button_index == JOY_BUTTON_DPAD_RIGHT) - int(ev.button_index == JOY_BUTTON_DPAD_LEFT)
+	if way == 0:
+		return false
+	if ev.pressed:
+		book_leaf.emit(way)
+	return true
+
+
+## He opens his book, or puts it away (the virtual controller's: the reader's screen, a guest's packet, a bot).
+func book(open: bool) -> void:
+	book_asked.emit(open)
+
+
+## Whether the empty hand's button is down now (a Ward raised, broken or sealed: the hand is taken all the same).
+func guarding() -> bool:
+	return not _ward_down.is_empty()

@@ -76,7 +76,7 @@ func busy() -> String:
 		return "ward"
 	if not input.holds.is_empty():
 		return "hold"
-	if f.has_meta(&"lift_brim") or f.has_meta(&"wipe_ink") or not RuneTrap.takes(f).is_empty():
+	if f.has_meta(&"lift_brim") or f.has_meta(&"wipe_ink") or f.has_meta(&"ord_book") or not RuneTrap.takes(f).is_empty():
 		return "hand"
 	return ""
 

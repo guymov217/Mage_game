@@ -1182,5 +1182,18 @@
  "Hit the cooling glass with an Earth Bolt.": "ยิงศรเวทปฐพีใส่กระจกขณะที่มันกำลังเย็นลง",
  "Watch for the lamp to dip.": "คอยดูตอนตะเกียงลดระดับลง",
  "New glyph": "อักษรใหม่",
- "This school's glyph is drawn anew. The old one is no longer read.": "อักษรเวทของสำนักนี้เขียนแบบใหม่ แบบเก่าใช้ไม่ได้แล้ว"
+ "This school's glyph is drawn anew. The old one is no longer read.": "อักษรเวทของสำนักนี้เขียนแบบใหม่ แบบเก่าใช้ไม่ได้แล้ว",
+ "No spells yet": "ยังไม่มีคาถา",
+ "Pause": "หยุดพัก",
+ "Flick, let go": "ตวัดแล้วปล่อย",
+ "Flick & hold": "ตวัดแล้วค้าง",
+ "Sweep across": "ลากขวาง",
+ "Let go": "ปล่อย",
+ "Circle it": "วนรอบ",
+ "Flick down": "ตวัดลง",
+ "Flick up": "ตวัดขึ้น",
+ "Hook back": "เกี่ยวกลับ",
+ "Book in hand": "ตำราในมือ",
+ "Forgot the symbol? Hold F to open your book.": "ลืมสัญลักษณ์หรือ? กด F ค้างเพื่อเปิดตำรา",
+ "Forgot the symbol? Hold LB to open your book.": "ลืมสัญลักษณ์หรือ? กด LB ค้างเพื่อเปิดตำรา"
 }

@@ -4,7 +4,7 @@ extends RefCounted
 ## cancellation, bow, Ward, dodge, a charge's second click and beam button-up.
 ## The wire contains no clock, spell, cost, world target or damage.
 
-enum { LOOK, DOWN, UP, CANCEL, DODGE, JUMP, SWAP, AIM, PEN, HAT }
+enum { LOOK, DOWN, UP, CANCEL, DODGE, JUMP, SWAP, AIM, PEN, HAT, BOOK }
 const LIMIT := 48  # one batch, below NetMsg.MAX_STROKE_POINTS
 const RESERVE := 8     # leave room for a mouse-up even on a high-rate mouse
 const RATE := 60.0
@@ -22,6 +22,7 @@ var _axis := Vector2.ZERO
 var _batch := PackedVector3Array()
 var _seq := 0
 var _pen := -1
+var _reading := false      # the last thing asked of his book
 var _raw_pen := Vector2.ZERO
 var _canvas := Vector2.ZERO
 var _ink: Line2D
@@ -99,6 +100,12 @@ func hat() -> void:
 	_push(HAT)
 
 
+## His book opened or was put away. Never which page: that stays on his own screen.
+func book(open: bool) -> void:
+	_reading = open
+	_push(BOOK, Vector2(float(open), 0.0))
+
+
 func cancel() -> void:
 	_push(CANCEL)
 
@@ -121,6 +128,8 @@ func clear_input(ci: CasterInput) -> void:
 	cancel()
 	unpress(Stroke.Hand.LEFT)
 	unpress(Stroke.Hand.RIGHT)
+	if _reading and is_instance_valid(ci):
+		ci.book(false)
 	_pen_up(ci)
 
 
@@ -137,6 +146,8 @@ func _pen_up(ci: CasterInput) -> void:
 ## Caller owns mouse capture and invokes this in place of the guest controller.
 ## A local crosshair and camera react immediately. Only the host actually casts.
 func input(ev: InputEvent, ci: CasterInput) -> bool:
+	if not ci.book_asked.is_connected(book):
+		ci.book_asked.connect(book)
 	if ev is InputEventMouseMotion:
 		# Author and preview the same calibrated movement. The host receives
 		# normalized pen samples or absolute aim, as before.
@@ -169,8 +180,10 @@ func input(ev: InputEvent, ci: CasterInput) -> bool:
 				_pen_up(ci)
 			return true
 		if ev.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-			return false
+			return playing and ci.read_book(ev)
 		var hand := ci.mouse_hand(ev, wand)
+		if hand != wand and _pen < 0:
+			ci.off_hand.emit(ev.pressed)
 		if ev.pressed:
 			press(hand)
 			if playing and hand == wand and not charged and not ci.charged() and not ci.ward_held() and _pen < 0:
@@ -187,6 +200,8 @@ func input(ev: InputEvent, ci: CasterInput) -> bool:
 			unpress(hand)
 			if hand == _pen:
 				_pen_up(ci)
+		return true
+	if playing and ci.read_book(ev):
 		return true
 	if ev is InputEventKey and not ev.echo:
 		var key: int = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
@@ -255,7 +270,7 @@ static func _valid(packet: Dictionary) -> bool:
 		return false
 	var actions := 0
 	for e: Vector3 in packet.ops:
-		if not e.is_finite() or e.x < LOOK or e.x > HAT or e.x != floorf(e.x):
+		if not e.is_finite() or e.x < LOOK or e.x > BOOK or e.x != floorf(e.x):
 			return false
 		if int(e.x) not in [LOOK, AIM, PEN]:
 			actions += 1
@@ -268,7 +283,7 @@ static func _valid(packet: Dictionary) -> bool:
 			PEN:
 				if Vector2(e.y, e.z).length_squared() > 64.001:
 					return false
-			DOWN, UP:
+			DOWN, UP, BOOK:
 				if e.y not in [0.0, 1.0] or e.z != 0.0:
 					return false
 			AIM:
@@ -365,6 +380,8 @@ func apply(m: DuelMatch, packet: Dictionary, slot: int = 1) -> bool:
 				ci.swap_hand()
 			HAT:
 				ci.hat()
+			BOOK:
+				ci.book(e.y == 1.0)
 	_dispatch = ci.stroke_time()
 	return true
 

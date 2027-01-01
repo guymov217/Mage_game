@@ -1744,7 +1744,7 @@ func _page(size: Vector2, title: String, lines: Array, goal: String, how: String
 
 
 func _course_keys() -> String:
-	return "B   ·   %s      Home   ·   %s      Esc   ·   %s" % [Loc.t("Book"),word("Retry"),word("Return")]
+	return "F   ·   %s      B   ·   %s      Home   ·   %s      Esc   ·   %s" % [Loc.t("Book in hand"),Loc.t("Book"),word("Retry"),word("Return")]
 
 
 var _plate_at := Vector2.INF

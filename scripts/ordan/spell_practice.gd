@@ -31,6 +31,8 @@ func _ready() -> void:
 	var w: Wizard = court.wizards[0]
 	ward = DuelWard.attach(w, court.caster, court.casting.pool)
 	DuelDodge.attach(w, court.caster)
+	DuelMatch.Book.attach(w, court.caster)
+	DuelMatch.Glance.attach(court, court.caster, court.casting)
 	var screen: Breakable = court.screens[0]
 	var delta := screen.global_position - w.f.torso.global_position
 	var distance := Vector2(delta.x, delta.z).length()
@@ -158,7 +160,7 @@ func _exit_tree() -> void:
 static func pen_controls(swapped: bool) -> String:
 	var primary := "RMB" if swapped else "LMB"
 	var guard := "LMB" if swapped else "RMB"
-	return "%s   %s     ·     %s   %s     ·     R   %s" % [primary, Loc.t("Draw glyph"), guard, Loc.t("Ward"), Loc.t("Reset")]
+	return "%s   %s     ·     %s   %s     ·     F   %s     ·     R   %s" % [primary, Loc.t("Draw glyph"), guard, Loc.t("Ward"), Loc.t("Book in hand"), Loc.t("Reset")]
 
 
 static func glyph_hint() -> String:

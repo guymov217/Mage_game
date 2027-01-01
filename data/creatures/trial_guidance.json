@@ -12,6 +12,7 @@
   "arm_s": {"value": 0.9, "doc": "docs/tech/campaign_readability.md 2: the opening card ignores every button and key this long, seconds (a click or an Enter left over from the page before)", "impl": true},
   "pen_share": {"value": 0.05, "doc": "docs/tech/campaign_readability.md 2: a stroke this long (share of the screen height) is a glyph begun, not a stray click", "impl": true},
   "act_s": {"value": 0.35, "doc": "docs/tech/campaign_readability.md 3: a button pressed after this long says the line was read, seconds", "impl": true},
+  "book_after": {"value": 2, "doc": "docs/tech/spellbook.md: drawings in a row that came to nothing, in the first chapter, before he is told once that his book is in his other hand", "impl": true},
   "offer_after": {"value": 2, "doc": "docs/tech/campaign_readability.md 4: defeats in one fight before the defeat page offers the hint key", "impl": true},
   "plate_gap_px": {"value": 34, "doc": "docs/tech/campaign_readability.md 2: distance of the guidance plate from the creature's outline, pixels at 900 lines", "impl": true},
   "plate_reach": {"value": 0.3, "doc": "docs/tech/campaign_readability.md 2: the plate stays within this share of the screen height from the crosshair", "impl": true},

@@ -62,6 +62,9 @@ func restore() -> void:
 	if not is_instance_valid(_duel) or not is_instance_valid(_duel.court):
 		return
 	for s in 2:
+		var book := DuelMatch.Book.of(_duel.wizard(s))
+		if book != null and is_instance_valid(book.volume):
+			book.volume.replay(false)
 		for p: VoxelPart in _duel.wizard(s).f.parts:
 			if is_instance_valid(p) and p.is_inside_tree():
 				p._draw_at(p.global_transform)
@@ -123,6 +126,21 @@ func torso(s: int) -> Vector3:
 	return Archive.pose(pair, s * int(reel().stride) + int(reel().torso[s])).origin
 
 
+func _paint_book(s: int, on: bool, base: int, stride: int) -> void:
+	var w := _duel.wizard(s)
+	var book := DuelMatch.Book.of(w)
+	if book == null or (not on and not is_instance_valid(book.volume)):
+		return
+	var wand := Archive.pose(pair, base + stride - 2).origin
+	var at := {}
+	for side: String in ["L", "R"]:
+		var i: int = w.f.parts.find(w.f.arm[side].fore)
+		at[side] = Archive.pose(pair, base + i) * w.f.hand_point if i >= 0 and i < stride - Archive.EXTRA else Vector3.INF
+	var free := "L" if (at.R as Vector3).distance_to(wand) < (at.L as Vector3).distance_to(wand) else "R"
+	var trunk := Archive.pose(pair, base + int(reel().torso[s]))
+	book._body().replay(on and (at[free] as Vector3).is_finite(), at[free], trunk.basis.z.slide(Vector3.UP).normalized(), free)
+
+
 func _paint() -> void:
 	var stride: int = reel().stride
 	var flags: int = pair.a.flags
@@ -145,6 +163,7 @@ func _paint() -> void:
 				n.visible = (flags & ((2 << j) << (s * Archive.EXTRA))) != 0
 				if n.visible:
 					n.global_transform = Archive.pose(pair, base + stride - 2 + j)
+		_paint_book(s, (flags & (Archive.BOOK << s)) != 0, base, stride)
 	if camera != WIDE and (flags & (1 << (camera * Archive.EXTRA))) != 0:
 		eye.fov = Tuning.f("camera.fov_deg")
 		eye.cull_mask = _duel.cams[camera].cull_mask

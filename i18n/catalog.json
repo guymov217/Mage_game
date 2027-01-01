@@ -3697,5 +3697,44 @@
  ],
  "This school's glyph is drawn anew. The old one is no longer read.": [
   "scripts/ordan/book/book_view.gd"
+ ],
+ "No spells yet": [
+  "scripts/ordan/book/held_volume.gd"
+ ],
+ "Pause": [
+  "scripts/ordan/book/held_volume.gd"
+ ],
+ "Flick, let go": [
+  "scripts/ordan/book/held_volume.gd"
+ ],
+ "Flick & hold": [
+  "scripts/ordan/book/held_volume.gd"
+ ],
+ "Sweep across": [
+  "scripts/ordan/book/held_volume.gd"
+ ],
+ "Let go": [
+  "scripts/ordan/book/held_volume.gd"
+ ],
+ "Circle it": [
+  "scripts/ordan/book/held_volume.gd"
+ ],
+ "Flick down": [
+  "scripts/ordan/book/held_volume.gd"
+ ],
+ "Flick up": [
+  "scripts/ordan/book/held_volume.gd"
+ ],
+ "Hook back": [
+  "scripts/ordan/book/held_volume.gd"
+ ],
+ "Book in hand": [
+  "scripts/ordan/spell_practice.gd"
+ ],
+ "Forgot the symbol? Hold F to open your book.": [
+  "scripts/creatures/trial_guide.gd"
+ ],
+ "Forgot the symbol? Hold LB to open your book.": [
+  "scripts/creatures/trial_guide.gd"
  ]
 }

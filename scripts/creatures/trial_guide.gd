@@ -8,6 +8,7 @@ extends Node
 
 const DATA := "res://data/creatures/trial_guidance.json"
 const READ := "trial_read_v1"       # what this student has read or used: key -> 1
+const BOOK := "read book in hand"   # told once that his own book is in his other hand
 const LOST := "trial_losses_v1"     # defeats in a row, by fight
 const NOTHING := ""
 const CARD := "card"                # the opening card: waits for the player
@@ -37,6 +38,7 @@ var _next_for := 0.0
 var _shaken := false
 var _settle := false
 var _begun := 0            # strokes begun when the wait started: one more says the line was read
+var _missed := 0           # drawings in a row that came to nothing
 var _coach: Object         # reads the fight: the view, or one of its own where there is no screen
 var _effects: Node         # the spell pictures, held with the fight
 var _held := []            # [body, its velocity, its spin] while the fight stands still
@@ -136,6 +138,10 @@ func open() -> void:
 	story = Loc.t(d.Presentation.story(beat))
 	if teaches():
 		d.caster.cast.connect(_used)
+		d.caster.fizzled.connect(func(_s: Stroke, _at: Vector3, _why: String): _missed += 1)
+		var hand := DuelMatch.Book.of(d.wizard)
+		if hand != null:
+			hand.opened.connect(_learn.bind(BOOK))   # (who has found it needs no telling)
 		var id: String = d.encounters()[d.room].id
 		var first := not _known(page)
 		plan = _read_fight()
@@ -264,6 +270,12 @@ func _teach(dt: float) -> void:
 		line = shake
 		_pause(LESSON,reading_s(line))
 		return
+	if _missed >= int(num("book_after")) and not _known(BOOK) and _has_pages():
+		_learn(BOOK)
+		plan = {}
+		line = Loc.t("Forgot the symbol? Hold LB to open your book.") if _pad() else Loc.t("Forgot the symbol? Hold F to open your book.")
+		_pause(LESSON,reading_s(line))
+		return
 	var now := _read_fight()
 	var key := key_of(now)
 	if key != key_of(_next):
@@ -286,6 +298,19 @@ func _teach(dt: float) -> void:
 		_pause(LESSON,reading_s(line+" "+label_of(plan),true))
 
 
+func _has_pages() -> bool:
+	var glance := DuelMatch.Glance.of(d.yard)
+	if glance == null or DuelMatch.Book.of(d.wizard) == null or DuelMatch.Book.of(d.wizard).refusal() != "":
+		return false
+	glance._choose()
+	return not glance.cards.is_empty()
+
+
+func _pad() -> bool:
+	var ui: Variant = d._view.get("ui") if d._view != null else null
+	return ui is Object and ui.get("pad") == true
+
+
 func _read_fight() -> Dictionary:
 	return _reader()._guide()
 
@@ -302,7 +327,10 @@ static func label_of(p: Dictionary) -> String:
 
 func _used(ev: CastEvent) -> void:
 	var s := ev.spec
-	if s != null and not s.backfire and s.quality == RecognitionResult.Quality.CLEAN:
+	if s == null or s.backfire or s.quality != RecognitionResult.Quality.CLEAN:
+		_missed += 1
+	else:
+		_missed = 0
 		_learn("cast %s>%s/%s" % [s.subject,s.payload,s.form])
 
 

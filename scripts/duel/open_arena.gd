@@ -180,6 +180,7 @@ func restore(slot: int, at: Vector3, yaw: float) -> void:
 	DuelWard.attach(fresh, ci, cs.pool)
 	DuelDodge.attach(fresh, ci)
 	DuelMatch.HatHand.attach(fresh, ci)
+	DuelMatch.Book.attach(fresh, ci, m.opts.get("replica", false))
 	if m.opts.training and slot > 0:
 		var retired := m.training_bots[slot - 1]
 		court.remove_child(retired)

@@ -79,6 +79,8 @@ func _build() -> void:
 	var w: Wizard = court.wizards[0]
 	ward = DuelWard.attach(w, court.caster, court.casting.pool)
 	dodge = DuelDodge.attach(w, court.caster)
+	DuelMatch.Book.attach(w, court.caster)
+	DuelMatch.Glance.attach(court, court.caster, court.casting)
 	ward.raised.connect(_raised)
 	dodge.dodged.connect(_dodged)
 	spells.released.connect(_cast)

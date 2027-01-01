@@ -32,6 +32,8 @@ signal round_ended(info: Dictionary)          ## {round, winner_slot (-1 draw), 
 signal match_ended(winner_slot: int, score: Array)   ## winner_slot -1: a drawn match (equal score after duel.max_rounds)
 
 const HatHand := preload("res://scripts/duel/hat_gesture.gd")
+const Book := preload("res://scripts/ordan/book/off_hand_book.gd")
+const Glance := preload("res://scripts/ordan/book/combat_glance.gd")
 const Arenas = preload("res://scripts/duel/duel_arenas.gd")
 const SealFx := preload("res://scripts/ordan/vfx/seal_fx.gd")
 
@@ -488,6 +490,7 @@ func _duellists(rs: int) -> void:
 		DuelWard.attach(w, ci, cs.pool)
 		DuelDodge.attach(w, ci)
 		HatHand.attach(w, ci)
+		Book.attach(w, ci, opts.get("replica", false))
 		if opts.training and s > 0:
 			training_bots.append(DuelBot.drive(court, cs, int(opts.get("bot_tier", 2)), rs))
 	if opts.players == 2 and not networked and not opts.school_lab and not opts.get("ranked", false):
@@ -498,6 +501,10 @@ func _duellists(rs: int) -> void:
 				# Offline book only. The Lab keeps its separate Fire + Beasts lesson.
 				cs.hearth_raise = cs.symbols.has("M") and cs.symbols.has("claws")
 		load("res://scripts/duel/pairs/unique_pairs.gd").attach_books(court, casters)
+	# The player at this screen reads; a bot, a guest's seat on the host and a server have nobody to show a page to.
+	var local := int(opts.get("local_slot", 0))
+	if not opts.get("dedicated", false) and local < inputs.size():
+		Glance.attach(court, inputs[local], casters[local])
 	DuelWard.install_hooks()
 
 
