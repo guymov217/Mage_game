@@ -294,6 +294,50 @@ func test_it_never_kills() -> void:
 	await Kit.close(self, m)
 
 
+## Three in a row behind one table: the first is struck, and the man who threw it is no exception when it comes down on him.
+func test_one_man_a_thing_and_the_thrower_is_no_exception() -> void:
+	var m := await _open({"arena": "lake", "players": 4})
+	var h := _heave(m)
+	var b: Breakable = Breakable.all.filter(func(x: Breakable) -> bool: return m.court.is_ancestor_of(x) and x.is_in_group(Heave.GROUP))[0]
+	var s := Heave.Thing.new()
+	s.b = b
+	s.slot = 0
+	s.phase = Heave.FLY
+	h._measure(s)
+	var mid := Vector3(0, 0.55, 0)
+	s.c1 = mid
+	s.v = Vector3(7.0, 2.0, 0)
+	s.ring = null
+	for i in 4:
+		m.wizard(i).f.teleport([Vector3(0, 0, 6.5), Vector3(1.9, 0, -0.3), Vector3(1.9, 0, 0.35), Vector3(3.2, 0, 0)][i])
+	await Kit.steps(self, 40)
+	s.row = {"model": b.model, "met": "", "s": 0.0}
+	h.held[b.get_instance_id()] = s
+	b.collision_layer = Breakable.LAYER_RUBBLE
+	for i in 120:
+		await Kit.steps(self, 1)
+		if h.held.is_empty():
+			break
+	t.eq(s.row.met, "man", "it meets a man")
+	var fell := 0
+	for i in 60:
+		await Kit.steps(self, 1)
+	for i in 4:
+		fell += 1 if not h._felled.filter(func(e: Dictionary) -> bool: return e.f == m.wizard(i).f).is_empty() else 0
+	t.eq(fell, 1, "one of the two side by side, nobody else")
+	t.check(m.court.knock.crash.log.all(func(w: Dictionary) -> bool: return w.f.slot == s.row.man), "and one is hurt")
+	var me := m.wizard(0).f
+	var own := Heave.Thing.new()
+	own.slot = 0
+	own.kg = 40.0
+	own.phase = Heave.FLY
+	own.v = Vector3(7.0, 0, 0)
+	h._strike(own, me, [me.torso], me.torso.global_position, Vector3.RIGHT)
+	await Kit.steps(self, 12)
+	t.check(own.row.get("felled", false) and me.alive, "the thrower falls by his own table like anybody")
+	await Kit.close(self, m)
+
+
 func test_the_same_twice() -> void:
 	var seen := []
 	for k in 2:
