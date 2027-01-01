@@ -1921,7 +1921,7 @@ static func _crater_glow(p: VoxelPart) -> void:
 ## bared cells and the robe's torn edge, and in slits between the cells themselves, one saw past them into the empty shell, the
 ## inside of his robe or clean through him, though every voxel there lived. So the living voxels round what is gone are drawn as
 ## well, each as one box of its fat and flesh (never its skin: it stays under the robe), a little large, so that no slit is left
-## between them. Only the drawing. A limb drawn bent at a break goes without (its bared cells swing each frame, _lay_wound).
+## between them. Only the drawing. In a limb drawn bent at a break it goes round the bend as the bared cells do (_lay_fill).
 const FILL_NEAR := 1      # voxels: this far from a voxel gone, every one
 const FILL_SKIN := 4      # and this far those just under his skin (seen past the robe's edge, along him)
 const FILL_BIG := 1.14
@@ -2082,11 +2082,49 @@ static func _fill(p: VoxelPart, indices, anew: bool) -> void:
 			_fill_off(p, i)
 	for k: int in fresh:
 		_fill_on(p, k)
+	if fine.has("far_mm"):
+		_lay_fill(p, p._bend_geom(), Greedy.core())
+
+## The flesh past the break, round the bend with the limb (as _lay_wound its bared cells: packed once a change, set in one call).
+static func _lay_fill(p: VoxelPart, g: Array, nc) -> void:
+	var fine: Dictionary = p.fine
+	var fm = fine.get("fmm")
+	if fm == null or (fine.fill as Dictionary).is_empty():
+		return
+	if not fine.has("fpack"):
+		var slots := PackedInt32Array()
+		var rows := PackedFloat32Array()
+		var pv := p._dangle_pivot()
+		var tip: Vector3 = p._across()[2]
+		var lps := p.local_positions()
+		for i: int in fine.fill:
+			var lp: Vector3 = lps[i]
+			if int(fine.fill[i]) < 0 or (lp - pv).dot(tip) <= 0.0:
+				continue
+			var t := fill_at(p, i)
+			var bx := t.basis
+			slots.append(int(fine.fill[i]))
+			rows.append_array([bx.x.x, bx.y.x, bx.z.x, t.origin.x, bx.x.y, bx.y.y, bx.z.y, t.origin.y, bx.x.z, bx.y.z, bx.z.z, t.origin.z, lp.x, lp.y, lp.z])
+		fine.fpack = {"slots": slots, "rows": rows}
+	var at: PackedInt32Array = fine.fpack.slots
+	if at.is_empty():
+		return
+	var r: PackedFloat32Array = fine.fpack.rows
+	if nc != null and nc.has_method("lay_cells"):
+		nc.lay_cells(fm, r, at, g[0], g[2], g[1], g[6], g[7], g[5], g[3], g[4], p._bend_x)
+		return
+	var layers := {}
+	for q in at.size():
+		var o := q * 15
+		var lp := Vector3(r[o + 12], r[o + 13], r[o + 14])
+		(fm as MultiMesh).set_instance_transform(at[q], p._bent(Transform3D(Basis(), lp), g, layers) * Transform3D(Basis(), -lp)
+			* Transform3D(Basis(Vector3(r[o], r[o + 4], r[o + 8]), Vector3(r[o + 1], r[o + 5], r[o + 9]), Vector3(r[o + 2], r[o + 6], r[o + 10])), Vector3(r[o + 3], r[o + 7], r[o + 11])))
 
 static func _fill_off(p: VoxelPart, i: int) -> void:
 	var fine: Dictionary = p.fine
 	var slot: int = fine.fill[i]
 	(fine.fill as Dictionary).erase(i)
+	fine.erase("fpack")
 	if slot < 0:
 		return
 	(fine.ffree as Array).append(slot)
@@ -2100,6 +2138,7 @@ static func _fill_on(p: VoxelPart, i: int) -> void:
 	var slot: int = (fine.ffree as Array).pop_back() if not (fine.ffree as Array).is_empty() else int(fine.fn)
 	fine.fn = maxi(int(fine.fn), slot + 1)
 	fine.fill[i] = slot
+	fine.erase("fpack")
 	var fm := _fill_mm(p)
 	if fm == null:
 		return
@@ -2140,7 +2179,6 @@ static func _fill_mm(p: VoxelPart) -> MultiMesh:
 	p.draw_with.append(mi)
 	mi.global_transform = p.global_transform
 	mi.transparency = p.see_through
-	mi.visible = not fine.has("far_mm")
 	# (Lit no more than what the wound bares: HitChips._dim sets both.)
 	var wmi = fine.get("wmi")
 	var lit = (wmi as GeometryInstance3D).get_instance_shader_parameter("bare_glow") if wmi != null else null
@@ -2699,8 +2737,6 @@ static func dangle_on(p: VoxelPart) -> void:
 	p.add_child(mi)
 	fine.far_mm = far
 	fine.far_mi = mi
-	if fine.get("fmi") != null:
-		(fine.fmi as Node3D).visible = false
 	if fine.get("inner_on", false):
 		mi.set_instance_shader_parameter("inner_flesh", INNER_FLESH + (2.0 if lined(p) else 0.0))
 	fine.far_slot = fslot
@@ -2708,6 +2744,7 @@ static func dangle_on(p: VoxelPart) -> void:
 	fine.ix = ix
 	fine.band_was = INF
 	fine.erase("wpack")   # (the wound's cells past this break: packed anew, _lay_wound)
+	fine.erase("fpack")
 	if p.has_meta("cloth"):
 		p.get_meta("cloth").bent(true)
 
@@ -2741,6 +2778,7 @@ static func lay(p: VoxelPart, g: Array, inv: Transform3D, b: float, nc) -> void:
 			far.set_instance_transform(k, cxf[s] if sb >= b else inv * p._bent(cxf[s], g, layers))
 	fine.band_was = b
 	_lay_wound(p, g, nc)
+	_lay_fill(p, g, nc)
 	if p.has_meta("cloth"):
 		p.get_meta("cloth").lay_linen(g, nc)
 
@@ -2848,12 +2886,14 @@ static func dangle_off(p: VoxelPart) -> void:
 	var mi = fine.get("far_mi")
 	if mi != null and is_instance_valid(mi):
 		mi.queue_free()
-	for k in ["far_mm", "far_mi", "far_slot", "rows", "ix", "band_was", "wpack"]:
+	for k in ["far_mm", "far_mi", "far_slot", "rows", "ix", "band_was", "wpack", "fpack"]:
 		fine.erase(k)
-	if fine.get("fmi") != null:
-		(fine.fmi as Node3D).visible = true
 	for i in fine.wound:
 		_write_wound(p, i)
+	if fine.get("fmm") != null:
+		for i: int in fine.fill:
+			if int(fine.fill[i]) >= 0:
+				(fine.fmm as MultiMesh).set_instance_transform(int(fine.fill[i]), fill_at(p, i))
 	if p.has_meta("cloth"):
 		p.get_meta("cloth").bent(false)
 
