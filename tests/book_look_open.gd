@@ -55,6 +55,15 @@ func _run() -> void:
 			await shot("session_%d" % int(at_lectern), 30)
 			view.queue_free()
 			await get_tree().process_frame
+	if a.has("laying"):          # (the emblem lays itself: three moments)
+		await show_book([keys[0], keys[1]], View.SAYS)
+		page_of(keys[3])
+		await get_tree().process_frame
+		for i in 3:
+			for n in 10:
+				stage._run.clock = stage._run.times[i][1] - 0.15
+				await get_tree().process_frame
+			await shot("laying_%d" % i, 1)
 	if a.has("open"):
 		await show_book([keys[0], keys[1]], View.SAYS)
 		page_of(keys[3])

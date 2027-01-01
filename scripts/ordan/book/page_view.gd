@@ -75,6 +75,8 @@ func _label(line: String, x: int, y: int, w: int, h: int, px: int, colour: Color
 		colour = QUIET
 	elif colour == INK:
 		colour = PAPER_INK
+	if display and y == 46:          # (a spell's name keeps clear of its words' boards)
+		y -= 9
 	var l := super(line, x, y, w, h, px if px >= 25 else px + 2, colour, display, centre, wrap)
 	var size_ := l.get_theme_font_size("font_size")
 	var bold := HubFonts.face(true)          # (thin grey words do not belong on a painted board: all of them bold)
@@ -86,6 +88,16 @@ func _label(line: String, x: int, y: int, w: int, h: int, px: int, colour: Color
 		size_ -= 1
 		l.add_theme_font_size_override("font_size", size_)
 	return l
+
+
+func _fit_text(l: Label, line: String) -> void:          # (two short lines rather than one of tiny letters)
+	l.text = line
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.position.y -= 11.0
+	l.size.y += 22.0
+	l.add_theme_font_override("font", HubFonts.face(true))
+	l.add_theme_font_size_override("font_size", 21)
+	l.add_theme_constant_override("line_spacing", -3)
 
 
 func _said(row: Dictionary) -> String:          # (where it was seen first says nothing to a reader)

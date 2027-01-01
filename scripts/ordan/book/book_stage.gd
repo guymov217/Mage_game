@@ -249,6 +249,8 @@ func _cut_out(s: Dictionary, to: Node3D, side: int) -> float:
 		mat.shader = preload("res://art/shaders/book/emblem.gdshader")
 		mat.set_shader_parameter("voxel_size", cell)
 		mat.set_shader_parameter("laid", 1e6)
+		var dye := Paint.cloth(s.subject).srgb_to_linear()
+		mat.set_shader_parameter("cloth", Vector3(dye.r, dye.g, dye.b))
 		face.material_override = mat
 		if s.get("moves", true):
 			_run = {"mat": mat, "times": Ink.timeline(made[2]), "clock": 0.0, "rect": r, "plates": []}
