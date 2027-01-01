@@ -1,6 +1,7 @@
 extends Node
 ## What bots of the social rooms do to each other (a probe, not a gate suite): one JSON line a round, `BOTS {...}`.
 ##   -- --probe bots_census        MAPS=lake,library (all seven)  ROUNDS=3 (the ranks 2, 3, 4 in turn)  SEED=1  SEATS=4
+##   long: who was without control over 3.4 s: [seat, till, s, steps of each why]
 ##   PARTY=0: an ordinary duel for two instead, and only what its bots did, as one number: the same with BOTS=1 and BOTS=0
 ##   BOTS=0: as it was before (bots throw only by chance, and the lake has nothing near its middle)
 const SOCIAL := preload("res://scripts/duel/duel_arenas.gd").SOCIAL
@@ -73,10 +74,10 @@ func _round(map: String, tier: int, sd: int) -> void:
 			if is_instance_valid(b) and b.model in ["party_sled", "party_bench"]:
 				b.free()
 	var bot := DuelBot.drive(m.court, m.casters[0], tier, DuelMatch.round_seed(sd, 1))
-	row = {"map": map, "seats": n, "tier": tier, "seed": sd, "tk": 0, "grips": 0, "broken": {}, "walls": 0, "order": [], "twice": 0, "thrown_s": []}
+	row = {"map": map, "seats": n, "tier": tier, "seed": sd, "tk": 0, "grips": 0, "broken": {}, "walls": 0, "order": [], "twice": 0, "thrown_s": [], "long": []}
 	seats = []
 	for s in n:
-		seats.append({"out": 0, "run": 0, "worst": 0, "hurt": 0, "grip": false})
+		seats.append({"out": 0, "run": 0, "worst": 0, "hurt": 0, "grip": false, "why": {}})
 		m.casters[s].cast.connect(func(ev: CastEvent) -> void:
 			if ev.spec != null and ev.spec.form == "bolt" and ev.spec.subject == "telekinesis":
 				row.tk += 1)
@@ -106,12 +107,16 @@ func _round(map: String, tier: int, sd: int) -> void:
 			if why in ["", "hurt"]:
 				if seat.grip:
 					row.thrown_s.append(snappedf(seat.run / 120.0, 0.01))
+				if seat.run > 408:
+					row.long.append([s, snappedf(m.clock, 0.01), snappedf(seat.run / 120.0, 0.01), seat.why])
 				seat.run = 0
 				seat.grip = false
+				seat.why = {}
 			else:
 				seat.out += 1
 				seat.grip = seat.grip or why == "gripped"
 				seat.run += 1
+				seat.why[why] = int(seat.why.get(why, 0)) + 1
 				seat.worst = maxi(seat.worst, seat.run)
 	row.length_s = snappedf(steps / 120.0, 0.1)
 	row.cause = m.last.get("cause", "")

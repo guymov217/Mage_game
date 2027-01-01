@@ -121,6 +121,9 @@ func test_nobody_twice_running() -> void:
 		var foe := {"slot": 0, "pos": Vector3(6, 0, 0), "down": false, "airborne": false, "ward": false, "orb": {}, "colors": []}
 		s._ready_at = 0.0
 		t.check(not s.plan(me, foe), "it does not even look where the last one stands")
+		t.check(Throws.spares(m, 1, m.wizard(2).f), "and while it rests no Bolt of its own lifts anybody")
+		s._threw_at = s.bot.clock - 10.1
+		t.check(not Throws.spares(m, 1, m.wizard(2).f), "ten seconds later it does again")
 	await Kit.close(self, m)
 
 

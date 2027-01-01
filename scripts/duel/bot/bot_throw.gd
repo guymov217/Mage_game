@@ -27,6 +27,7 @@ var victim := -1
 var log_: Array = []          # (tests, films) every throw: {t, victim, kind, at, aimed (rad off), result}
 var _since := 0.0
 var _ready_at := 0.0
+var _threw_at := -INF         # when it last lifted somebody
 var _down_at := {}            # slot -> when it was last seen off its feet
 var _error := 0.0
 var _far := 0.0
@@ -72,12 +73,16 @@ static func spared(d: DuelMatch, slot: int) -> bool:
 	return int(row[0]) == slot and (d.score.size() > 2 or int(row[1]) == d.round_i)
 
 
-## A bot's Bolt that meets such a man on its way is an ordinary blow (PartyThrow.source).
+## A bot's Bolt that meets such a man on its way is an ordinary blow (PartyThrow.source), and so is any it fires while it still
+## rests from its last throw (its hand slipped, and another glyph became this one).
 static func spares(d: DuelMatch, slot: int, f: Fighter) -> bool:
-	if not room(d) or not spared(d, f.slot):
+	if not room(d):
 		return false
 	var ci: CasterInput = d.inputs[slot] if slot < d.inputs.size() else null
-	return is_instance_valid(ci) and not ci.human and _throws_of(d, slot) != null
+	if not is_instance_valid(ci) or ci.human:
+		return false
+	var s := _throws_of(d, slot)
+	return s != null and (spared(d, f.slot) or s.bot.clock - s._threw_at < float(s.cfg.rest_s[0]))
 
 
 static func _throws_of(d: DuelMatch, slot: int) -> RefCounted:
@@ -98,6 +103,7 @@ func _pushed(f: Fighter, info: Dictionary) -> void:
 	var book: Dictionary = m.court.get_meta(ROOM, {"t": -INF, "kinds": {}})
 	book.t = m.clock
 	m.court.set_meta(ROOM, book)
+	_threw_at = bot.clock
 	_ready_at = bot.clock + rng.randf_range(cfg.rest_s[0], cfg.rest_s[1])
 	if state in [DRAW, FLY]:
 		victim = f.slot
