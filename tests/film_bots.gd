@@ -1,14 +1,16 @@
 extends "res://tests/film_furniture.gd"
 ## Bots throw each other (scripts/duel/bot/bot_throw.gd), filmed as it really happens: seeded fights between bots alone, nobody
 ## placed, nothing helped. Not a suite.
-##   -- --probe film_bots film       ORDAN_FILM_BOTS=<JSON rows>   row: map, seats, rank, seed, which of that fight's throws (-1: none,
-##                                   it only tells what there is; -2: every one), seconds kept after the crash
+##   -- --probe film_bots film       ORDAN_FILM_BOTS=<JSON rows>   row: map, seats, rank, seed, whose throw (-1: nobody's, it only tells
+##                                   what there is), the clock (s) from which it is drawn, seconds kept after the crash
 ##                                   ORDAN_FILM_UNTIL: no fight is followed longer than this (s of its clock)
-## It looks from the side of the line on which he is going to fly, from where thrower, man and thing are all in sight.
+## First look for throws with -1, then draw one: a process of its own for each fight, the same size of window and the same
+## --write-movie both times (headless, or in another window, the same seed is another fight).
+## Thrower and man from the side; once he hangs, a cut to the side of the line on which he is going to fly; after the crash the lens
+## comes nearer, and looks from elsewhere when something stands before him.
 const Throws := preload("res://scripts/duel/bot/bot_throw.gd")
 var s: RefCounted = null       # whose throw is being looked at
 var him: Fighter = null
-var trail := 0
 
 
 func _film() -> void:
@@ -40,117 +42,143 @@ func _fight(row: Array) -> void:
 		if what is Breakable and what.broken and what.structure == null:
 			broke.append([snappedf(m.clock, 0.01), f.slot, what.model]))
 	m.court.knock.wall_slam.connect(func(_a: Vector3, _n: Vector3, v: float) -> void: broke.append([snappedf(m.clock, 0.01), -1, "wall %.1f" % v]))
-	var n := -1
-	var looking := {}     # bots that look at their thing right now (every look is counted, two at once too)
+	var looking := {}
+	var hangs := {}
 	var until := float(OS.get_environment("ORDAN_FILM_UNTIL")) if OS.has_environment("ORDAN_FILM_UNTIL") else 99.0
 	while not m.phase in ["over", "match_over"] and m.clock < until:
 		await Kit.steps(self, 1)
+		for w: Wizard in m.court.wizards:
+			var held: bool = is_instance_valid(w) and m.court.knock.gripped(w.f)
+			if held != hangs.get(w.f.slot, false):
+				hangs[w.f.slot] = held
+				print("FILM ", "grip" if held else "goes", " ", row[0], " seed ", sd, " t ", snappedf(m.clock, 0.01), " man ", w.f.slot)
 		for b in m.court.get_children():
 			if not b is DuelBot or b._throws == null:
 				continue
-			var looks: bool = b._throws.state == Throws.LOOK
-			if looks == looking.has(b):
-				continue
-			if not looks:
-				looking.erase(b)
-				continue
-			looking[b] = true
-			n += 1
-			s = b._throws
-			him = m.wizard(s.victim).f
-			var e := _eye(m, b.wizard.f.torso.global_position, him.torso.global_position, s.goal.at)
-			print("FILM look ", row[0], " seed ", sd, " throw ", n, " t ", snappedf(m.clock, 0.01), " by ", b.wizard.slot, " of ", him.slot, " into ", s.goal.kind, " ", s.goal.what.get("model") if is_instance_valid(s.goal.what) else "", " seen by ", e)
-			if n == int(row[4]) or int(row[4]) == -2:
-				_shot(e.at, b.wizard.f.torso.global_position.lerp(him.torso.global_position, 0.45), e.fov)
+			if (b._throws.state == Throws.LOOK) != looking.has(b):
+				if looking.has(b):
+					looking.erase(b)
+				else:
+					looking[b] = true
+					print("FILM look ", row[0], " seed ", sd, " t ", snappedf(m.clock, 0.01), " by ", b.wizard.slot, " of ", b._throws.victim, " into ", b._throws.goal.kind, " ",
+						b._throws.goal.what.get("model") if is_instance_valid(b._throws.goal.what) else "")
+			if b.wizard.slot == int(row[4]) and m.clock >= float(row[5]) and b._throws.state != Throws.IDLE:
+				s = b._throws
+				him = m.wizard(s.victim).f
 				_roll(true)
-				print("FILM take ", row[0], " ", sd, " ", n)
 				await _follow(m, row, broke)
-				if int(row[4]) != -2:
-					m.queue_free()
-					await Kit.steps(self, 4)
-					s = null
-					return
+				m.queue_free()
+				await Kit.steps(self, 4)
+				s = null
+				return
 	print("FILM end ", row[0], " seed ", sd, " at ", snappedf(m.clock, 0.1), " throws ", m.round_log.filter(func(e: Dictionary) -> bool: return e.what == "bot_throw").map(func(e: Dictionary) -> Array: return [e.step, e.slot, e.victim, e.kind]), " broke ", broke)
 	m.queue_free()
 	Engine.time_scale = 1.0
 	await Kit.steps(self, 4)
 
 
+func _from(m: DuelMatch, points: Array, line: Vector3, near: float, whom: Array) -> void:
+	var mid := Vector3.ZERO
+	for p: Vector3 in points:
+		mid += p / points.size()
+	var e := _eye(m, points, line, near, whom)
+	_shot(e.at, mid, e.fov)
+
+
 ## Draw, shot, grip, flight, crash, and him after it.
 func _follow(m: DuelMatch, row: Array, broke: Array) -> void:
 	var knock: Knockback = m.court.knock
+	var me: Fighter = s.bot.wizard.f
+	var goal: Vector3 = s.goal.at
 	var was := broke.size()
 	var hit := -1
 	var let := -1
+	var hid := 0
+	_from(m, [me.torso.global_position, him.torso.global_position], him.torso.global_position - me.torso.global_position, 3.0, [me, him])
 	for k in 1400:
 		await Kit.steps(self, 1)
 		if not is_instance_valid(him) or not is_instance_valid(him.torso) or m.phase == "match_over":
 			break
 		var held := knock.gripped(him)
-		var me: Fighter = s.bot.wizard.f
 		var at := him.torso.global_position
+		if s.state != Throws.IDLE and let < 0:
+			goal = s.goal.at
 		if held and let < 0:
 			let = 0
-			print("FILM grip frame ", frame)
+			_from(m, [at, at.lerp(goal, 0.5), goal - (goal - at).slide(Vector3.UP).normalized() * 0.4], goal - at, 3.2, [him])
+			print("FILM grip frame ", frame, " t ", snappedf(m.clock, 0.01))
 		if let == 0 and not held:
 			let = k
-			print("FILM goes frame ", frame, " to ", s.goal.kind)
+			print("FILM goes frame ", frame, " to ", s.goal.get("kind"))
 		var aim := me.torso.global_position.lerp(at, 0.5)
 		if let == 0:
-			aim = at.lerp(s.goal.at, 0.3)
+			aim = at.lerp(goal, 0.35)
 		elif let > 0:
-			aim = at + him.torso.linear_velocity.slide(Vector3.UP).limit_length(9.0) * (0.2 if hit < 0 else 0.0)
+			aim = at + him.torso.linear_velocity.slide(Vector3.UP).limit_length(9.0) * (0.15 if hit < 0 else 0.0)
 			var off := (cam_at - at).slide(Vector3.UP)
-			if off.length() > 2.9:
-				var to := cam_at - off.normalized() * minf(off.length() - 2.9, 2.2 / 120.0)
-				if _clear(m, to, at) and not _inside(m, to):
+			if off.length() > 2.7:
+				var to := cam_at - off.normalized() * minf(off.length() - 2.7, 1.8 / 120.0)
+				if not _inside(m, to, []):
 					cam_at = to
+			hid = 0 if _sees(m, cam_at, at, [him]) else hid + 1
+			if hid > 24 and hit > 0:
+				hid = 0
+				_from(m, [at, at + Vector3.UP * 0.3], cam_at - at, 2.7, [him])
+				print("FILM other side, frame ", frame)
 		cam_to = cam_to.lerp(aim + Vector3.UP * 0.05, 0.03 if let < 0 else (0.14 if hit < 0 and let > 0 else 0.05))
 		if hit < 0 and let > 0 and broke.size() > was:
 			hit = k
 			print("FILM crash frame ", frame, " ", broke.slice(was))
-		if hit > 0 and k - hit > float(row[5]) * 120.0 or (let < 0 and s.state == Throws.IDLE) or (let > 0 and hit < 0 and k - let > 260):
+		if hit > 0 and k - hit > float(row[6]) * 120.0 or (let < 0 and s.state == Throws.IDLE) or (let > 0 and hit < 0 and k - let > 260):
 			break
 	_roll(false)
 	print("FILM done ", row[0], " ", row[3], " broke ", broke.slice(was), " alive ", is_instance_valid(him) and him.alive)
 	cam_at = Vector3.ZERO
 
 
-func _clear(m: DuelMatch, from: Vector3, to: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(from, to, VoxelPart.LAYER_WORLD)
+## Nothing between: no wall, no wreck, nobody but those the picture is of.
+func _sees(m: DuelMatch, from: Vector3, to: Vector3, whom: Array) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	var mine: Array[RID] = []
+	for f: Fighter in whom:
+		for p: Variant in f.parts:
+			if is_instance_valid(p):
+				mine.append(p.get_rid())
+	q.exclude = mine
 	return m.court.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
-func _inside(m: DuelMatch, at: Vector3) -> bool:
+func _inside(m: DuelMatch, at: Vector3, whom: Array) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()
 	ball.radius = 0.35
 	q.shape = ball
 	q.transform.origin = at
-	q.collision_mask = VoxelPart.LAYER_WORLD
-	return not m.court.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty() or Combat.current.fighters.any(func(f: Fighter) -> bool: return is_instance_valid(f) and is_instance_valid(f.torso) and f.torso.global_position.slide(Vector3.UP).distance_to(at.slide(Vector3.UP)) < 1.3)
+	return not m.court.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty() or Combat.current.fighters.any(func(f: Fighter) -> bool:
+		return is_instance_valid(f) and is_instance_valid(f.torso) and f.torso.global_position.slide(Vector3.UP).distance_to(at.slide(Vector3.UP)) < (1.4 if f in whom else 1.9))
 
 
-func _eye(m: DuelMatch, a: Vector3, b: Vector3, goal: Vector3) -> Dictionary:
-	var best := {"at": b + Vector3(0, 2, 3), "fov": 62.0, "score": -INF}
-	var line := (goal - b).slide(Vector3.UP).normalized()
-	var near := goal - line * 0.45
-	var mid := (a + b + goal) / 3.0
+## From where all of `points` are seen best, from the side of `line`, about `near` m away.
+func _eye(m: DuelMatch, points: Array, line: Vector3, near: float, whom: Array) -> Dictionary:
+	line = line.slide(Vector3.UP).normalized()
+	var mid := Vector3.ZERO
+	for p: Vector3 in points:
+		mid += p / points.size()
+	var best := {"at": mid + Vector3(0, 1.5, 3), "fov": 62.0, "score": -INF}
 	for i in 32:
-		for far: float in [2.6, 3.2, 3.9, 4.6]:
-			var way := Vector3.BACK.rotated(Vector3.UP, TAU * i / 32.0)
-			var at := Vector3(mid.x, 1.5, mid.z) + way * far
-			if _inside(m, at):
-				continue
-			var score := absf(line.cross(way).y) * 2.0 - absf(far - 3.2) * 0.35
-			var wide := 0.0
-			for p: Vector3 in [a, b, near]:
-				score -= 0.0 if _clear(m, at, p + Vector3.UP * 0.1) else 2.5
-				wide = maxf(wide, rad_to_deg((p - at).angle_to(mid + Vector3.UP * 0.2 - at)))
-			score -= maxf(0.0, wide - 40.0) * 0.08
-			for w: Wizard in m.court.wizards:      # (nobody else before the lens)
-				if is_instance_valid(w) and is_instance_valid(w.f.torso) and w.f.torso.global_position.distance_to(at) < 1.8:
-					score -= 1.5
-			if score > best.score:
-				best = {"at": at, "fov": clampf(wide * 1.35, 46.0, 62.0), "score": score}
+		for far: float in [near - 0.5, near, near + 0.7, near + 1.5]:
+			for high: float in [1.35, 1.9]:
+				var way := Vector3.BACK.rotated(Vector3.UP, TAU * i / 32.0)
+				var at := Vector3(mid.x, high, mid.z) + way * far
+				if _inside(m, at, whom):
+					continue
+				var score := absf(line.cross(way).y) * 2.0 - absf(far - near) * 0.35 - (0.25 if high > 1.5 else 0.0)
+				var wide := 0.0
+				for p: Vector3 in points:
+					for up: float in [-0.25, 0.1, 0.4]:
+						score -= 0.0 if _sees(m, at, p + Vector3.UP * up, whom) else 0.9
+					wide = maxf(wide, rad_to_deg((p - at).angle_to(mid + Vector3.UP * 0.2 - at)))
+				score -= maxf(0.0, wide - 40.0) * 0.08
+				if score > best.score:
+					best = {"at": at, "fov": clampf(wide * 1.5, 44.0, 62.0), "score": score}
 	return best
