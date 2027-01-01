@@ -18,8 +18,8 @@ const Line := Look.Line
 const Ink := Look.Ink
 const SIZE := Vector2(1440, 800)
 const INK := Look.INK
-const TEAL := Color("24484a")
-const RUST := Color("7d2f1c")
+const TEAL := Color("3f2413")                        # (the second ink: sepia)
+const RUST := Color("6e1d10")                        # (the red one)
 const ROW_Y := 168                                 # the list: its first line and how far the lines stand apart
 const ROW_H := 101
 const TAB_W := 188
@@ -51,7 +51,6 @@ var _ring := [Vector2(1080, 312), 0.94]            # the ring round a chapter's 
 var _headed := false
 var _rules: Array[Rect2] = []                      # thin lines under what is listed
 var _field := Rect2()                              # the calm ground the open page's spell is drawn on
-var _cards: Array[Rect2] = []                      # and the small ones in the list
 var _running: Array = []                           # [the line, its timeline, how long the light has been under way, the light]
 
 
@@ -62,8 +61,8 @@ func _ready() -> void:
 	# The desk it lies on goes dark away from the lamp.
 	var lamp := GradientTexture2D.new()
 	lamp.gradient = Gradient.new()
-	lamp.gradient.set_color(0, Color(0.05, 0.03, 0.08, 0.10))
-	lamp.gradient.set_color(1, Color(0.030, 0.028, 0.075, 0.90))
+	lamp.gradient.set_color(0, Color(0.05, 0.03, 0.08, 0.30))
+	lamp.gradient.set_color(1, Color(0.020, 0.022, 0.065, 0.94))
 	lamp.fill = GradientTexture2D.FILL_RADIAL
 	lamp.fill_from = Vector2(0.42, 0.40)
 	lamp.fill_to = Vector2(1.08, 0.92)
@@ -141,7 +140,6 @@ func _clear() -> void:
 	_headed = false
 	_ring = [Vector2(1080, 320), 1.08]
 	_field = Rect2()
-	_cards.clear()
 
 
 ## A light runs along the big drawing as the wand does, and waits where the wand waits. Nothing else moves here.
@@ -199,16 +197,11 @@ func _select(index: int) -> void:
 	var heading := Loc.t(String(row.subject).capitalize()) if primer else Book.title(row)
 	_label(heading, 788, 46, 584, 60, 43 if heading.length() < 21 else 30, INK, true)
 	var compare: bool = not primer and row.form in ["bolt", "beam"]
-	if primer:
-		_label(Loc.t("Start at the red dot"), 793, 105, 574, 38, 25, RUST)
-	else:
-		_told_apart(row, Rect2(793, 101 if compare else 105, 574, 38), 25)
-	if compare:
-		_label(EndingHelp.comparison(), 793, 136, 574, 27, 19, TEAL)
 	var notes := [] if primer else Book.observations(row)
 	var annotated := not notes.is_empty()
-	var top := 172 if compare else 156
-	_field = Rect2(806, top, 556, (372 if annotated else (414 if Scrolls.copied(row.subject) else 458)) - top)
+	_field = Rect2(806, 112, 548, (366 if annotated else (410 if Scrolls.copied(row.subject) else 462 if not compare else 440)) - 112)
+	if compare:
+		_label(EndingHelp.comparison(), 793, int(_field.end.y) + 9, 560, 26, 19, TEAL)
 	_big_line(row)
 	if annotated:
 		var copied := Scrolls.copied(row.subject)
@@ -442,7 +435,6 @@ func _seal_page() -> void:
 ## The last seal: infinity within a wreath, one cell in the colour of every sign there is.
 func _seal_ink() -> void:
 	var ink := Ink.new(11.0)
-	ink.lip = 2.5
 	var path := GlyphShapes.build("infinity")
 	var out := PackedVector2Array()
 	for p in path:
@@ -529,27 +521,37 @@ func _rename(_typed := "") -> void:
 		edit.grab_focus()
 
 
-## The same words as _formula, each in the colour its part of the line has.
+## The spell's words, in the order in which its parts are drawn, each beside its own small sign and in its light.
 func _told_apart(row: Dictionary, where: Rect2, px: int) -> void:
 	var hues := Look.hues(row.subject, row.payload)
-	var words := [[Loc.t(String(row.subject).capitalize()), hues[0]]]
+	var shown := Line.parts(row.subject, row.payload, row.form)
+	var words := [[Loc.t(String(row.subject).capitalize()), hues[0], "first"]]
 	if row.payload != "":
-		words.append_array([["  +  ", INK], [Loc.t(String(row.payload).capitalize()), hues[1]]])
-	words.append_array([["    /    ", INK], [EndingHelp.form_name(row.form), hues[2].darkened(0.12)]])
+		words.append([Loc.t(String(row.payload).capitalize()), hues[1], "second"])
+	words.append([EndingHelp.form_name(row.form), hues[2], "ending"])
 	var face := HubFonts.face(true)
+	var high := where.size.y
+	var gap := high * 0.62
+	var lead := func(w: Array) -> float: return 0.0 if w[2] == "ending" and not shown.any(func(p: Dictionary) -> bool: return p.role == "ending") else high * 1.02
 	var wide := func(size_: int) -> float:
-		return words.reduce(func(sum: float, w: Array) -> float: return sum + face.get_string_size(w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x, 0.0)
+		return words.reduce(func(sum: float, w: Array) -> float: return sum + lead.call(w) + face.get_string_size(w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x, gap * (words.size() - 1))
 	while px > 15 and wide.call(px) > where.size.x:
 		px -= 1
 	var x: float = where.get_center().x - wide.call(px) * 0.5
 	for w: Array in words:
+		for part: Dictionary in shown:
+			if part.role == w[2]:
+				var ink := Ink.new(3.6)
+				var own := Ink.laid([part], Rect2(x, where.position.y + 2.0, high * 0.86, high - 4.0), 3.6, high * 0.8)
+				ink.spell(own, hues, {"star": 0.0, "end": part.role == "ending"})
+				_hold(Look.line(ink))
+				x += lead.call(w)
 		var n := face.get_string_size(w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-		if w[0].strip_edges() != "":
-			var l := _label(w[0], floori(x), int(where.position.y), ceili(n) + 2, int(where.size.y), px, w[1], false, false)
-			l.add_theme_font_override("font", face)
-			l.add_theme_font_size_override("font_size", px)
-			l.clip_text = false
-		x += n
+		var l := _label(w[0], floori(x), int(where.position.y), ceili(n) + 2, int(where.size.y), px, (w[1] as Color).lerp(Color.WHITE, 0.22), false, false)
+		l.add_theme_font_override("font", face)
+		l.add_theme_font_size_override("font_size", px)
+		l.clip_text = false
+		x += n + gap
 
 
 func _formula(row: Dictionary) -> String:
@@ -620,43 +622,36 @@ func _parts(row: Dictionary) -> Array:
 
 
 func _small_line(row: Dictionary, where: Rect2) -> void:
-	_cards.append(where)
-	var parts := _parts(row)
-	if not parts.is_empty():
-		_hold(Look.drawing(parts, where.grow(-11.0), 5.4, Look.hues(row.subject, row.get("payload", "")), {"end": not primer}))
+	var inside := where.grow(-4.0)
+	for node: Variant in Look.spell(_parts(row), inside, inside.grow(-10.0), 5.0, Look.hues(row.subject, row.get("payload", "")),
+			{"end": not primer, "k": 0.42, "cell": 2.6, "script": false, "band": 0.0, "halo": 0.9}):
+		if node != null:
+			_hold(node)
 
 
-## What has to be drawn, as large as the page allows: start dot, signs, ending, each in its own colour; beside it the parts one by
-## one, in order. A light shows it; for who wants stillness, arrowheads do.
-func _big_line(row: Dictionary) -> void:
+## What has to be drawn, as large as the page allows, on its ground of night; below it the words, each with its own part. A light
+## shows the way, at a hand's speed.
+func _big_line(row: Dictionary, covered := false) -> void:
 	var parts := _parts(row)
-	if parts.is_empty():
-		return
 	var hues := Look.hues(row.subject, row.get("payload", ""))
-	var room := _field.grow_individual(-24.0, -20.0, -24.0, -20.0)
-	if parts.size() > 1:
-		room.size.x -= 138.0
-		_steps(parts, hues, Rect2(room.end.x + 26.0, _field.position.y + 50.0, 104.0, _field.size.y - 62.0))
-	var line := Look.drawing(parts, room, 14.0, hues, {"lip": 3.0, "end": not primer, "signs": Look.still()}, 330.0)
-	_hold(line)
+	var named: bool = not primer and not covered and not parts.is_empty()
+	var room := _field.grow_individual(-44.0, -40.0, -44.0, -76.0 if named else -40.0)
+	var made := Look.spell(parts, _field, room, 13.0, hues, {"end": not primer}, 330.0)
+	_hold(made[0])
 	_running = []
+	if made[1] == null:
+		return
+	_hold(made[1])
+	if named:
+		_told_apart(row, Rect2(_field.position.x + 46.0, _field.end.y - 70.0, _field.size.x - 92.0, 36.0), 25)
 	if Look.still():
 		return
 	var ink := Ink.new(1.0)
-	ink.dot(Vector2.ZERO, 11.0, Color("ffb01f"))
-	ink.dot(Vector2.ZERO, 7.5, Color("fffbe6"))
+	ink.dot(Vector2.ZERO, 10.0, Color(1.0, 0.78, 0.36, 0.5))
+	ink.dot(Vector2.ZERO, 7.0, Color(1, 1, 1, 0.5))
 	var spark := Look.line(ink)
 	_hold(spark)
-	_running = [line, Ink.timeline(line.get_meta("parts")), 0.0, spark]
-
-
-func _steps(parts: Array, hues: Array, where: Rect2) -> void:
-	var high := where.size.y / 3.0
-	for i in parts.size():
-		var y := where.position.y + high * (i + (3 - parts.size()) * 0.5)
-		_label(str(i + 1), int(where.position.x), int(y), 22, int(high), 21, hues[["first", "second", "ending"].find(parts[i].role)], false, false)
-		_hold(Look.drawing([parts[i]], Rect2(where.position.x + 24.0, y + 5.0, where.size.x - 24.0, high - 12.0), 5.0, hues,
-			{"dot": false, "end": parts[i].role == "ending"}, 74.0))
+	_running = [made[1], Ink.timeline(made[1].get_meta("parts")), 0.0, spark]
 
 
 func _hold(node: Node) -> void:
@@ -665,21 +660,15 @@ func _hold(node: Node) -> void:
 
 func _paint() -> void:
 	sheet.draw_texture_rect(Look.picture("open_book"), Look.PLATE, false)
+	sheet.draw_texture_rect(Look.picture("leaf_left"), Look.LEFT, false)
+	sheet.draw_texture_rect(Look.picture("leaf_right"), Look.RIGHT, false)
 	if _headed:
-		_ornament(358, 110, 36)
-	_ornament(1080, 680, 42)
-	for r in _rules:          # (a row of stitches under what is listed)
-		var y := Look.snap(Vector2(0, r.position.y)).y
-		var n := floori(r.size.x / 12.0)
-		for i in n:
-			sheet.draw_rect(Rect2(r.position.x + i * 12.0, y, 6, 6), Look.LINE)
-	var at := sheet.get_canvas_item()
-	for r in _cards:
-		Look.skin("card").draw(at, r)
-	if _field.has_area():
-		Look.skin("field").draw(at, _field)
+		_ornament(358, 110, 216)
+	_ornament(1080, 678, 250)
+	for r in _rules:          # (a thin line under what is listed)
+		_hair(Vector2(r.get_center().x, r.position.y), r.size.x * 0.5)
 	if is_instance_valid(_note) and _note.visible:
-		Look.skin("slip").draw(at, Rect2(800, 377, 560, _note.size.y + 6))
+		Look.skin("slip").draw(sheet.get_canvas_item(), Rect2(800, 377, 560, _note.size.y + 6))
 	if _field.has_area():
 		return
 	var ring := Look.picture("ring")
@@ -695,11 +684,19 @@ func _paint() -> void:
 			AwardInk.small(sheet, Look.snap(Vector2(86, 166 + i * 62)), _medals[i].earned)
 
 
-## A line of single cells with a small diamond in its middle.
-func _ornament(x: int, y: int, cells: int) -> void:
-	var at := Look.snap(Vector2(x, y))
-	for i in range(3, cells):
-		for side: float in [-1.0, 1.0]:
-			sheet.draw_rect(Rect2(at + Vector2(side * i * 6.0 - 3.0, -3.0), Vector2(6, 6)), Look.LINE)
-	for p: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]:
-		sheet.draw_rect(Rect2(at + Vector2(p) * 6.0 - Vector2(3, 3), Vector2(6, 6)), Look.Cells.GOLD_DARK if p != Vector2i.ZERO else Look.Cells.GOLD)
+## A line of ink that thins out at both ends.
+func _hair(at: Vector2, half: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		sheet.draw_polyline_colors(PackedVector2Array([at, at + Vector2(side * half * 0.55, 0), at + Vector2(side * half, 0)]),
+			PackedColorArray([Color(Look.LINE, 0.75), Color(Look.LINE, 0.65), Color(Look.LINE, 0.0)]), 1.6, true)
+
+
+## The same with the star of the title in its middle.
+func _ornament(x: int, y: int, half: int) -> void:
+	var at := Vector2(x, y)
+	_hair(at, half)
+	for g: Array in [[11.0, Look.LINE], [8.0, Color("a8641f")], [3.4, Look.GILT]]:
+		var points := PackedVector2Array()
+		for i in 8:
+			points.append(at + Vector2.UP.rotated(i * PI / 4.0) * (g[0] if i % 2 == 0 else g[0] * 0.42))
+		sheet.draw_colored_polygon(points, g[1])

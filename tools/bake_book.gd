@@ -1,6 +1,6 @@
 extends SceneTree
 ## Bakes the spellbook's cells (scripts/ordan/book/book_cells.gd) in the engine: pictures for the page and meshes for the hand, in
-## art/book/. Every thing stands before the same slightly tilted eye in the same light, so that plates and ring belong to the book.
+## art/book/. Every thing stands before the same slightly tilted eye in the same light, so that all of it belongs to the book.
 ##   <godot> --path . -s tools/bake_book.gd -- [name ...]          (needs a window; then --import)
 const Cells := preload("res://scripts/ordan/book/book_cells.gd")
 const OUT := "res://art/book/"
@@ -23,48 +23,16 @@ func _bake() -> void:
 		"book": func() -> void: await _shoot("open_book", Cells.book(6), Vector3(124, 70.5, 9), 8, 0.62, 15, 90),
 		"desk": func() -> void: await _shoot("desk", Cells.desk(330, 200), Vector3(165, 100, 1), 0, 0.0, 15, 84, 1.0),
 		"ring": func() -> void: await _shoot("ring", Cells.ring(22), Vector3(27.5, 27.5, 0), 4, 0.40, 4),
-		"field": func() -> void:
-			var v: RefCounted = Cells.plate(26, 26, 1, Color("fdf1d3"), Cells.GOLD_DARK, Cells.PAPER_LINE, 0, 1, 2)
-			for x: int in [0, 25]:          # (brass at its corners)
-				for y: int in [0, 25]:
-					for k in 4:
-						v.block(Vector3i(absi(x - k), y, 0), Vector3i(absi(x - k), y, 1), Cells.GOLD, 0.03)
-						v.block(Vector3i(x, absi(y - k), 0), Vector3i(x, absi(y - k), 1), Cells.GOLD, 0.03)
-					v.put(x, y, 2, Cells.GOLD_LIGHT, 0.0)
-			await _shoot("field", v, Vector3(13, 13, 0), 3, 0.30, 4),
-		"card": func() -> void: await _shoot("card", Cells.plate(18, 14, 1, Color("fdf1d3"), Cells.PAPER_LINE), Vector3(9, 7, 0), 3, 0.30, 4),
-		"brass": func() -> void: await _shoot("button_brass", _brass(), Vector3(12, 5, 0), 3, 0.5, 4),
-		"tab": func() -> void: await _shoot("button_tab", Cells.plate(24, 11, 2, Cells.TEAL, Cells.TEAL_DARK, Cells.GOLD, 3, 1, 1), Vector3(12, 5.5, 0), 3, 0.45, 4),
-		"slip": func() -> void: await _shoot("button_slip", Cells.plate(24, 10, 2, Cells.CREAM, Color("b98a5c")), Vector3(12, 5, 0), 3, 0.45, 4),
-		"entry": func() -> void: await _shoot("entry", Cells.plate(24, 15, 1, Color("f8dca0"), Color("e3b56c"), Color(0, 0, 0, 0), 0, 2), Vector3(12, 7.5, 0), 3, 0.30, 3),
-		"focus": func() -> void: await _shoot("focus", _frame(24, 12), Vector3(12, 6, 0), 3, 0.5, 3),
 		"slit": func() -> void: await _shoot("slit", Cells.slit(13), Vector3(2.5, 6.5, 0), 3, 0.4, 3),
+		"leaf": func() -> void:
+			await _leaf("leaf_left", -1.0)
+			await _leaf("leaf_right", 1.0),
 		"hand": _hand,
 	}
 	for key: String in all:
 		if only.is_empty() or key in only:
 			await all[key].call()
 	quit()
-
-
-func _brass() -> RefCounted:
-	var v := Cells.plate(24, 10, 3, Cells.GOLD, Cells.GOLD_DARK)
-	for x: int in [2, 21]:
-		for y: int in [4, 5]:
-			v.put(x, y, 3, Cells.GOLD_LIGHT, 0.0)
-	for x in range(1, 23):
-		v.put(x, 1, 2, Cells.GOLD_LIGHT, 0.0)
-	return v
-
-
-func _frame(w: int, h: int) -> RefCounted:
-	var v: RefCounted = Cells.new(w, h, 3)
-	for y in h:
-		for x in w:
-			var near := mini(mini(x, w - 1 - x), mini(y, h - 1 - y))
-			if near == 0 and mini(x, w - 1 - x) + mini(y, h - 1 - y) > 0:
-				v.block(Vector3i(x, y, 0), Vector3i(x, y, 1), Cells.CREAM, 0.0)
-	return v
 
 
 ## The three pieces of the book in the hand: left, right, spine. Their zero is the spine's middle, where the leaves lie open.
@@ -84,6 +52,33 @@ func _hand() -> void:
 	ResourceSaver.save(leaf.mesh(Vector3(0, 20.5, 0.5)), OUT + "hand_leaf.res", ResourceSaver.FLAG_COMPRESS)
 	for key in ["left", "right", "spine", "leaf"]:
 		print("BAKED hand_", key, " ", (load(OUT + "hand_%s.res" % key) as ArrayMesh).surface_get_array_len(0), " corners")
+
+
+## One of the two open leaves: parchment.gdshader, flat.
+func _leaf(key: String, side: float) -> void:
+	var size := Vector2(700, 776)
+	var port := SubViewport.new()
+	port.size = Vector2i(size * SHARP)
+	port.transparent_bg = true
+	port.disable_3d = true
+	port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var r := ColorRect.new()
+	r.size = Vector2(port.size)
+	r.material = ShaderMaterial.new()
+	r.material.shader = load("res://art/shaders/book/parchment.gdshader")
+	r.material.set_shader_parameter("size", size)
+	r.material.set_shader_parameter("side", side)
+	r.material.set_shader_parameter("lamp", Vector2(0.62, 0.34) if side < 0.0 else Vector2(0.40, 0.34))
+	port.add_child(r)
+	root.add_child(port)
+	for i in 3:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var im := port.get_texture().get_image()
+	im.convert(Image.FORMAT_RGBA8)
+	im.save_webp(OUT + key + ".webp", true, 0.88)
+	print("BAKED ", key, " ", im.get_size(), " ", FileAccess.get_file_as_bytes(OUT + key + ".webp").size() / 1024, " KB")
+	port.queue_free()
 
 
 func _stand() -> void:

@@ -1,21 +1,20 @@
 extends RefCounted
-## Crisp lines for the spellbook: a spell's line (spell_line.gd) as one mesh whose edges are measured in the shader, so that they stay
+## Lines of light for the spellbook: a spell's line (spell_line.gd) as one mesh whose edges are measured in the shader, so that they stay
 ## smooth and sharp at every size, on the big page (MeshInstance2D, line_page.gdshader) and in the hand (line_world.gdshader).
 ## The book is made of cells; what has to be drawn is not.
 ##   var ink := Ink.new(13.0, flat)           the line's width, in the units its points come in; flat: y goes down (a page), else up
-##   ink.spell(parts, [colour, colour, red])  the whole line: start dot, signs, ending, arrow
+##   ink.spell(parts, colours)                the whole line: star, signs, ending, what the form does
 ##   ink.mesh()                               one surface; CUSTOM0: how far outside each of up to three edges, and the way along the line
 ##   ink.timeline(parts)                      when the hand is where
 const Line := preload("res://scripts/ordan/book/spell_line.gd")
-const RED := Color("d3261c")
-const PALE := Color("fff6dc")
+const GLEAM := Color("fff2cf")                        # the wand's own light: every ending is drawn in it
+const GOLD := Color("ffc65a")
+const GROOVE := Color("070713")
 const FAR := -1000.0
 const UNLIT := -1e6          # the light does not run here
-const QUIET := Color("9a7b54")
 var wide := 13.0
 var flat := true
-var lip := 0.0                                      # the line's raised edge: how far its darker side is seen below it
-var length := 0.0                                   # the whole way of the pen, without the arrow
+var length := 0.0                                   # the whole way of the pen
 var box := Rect2()                                  # all that is drawn
 var _v := PackedVector3Array()
 var _c := PackedColorArray()
@@ -33,54 +32,129 @@ func _init(width: float, on_page := true) -> void:
 # ------------------------------------------------------------------------------------------------ a spell
 
 ## parts: as Line.parts gives them, already in this page's units (laid). colours: of the first sign, the second, the ending.
-## opts: dot (the red start, on; a number: how large), signs (arrowheads along the line instead of a running light), end (arrow or ring at the end, on).
+## A star is lit where the wand touches down; each sign lies in a groove of its own, a small ember where the hand rests between two;
+## the ending starts thin, swells and becomes what the form does.   opts: star (how large; 0: none), end (on), rest (on).
 func spell(parts: Array, colours: Array, opts := {}) -> void:
-	for under: bool in [true, false] if lip > 0.0 else [false]:
-		var down := Vector2(0, lip) if under else Vector2.ZERO
-		var at := 0.0
-		for i in range(parts.size() - 1, -1, -1):          # (the first sign lies on top: it is where one begins)
-			at = 0.0
-			for k in i:
-				at += long(parts[k].points)
-			var tone: Color = colours[["first", "second", "ending"].find(parts[i].role)]
-			if under:
-				tone = tone.darkened(0.55)
-			stroke(_moved(parts[i].points, down), tone, UNLIT if under else at)
-		at = 0.0
-		for part: Dictionary in parts:
-			at += long(part.points)
-		length = at
-		var last: Dictionary = parts[-1]
-		var red: Color = colours[2].darkened(0.55) if under else colours[2]
-		if opts.get("end", true):
-			if last.role == "ending":
-				arrow(_moved(last.points, down), red, UNLIT if under else at)
-				if last.form == "beam":
-					hourglass(last.points[-1] + _heading(last.points) * wide * 3.5 + down, red)
-			else:
-				ring(last.points[-1] + down, wide * 1.75, wide * 0.42, red, UNLIT if under else at)          # (a Burst: let go here)
-		if opts.get("signs", false) and not under:
-			at = 0.0
-			for part: Dictionary in parts:
-				_arrowheads(part.points, at)
-				at += long(part.points)
-		var big := float(opts.get("dot", 1.0))
-		if big > 0.0:
-			var start: Vector2 = parts[0].points[0] + down
-			if not under:
-				dot(start, wide * (0.90 * big + 0.23), PALE, FAR)
-			dot(start, wide * 0.90 * big, red, FAR)
+	var starts := [0.0]
+	for part: Dictionary in parts:
+		starts.append(starts[-1] + long(part.points))
+	length = starts[-1]
+	for i in range(parts.size() - 1, -1, -1):          # (the first sign lies on top: it is where one begins)
+		var part: Dictionary = parts[i]
+		var last: bool = part.role == "ending"
+		var swell := Vector2(0.42, 1.0) if last else Vector2.ONE
+		stroke(part.points, _flat(GROOVE), UNLIT, wide * 1.62, swell)
+		stroke(part.points, colours[["first", "second", "ending"].find(part.role)], starts[i], 0.0, swell)
 	if parts.size() > 1 and parts[1].role == "second":
 		_link(parts[0].points[-1], parts[1].points[0])
+		if opts.get("rest", true):
+			_ember(parts[0].points[-1])
+	if opts.get("end", true):
+		_finish(parts[-1])
+	var big := float(opts.get("star", 1.0))
+	if big > 0.0:
+		dot(parts[0].points[0], wide * 1.02 * big, _flat(GROOVE), FAR)
+		star(parts[0].points[0], wide * 2.05 * big, GOLD)
+		star(parts[0].points[0], wide * 1.25 * big, Color.WHITE)
 
 
-## Two signs that lie on each other cannot be told apart: then the second is shown beside the first (apart), and a few quiet dots
+static func _flat(c: Color) -> Color:
+	return Color(c, 0.5)
+
+
+static func _shape(c: Color) -> Color:
+	return Color(c, 0.8)
+
+
+## The hand rests here: a small ember.
+func _ember(p: Vector2) -> void:
+	gon(p, wide * 0.92, 4, _flat(GROOVE), 0.0)
+	gon(p, wide * 0.66, 4, _flat(GOLD), 0.0)
+	gon(p, wide * 0.36, 4, _flat(Color.WHITE), 0.0)
+
+
+## The ending is an act of light: a spear that flies on (Bolt), an ember that is held until its sand has run (Ray), a row of stones
+## that stands up (Wall), a seal that lights where it strikes (Rune), sparks that rise (Raise), a ring that closes in a flash (Nova),
+## and, with no ending at all, a burst.
+func _finish(part: Dictionary) -> void:
+	var tip: Vector2 = part.points[-1]
+	var way := _heading(part.points)
+	var side := way.orthogonal()
+	if part.role != "ending":
+		for i in 10:
+			var to := Vector2.from_angle(TAU * (i + 0.5) / 10.0)
+			var from := wide * (1.35 if i % 2 == 0 else 1.5)
+			var far := wide * (2.9 if i % 2 == 0 else 2.15)
+			triangle([tip + to * far, tip + to * from + to.orthogonal() * wide * 0.30, tip + to * from - to.orthogonal() * wide * 0.30], _shape(GOLD if i % 2 else GLEAM), FAR)
+		dot(tip, wide * 0.52, _shape(Color.WHITE), FAR)
+		return
+	if part.form == "beam":
+		var at := tip + way * wide * 1.9
+		dot(at, wide * 2.15, _flat(GROOVE), FAR)
+		ring(at, wide * 1.85, wide * 0.34, _shape(GOLD), UNLIT)
+		hourglass(at, _flat(GLEAM), 1.12)
+		return
+	spear(tip, way)
+	match part.form:
+		"bolt":
+			for i in 3:
+				square(tip + way * wide * (3.35 + i * 0.95), wide * (0.30 - i * 0.07), _flat(GOLD.lerp(GROOVE, i * 0.22)))
+		"wall":
+			var long_ := long(part.points)
+			var n := maxi(3, int(long_ / (wide * 1.5)))
+			var up := Vector2.UP
+			for i in n:
+				square(tip - way * (long_ * (i + 0.5) / n) + up * wide * (1.35 if i % 2 else 1.55), wide * 0.36, _flat(GOLD.lerp(GROOVE, 0.25 + 0.06 * i)))
+		"rune":
+			for i in 12:
+				var q := Vector2.from_angle(TAU * i / 12.0) * Vector2(2.7, 1.0) * wide
+				square(tip + way * wide * 1.7 + q, wide * (0.27 if i % 3 else 0.38), _flat(GOLD.lerp(GROOVE, 0.15)))
+		"raise":
+			for i in 3:
+				for s: float in [-1.0, 1.0]:
+					square(tip - way * wide * (0.4 + i * 1.7 + (0.8 if s > 0.0 else 0.0)) + side * s * wide * (1.5 + 0.2 * i), wide * (0.32 - i * 0.07), _flat(GOLD.lerp(GROOVE, 0.15 + i * 0.2)))
+		"nova":
+			for i in 8:
+				var q := Vector2.from_angle(TAU * i / 8.0)
+				square(tip + way * wide * 1.0 + q * wide * 2.3, wide * 0.24, _flat(GOLD))
+		"mark":
+			star(tip + way * wide * 3.5, wide * 1.1, GOLD)
+
+
+## A slender head of light, sharp in front, drawn out behind.
+func spear(tip: Vector2, way: Vector2) -> void:
+	var side := way.orthogonal()
+	for g: Array in [[1.0, _flat(GROOVE), 0.42], [1.0, _shape(GOLD), 0.0], [0.60, _flat(Color.WHITE), 0.0]]:
+		var k: float = g[0]
+		var more: float = g[2]
+		var front := tip + way * wide * (2.55 * k + more * 1.6)
+		var back := tip - way * wide * (1.5 * k + more)
+		var l := tip + side * wide * (1.12 * k + more)
+		var r := tip - side * wide * (1.12 * k + more)
+		triangle([front, l, r], g[1], FAR)
+		triangle([back, l, r], g[1], FAR)
+
+
+## Four points, the sign of the title and of every panel.
+func star(p: Vector2, radius: float, c: Color) -> void:
+	for i in 4:
+		var to := Vector2.from_angle(i * PI * 0.5) * radius
+		var w := to.orthogonal() * 0.27
+		triangle([p + to, p + w - to * 0.1, p - w - to * 0.1], _flat(c), FAR)
+	gon(p, radius * 0.36, 4, _flat(c), 0.0)
+
+
+func square(p: Vector2, half: float, c: Color) -> void:
+	gon(p, half, 4, c, PI * 0.25)
+
+
+## Two signs that lie on each other cannot be told apart: then the second is shown beside the first (apart), and a few small embers
 ## lead over to it. The hand draws it wherever it is: it is the stop between them that tells the reader.
 func _link(a: Vector2, b: Vector2) -> void:
-	for n in range(1, int(a.distance_to(b) / wide)):
-		var p := a.move_toward(b, n * wide)
-		if p.distance_to(b) > wide * 0.9 and p.distance_to(a) > wide * 0.9:
-			dot(p, wide * 0.17, QUIET, FAR)
+	for n in range(1, int(a.distance_to(b) / (wide * 1.1))):
+		var p := a.move_toward(b, n * wide * 1.1)
+		if p.distance_to(b) > wide * 1.2 and p.distance_to(a) > wide * 1.2:
+			square(p, wide * 0.17, _flat(GOLD.darkened(0.25)))
 
 
 static func apart(parts: Array) -> Array:
@@ -95,11 +169,11 @@ static func apart(parts: Array) -> Array:
 	return [parts[0]] + moved(rest, 1.0, by)
 
 
-## The parts moved and scaled so that they, with their arrow, lie in the middle of `room`. Returns them with the scale in "k".
+## The parts moved and scaled so that they, with star and spear, lie in the middle of `room`. Returns them with the scale in "k".
 static func laid(parts: Array, room: Rect2, width: float, most := INF) -> Array:
 	var around := reach(parts, 1.0, 0.0)
 	var k := minf(room.size.x / maxf(around.size.x, 0.01), room.size.y / maxf(around.size.y, 0.01))
-	for i in 3:          # (the arrow and the line's width do not grow with the sign)
+	for i in 3:          # (the star, the spear and the line's width do not grow with the sign)
 		around = reach(parts, k, width)
 		k *= minf(room.size.x / around.size.x, room.size.y / around.size.y)
 	k = minf(k, most)
@@ -120,14 +194,17 @@ static func moved(parts: Array, k: float, by: Vector2) -> Array:
 ## How far the drawing reaches at scale k with a line `width` wide.
 static func reach(parts: Array, k: float, width: float) -> Rect2:
 	var all := Line.bounds(Line.whole(parts))
-	var out := Rect2(all.position * k, all.size * k).grow(width * 0.5)
-	out = out.merge(Rect2(parts[0].points[0] * k, Vector2.ZERO).grow(width))
+	var out := Rect2(all.position * k, all.size * k).grow(width * 0.6)
+	out = out.merge(Rect2(parts[0].points[0] * k, Vector2.ZERO).grow(width * 1.9))
 	var last: Dictionary = parts[-1]
+	var far: float = {"bolt": 5.2, "beam": 2.0, "mark": 4.2, "rune": 2.6}.get(last.form, 2.6)
 	if last.role == "ending":
-		var tip: Vector2 = last.points[-1] * k + _heading(last.points) * width * (4.2 if last.form == "beam" else 2.2)
-		out = out.merge(Rect2(tip, Vector2.ZERO).grow(width * (0.9 if last.form == "beam" else 0.2)))
-	elif last.form == "":
-		out = out.merge(Rect2(last.points[-1] * k, Vector2.ZERO).grow(width * 2.0))
+		var tip: Vector2 = last.points[-1] * k + _heading(last.points) * width * far
+		out = out.merge(Rect2(tip, Vector2.ZERO).grow(width * (2.1 if last.form == "beam" else 0.4)))
+		if last.form == "rune":
+			out = out.merge(Rect2(last.points[-1] * k, Vector2.ZERO).grow_individual(width * 2.9, 0, width * 2.9, width * 2.6))
+	elif last.form == "burst":
+		out = out.merge(Rect2(last.points[-1] * k, Vector2.ZERO).grow(width * 2.8))
 	return out
 
 
@@ -155,8 +232,10 @@ static func _heading(points: PackedVector2Array) -> Vector2:
 # ------------------------------------------------------------------------------------------------ shapes
 
 ## A line of even width, round at its ends and at hairpins, pointed at every other corner. from: where on the whole way it begins.
-func stroke(points: PackedVector2Array, colour: Color, from := 0.0, width := 0.0) -> void:
-	var half := (width if width > 0.0 else wide) * 0.5
+## swell: how wide it is at its beginning and at its end, of its width.
+func stroke(points: PackedVector2Array, colour: Color, from := 0.0, width := 0.0, swell := Vector2.ONE) -> void:
+	var whole := (width if width > 0.0 else wide) * 0.5
+	var half := whole * minf(swell.x, swell.y)
 	var p := PackedVector2Array()
 	var way := PackedFloat32Array()
 	var at := from
@@ -166,7 +245,7 @@ func stroke(points: PackedVector2Array, colour: Color, from := 0.0, width := 0.0
 		if p.size() > 0 and i < points.size() - 1:
 			var a := points[i] - p[-1]
 			var b := points[i + 1] - points[i]
-			if a.length() < half * 0.16 or absf(a.angle_to(b)) < 0.002:
+			if a.length() < half * 0.16 or absf(a.angle_to(b)) < 0.002 and (swell == Vector2.ONE or a.length() < whole * 3.0):
 				continue
 		if p.size() > 0 and points[i].distance_to(p[-1]) < half * 0.04:
 			continue
@@ -174,22 +253,26 @@ func stroke(points: PackedVector2Array, colour: Color, from := 0.0, width := 0.0
 		way.append(at)
 	if p.size() < 2:
 		return
-	dot(p[0], half, colour, way[0])
-	var out := half + _pad
+	var all := maxf(at - from, 0.001)
+	var halves := PackedFloat32Array()
+	for w in way:
+		halves.append(whole * lerpf(swell.x, swell.y, smoothstep(0.0, 1.0, (w - from) / all)))
+	dot(p[0], halves[0], colour, way[0])
 	var left := -1
 	for i in p.size():
+		half = halves[i]
+		var out := half + _pad
 		var to := (p[mini(i + 1, p.size() - 1)] - p[mini(i, p.size() - 2)]).normalized()
 		var was := (p[maxi(i, 1)] - p[maxi(i, 1) - 1]).normalized()
 		var turn := was.angle_to(to)
-		var hairpin := absf(turn) > deg_to_rad(128.0)
-		if hairpin:
+		if absf(turn) > deg_to_rad(128.0):          # (a hairpin)
 			left = _pair(p[i], was.orthogonal() * out, half, colour, way[i], left)
 			dot(p[i], half, colour, way[i])
 			left = _pair(p[i], to.orthogonal() * out, half, colour, way[i], -1)
 		else:
 			var side := (was + to).normalized().orthogonal()
 			left = _pair(p[i], side * out / cos(turn * 0.5), half, colour, way[i], left)
-	dot(p[-1], half, colour, way[-1])
+	dot(p[-1], halves[-1], colour, way[-1])
 
 
 ## Two corners across the line, joined to the two before them.
@@ -203,11 +286,16 @@ func _pair(p: Vector2, side: Vector2, half: float, colour: Color, at: float, bef
 
 
 func dot(p: Vector2, radius: float, colour: Color, at := 0.0) -> void:
+	gon(p, radius, 28, colour, 0.0, at)
+
+
+## A disc (many sides), a diamond or a cell (4). radius: from its middle to its sides.
+func gon(p: Vector2, radius: float, sides: int, colour: Color, turned := 0.0, at := FAR) -> void:
 	var n := _v.size()
 	_corner(p, colour, -radius, FAR, FAR, at)
-	for k in 28:
-		_corner(p + Vector2.from_angle(TAU * k / 28.0) * (radius + _pad) * 1.006, colour, _pad, FAR, FAR, at)
-		_i.append_array([n, n + 1 + k, n + 1 + (k + 1) % 28])
+	for i in sides:
+		_corner(p + Vector2.from_angle(turned + TAU * i / sides) * (radius + _pad) / cos(PI / sides), colour, _pad, FAR, FAR, at)
+		_i.append_array([n, n + 1 + i, n + 1 + (i + 1) % sides])
 
 
 func ring(p: Vector2, radius: float, width: float, colour: Color, at := 0.0) -> void:
@@ -215,13 +303,6 @@ func ring(p: Vector2, radius: float, width: float, colour: Color, at := 0.0) -> 
 	for k in 33:
 		loop.append(p + Vector2.from_angle(TAU * k / 32.0) * radius)
 	stroke(loop, colour, at, width)
-
-
-## A full arrowhead from the line's end on.
-func arrow(points: PackedVector2Array, colour: Color, at: float) -> void:
-	var way := _heading(points)
-	var base := points[-1] - way * wide * 0.25
-	triangle([base + way * wide * 2.35, base + way.orthogonal() * wide * 1.38, base - way.orthogonal() * wide * 1.38], colour, at)
 
 
 ## A small hourglass: stay here and keep holding.
@@ -251,22 +332,6 @@ func triangle(corners: Array, colour: Color, at: float) -> void:
 		e[k] = _pad - high * grown
 		_corner(middle + ((corners[k] as Vector2) - middle) * grown, colour, e[0], e[1], e[2], at)
 	_i.append_array([n, n + 1, n + 2])
-
-
-## For those who want nothing to move: pale arrowheads along the line, the way the hand goes.
-func _arrowheads(points: PackedVector2Array, from: float) -> void:
-	var step := wide * 4.6
-	var next := step * 0.75
-	var at := 0.0
-	for i in range(1, points.size()):
-		var n := points[i].distance_to(points[i - 1])
-		if at + n >= next and next < long(points) - wide * 0.9:
-			var p := points[i - 1].lerp(points[i], (next - at) / n)
-			var way := (points[mini(i + 2, points.size() - 1)] - points[maxi(i - 3, 0)]).normalized()
-			var wing := way.orthogonal() * wide * 0.25
-			stroke(PackedVector2Array([p - way * wide * 0.22 + wing, p + way * wide * 0.20, p - way * wide * 0.22 - wing]), PALE, from + at, wide * 0.17)
-			next += step
-		at += n
 
 
 func _corner(p: Vector2, colour: Color, a: float, b: float, c: float, at: float) -> void:
@@ -336,34 +401,23 @@ static func spot(parts: Array, at: float) -> Vector2:
 
 # ------------------------------------------------------------------------------------------------ colours
 
-## A school's colour as ink on a pale page: whatever the school, dark enough to read at once. deep: the share of light it gives back.
-static func ink_of(school: Color, deep := 0.105) -> Color:
-	var c := Color.from_hsv(school.h, clampf(school.s * 1.25, 0.0 if school.s < 0.12 else 0.62, 0.95), 1.0)
-	var lo := 0.0
-	var hi := 1.0
-	for i in 12:
-		var v := (lo + hi) * 0.5
-		if Color.from_hsv(c.h, c.s, v).srgb_to_linear().get_luminance() > deep:
-			hi = v
-		else:
-			lo = v
-	return Color.from_hsv(c.h, c.s, lo)
-
-
-## One tone for each school, wherever it stands: it is how a player learns the school. All of them are dark enough for the page, and
-## none comes near the ending's red. A school that is not here gets ink_of its own colour.
+## One light for each school, wherever it stands: the colour its spells have in battle (data/schools.json, data/vfx.json), the dark ones
+## lifted until they shine on the night of the ground. A school that is not here gets its own colour, lifted.
 const TONES := {
-	"fire": "bd4e04", "water": "1049c1", "earth": "5f4220", "air": "4d7a72", "ice": "0a7f9c", "lightning": "8f7500",
-	"telekinesis": "8f35c4", "levitation": "7566ab", "metal": "54657a", "psychic": "bf2c92", "shadow": "54428a", "necromancy": "0b8560",
-	"life": "2e8b12", "blood": "7c0a3a", "arcane": "3b3f66", "time": "8a5f2e", "blades": "6c673a", "gravity": "2e1f5c",
-	"space": "006b52", "alchemy": "a05c00", "size": "a8502c", "illusion": "6f55c0", "sound": "1c8a80", "nature": "4f7020",
-	"light": "7a6c38", "animation": "96583a", "beasts": "763614", "chaos": "c2007c"}
+	"fire": "ff7d1f", "water": "3d78ff", "earth": "b98450", "air": "cdeee2", "ice": "4fdcfa", "lightning": "ffe62e",
+	"telekinesis": "c765f7", "levitation": "d8c8ff", "metal": "9fb3c8", "psychic": "ff6fd2", "shadow": "7a68c4", "necromancy": "5cf58a",
+	"life": "55e83c", "blood": "ec2340", "arcane": "c3ccff", "time": "e0a04a", "blades": "efe58c", "gravity": "7d4df0",
+	"space": "33f0cc", "alchemy": "e0a030", "size": "ff9a5c", "illusion": "b596ff", "sound": "8ff5e6", "nature": "58c25c",
+	"light": "fff3a6", "animation": "d98a58", "beasts": "c8662f", "chaos": "ff2bb0"}
 
 
 ## [first sign, second sign, ending].
 static func colours(subject: String, payload: String) -> Array:
-	return [tone_of(subject), tone_of(payload), RED]
+	return [tone_of(subject), tone_of(payload), GLEAM]
 
 
 static func tone_of(school: String) -> Color:
-	return Color(TONES[school]) if TONES.has(school) else ink_of(Caster.school_color(school) if school != "" else Color.WHITE)
+	if TONES.has(school):
+		return Color(TONES[school])
+	var c: Color = Caster.school_color(school) if school != "" else GLEAM
+	return Color.from_hsv(c.h, c.s, maxf(c.v, 0.85))

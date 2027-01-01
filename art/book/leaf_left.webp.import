@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dnjxa4uj22xve"
-path="res://.godot/imported/field.webp-c979be5fb1ff5bc6bc3c8f150551f2c8.ctex"
+uid="uid://c1xkrqq0kwg0k"
+path="res://.godot/imported/leaf_left.webp-b1a4b9150262c7b4b4a1d957c8a98901.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/book/field.webp"
-dest_files=["res://.godot/imported/field.webp-c979be5fb1ff5bc6bc3c8f150551f2c8.ctex"]
+source_file="res://art/book/leaf_left.webp"
+dest_files=["res://.godot/imported/leaf_left.webp-b1a4b9150262c7b4b4a1d957c8a98901.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -5,22 +5,22 @@ extends RefCounted
 ## (ink_line.gd).
 ## Nothing here knows of a screen, a wizard or a save.
 
-const PLUM := Color("43253a")
-const COVER := Color("8c4235")
-const COVER_DARK := Color("783830")
-const COVER_LIGHT := Color("9d503c")
-const GOLD := Color("eeb453")
-const GOLD_DARK := Color("c58237")
-const GOLD_LIGHT := Color("ffdc92")
-const PAPER := Color("f6e5bf")
-const PAPER_DARK := Color("e9cf9d")
-const PAPER_LINE := Color("dcbd88")
-const SHEET := Color("c99a68")
-const TEAL := Color("2f6f70")
-const TEAL_DARK := Color("235558")
-const RED := Color("d23b33")
+const PLUM := Color("0f1228")
+const COVER := Color("242b55")
+const COVER_DARK := Color("1d2347")
+const COVER_LIGHT := Color("2d3566")
+const GOLD := Color("dca552")
+const GOLD_DARK := Color("a67432")
+const GOLD_LIGHT := Color("ffe2a0")
+const PAPER := Color("bd975f")
+const PAPER_DARK := Color("8f6638")
+const PAPER_LINE := Color("6b4220")
+const SHEET := Color("6e4a2a")
+const TEAL := Color("8a2c1c")
+const TEAL_DARK := Color("5c1712")
+const RED := Color("8a2c1c")
 const CREAM := Color("fff0cf")
-const THREAD_DARK := Color("e8bd72")
+const THREAD_DARK := Color("d39b4a")
 
 ## A box of cells. x to the right, y down the page, z towards the reader.
 var size := Vector3i.ZERO
@@ -74,9 +74,9 @@ static func chance(x: int, y: int, seed: int) -> float:
 ## How the book is cut for one cell size. In cells: half its width, its height, the boards' thickness, the pages' height over them;
 ## rim: how much of the board is seen (sides, top, bottom), sheets: the steps of the stack at the fore-edge.
 const CUTS := {
-	6: {"half": 124, "tall": 141, "board": 3, "page": 9, "rim": 5, "top": 6, "foot": 5, "sheets": 4, "ends": 2, "corner": 15,
+	6: {"half": 124, "tall": 141, "board": 3, "page": 9, "rim": 5, "top": 6, "foot": 5, "sheets": 4, "ends": 2, "corner": 11,
 		"curve": [4, 5, 6, 6, 7, 7, 7, 8, 8, 8, 8, 8]},
-	18: {"half": 41, "tall": 47, "board": 2, "page": 5, "rim": 3, "top": 2, "foot": 2, "sheets": 2, "ends": 1, "corner": 7,
+	18: {"half": 41, "tall": 47, "board": 2, "page": 5, "rim": 3, "top": 2, "foot": 2, "sheets": 2, "ends": 1, "corner": 5,
 		"curve": [2, 3, 4]},
 }
 
@@ -102,14 +102,14 @@ static func half(unit: int, side: int) -> RefCounted:
 			for z: int in cut.board:
 				var edge := d == w - 1 or y == 0 or y == h - 1
 				v.put(X.call(d), y, z, PLUM if edge else tone, 0.045)
-	# gold set into it: single cells in a row, one cell in from the edge, and a diamond now and then
+	# a line of gold set into it, one cell in from the edge
 	var lane := 2 if unit == 6 else 1
 	for y in range(lane, h - lane):
 		for d in range(3, w - lane):
 			var on_side: bool = d == w - 1 - lane
 			var on_end: bool = y == lane or y == h - 1 - lane
-			if on_side and y % 4 != 0 or on_end and d % 4 != 0:
-				v.put(X.call(d), y, cut.board - 1, GOLD if chance(d, y, 9) > 0.25 else GOLD_DARK, 0.05)
+			if on_side or on_end:
+				v.put(X.call(d), y, cut.board - 1, GOLD if chance(d / 3, y / 3, 9) > 0.35 else GOLD_DARK, 0.05)
 	# the outside: a frame of gold cells round a diamond, seen by everybody else
 	var mid := Vector2i(w / 2, h / 2)
 	var inset := 10 if unit == 6 else 4
@@ -150,8 +150,6 @@ static func half(unit: int, side: int) -> RefCounted:
 			if d < cut.curve.size():
 				tone = PAPER.lerp(SHEET, [0.75, 0.55, 0.38, 0.30, 0.2, 0.17, 0.14, 0.1, 0.08, 0.06, 0.04, 0.03][d * (12 / cut.curve.size())])
 			v.paint(X.call(d), y, tone, 0.012)
-	if unit == 6:
-		_page_frame(v, X, reach, top, foot)
 	# brass over the two outer corners, in three steps
 	var arm: int = cut.corner
 	for cy: int in [0, 1]:
@@ -177,23 +175,6 @@ static func half(unit: int, side: int) -> RefCounted:
 				for j in s:
 					v.put(X.call(w - 1 - at_.x - i), at_.y + j if cy == 0 else h - 1 - at_.y - j, cut.board + 2, GOLD_LIGHT, 0.02)
 	return v
-
-
-## A quiet line round both leaves together: open towards the spine, with a small stepped knot in its corners.
-static func _page_frame(v: RefCounted, X: Callable, reach: int, top: int, foot: int) -> void:
-	var a := 13                                                   # (from where the leaf lies flat)
-	var b := reach - 5
-	var t := top + 3
-	var f := foot - 3
-	for d in range(a, b - 3):
-		v.paint(X.call(d), t, PAPER_LINE, 0.02)
-		v.paint(X.call(d), f, PAPER_LINE, 0.02)
-	for y in range(t + 4, f - 3):
-		v.paint(X.call(b), y, PAPER_LINE, 0.02)
-	for c: Array in [[b, -1, t, 1], [b, -1, f, -1]]:
-		for p: Vector2i in [Vector2i(3, 1), Vector2i(3, 2), Vector2i(3, 3), Vector2i(2, 3), Vector2i(1, 3)]:
-			v.paint(X.call(c[0] + c[1] * p.x), c[2] + c[3] * p.y, PAPER_LINE, 0.02)
-		v.paint(X.call(c[0] + c[1]), c[2] + c[3], GOLD_DARK, 0.02)
 
 
 ## The whole open book with its spine, its headbands and the clasp, for the page of the academy.
@@ -224,23 +205,6 @@ static func book(unit: int) -> RefCounted:
 
 
 # ------------------------------------------------------------------------------------------------ the small things on the page
-
-## A plate with stepped corners. `line`: a row of cells one cell in from the edge (every `gap`-th is left out).
-static func plate(w: int, h: int, d: int, c: Color, edge: Color, line := Color(0, 0, 0, 0), gap := 0, notch := 1, inset := 2) -> RefCounted:
-	var v: RefCounted = new(w, h, d + 1)
-	for y in h:
-		for x in w:
-			var ex := mini(x, w - 1 - x)
-			var ey := mini(y, h - 1 - y)
-			if ex + ey < notch:
-				continue
-			var tone := edge if ex == 0 or ey == 0 or ex + ey == notch else c
-			for z in d:
-				v.put(x, y, z, tone, 0.0)
-			if line.a > 0.0 and (ex == inset and ey >= inset or ey == inset and ex >= inset) and (gap == 0 or (x + y) % gap != 0):
-				v.put(x, y, d - 1, line, 0.0)
-	return v
-
 
 ## The ring round the great sign: brass cells in two steps, a lighter mark every thirtieth part, a point to each quarter.
 static func ring(radius: int) -> RefCounted:
@@ -285,13 +249,13 @@ static func slit(tall: int) -> RefCounted:
 ## The table the book lies on: planks.
 static func desk(w: int, h: int) -> RefCounted:
 	var v: RefCounted = new(w, h, 2)
-	var wood := [Color("4b3040"), Color("52343f"), Color("452c3d"), Color("573a40")]
+	var wood := [Color("221d33"), Color("27203a"), Color("1e1a2f"), Color("2a2238")]
 	for y in h:
 		var plank := y / 17
 		var gap := y % 17 == 0
 		for x in w:
 			var joint := (x + plank * 97) % 150 == 0
-			v.put(x, y, 0, Color("241826"), 0.03)
+			v.put(x, y, 0, Color("0e0c1a"), 0.03)
 			if not gap and not joint:
 				var tone: Color = wood[(plank * 7 + (x + plank * 97) / 150) % 4]
 				if chance(x / 9, y, 21) < 0.12:
@@ -300,7 +264,7 @@ static func desk(w: int, h: int) -> RefCounted:
 	return v
 
 
-## A silk ribbon, its tail to the left: woven dye, a stitched hem, a stepped swallow tail (two, when it lies loose).
+## A silk ribbon, its tail to the left: woven dye, a hem of gold thread, a stepped swallow tail (two, when it lies loose).
 static func ribbon(w: int, h: int, dye: Color, tails := 1) -> RefCounted:
 	var v: RefCounted = new(w, h, 1)
 	var mid := (h - 1) * 0.5
@@ -310,9 +274,11 @@ static func ribbon(w: int, h: int, dye: Color, tails := 1) -> RefCounted:
 			var cut := notch - ceili(absf(y - mid))
 			if x < cut or tails > 1 and w - 1 - x < cut:
 				continue
-			var c := dye if (x + y) % 2 == 0 else dye.darkened(0.07)
+			var c := dye if (x + y) % 2 == 0 else dye.darkened(0.05)
 			if y == 0 or y == h - 1:
-				c = THREAD_DARK if x % 3 == 1 and x > 0 and x < w - 1 else dye.darkened(0.28)
+				c = THREAD_DARK
+			elif y == 1 or y == h - 2:
+				c = dye.darkened(0.22)
 			v.put(x, y, 0, c, 0.03)
 	return v
 

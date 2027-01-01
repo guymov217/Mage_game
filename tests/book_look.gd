@@ -123,26 +123,22 @@ func _symbols() -> void:
 		sheet.scale = Vector2(k, k)
 		sheet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		page.add_child(sheet)
-		var fields := []
 		sheet.draw.connect(func() -> void:
-			sheet.draw_rect(Rect2(0, 0, 1920, 1080), Look.Cells.PAPER)
-			for f: Rect2 in fields:
-				Look.skin("field").draw(sheet.get_canvas_item(), f))
+			sheet.draw_rect(Rect2(0, 0, 1920, 1080), Color("0b0d1e"))
+			sheet.draw_texture_rect(Look.picture("leaf_left"), Rect2(-2, -14, 962, 1108), false)
+			sheet.draw_texture_rect(Look.picture("leaf_right"), Rect2(960, -14, 962, 1108), false))
 		var hand := View.new()
 		hand.sheet = sheet
 		for i in TWELVE.size():
 			var e: Array = TWELVE[i]
 			var row := {"subject": e[0], "payload": e[1], "form": e[2], "trace": [Vector2.ZERO, Vector2.ONE]}
-			var f := Rect2(36 + 468 * (i % 4), 34 + 352 * floori(i / 4.0), 444, 276)
-			fields.append(f)
+			var f := Rect2(34 + 470 * (i % 4) - (8 if i % 4 < 2 else -8), 30 + 346 * floori(i / 4.0), 434, 326)
 			hand._field = f
-			hand._big_line(row)
+			hand._big_line(row, covered)
 			if hand._running.size() > 3:
 				hand._running[3].free()
 			if covered:
-				hand._label(str(i + 1), int(f.position.x) + 8, int(f.end.y) + 4, 428, 40, 28, Look.INK)
-			else:
-				hand._told_apart(row, Rect2(f.position.x + 8, f.end.y + 4, 428, 40), 27)
+				hand._label(str(i + 1), int(f.position.x) + 30, int(f.position.y) + 24, 40, 40, 26, Look.GILT)
 		sheet.queue_redraw()
 		await shot("symbols" + ("_covered" if covered else ""), 6)
 		hand.free()

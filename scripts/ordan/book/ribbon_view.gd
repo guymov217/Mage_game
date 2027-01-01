@@ -87,11 +87,11 @@ func _select(index: int) -> void:
 	if primer or row.state != "known":
 		return
 	if asking != "":
-		_button(says.no, 1216, 165, 170, 44, _toggle).name = "RibbonButton"
+		_button(says.no, 1206, 92, 170, 44, _toggle).name = "RibbonButton"
 		return
 	var inside: bool = row.key in favourites
 	_tag = Silk.new(TAG, colour(row), [], 1 if inside else 2, 0.4).lie()
-	_tag.position = Vector2(1402, 187) if inside else Vector2(1394, 183)
+	_tag.position = Vector2(1408, 128) if inside else Vector2(1400, 124)
 	_tag.rotation = 0.0 if inside else 0.055
 	_hold(_tag)
 	var b := _button(says.out if inside else says["in"], 1216, 184, 172, 44, _toggle)

@@ -10,6 +10,7 @@ const Look := preload("res://scripts/ordan/book/book_look.gd")
 const Cells := preload("res://scripts/ordan/book/book_cells.gd")
 const Line := Look.Line
 const Ink := Look.Ink
+const Seal := Look.Seal
 const FONT := preload("res://art/fonts/AlegreyaSans-Bold.ttf")
 const LEFT := preload("res://art/book/hand_left.res")
 const RIGHT := preload("res://art/book/hand_right.res")
@@ -21,7 +22,11 @@ const FOLD := 0.105
 const TURN_S := 0.38
 const LEAF := Vector2i(36, 41)                     # cells of an open leaf, and how many of them lie in the gutter's shade
 const GUTTER := 3
-const ROOM := Vector2(32, 29)                      # what a sign may take of a leaf together with its ending, in cells
+const GROUND := Vector2(30.5, 30.5)                # the night a sign shines on, in cells, and how far below the leaf's middle it lies
+const LOW := 3.4
+const RIM := 4.2                                   # what of it stays free round the sign
+const K := 0.2                                     # a page unit here
+const LEAVES := ["leaf_left", "leaf_right"]
 const PEN := 2.6
 const TITLE := 0.084
 const TITLE_Y := 16.4
@@ -30,7 +35,7 @@ var right: Node3D
 var _turn: Node3D
 var _inks: Array[MeshInstance3D] = []
 var _names: Array[Label3D] = []
-var _hold: Label3D
+var _grounds: Array = [null, null]
 var _spark: MeshInstance3D
 var _ribbons: Array[MeshInstance3D] = []
 var _clock := 0.0
@@ -47,7 +52,7 @@ func _init() -> void:
 		_matter = ShaderMaterial.new()
 		_matter.shader = load("res://art/shaders/book/cells.gdshader")
 		_matter.set_shader_parameter("own", 0.42)
-		_matter.set_shader_parameter("calm", 0.34)
+		_matter.set_shader_parameter("calm", 0.0)
 	left = _half(-1.0)
 	right = _half(1.0)
 	var spine := _solid(SPINE, self)
@@ -58,8 +63,8 @@ func _init() -> void:
 	_turn.visible = false
 	add_child(_turn)
 	var light := Ink.new(1.0, false)
-	light.dot(Vector2.ZERO, 2.1, Color("ffb01f"))
-	light.dot(Vector2.ZERO, 1.4, Color("fffbe6"))
+	light.dot(Vector2.ZERO, 2.0, Color(1.0, 0.78, 0.36, 0.5))
+	light.dot(Vector2.ZERO, 1.4, Color(1, 1, 1, 0.5))
 	_spark = MeshInstance3D.new()
 	_spark.mesh = light.mesh()
 	_spark.material_override = _line_matter()
@@ -90,6 +95,16 @@ func _half(side: float) -> Node3D:
 	hinge.rotation.y = -side * FOLD
 	add_child(hinge)
 	_solid(LEFT if side < 0.0 else RIGHT, hinge)
+	var leaf := MeshInstance3D.new()          # (the academy's parchment on the pages' cells)
+	leaf.mesh = QuadMesh.new()
+	(leaf.mesh as QuadMesh).size = Vector2(LEAF.x - 1.0, LEAF.y + 0.6) * CELL
+	leaf.position = Vector3(side * (LEAF.x + 1.6) * 0.5 * CELL, 0, CELL * 0.10)
+	leaf.material_override = ShaderMaterial.new()
+	leaf.material_override.shader = load("res://art/shaders/book/leaf_world.gdshader")
+	leaf.material_override.set_shader_parameter("leaf", Look.picture(LEAVES[0 if side < 0.0 else 1]))
+	leaf.material_override.render_priority = -2
+	_plain(leaf)
+	hinge.add_child(leaf)
 	var ink := MeshInstance3D.new()
 	ink.name = "Ink"
 	ink.scale = Vector3.ONE * CELL
@@ -99,8 +114,6 @@ func _half(side: float) -> Node3D:
 	_inks.append(ink)
 	var x := side * (LEAF.x + GUTTER) * 0.5 * CELL
 	_names.append(_line(hinge, Vector3(x, TITLE_Y * CELL, 0.004)))
-	if side > 0.0:
-		_hold = _line(hinge, Vector3(x, -16.4 * CELL, 0.004))
 	return hinge
 
 
@@ -129,8 +142,8 @@ static func _write(l: Label3D, words: String, height: float) -> void:
 
 # ------------------------------------------------------------------------------------------------ the spell on the leaves
 
-## With two signs each has a leaf; a single one has the right leaf and its name the left. One red start says where the line begins;
-## the ending goes on from the last sign's own end.
+## With two signs each has a leaf; a single one has the right leaf and its name the left. One star says where the line begins; the
+## ending goes on from the last sign's own end.
 func show_spell(card: Dictionary) -> void:
 	_clock = 0.0
 	var all := Line.parts(card.get("school_a", ""), card.get("school_b", "") if card.get("b", "") != "" else "", card.get("form", ""), card.get("inverse") == true)
@@ -146,26 +159,31 @@ func show_spell(card: Dictionary) -> void:
 	_names[1].get_parent().remove_child(_names[1])
 	(left if one else right).add_child(_names[1])
 	_names[1].position = Vector3(-x, -0.055, 0.004) if one else Vector3(x, TITLE_Y * CELL, 0.004)
-	var beam: bool = card.get("form", "") == "beam" and not all.is_empty()
-	_write(_hold, "hold" if beam else "", 0.074)          # (a Ray is the same flick, held)
 	var hues := Look.hues(card.get("school_a", ""), card.get("school_b", ""))
 	_parts = [all.slice(0, 0 if one else 1), all.slice(0 if one else 1)]
 	var k := INF          # (the signs are about as large as each other, as they are drawn)
 	var rooms := []
 	for i in 2:
-		rooms.append(Rect2(Vector2((GUTTER + (LEAF.x - GUTTER) * 0.5) * (i * 2 - 1) - ROOM.x * 0.5, 3.0 - ROOM.y * 0.5),
-			ROOM - Vector2(0, 4.5 if beam and i == 1 else 0.0)))
+		rooms.append(Rect2(Vector2((GUTTER + (LEAF.x - GUTTER) * 0.5) * (i * 2 - 1), LOW) - GROUND * 0.5, GROUND))
 		if not _parts[i].is_empty():
-			var at := Ink.laid(_parts[i], rooms[i], PEN)
+			var at := Ink.laid(_parts[i], rooms[i].grow(-RIM), PEN)
 			k = minf(k, Line.bounds(at[0].points).size.length() / Line.bounds(_parts[i][0].points).size.length())
 	for i in 2:
+		if _grounds[i] != null:
+			_grounds[i].queue_free()
+			_grounds[i] = null
 		_inks[i].visible = not _parts[i].is_empty()
 		if _parts[i].is_empty():
 			continue
-		_parts[i] = Ink.laid(_parts[i], rooms[i], PEN, k * 1.3)
+		_parts[i] = Ink.laid(_parts[i], rooms[i].grow(-RIM), PEN, k * 1.3)
+		var ground := Seal.world(rooms[i], _parts[i], hues, {"k": K * 1.25, "cell": 0.62, "script": false, "halo": 0.9, "band": 0.7, "still": _still})
+		ground.material_override.render_priority = -1
+		ground.position = ground.position * CELL + Vector3(0, 0, CELL * 0.16)
+		ground.scale = Vector3.ONE * CELL
+		_inks[i].get_parent().add_child(ground)
+		_grounds[i] = ground
 		var ink := Ink.new(PEN, false)
-		ink.lip = PEN * 0.22
-		ink.spell(_parts[i], hues, {"dot": 0.82 if i == 0 or one else 0.0, "end": i == 1, "signs": _still})
+		ink.spell(_parts[i], hues, {"star": 0.9 if i == 0 or one else 0.0, "end": i == 1})
 		_inks[i].mesh = ink.mesh()
 		_inks[i].material_override = _line_matter()
 		_inks[i].set_meta("long", ink.length)
@@ -177,7 +195,8 @@ static func _line_matter() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://art/shaders/book/line_world.gdshader")
 	mat.set_shader_parameter("trail", 9.0)
-	mat.set_shader_parameter("rim", PEN * 0.20)
+	mat.set_shader_parameter("half_", PEN * 0.5)
+	mat.set_shader_parameter("flow", 0.0 if Look.still() else 0.55)
 	return mat
 
 
@@ -205,7 +224,7 @@ func set_ribbons(cards: Array, page: int) -> void:
 			for old in r.get_children():
 				old.free()
 			var cloth := Vector2(cells) * 18.0
-			r.mesh = Cells.ribbon(cells.x, cells.y, Look.dye(Caster.school_color(card.school_a)).lightened(0.06)).mesh(Vector3(0, cells.y * 0.5, 0.5))
+			r.mesh = Cells.ribbon(cells.x, cells.y, Look.dye(Caster.school_color(card.school_a))).mesh(Vector3(0, cells.y * 0.5, 0.5))
 			r.material_override = ShaderMaterial.new()
 			r.material_override.shader = load("res://art/shaders/book/silk_world.gdshader")
 			var thread := MeshInstance3D.new()
@@ -223,7 +242,8 @@ func set_ribbons(cards: Array, page: int) -> void:
 				mat.set_shader_parameter("sway", 0.0 if Look.still() else 0.07)
 				mat.set_shader_parameter("phase", i * 1.7)
 				mat.set_shader_parameter("lit", 1.0 if open else 0.0)
-				mat.set_shader_parameter("own", 0.80 if open else 0.72)
+			r.material_override.set_shader_parameter("own", 0.80 if open else 0.72)
+			thread.material_override.set_shader_parameter("half_", 7.5)
 			thread.material_override.set_shader_parameter("bent", true)
 			thread.material_override.set_shader_parameter("lift", CELL * 0.9)
 		r.position = Vector3(-(LEAF.x - 0.5) * CELL, (16.5 - 11.0 * i) * CELL, (0.8 if open else -0.2) * CELL)
