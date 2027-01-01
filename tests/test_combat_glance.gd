@@ -359,7 +359,7 @@ func test_the_drawing_is_one_line() -> void:
 			if way != Vector2.ZERO:
 				t.check((last[-1] - last[-2]).normalized().dot((way * Vector2(1, -1)).normalized()) > 0.999, form + two + ": out of its end")
 			for p in last:
-				t.check(absf(p.x - Volume.HALF * 0.5) < 0.17 and absf(p.y) < 0.13, form + two + ": on the paper")
+				t.check(absf(p.x - Volume.HALF * 0.5) < 0.17 and absf(p.y) < 0.2, form + two + ": on the paper")
 	v.queue_free()
 
 

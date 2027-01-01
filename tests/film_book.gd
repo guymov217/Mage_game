@@ -226,15 +226,15 @@ func _battle() -> void:
 	keys(KEY_F, true)                       # open, under fire
 	await Kit.steps(self, 60)
 	keys(KEY_A, false)
-	await Kit.steps(self, 110)
+	await Kit.steps(self, 170)
 	await roll()
 	rival(["wave"], Vector3(0.0, 0.2, -1.5))
 	await Kit.steps(self, 70)
 	keys(KEY_D, true)
-	await Kit.steps(self, 120)
+	await Kit.steps(self, 170)
 	await roll()
 	keys(KEY_D, false)
-	await Kit.steps(self, 200)
+	await Kit.steps(self, 250)
 	keys(KEY_F, false)
 	await Kit.steps(self, 60)
 	var card: Dictionary = DuelMatch.Glance.of(m.court).cards[DuelMatch.Glance.of(m.court).page]
@@ -265,8 +265,9 @@ func _battle() -> void:
 	side_cam.current = true
 	await Kit.steps(self, 24)
 	keys(KEY_F, true)
+	await Kit.steps(self, 130)
 	rival(["M"], Vector3.ZERO)
-	await Kit.steps(self, 90)
+	await Kit.steps(self, 60)
 	await roll()
 	keys(KEY_F, false)
 	for i in 300:

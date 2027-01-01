@@ -53,6 +53,7 @@ var _ink_time := 0.0
 var _turn_t := -1.0
 var _turn_way := 1
 var _fold := 1.0                 ## 0 open .. 1 shut
+var _up_t := 0.0                 ## since he reached for it
 var _shut_t := -1.0              ## >= 0: on its way out of the hand
 var _flap := false               ## struck out of his reading
 var _off := Vector3.INF          ## the wrist from his trunk, eased: the page must not shake with the arm
@@ -118,6 +119,7 @@ func show_book() -> void:
 	_turn.visible = false
 	if not visible:
 		_fold = 1.0
+		_up_t = 0.0
 		_lift = 1.0 if reading else 0.0
 		_off = Vector3.INF
 	_ink_time = -_s("turn")
@@ -299,7 +301,10 @@ func _line(leaf: Node3D, at: Vector3) -> Label3D:
 func _process(dt: float) -> void:
 	_fall(dt)
 	if open:
-		_fold = move_toward(_fold, 0.0, dt / _s("open"))
+		# Shut until the arm has brought it up from his side: it unfolds beside him, never across his robe.
+		_up_t += dt
+		if _fold < 1.0 or _up_t > 0.4 or (_off != Vector3.INF and _off.y > float(Tuning.value("book.grip").unfold)):
+			_fold = move_toward(_fold, 0.0, dt / _s("open"))
 	elif _shut_t >= 0.0:
 		_shut_t += dt
 		_fold = _clap(_shut_t) if _flap else move_toward(_fold, 1.0, dt / _s("shut"))
@@ -389,6 +394,8 @@ func _place(wrist: Vector3, forward: Vector3, side: String) -> void:
 		n = (cam.global_basis.z + Vector3.UP * lerpf(0.24, 0.10, rise) - out * 0.09).normalized()
 		# (an eye drawn in by a wall behind him must not find the book filling the picture)
 		zoom = lerpf(float(size[1]), float(size[2]), rise) * clampf(cam.global_position.distance_to(wrist) / float(size[3]), 0.35, 1.0)
+	if open:
+		zoom *= lerpf(1.0, 0.45, _fold)
 	var edge := -1.0 if side == "L" else 1.0
 	for i in 2:
 		_boards[i].rotation.y = (1.0 - 2.0 * i) * lerpf(FOLD, PI * 0.485, smoothstep(0.0, 1.0, _fold))
@@ -612,7 +619,7 @@ func _scrawl_cells(side: float) -> Array:
 
 
 ## Where a symbol stands on page `i` and, with a `form`, where the pen goes on from its end: {line, tip}, in the page's metres.
-static func _laid(i: int, path: PackedVector2Array, form: String) -> Dictionary:
+static func _laid(i: int, path: PackedVector2Array, form: String, alone := false) -> Dictionary:
 	if path.is_empty():
 		return {"line": PackedVector2Array(), "tip": Vector2.INF}
 	var bounds := Rect2(path[0], Vector2.ZERO)
@@ -621,8 +628,9 @@ static func _laid(i: int, path: PackedVector2Array, form: String) -> Dictionary:
 	var unit := maxf(0.001, maxf(bounds.size.x, bounds.size.y))
 	var tail: Vector2 = Endings.TAIL.get(form, Vector2.ZERO) * unit
 	var all := bounds.expand(path[-1] + tail)
-	var k := minf(minf(GLYPH.x / maxf(0.001, all.size.x), GLYPH.y / maxf(0.001, all.size.y)), GLYPH_MOST / unit)
-	var at := Vector2((i * 2.0 - 1.0) * (HALF * 0.5 + 0.006), 0.006)
+	# (a symbol by itself has the heading's room too)
+	var k := minf(minf(GLYPH.x / maxf(0.001, all.size.x), GLYPH.y * (1.35 if alone else 1.0) / maxf(0.001, all.size.y)), GLYPH_MOST * (1.25 if alone else 1.0) / unit)
+	var at := Vector2((i * 2.0 - 1.0) * (HALF * 0.5 + 0.006), 0.042 if alone else 0.006)
 	var line := PackedVector2Array()
 	for point in path:
 		line.append(at + (point - all.get_center()) * k * Vector2(1.0, -1.0))
@@ -634,7 +642,7 @@ static func _laid(i: int, path: PackedVector2Array, form: String) -> Dictionary:
 func _ink_page(i: int, path: PackedVector2Array, ink: Color, form: String, first: bool, next := {}) -> void:
 	var key := "ink %d %s %s %s %s %s" % [i, ink.to_html(), hash(path), form, first, hash(next.get("line"))]
 	_starts[i] = first and not path.is_empty()
-	var laid := _laid(i, path, form)
+	var laid := _laid(i, path, form, first and i == 1)
 	var line: PackedVector2Array = laid.line
 	var tip: Vector2 = laid.tip
 	if not _pages.has(key):
