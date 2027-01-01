@@ -677,7 +677,7 @@ func _carry(dt: float) -> void:
 		var turn := (will.basis * was.basis.inverse()).orthonormalized().get_rotation_quaternion()
 		var spin := turn.get_axis() * turn.get_angle() / dt if turn.get_angle() > 1.0e-6 else Vector3.ZERO
 		for q: Variant in h.rel:
-			if not is_instance_valid(q) or q.severed:
+			if not is_instance_valid(q) or q.severed or (h.get("led", {}) as Dictionary).has(q):
 				continue
 			var part: VoxelPart = q
 			var spot: Vector3 = (h.rel[q] as Transform3D).origin

@@ -213,6 +213,18 @@ func armed(hit: Dictionary) -> void:
 	extra = float(posmod(roundi(atan2(out.x, out.z) / TAU * WAYS), WAYS) + WAYS * turn)
 
 
+## The hand leads: as long as a forearm is further than `lead_m` from its place, nothing draws its upper arm to its own. (Held by
+## the middle and by the shoulder an upper arm cannot turn, and the forearm only pressed into the elbow: after a hard throw one man
+## of three hung there with an arm folded behind him.)
+func _led(h: Dictionary, frame: Transform3D) -> void:
+	var led := {}
+	for q: Variant in h.rel:
+		if is_instance_valid(q) and not q.severed and String(q.part_name).begins_with("forearm") and is_instance_valid(q.parent_part) \
+				and (q as VoxelPart).global_position.distance_to(frame * (h.rel[q] as Transform3D).origin) > num("lead_m"):
+			led[q.parent_part] = true
+	h.led = led
+
+
 static func _aside(out: Vector3) -> Vector3:
 	return Vector3.UP.cross(out)
 
@@ -255,14 +267,23 @@ func step(age: float, dt: float) -> void:
 		if age >= num("peel_s"):
 			board.release(h.f, side() * PEEL_MPS)
 			continue
+		_led(h, carrier(age))
 		for q: Variant in h.rel:                       # (the board brings every part to its place; this turns it there)
 			if is_instance_valid(q) and not q.severed:
-				var to := Quaternion((carrier(age).basis * (h.rel[q] as Transform3D).basis * (q as VoxelPart).global_basis.inverse()).orthonormalized())
+				# (A forearm and a shin straighten on the limb they hang from, and the limb turns as one: each turned to its own place by
+				# the shorter way, the two went opposite ways round and the joint between them held both.)
+				var lie: Basis = carrier(age).basis * (h.rel[q] as Transform3D).basis
+				var on: VoxelPart = q.parent_part
+				if on != null and on != (h.f as Fighter).torso and h.rel.has(on) and not on.severed:
+					lie = on.global_basis.orthonormalized() * ((h.rel[on] as Transform3D).basis.inverse() * (h.rel[q] as Transform3D).basis)
+				var to := Quaternion((lie * (q as VoxelPart).global_basis.inverse()).orthonormalized())
 				if to.w < 0.0:
 					to = -to
 				if to.get_angle() > 0.02:
 					q.angular_velocity = q.angular_velocity.lerp((to.get_axis() * to.get_angle() * 14.0).limit_length(16.0), minf(1.0, dt * 24.0))
 				# (Slammed flat within a moment, wherever his head and his arms were; the board's own pull is a gentle one.)
+				if (h.led as Dictionary).has(q):
+					continue
 				var off: Vector3 = carrier(age) * (h.rel[q] as Transform3D).origin - (q as VoxelPart).global_position
 				q.linear_velocity = q.linear_velocity.lerp((off * 20.0).limit_length(num("slam_mps")), minf(1.0, dt * 60.0))
 	if _past(num("launch_s"), age):
