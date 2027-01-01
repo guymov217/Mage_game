@@ -15,6 +15,7 @@ extends Node
 ## the same arc from the same numbers. No RNG.
 const Rules := preload("res://scripts/duel/party_rules.gd")
 const Furnish := preload("res://scripts/ordan/maps/party_furnish.gd")
+const Smash := preload("res://scripts/duel/party_smash.gd")
 const View := preload("res://scripts/duel/party_heave_fx.gd")
 const GROUP := &"party_furniture"
 const PHASES := ["lift", "throw", "drop", "burst", "refuse"]
@@ -57,6 +58,7 @@ var view: View
 var _casts := {}   # casts whose Bolt is spent on a grip: its other copies pass it by
 var _soft: Array = []
 var _eyes: Array = []
+var _felled: Array = []   # whom a thing took off his feet: helped up in time (PartySmash.up), by his own small record
 
 
 static func enabled(m: DuelMatch) -> bool:
@@ -231,6 +233,7 @@ func _physics_process(dt: float) -> void:
 	_harden(dt)
 	if not is_instance_valid(duel) or duel.court != get_parent():
 		return
+	_raise(dt)
 	for s: Thing in held.values():
 		if not is_instance_valid(s.b) or s.b.broken or not s.b.is_inside_tree():
 			_let_go(s)
@@ -566,9 +569,11 @@ func _strike(s: Thing, f: Fighter, parts: Array, at: Vector3, way: Vector3) -> v
 		s.row.answer = "guarded"   # (down, or up a moment ago: a nudge, no second wound)
 		return
 	s.row.felled = f.state != "stand"
-	_hurt(f, parts[0], at, way, mps)
+	_felled.append({"f": f, "fl": {"smash": {}, "age": 0.0, "t": 1.0}})
+	# (Not in the step in which the thing bursts, nor two in one drawn frame.)
+	_soft.append({"s": 0.015, "who": f.get_instance_id(), "part": parts[0].get_instance_id(), "way": way, "mps": mps})
 	if parts.size() > 1:
-		_soft.append({"s": 0.03, "who": f.get_instance_id(), "part": parts[1].get_instance_id(), "way": way, "mps": mps * 0.75})
+		_soft.append({"s": 0.055, "who": f.get_instance_id(), "part": parts[1].get_instance_id(), "way": way, "mps": mps * 0.75})
 
 
 ## The wood's own wound at that spot (CrashWounds): its bill is kept under wound_J, and a head or a trunk that is bad already is
@@ -605,6 +610,18 @@ func _burst(s: Thing, at: Vector3, met: String) -> void:
 				row.p.collision_mask &= ~VoxelPart.LAYER_BODY
 				_soft.append({"s": float(c.pass_s), "piece": row.p.get_instance_id()})
 	_let_go(s)
+
+
+## Nobody lies helpless longer than after an aimed throw, whatever he lies in.
+func _raise(dt: float) -> void:
+	for e: Dictionary in _felled.duplicate():
+		var f: Variant = e.f
+		e.fl.age += dt
+		if not Knockback._tracked_body(f) or not f.alive or e.fl.age > float(Smash.cfg().help_s) or float(e.fl.smash.get("tall", 0.0)) > 0.5:
+			_felled.erase(e)
+			continue
+		if not duel.court.knock.flights.get(f.get_instance_id(), {}).has("smash"):
+			Smash.up(f, e.fl, dt)
 
 
 func _harden(dt: float) -> void:

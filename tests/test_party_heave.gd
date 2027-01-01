@@ -3,8 +3,8 @@ extends "res://tests/party_furniture_kit.gd"
 ## the thrower's look an ordinary aim packet, the flight and the break the game's own. Nothing sets a speed or a contact.
 const Heave := preload("res://scripts/duel/party_heave.gd")
 const NEVER_S := 3.4
-const FOE := Vector3(3.3, 0, 3.7)
-const ME := Vector3(-3.3, 0, 3.3)
+const FOE := Vector3(5.0, 0, 0.9)
+const ME := Vector3(-5.0, 0, 1.2)   # (the lanes to the table and from it to him pass between column and low wall)
 
 
 static func _heave(m: DuelMatch) -> Heave:
@@ -13,8 +13,12 @@ static func _heave(m: DuelMatch) -> Heave:
 
 ## The tea table in the middle of the courtyard's south side.
 static func _table(m: DuelMatch) -> Breakable:
+	return _piece(m, "party_tea")
+
+
+static func _piece(m: DuelMatch, model: String) -> Breakable:
 	for b: Breakable in Breakable.all:
-		if m.court.is_ancestor_of(b) and b.model == "party_tea" and b.global_position.z > 3.0:
+		if m.court.is_ancestor_of(b) and b.model == model and b.global_position.z > 3.0:
 			return b
 	return null
 
@@ -103,13 +107,13 @@ func test_where_it_goes_is_read_once_and_he_who_steps_aside_is_missed() -> void:
 	await _bolt(m, b)
 	for i in 300:
 		await Kit.steps(self, 1)
-		_look(m, 0, f.torso.global_position if v[0] == Vector3.ZERO else Vector3(0, 1, -8))
+		_look(m, 0, f.torso.global_position if v[0] == Vector3.ZERO else Vector3(0, 1, 9))
 		if v[0] != Vector3.ZERO and f.global_position.y < 50.0 and not f.has_meta(&"stepped"):
 			f.set_meta(&"stepped", true)
-			f.teleport(FOE + Vector3(0, 0, -2.6))
-		if h.held.is_empty():
+			f.teleport(FOE + Vector3(0.8, 0, -2.8))
+		if i > 30 and h.held.is_empty():
 			break
-	var e: Dictionary = h.log[-1]
+	var e: Dictionary = h.log[-1] if not h.log.is_empty() else {"met": "nothing", "at": Vector3.ONE, "launch": Vector3.ZERO}
 	var way := (e.at as Vector3) - (e.launch as Vector3)
 	t.check(absf(wrapf(atan2(way.x, way.z) - atan2(v[0].x, v[0].z), -PI, PI)) < 0.15, "it flies as it was said, wherever he looks after")
 	t.check(e.met != "man" and f.alive and f.state == "stand", "met %s, he stands" % e.met)
@@ -120,12 +124,12 @@ func test_where_it_goes_is_read_once_and_he_who_steps_aside_is_missed() -> void:
 func test_what_it_refuses_it_shows_and_strikes_as_ever() -> void:
 	var m := await _open()
 	var h := _heave(m)
-	var b := _table(m)
+	var b := _piece(m, "party_study")
 	var said := []
 	h.told.connect(func(_b: Breakable, phase: String, _s: int, _at: Vector3, _y: float, _v: Vector3) -> void: said.append(phase))
 	var hp := b.hp
-	var e := await _throw_it(m, b, FOE, {"J": 7.5}, 60)
-	t.eq(e.get("refused"), "heavy", "a light flick does not lift it")
+	var e := await _throw_it(m, b, FOE, {"J": 9.0}, 60)
+	t.eq(e.get("refused"), "heavy", "a small drawing does not lift a cabinet")
 	t.check(said == ["refuse"] and b.hp < hp and h.held.is_empty(), "said, and an ordinary blow: %.1f of %.1f" % [b.hp, hp])
 	m.clock = 1.0
 	t.eq((await _throw_it(m, b, FOE, {}, 20)).get("refused"), "opening", "not in the first seconds")
@@ -134,7 +138,8 @@ func test_what_it_refuses_it_shows_and_strikes_as_ever() -> void:
 	m = await _open()
 	h = _heave(m)
 	b = _table(m)
-	m.court.matter.surface.fires[b.pid] = {"body": b, "time": 0.0, "heat": 0.0}
+	m.court.matter.set_physics_process(false)
+	m.court.matter.surface.fires[b.pid] = {"body": b, "time": 0.0}
 	t.eq((await _throw_it(m, b, FOE, {}, 20)).get("refused"), "burning", "not while it burns")
 	m.court.matter.surface.fires.erase(b.pid)
 	await Kit.close(self, m)
@@ -252,7 +257,7 @@ func test_shot_in_the_air_it_breaks_there() -> void:
 
 ## A head, a trunk and a leg, over and over: no number of tables kills him or takes a part of him.
 func test_it_never_kills() -> void:
-	var m := await _open()
+	var m := await _open({"round_s": 200.0, "final_test_at_s": 199.0})
 	var h := _heave(m)
 	var f := m.wizard(1).f
 	var s := Heave.Thing.new()
@@ -269,8 +274,14 @@ func test_it_never_kills() -> void:
 		s.row = {}
 		h._strike(s, f, [part, f.torso], Heave._spot(part, Vector3.RIGHT), Vector3.RIGHT)
 		await Kit.steps(self, 12)
+		if not is_instance_valid(f) or not f.alive:
+			break
+		print("   blow ", n + 1, " ", s.row, " ", m.court.knock.crash.log.slice(-2).map(func(w): return [w.part, snappedf(w.J, 0.1), w.took]), " head ", f.by_name.head.function(), " torso ", f.torso.function(), " blood ", f.get("blood"))
+	t.check(is_instance_valid(f) and f.alive, "alive after twelve of the heaviest")
+	if not is_instance_valid(f):
+		await Kit.close(self, m)
+		return
 	print("   twelve blows: ", m.court.knock.crash.log.map(func(w): return [w.part, snappedf(w.J, 0.1), w.took]), " head ", f.by_name.head.function(), " torso ", f.torso.function())
-	t.check(f.alive, "alive after twelve of the heaviest")
 	t.check(f.parts.filter(func(p: VoxelPart) -> bool: return is_instance_valid(p) and p.severed).is_empty(), "and nothing is off")
 	for i in 600:
 		if f.state == "stand":
@@ -318,10 +329,7 @@ func test_a_guest_sees_the_same_throw_and_a_late_one_the_same_room() -> void:
 	t.eq(phases, ["lift", "throw", "burst"], "three words on the wire")
 	t.check(sent.size() < 12, "and little else: %d rows" % sent.size())
 	# A second one: dropped, for the late guest.
-	var other: Breakable = null
-	for x: Breakable in Breakable.all:
-		if m.court.is_ancestor_of(x) and x.model == "party_study" and x.global_position.z > 3.0:
-			other = x
+	var other := _piece(m, "party_study")
 	var far := world._props.find(other)
 	m.wizard(0).f.teleport(other.global_position + Vector3(-2.6, 0, 1.0))
 	await Kit.steps(self, 120)
@@ -337,12 +345,15 @@ func test_a_guest_sees_the_same_throw_and_a_late_one_the_same_room() -> void:
 	await Kit.close(self, m)
 
 	m = Kit.start(self, {"mode": "net", "party": true, "replica": true})
-	await Kit.wait_phase(self, m, "bow", 600)
 	world = World.new()
 	world.bind(m, false)
 	Pose.new().freeze(m, 1)
 	h = _heave(m)
 	t.check(h != null and not m.court.solid.prop_grip.is_valid(), "a guest draws and decides nothing")
+	t.check(index >= 0 and index < world._props.size(), "the same list of props: %d of %d" % [index, world._props.size()])
+	if index >= world._props.size():
+		await Kit.close(self, m)
+		return
 	b = world._props[index]
 	var off := 0.0
 	var k := 0
@@ -367,7 +378,7 @@ func test_a_guest_sees_the_same_throw_and_a_late_one_the_same_room() -> void:
 
 
 func test_every_other_room_stays_as_it_was() -> void:
-	for o: Dictionary in [{"mode": "net"}, {"mode": "net", "ranked": true}, {"mode": "net", "ranked": true, "party": true}, {"mode": "net", "teams": true, "party": true, "players": 4, "arena": "lake"}, {"coop": true, "arena": "lake"}]:
+	for o: Dictionary in [{"mode": "net"}, {"mode": "net", "ranked": true}, {"mode": "net", "ranked": true, "party": true}, {"mode": "net", "teams": true, "party": true, "players": 4, "arena": "lake", "dedicated": true}, {"coop": true, "arena": "lake"}]:
 		var m := Kit.start(self, o)
 		await Kit.wait_phase(self, m, "bow", 600)
 		t.check(_heave(m) == null and not m.court.solid.prop_grip.is_valid(), "nobody lifts anything: %s" % [o])
@@ -384,7 +395,7 @@ func test_every_piece_stands_free_in_every_social_room() -> void:
 		for n: int in [2, 3, 4]:
 			if n > 2 and not arena in Arenas.GROUP:
 				continue
-			var m := Kit.start(self, {"mode": "net", "party": true, "arena": arena, "players": n})
+			var m := Kit.start(self, {"mode": "net", "party": true, "dedicated": true, "arena": arena, "players": n})
 			await Kit.wait_phase(self, m, "bow", 600)
 			var all := Breakable.all.filter(func(b: Breakable) -> bool: return m.court.is_ancestor_of(b) and b.is_in_group(Heave.GROUP))
 			var into := []

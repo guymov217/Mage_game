@@ -35,7 +35,7 @@ const WITHIN := {
 	"greenhouse": {2: [["tea", 2.5, -4.0]], 3: [["tea", 1.5, -4.0]], 4: [["tea", 1.5, -4.0]]},
 	"graveyard": {2: [["casket", 5.5, -7.5]], 3: [["casket", 0.5, -8.0]], 4: [["casket", 0.5, -8.0]]},
 	"alchemy_lab": {2: [["still", 4.0, -6.5]]},
-	"bell_market": {2: [["stall", 0.5, -3.5]]},
+	"bell_market": {2: [["stall", 0.5, 7.5]]},
 }
 ## A beacon's table is turned this share of a quarter away from the wooden screen beside it: who is thrown straight at the
 ## table from its front, within its own width, has a man's breadth and more to spare on both sides of the way.

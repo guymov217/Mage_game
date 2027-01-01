@@ -39,12 +39,12 @@ func _sketch() -> void:
 	var m := await _court()
 	note.text = ""
 	var b := _piece(m, Vector3(0, 0, 3.9))
-	var me := Vector3(-3.3, 0, 3.3)
-	var him := Vector3(3.4, 0, 3.7)
+	var me := Vector3(-5.0, 0, 1.4)
+	var him := Vector3(5.0, 0, 0.9)
 	_stand(m, 0, me, him)
 	_stand(m, 1, him, me)
 	await Kit.steps(self, 200)
-	_shot(Vector3(0.1, 2.1, 9.2), Vector3(0.1, 1.15, 3.6), 44.0)
+	_shot(Vector3(0.4, 2.3, 9.3), Vector3(0.3, 1.0, 2.4), 52.0)
 	var heave: Heave = m.court.get_node("PartyHeave")
 	get_viewport().disable_3d = false
 	await _snap("1_before")
@@ -109,7 +109,7 @@ func _play(row: Array) -> void:
 	for k in 900:
 		await Kit.steps(self, 1)
 		var eye := to
-		var goal := f.torso.global_position if row[9] != "rides" else flat.call(row[4]) + Vector3(4.0, 1.0, 0.0)
+		var goal: Vector3 = f.torso.global_position if row[9] != "rides" else flat.call(row[4]) + Vector3(4.0, 1.0, 0.0)
 		goal += Vector3.UP * float(row[11])
 		if broke < 0:
 			var d: Vector3 = goal - cam.global_position
