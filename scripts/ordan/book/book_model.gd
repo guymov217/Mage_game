@@ -99,9 +99,7 @@ static func words(leaf: Node3D, at: Vector3) -> Label3D:
 
 
 static func write(l: Label3D, line: String, height: float, wide := 0.325) -> void:
-	var clean := line.replace("\n", " ").strip_edges()
-	if clean.length() > 17:
-		clean = clean.left(16).strip_edges() + "…"
+	var clean := line.replace("\n", " ").strip_edges()          # (never cut: a long name is written smaller)
 	l.text = clean
 	l.pixel_size = minf(height / l.font_size, wide / maxf(1.0, FONT.get_string_size(clean, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size).x))
 
@@ -158,12 +156,16 @@ static func ribbon(all: Array, lift := 14, cell := C, dims := Vector2i.ZERO, opt
 static func ribbon_of(card: Dictionary) -> ArrayMesh:
 	var two: String = card.get("school_b", "") if card.get("b", "") != "" else ""
 	var key := "ribbon %s %s" % [card.school_a, two]
-	if not _made.has(key):          # (from so far one sees the signs; the ending would only make them smaller)
-		_made[key] = ribbon(Paint.cloths(card.school_a, two, card.get("form", "")), 14, C, Vector2i.ZERO, {"ending": false, "hidden": 13})
+	if not _made.has(key):          # (from so far one sees the signs; an ending, a nail or stitches would only make them smaller)
+		_made[key] = ribbon(Paint.cloths(card.school_a, two, card.get("form", "")), 14, C, Vector2i.ZERO, {"ending": false, "plain": true, "hidden": 9})
 	return _made[key]
 
 
 func set_ribbons(cards: Array, page: int) -> void:
+	for card: Dictionary in cards:          # (the next press of F must not wait for the scissors)
+		var pair: bool = card.get("b", "") != ""
+		for i in (2 if pair else 1):
+			Cloth.warm(Paint.cloths(card.school_a, card.get("school_b", "") if pair else "", card.get("form", ""), card.get("inverse") == true), "hand", i)
 	for i in 4:
 		if i >= _ribbons.size():
 			var node := MeshInstance3D.new()

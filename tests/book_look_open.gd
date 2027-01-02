@@ -151,7 +151,7 @@ func _twelve() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		stage._big.lie()
-		out.blit_rect(await _leaf(Vector2(14, 50), Vector2i(480, 360)), Rect2i(0, 0, 480, 360), Vector2i(480 * (i % 4), 360 * (i / 4)))
+		out.blit_rect(await _leaf(Vector2(6, 118), Vector2i(480, 360)), Rect2i(0, 0, 480, 360), Vector2i(480 * (i % 4), 360 * (i / 4)))
 	out.save_png(OS.get_environment("SHOT_DIR").path_join("twelve.png"))
 
 

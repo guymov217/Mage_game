@@ -15,6 +15,7 @@ const RISE := 0.24
 const FOLD := Model.FOLD
 const BACK := 0.082                  # how deep the spine is, behind the pages
 const PAGE_W := 0.31                 # what a line may take of a page's width
+const GLOW := 0.10                   # (dark cloth in a dark hall: it must not sink into the night)
 const TITLE := 0.078
 const TITLE_Y := Model.TITLE_Y
 const NOTHING := {"school_a": "", "school_b": "", "a": "", "b": "", "form": ""}
@@ -198,17 +199,24 @@ func has_page(card: Dictionary) -> bool:
 	return _leaves.has(key_of(card)) and _leaves[key_of(card)].size() == cloths(card).size()
 
 
-## Cuts what this page still needs. A leaf is a few hundredths of a second's work, so there is only one in a frame.
+## Cuts what this page still needs: on another thread, unless it has to be there at once.
 func cut(card: Dictionary, at_once := false) -> void:
 	if card.is_empty():
 		return
 	var all := cloths(card)
 	var key := key_of(card)
 	var mine: Array = _leaves.get_or_add(key, [])
+	if not at_once:
+		for i in all.size():
+			Cloth.warm(all, "hand", i)
 	while mine.size() < all.size():
+		while not at_once and is_inside_tree() and not Cloth.ready(all, "hand", mine.size()):
+			await get_tree().process_frame
+		if mine.size() >= all.size():          # (meanwhile he wanted to see it)
+			return
 		var i := mine.size()
 		var c := Cloth.new()
-		c.dress(all, "hand", i)
+		c.dress(all, "hand", i, Vector2i.ZERO, {"glow": GLOW})
 		c.visible = false
 		var side := i if all.size() > 1 else 1
 		c.position = Model.corner(side)
@@ -502,7 +510,7 @@ static func _fingers(s: float, left: float) -> ArrayMesh:
 static func _thumb(s: float, left: float) -> ArrayMesh:
 	var ball := Vector3(left * 0.020, -0.050, 0.002) * s
 	var joint := Vector3(left * 0.024, -0.014, 0.014) * s
-	var nail := Vector3(left * 0.015, 0.052, 0.012) * s
+	var nail := Vector3(left * 0.014, 0.036, 0.012) * s
 	return _skin([[Vector3(0.0, -0.056, -0.073) * s, ball, 0.0155 * s, 0.0175 * s], [ball, joint, 0.0175 * s, 0.0130 * s], [joint, nail, 0.0130 * s, 0.0104 * s]])
 
 

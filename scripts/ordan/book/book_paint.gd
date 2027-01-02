@@ -8,7 +8,7 @@ extends RefCounted
 ##        size: "page" (246 x 150 cells, two cloths side by side), "list" (110 x 64), "ribbon" (80 x 34), "hand" (130 x 126, one cloth)
 ##        which: -1 all of `all` side by side; 0 or 1: only that one (the leaves of the hand's book). Always hand over ALL cloths
 ##        of the spell: a sign's size depends on the other one.        dims: another size in cells (Vector2i.ZERO: the usual one)
-##        opts: {"ending": false}   without the ending (ribbons seen from afar)
+##        opts: {"ending": false}   without the ending; {"plain": true}   a ribbon seen from afar: no stitches, no nails, larger signs
 ##   Relief.pieces(): which pieces it has; Relief.mesh(origin, piece): BASE the cloth with its frame and the signs' dark seats, then
 ##        SIGN_A, SIGN_B, ENDING as things of their own, lying in their seats at the same origin (-1: all in one mesh, without seats)
 ##   spell_cloth.gd                                         a Node3D that does all this and lets the signs stand up in the order of the hand
@@ -44,6 +44,8 @@ static func cloth(school: String) -> Color:
 	var c := Color(SCHOOLS[school][0]) if SCHOOLS.has(school) else PLUM
 	if school in ["air", "ice"]:          # (brass has to stand out on every cloth)
 		c = c.darkened(0.10)
+	elif school in ["levitation", "size"]:
+		c = c.darkened(0.03)
 	return Color.from_hsv(c.h, c.s * 0.84, c.v)          # (dyed by hand and hung in the sun)
 
 
@@ -61,8 +63,9 @@ static func cloths(subject: String, payload: String, form: String, backwards := 
 	if not out.is_empty():
 		out[-1].last = true
 		out[-1].form = form
+		out[-1].before = subject if out.size() > 1 and Line.is_moved(subject, payload, form) else ""
 	for c: Dictionary in out:
-		c.key = "%s %s %s %s" % [c.school, c.form, c.first, c.backwards]
+		c.key = "%s %s %s %s %s" % [c.school, c.form, c.first, c.backwards, c.get("before", "")]
 	return out
 
 
@@ -88,12 +91,14 @@ static func cut(all: Array, size: String, which := -1, dims := Vector2i.ZERO, op
 		return r
 	var show: bool = opts.get("ending", true)
 	var pad: int = spec.pad
+	var plain: bool = opts.get("plain", false)
+	var rim := 2 if plain else 5
 	var seen: int = d.x - int(opts.get("hidden", 0))          # (a ribbon's signs stay out from under the board that holds it)
 	var laid_ := []
 	var rooms: Array[Rect2i] = []
 	if size == "hand" or which >= 0 or all.size() == 1:
 		var i := maxi(which, 0)
-		var room := Rect2(pad, pad, d.x - pad * 2, d.y - pad * 2) if size != "ribbon" else Rect2(TAIL, 5, seen - TAIL - 4, d.y - 10)
+		var room := Rect2(pad, pad, d.x - pad * 2, d.y - pad * 2) if size != "ribbon" else Rect2(TAIL, rim, seen - TAIL - 4, d.y - rim * 2)
 		var mine := lay(all[i], spec, room, show)
 		if i == 0 and all.size() > 1:
 			mine = lay(all[0], spec, room, show, lay(all[1], spec, room, show).k * spec.big)
@@ -101,8 +106,8 @@ static func cut(all: Array, size: String, which := -1, dims := Vector2i.ZERO, op
 		rooms = [Rect2i(0, 0, d.x, d.y)]
 	elif size == "ribbon":          # (its tail and its stitches keep their place)
 		var x := (seen + TAIL - 4) / 2
-		var two := lay(all[1], spec, Rect2(x + 2, 5, seen - x - 5, d.y - 10), show)
-		laid_ = [lay(all[0], spec, Rect2(TAIL, 5, x - TAIL - 2, d.y - 10), show, two.k * spec.big), two]
+		var two := lay(all[1], spec, Rect2(x + 2, rim, seen - x - 5, d.y - rim * 2), show)
+		laid_ = [lay(all[0], spec, Rect2(TAIL, rim, x - TAIL - 2, d.y - rim * 2), show, two.k * spec.big), two]
 		rooms = [Rect2i(0, 0, x, d.y), Rect2i(x, 0, d.x - x, d.y)]
 	else:          # (the seam stands where both signs become largest)
 		var best := -1.0
@@ -122,9 +127,9 @@ static func cut(all: Array, size: String, which := -1, dims := Vector2i.ZERO, op
 	r.seam = rooms[-1].position.x
 	_frame(r, rooms, spec.frame)
 	if size == "ribbon":
-		_hem(r, rooms)
+		_hem(r, rooms, not plain)
 	for l: Dictionary in laid_:
-		_sign(r, l, spec, show)
+		_sign(r, l, spec, not plain)
 	for piece: int in r.over:          # (a dark seat under every board)
 		var on: Relief = r.over[piece]
 		for i in d.x * d.y:
@@ -159,9 +164,9 @@ static func _frame(r: Relief, rooms: Array[Rect2i], thick: int) -> void:
 
 
 ## A ribbon is cloth too: a row of stitches along both edges and down the seam, and a swallow tail.
-static func _hem(r: Relief, rooms: Array[Rect2i]) -> void:
+static func _hem(r: Relief, rooms: Array[Rect2i], sewn := true) -> void:
 	for x in r.w:
-		if x % 7 < 4:
+		if sewn and x % 7 < 4:
 			r.rect(x, 1, 1, 2, CLOTH + 1, TRIM, 0.04)
 			r.rect(x, r.h - 3, 1, 2, CLOTH + 1, TRIM, 0.04)
 	for y in r.h:
@@ -180,6 +185,10 @@ static func lay(c: Dictionary, spec: Dictionary, room: Rect2, ending := true, mo
 	var tail := PackedVector2Array()
 	if ending and parts.size() > 1:
 		tail = parts[1].points
+		if c.get("before", "") != "":          # (after some first signs the same ending has to leave another way)
+			tail = Line.ending_of(c.school, c.form, c.before)
+			for i in tail.size():
+				tail[i] += sign[-1]
 		if spec.cap == 0.15:
 			var out := PackedVector2Array()
 			for p in tail:
@@ -248,7 +257,7 @@ const EDGE := Color("34182a")
 const TWO_WAYS := ["earth", "ice", "psychic", "shadow", "necromancy", "life", "blood", "arcane", "time"]
 
 
-static func _sign(r: Relief, l: Dictionary, spec: Dictionary, _ending: bool) -> void:
+static func _sign(r: Relief, l: Dictionary, spec: Dictionary, nails: bool) -> void:
 	var c: Dictionary = l.cloth
 	var on := Relief.new(r.w, r.h)
 	var pen_: float = l.pen
@@ -264,18 +273,18 @@ static func _sign(r: Relief, l: Dictionary, spec: Dictionary, _ending: bool) -> 
 			tail.shape(PackedVector2Array([at + a * pen_ * 1.25 + n, at + a * pen_ * 2.25, at + a * pen_ * 1.25 - n]), maxf(edge * 0.5, minf(edge, 1.0)), up + 2, ARROW, EDGE)
 	elif not l.tail.is_empty():
 		_tail(tail, l.tail, c.form, pen_ * spec.tail, edge, up + 3)
-	var slid := _start(on, l, edge, up)
-	if c.school in TWO_WAYS and pen_ > 5.0:
+	var slid := _start(on, l, edge, up) if nails else 0.0
+	if nails and c.school in TWO_WAYS and pen_ > 5.0:
 		_notch(on, l.sign, pen_, pen_ * 2.1 if c.first else slid + pen_ * 1.35, up)
 	r.over[SIGN_A if c.first else SIGN_B] = on
 	_stand(on)
 	if l.burst or not l.tail.is_empty():
 		r.over[ENDING] = tail
-		_stand(tail, Vector2.INF if l.burst else l.tail[0])
+		_stand(tail, Vector2.INF if l.burst else l.tail[0], not l.burst)
 
 
 ## Where a piece stands up from: its edge nearest to where the hand comes from.
-static func _stand(on: Relief, from := Vector2.INF) -> void:
+static func _stand(on: Relief, from := Vector2.INF, aside := false) -> void:
 	var box := Rect2i(on.w, on.h, 0, 0)
 	var first := true
 	for y in on.h:
@@ -287,6 +296,8 @@ static func _stand(on: Relief, from := Vector2.INF) -> void:
 	if from == Vector2.INF:
 		from = on.origin if on.origin != Vector2.ZERO else mid
 	var way := mid - from
+	if not aside:          # (a sign comes up like a lid, from its lower edge: so its face keeps to the light)
+		way = Vector2(0, 1)
 	# (along the cells' own rows or columns: a board tips over its edge)
 	way = Vector2(signf(way.x) if way.x != 0.0 else 1.0, 0) if absf(way.x) >= absf(way.y) else Vector2(0, signf(way.y))
 	on.lean = way
