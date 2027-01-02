@@ -50,11 +50,10 @@ func near(at: Vector3, struck: Breakable, reach: float) -> Array:
 	return out.map(func(r): return r[2])
 
 
-## Another spell holds it, or it still flies from that hand (WholeMover): one owner a piece, both ways (BUSY has "marching").
+## Another spell has it just now (WholeMover, LooseRoom): one owner a piece, both ways ("marching" is among theirs).
+## Nor does one walk that lies on its side or was made another size.
 func _in_hand(b: Breakable) -> bool:
-	var mover := duel.court.get_node_or_null(NodePath(Whole.NAME)) as Whole
-	var h: Whole.Held = mover.held.get(b.get_instance_id()) if mover != null else null
-	return h != null and h.state != Whole.LIES or b.has_meta(&"whole_size") or b.global_basis.y.normalized().y < 0.95   # (nor does one walk that lies on its side)
+	return b.has_meta(Whole.HOLD) or b.has_meta(&"loose_load") or b.has_meta(&"whole_size") or b.global_basis.y.normalized().y < 0.95
 
 
 ## `slot`'s bolt met `struck` (or the floor beside it) at `at`. True when anything woke.

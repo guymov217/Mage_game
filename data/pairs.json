@@ -2323,57 +2323,12 @@
       "raise",
       "imbue"
     ],
-    "bot": [
-      {
-        "form": "bolt",
-        "when": [
-          "runs",
-          "no_ward"
-        ],
-        "why": "roll a runner across the lane"
-      },
-      {
-        "form": "beam",
-        "when": [
-          "far",
-          "still",
-          "no_ward"
-        ],
-        "why": "curl a planted rival out of cover"
-      },
-      {
-        "form": "wall",
-        "when": [
-          "near",
-          "runs"
-        ],
-        "why": "turn a charge across the windbreak"
-      },
-      {
-        "form": "nova",
-        "when": [
-          "close",
-          "no_ward"
-        ],
-        "why": "clear room in a crowd"
-      },
-      {
-        "form": "rune",
-        "when": [
-          "on_floor",
-          "runs"
-        ],
-        "why": "sweep the next footprint around the corner"
-      },
-      {
-        "form": "raise",
-        "when": [
-          "on_floor",
-          "still"
-        ],
-        "why": "open a turning vent at a planted foot"
-      }
-    ]
+    "bot": [{"form": "bolt", "when": ["runs", "no_ward"], "why": "Roll a runner over the bench he runs along."},
+      {"form": "beam", "when": ["far", "still", "no_ward"], "why": "Curl a planted rival out from behind his cover."},
+      {"form": "wall", "when": ["near", "runs"], "why": "Turn a charge over in an arc."},
+      {"form": "nova", "when": ["close", "no_ward"], "why": "Roll a crowd away from me."},
+      {"form": "rune", "when": ["on_floor", "runs"], "why": "Send the next footstep over the corner."},
+      {"form": "raise", "when": ["on_floor", "still"], "why": "Open a rotor under a planted foot."}]
   },
   "levitation+air": {
     "script": "res://scripts/duel/pairs/clean_air.gd",
@@ -5051,33 +5006,9 @@
       "raise",
       "imbue"
     ],
-    "bot": [
-      {
-        "form": "bolt",
-        "when": [
-          "cornered",
-          "no_ward"
-        ],
-        "why": "Throw the hooked rival and the skeleton into cover."
-      },
-      {
-        "form": "rune",
-        "when": [
-          "runs",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Snag a runner beside a pillar."
-      },
-      {
-        "form": "nova",
-        "when": [
-          "close",
-          "no_ward"
-        ],
-        "why": "Turn a rush into a short shove."
-      }
-    ]
+    "bot": [{"form": "bolt", "when": ["cornered", "no_ward"], "why": "Throw him across the room into the wall."},
+      {"form": "rune", "when": ["runs", "on_floor", "no_ward"], "why": "Hold a runner to the hip and throw him along the arrow."},
+      {"form": "nova", "when": ["close", "no_ward"], "why": "A hand for each man in the rush."}]
   },
   "necromancy+blades": {
     "script": "res://scripts/duel/pairs/bone_carrier.gd",
@@ -7297,35 +7228,9 @@
       "raise",
       "imbue"
     ],
-    "bot": [
-      {
-        "form": "nova",
-        "when": [
-          "close",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Make room around the caster without skating."
-      },
-      {
-        "form": "burst",
-        "when": [
-          "near",
-          "runs",
-          "no_ward"
-        ],
-        "why": "Catch a runner across the broad fan."
-      },
-      {
-        "form": "bolt",
-        "when": [
-          "far",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Put the whole front line one stride back."
-      }
-    ]
+    "bot": [{"form": "nova", "when": ["close", "on_floor", "no_ward"], "why": "Stand a crowd back on one ring."},
+      {"form": "burst", "when": ["near", "runs", "no_ward"], "why": "Sweep a runner and the chairs beside him back to one line."},
+      {"form": "bolt", "when": ["far", "on_floor", "no_ward"], "why": "Set him and his cover 2.7 m back, into what is behind him."}]
   },
   "arcane+air": {
     "script": "res://scripts/duel/pairs/jetstream.gd",
@@ -7826,44 +7731,11 @@
       "raise",
       "imbue"
     ],
-    "bot": [
-      {
-        "form": "nova",
-        "when": [
-          "close",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Weather the ground at your feet."
-      },
-      {
-        "form": "burst",
-        "when": [
-          "near",
-          "runs",
-          "no_ward"
-        ],
-        "why": "Fray a runner across the whirl."
-      },
-      {
-        "form": "bolt",
-        "when": [
-          "far",
-          "wet",
-          "no_ward"
-        ],
-        "why": "Catch a soaked robe inside the gust."
-      },
-      {
-        "form": "beam",
-        "when": [
-          "far",
-          "still",
-          "no_ward"
-        ],
-        "why": "Scour a groove into the line of cover."
-      }
-    ]
+    "bot": [{"form": "nova", "when": ["close", "on_floor", "no_ward"], "why": "Rot every bench round me before he leans on it."},
+      {"form": "burst", "when": ["near", "runs", "no_ward"], "why": "Age what the runner is about to run into."},
+      {"form": "bolt", "when": ["far", "wood", "no_ward"], "why": "Turn the wood he hides behind into dust that waits."},
+      {"form": "bolt", "when": ["far", "wet", "no_ward"], "why": "Catch a soaked robe inside the gust."},
+      {"form": "beam", "when": ["far", "still", "no_ward"], "why": "Age one piece of his cover after another."}]
   },
   "time+air": {
     "script": "res://scripts/duel/pairs/held_breath.gd",
@@ -27230,43 +27102,10 @@
       "raise",
       "imbue"
     ],
-    "bot": [
-      {
-        "form": "nova",
-        "when": [
-          "close",
-          "no_ward"
-        ],
-        "why": "Turn a close rush into an overshoot."
-      },
-      {
-        "form": "rune",
-        "when": [
-          "near",
-          "runs",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Store the mine on the next footstep."
-      },
-      {
-        "form": "beam",
-        "when": [
-          "near",
-          "still",
-          "no_ward"
-        ],
-        "why": "Tow a visible mine down the lane."
-      },
-      {
-        "form": "bolt",
-        "when": [
-          "far",
-          "no_ward"
-        ],
-        "why": "Send one floating mine across the lane."
-      }
-    ]
+    "bot": [{"form": "nova", "when": ["close", "no_ward"], "why": "Turn a close rush into an overshoot."},
+      {"form": "rune", "when": ["near", "runs", "on_floor", "no_ward"], "why": "Lay the ring on his next step."},
+      {"form": "beam", "when": ["near", "still", "no_ward"], "why": "Lay a ring before what stands behind him."},
+      {"form": "bolt", "when": ["far", "no_ward"], "why": "Hang a ring in the lane he has to run through."}]
   },
   "life+levitation": {
     "script": "res://scripts/duel/pairs/mooring.gd",
@@ -28403,43 +28242,10 @@
       "raise",
       "imbue"
     ],
-    "bot": [
-      {
-        "form": "nova",
-        "when": [
-          "close",
-          "no_ward"
-        ],
-        "why": "Push a rush off nearby iron."
-      },
-      {
-        "form": "wall",
-        "when": [
-          "near",
-          "runs",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Place a repelling screen on the crossing."
-      },
-      {
-        "form": "beam",
-        "when": [
-          "near",
-          "still",
-          "no_ward"
-        ],
-        "why": "Separate an iron guard from nearby plate."
-      },
-      {
-        "form": "bolt",
-        "when": [
-          "far",
-          "no_ward"
-        ],
-        "why": "Give a plated target a reason to move."
-      }
-    ]
+    "bot": [{"form": "nova", "when": ["close", "no_ward"], "why": "Send the whole room away from me."},
+      {"form": "wall", "when": ["near", "runs", "on_floor", "no_ward"], "why": "Put up a pane that sends his shots and chairs back."},
+      {"form": "beam", "when": ["near", "still", "no_ward"], "why": "Hold the lane empty and drive the iron into him."},
+      {"form": "bolt", "when": ["far", "no_ward"], "why": "Open a palm by the furniture he stands among."}]
   },
   "metal+arcane": {
     "script": "res://scripts/duel/pairs/plate_borer.gd",
@@ -32885,43 +32691,10 @@
       "raise",
       "imbue"
     ],
-    "bot": [
-      {
-        "form": "nova",
-        "when": [
-          "close",
-          "no_ward"
-        ],
-        "why": "Sweep an attacker into a sideways arc."
-      },
-      {
-        "form": "wall",
-        "when": [
-          "near",
-          "runs",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Catch a runner on the line and gather loose stones."
-      },
-      {
-        "form": "beam",
-        "when": [
-          "near",
-          "still",
-          "no_ward"
-        ],
-        "why": "Tow the well to a steady rival."
-      },
-      {
-        "form": "bolt",
-        "when": [
-          "far",
-          "no_ward"
-        ],
-        "why": "Send a drifting well to the far lane."
-      }
-    ]
+    "bot": [{"form": "nova", "when": ["close", "no_ward"], "why": "Carry an attacker once round me and away."},
+      {"form": "wall", "when": ["near", "runs", "on_floor", "no_ward"], "why": "Catch a runner on the row and hand him along it."},
+      {"form": "beam", "when": ["near", "still", "no_ward"], "why": "Tow the wheel to a steady rival and gather chairs on the way."},
+      {"form": "bolt", "when": ["far", "no_ward"], "why": "Hang a wheel where he stands and fling him out of his place."}]
   },
   "gravity+levitation": {
     "script": "res://scripts/duel/pairs/flip_drop.gd",
@@ -33038,43 +32811,10 @@
       "raise",
       "imbue"
     ],
-    "bot": [
-      {
-        "form": "nova",
-        "when": [
-          "close",
-          "no_ward"
-        ],
-        "why": "Lift a pursuer off the rush."
-      },
-      {
-        "form": "rune",
-        "when": [
-          "near",
-          "runs",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Leave a hidden spring under the next footfall."
-      },
-      {
-        "form": "beam",
-        "when": [
-          "near",
-          "still",
-          "no_ward"
-        ],
-        "why": "Lay a path of low springs."
-      },
-      {
-        "form": "bolt",
-        "when": [
-          "far",
-          "no_ward"
-        ],
-        "why": "Lob a spring over the first piece of cover."
-      }
-    ]
+    "bot": [{"form": "nova", "when": ["close", "no_ward"], "why": "Throw a pursuer up off the rush."},
+      {"form": "rune", "when": ["near", "runs", "on_floor", "no_ward"], "why": "Leave a hidden spring under the next footfall."},
+      {"form": "beam", "when": ["near", "still", "no_ward"], "why": "Lay a path of springs over the cover between us."},
+      {"form": "bolt", "when": ["far", "no_ward"], "why": "Lob a spring over cover, up he goes where I can hit him."}]
   },
   "levitation+animation": {
     "script": "res://scripts/duel/pairs/ceiling_drop.gd",

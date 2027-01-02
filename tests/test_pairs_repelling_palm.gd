@@ -1,4 +1,5 @@
 extends "res://tests/conductor_kit.gd"
+const Stuff := preload("res://tests/room_stuff.gd")
 const ID := "repelling_palm"
 const ORDER := "arcane+metal"
 
@@ -98,7 +99,7 @@ func test_a_coated_caster_can_repel_a_real_enemy_slug() -> void:
 			var slug: SolidPieces.Piece = shot.thrown[0]
 			t.check(slug.state==SolidPieces.FLY and slug.caster==m.wizard(1).f and slug.school=="metal","the rival launched one flying metal slug")
 			if t.check(await until(HZ,func():return notes.has("deflected")),"a moving slug encountered the real magnetic field"):
-				t.check(notes.deflected==slug.id and is_instance_valid(c) and float(c.angles.get(slug.id,0.0))>0.0,"the same enemy slug was turned")
+				t.check(notes.deflected==slug.id and is_instance_valid(c) and (notes.has("turned_home") or float(c.angles.get(slug.id,0.0))>0.0),"the same enemy slug was turned")
 	await Kit.close(self,m)
 
 
@@ -132,3 +133,52 @@ func test_a_live_coat_does_not_turn_an_allied_familiars_iron() -> void:
 			else:
 				a.memory.erase("summoner")
 	await shut(d)
+
+
+## The room leaves the palm: iron first, the chair after it, each thrown whole and broken on what it meets.
+func test_the_iron_and_the_chair_leave_the_palm() -> void:
+	var m := await duel()
+	await lane(m,7.6,5.0)
+	var me := m.wizard(0).f
+	var pan := Stuff.thing(m,foot_of(me)+Vector3(0.3,0,1.6),Vector3(0.22,0.3,0.22),"iron")
+	var chair := Stuff.thing(m,foot_of(me)+Vector3(1.9,0,-0.9))
+	var log_ := Stuff.thing(m,foot_of(me)+Vector3(-1.2,0,1.2),Vector3(0.4,0.4,0.4),"straw")
+	await Kit.steps(self,4)
+	var a := pan.global_position
+	var b := chair.global_position
+	var l := log_.global_position
+	var c := await cast_pair(m,BOOK[ID],"nova",me.torso.global_position)
+	if windy_paid(c,ID,"nova"):
+		var notes: Dictionary = c.told
+		t.check(notes.has("lifted") and int(notes.lifted)>=2 and not notes.has("cleared"),"both hang a hand's breadth first (%s)" % notes.get("lifted"))
+		var fast := {"pan":0.0,"chair":0.0}
+		var far := {"pan":0.0,"chair":0.0}
+		for i in HZ*2:
+			await get_tree().physics_frame
+			for x: RefCounted in c.loads if is_instance_valid(c) else []:
+				var who := "pan" if x.b==pan else "chair"
+				if x.alive() and (x.b==pan or x.b==chair):
+					fast[who] = maxf(fast[who],(x.vel as Vector3).slide(UP).length())
+					far[who] = maxf(far[who],(x.b.global_position-(a if who=="pan" else b)).slide(UP).length())
+		print("   PALM: speeds ",fast," ways ",far," notes ",notes.keys())
+		t.check(notes.has("cleared") and fast.pan>6.0 and fast.chair>3.5 and fast.pan>fast.chair,"the iron leaves first and fastest")
+		t.check(far.pan>1.2 and far.chair>1.2,"out of the ring")
+		t.check(is_instance_valid(log_) and log_.global_position.is_equal_approx(l),"straw does not know about it")
+	await Kit.close(self,m)
+
+
+## A slug that meets the opened palm goes home.
+func test_an_iron_shot_turns_home_to_its_sender() -> void:
+	var m := await duel()
+	await lane(m,6.4,5.0)
+	var me := m.wizard(0).f
+	var f := m.wizard(1).f
+	var c := await cast_pair(m,BOOK[ID],"nova",me.torso.global_position)
+	if windy_paid(c,ID,"nova"):
+		var notes: Dictionary = c.told
+		if t.check(await until(HZ,func():return notes.has("cleared")),"the palm is open"):
+			var from := f.torso.global_position
+			SpellPhysics.bolt({"school":"metal","from":from-Vector3.RIGHT*0.7,"to":me.torso.global_position,"caster":f,"speed":14.0,"size":1,"charge":1.0})
+			t.check(await until(HZ,func():return notes.has("turned_home")),"it turns about in the air")
+			t.check(await until(HZ,func():return notes.has("home_hit")),"and strikes the one who sent it")
+	await Kit.close(self,m)

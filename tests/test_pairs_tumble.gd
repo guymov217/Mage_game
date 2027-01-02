@@ -1,4 +1,5 @@
 extends "res://tests/pair_robe_kit.gd"
+const Stuff := preload("res://tests/room_stuff.gd")
 const BATCH := ["tumble"]
 
 
@@ -45,10 +46,10 @@ func test_tumble_real_body_and_release() -> void:
 		var marks: Dictionary = c.told
 		if t.check(await until(HZ, func(): return marks.has("leaf")), "the pressure front picks up the opposing body"):
 			t.eq(f.state, "down", "the articulated rig is loose")
-			t.check(await until(2 * HZ, func(): return marks.has("dropped")), "the roll ends on its own")
+			t.check(await until(3 * HZ, func(): return marks.has("dropped")), "the roll ends on its own")
 			t.check(float(marks.get("distance", 0.0)) > 0.34, "real centre of mass travels")
 			t.check(float(marks.get("spin", 0.0)) > 0.33, "the torso itself rotates")
-			t.check(float(marks.get("dropped", INF)) < Tuning.f("levitation.max_drift_m") + 0.18, "one limited sweep")
+			t.check(float(marks.get("dropped", INF)) < 7.6, "one limited sweep")
 	await Kit.close(self, m)
 
 
@@ -76,4 +77,38 @@ func test_tumble_earth_cancels_wind() -> void:
 		pairs_of(m).touch("earth", "blunt", c.ev.tip)
 		await Kit.steps(self, HZ)
 		t.check(marks.has("blocked_front") and not marks.has("pressure"), "earth at the mouth of the cone catches its pressure")
+	await Kit.close(self, m)
+
+
+## Over the bench he hid behind, head over heels, and down on his seat on its far side.
+func test_he_goes_over_a_bench_and_sits_down_behind_it() -> void:
+	var m := await duel()
+	await lane(m, 5.0, 5.0)
+	var f := m.wizard(1).f
+	var from := foot_of(f)
+	var bench := Stuff.thing(m, from + Vector3(1.7, 0, 0), Vector3(0.45, 0.75, 1.8))
+	await Kit.steps(self, 4)
+	var c := await cast_pair(m, BOOK.tumble, "bolt", f.torso.global_position)
+	if _paid(c):
+		var marks: Dictionary = c.told
+		if t.check(await until(HZ, func(): return marks.has("leaf")), "the wind takes him"):
+			var last := f.torso.global_basis.y
+			var turned := 0.0
+			var top := 0.0
+			var axis := Vector3.ZERO
+			for i in 2 * HZ:
+				await get_tree().physics_frame
+				var now := f.torso.global_basis.y
+				var turn := last.angle_to(now)
+				turned += turn
+				last = now
+				top = maxf(top, f.torso.global_position.y)
+				if marks.has("seat") or marks.has("dropped"):
+					break
+			var gone := (f.torso.global_position - from).slide(UP)
+			print("   TUMBLE: %.2f m away, %.2f to the side, turned %.0f degrees, top %.2f m, notes %s, bench broken %s" % [gone.length(), gone.z, rad_to_deg(turned), top, marks.keys(), bench.broken])
+			t.check(gone.length() > 3.8 and gone.length() < 7.6, "he is carried far (%.2f m)" % gone.length())
+			t.check(turned > TAU * 1.4, "and turns over about twice (%.0f degrees)" % rad_to_deg(turned))
+			t.check(marks.has("seat"), "and comes down on his seat")
+			t.check(not bench.broken and foot_of(f).x > bench.global_position.x, "beyond a bench that still stands")
 	await Kit.close(self, m)

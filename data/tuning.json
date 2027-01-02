@@ -4271,7 +4271,7 @@
     "doc": "Deadweight parks a lilac-wrapped boulder. A real contact or gravity makes it heavy. Air nudges without dropping it."
   },
   "combo.air_levitation.carry_height_m": {
-    "value": 1.34,
+    "value": 1.8,
     "impl": true,
     "doc": "Maximum target height of the tumbling body's centre of mass above supporting ground."
   },
@@ -4286,7 +4286,7 @@
       "wall_n": 5,
       "nova_m": 4.35,
       "rune_m": 1.34,
-      "rod_m": 3.24,
+      "rod_m": 1.9,
       "gate_m": 0.93,
       "grab_m": 2.35,
       "burst_m": 4.9,
@@ -4302,18 +4302,84 @@
       "carry_mps": 2.56,
       "glide_mps": 1.76,
       "turn_deg": 86,
-      "spin_rad_s": 4.76,
-      "accel_mps2": 23,
+      "spin_rad_s": 16.0,
+      "accel_mps2": 40,
       "brake_m": 0.34,
       "roof_m": 0.4,
       "rotor_m": 1.48,
       "after_s": 0.38,
       "hit_k": 0.72,
       "recoil_mps": 1.61,
-      "glide_s": 0.79
+      "glide_s": 0.79,
+      "flights": {
+        "bolt": [
+          6.0,
+          1.1,
+          1.8,
+          2
+        ],
+        "burst": [
+          4.0,
+          0.8,
+          1.5,
+          1
+        ],
+        "beam": [
+          7.0,
+          1.4,
+          1.8,
+          2
+        ],
+        "wall": [
+          3.5,
+          0.75,
+          1.6,
+          1
+        ],
+        "nova": [
+          4.0,
+          0.8,
+          1.5,
+          1
+        ],
+        "rune": [
+          4.0,
+          0.9,
+          1.6,
+          1
+        ],
+        "raise": [
+          4.0,
+          0.9,
+          1.6,
+          1
+        ],
+        "imbue": [
+          3.0,
+          0.7,
+          1.4,
+          1
+        ],
+        "own": [
+          5.0,
+          0.95,
+          1.5,
+          0
+        ]
+      },
+      "seat_s": 0.45,
+      "seat_m": 0.62,
+      "feet_deg": 75,
+      "pose_k": 9.0,
+      "lean_rad": 0.3,
+      "whirl_mps2": 170,
+      "stand_s": {
+        "wall": 5.0,
+        "raise": 6.0
+      }
     },
     "impl": true,
-    "doc": "A pressure front topples the body into a low, curved roll. Gravity drops it. A wall slaps the roll flat and ends all drive."
+    "doc": "scripts/duel/pairs/tumble.gd. flights: for each ending how far the leaf goes (m), how long (s), how high its middle rises over the floor (m) and how many whole somersaults; own: the caster's or a friend's glide. seat_s: how long he sits where he came down; feet_deg: how far he must turn his look against the curve to land on his feet; whirl_mps2 and spin_rad_s: how hard and how fast his body is turned; pose_k: how fast knees and legs come to their place; stand_s: how long the wall and the turning vent stand."
   },
   "combo.clean_air.radius_m": {
     "value": 1.36,
@@ -4997,6 +5063,61 @@
     "value": 3.6,
     "impl": true,
     "doc": "Upper speed, m/s, supplied by the magnetic pull and the hammer throw. Also bounded by room.limits().dv_mps."
+  },
+  "combo.true_push.max_mps": {
+    "value": 9.0,
+    "impl": true,
+    "doc": "scripts/duel/pairs/true_push.gd: the fastest any pair that names its own speed may move a man, m/s (the others keep combo.max_push and the room's dv_mps)."
+  },
+  "combo.loose_room.g": {
+    "value": 14.0,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: how fast a thrown piece of furniture falls, m/s2."
+  },
+  "combo.loose_room.pad_m": {
+    "value": 0.05,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: how much smaller than itself a moved piece is swept, m."
+  },
+  "combo.loose_room.fill": {
+    "value": 0.18,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: solid share of the box of a thing that has no pieces."
+  },
+  "combo.loose_room.break_mps": {
+    "value": 2.6,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: the speed into a wall, a thing or a man that smashes it, m/s."
+  },
+  "combo.loose_room.man_mps": {
+    "value": 1.4,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: the least speed at which it strikes a man, m/s."
+  },
+  "combo.loose_room.blow_k": {
+    "value": 0.5,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: N s of its smash per kg m/s."
+  },
+  "combo.loose_room.bowl_k": {
+    "value": 1.3,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: a thrown thing takes a man along: how much of their common speed he gets."
+  },
+  "combo.loose_room.bowl_mps": {
+    "value": 1.8,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: the least of that speed that takes him off his feet, m/s."
+  },
+  "combo.repelling_palm.most_hits": {
+    "value": 2,
+    "impl": true,
+    "doc": "arcane+metal: how many flying things of one palm may strike one man."
+  },
+  "combo.repelling_palm.back_k": {
+    "value": 0.8,
+    "impl": true,
+    "doc": "arcane+metal: the share of its speed at which a shot or a chair comes back off the pane."
   },
   "lab.iron_leash": {
     "value": {
@@ -6703,9 +6824,9 @@
     "impl": true
   },
   "combo.bone_throw.reach_m": {
-    "value": 3.58,
-    "doc": "Probe around the victim for vertical cover in reach before launching. Only a real wall hit can spend the crash share.",
-    "impl": true
+    "value": 7.0,
+    "impl": true,
+    "doc": "How far off a wall or a piece of furniture may stand for the hand to throw him at it, m."
   },
   "lab.wall_wrestler": {
     "value": {
@@ -6735,16 +6856,65 @@
       "throw_mps": 7.2,
       "wall_nray": 20,
       "release_s": 0.27,
-      "flight_s": 0.58,
+      "flight_s": 0.95,
       "catch_s": 0.23,
       "crash_k": 0.27,
       "impact_m": 0.48,
-      "launch_mps": 0.92,
+      "launch_mps": 2.3,
       "soft_mps": 2.81,
-      "bone_s": 4.05
+      "bone_s": 4.05,
+      "throws": {
+        "bolt": [
+          0.45,
+          7.2,
+          "wall"
+        ],
+        "burst": [
+          0.45,
+          5.5,
+          "wall"
+        ],
+        "beam": [
+          0.8,
+          7.2,
+          "look"
+        ],
+        "wall": [
+          0.45,
+          5.5,
+          "back"
+        ],
+        "nova": [
+          0.45,
+          4.5,
+          "out"
+        ],
+        "rune": [
+          0.5,
+          7.2,
+          "arrow"
+        ],
+        "raise": [
+          0.45,
+          7.2,
+          "wall"
+        ],
+        "imbue": [
+          0.45,
+          5.5,
+          "out"
+        ]
+      },
+      "near_m": 3.0,
+      "open_mps": 4.5,
+      "hold_mps2": 26,
+      "beam_least_s": 0.3,
+      "shut_s": 0.3,
+      "stone_J": 46,
+      "through_mps": 1.5
     },
-    "doc": "Bone arms close on one target. The violet hand carries both against the nearest reachable wall. The slam spends its own share only at stone and returns one spent skeleton as loose bone. Open ground gives a short sideways shove.",
-    "impl": true
+    "impl": true,
+    "doc": "scripts/duel/pairs/wall_wrestler.gd. throws: for each ending how long the ribs hold him before the hand throws (s; a dash frees him meanwhile), how fast he is thrown (m/s) and at what (the wall; back the way he came; outward; where the ray looks; along the arrow). near_m: a wall nearer than this is a second choice (a piece of furniture: nearer than half of it); flight_s: how long the throw is followed; launch_mps: its lift; open_mps: with nothing upright near; hold_mps2: how firmly the ribs keep him; beam_least_s; shut_s: how fast the ribs close (picture); stone_J: the blow the wall takes where he struck it; through_mps: from this speed on no piece of furniture stops them."
   },
   "combo.bone_carrier.carry_s": {
     "value": 1.4,
@@ -8720,18 +8890,18 @@
       "beam_share": 0.225,
       "wind_mps": 20.2,
       "arm_s": 0.48,
-      "ring_m": 3.23,
+      "ring_m": 3.2,
       "post_n": 7,
       "post_m": 0.8,
       "wall_h": 1.75,
       "wall_k": 0.97,
       "life_s": 8.6,
       "rise_s": 0.43,
-      "rise_m": 3.46,
+      "rise_m": 3.4,
       "shear_s": 0.14,
-      "accel_mps2": 48,
-      "brake_mps2": 31,
-      "settle_m": 0.036,
+      "accel_mps2": 70,
+      "brake_mps2": 90,
+      "settle_m": 0.03,
       "margin_m": 0.34,
       "drift_s": 0.53,
       "post_life": 0.27,
@@ -8742,24 +8912,51 @@
       "fan_deg": 34,
       "fan_m": 5.76,
       "rail_m": 0.86,
-      "step_mps": 2.94,
+      "step_mps": 6.0,
       "spread_s": 0.17,
       "launch_s": 0.48,
       "edge_slack_m": 0.12,
-      "ring_goal_m": 3.36,
+      "ring_goal_m": 4.4,
       "grip_slack_m": 0.12,
       "grip_mps2": 14.0,
       "grip_burn_s": 0.22,
       "tear_m": 0.76,
-      "slip_s": 0.24
+      "slip_s": 0.24,
+      "line_s": 0.25,
+      "line_stays_s": 1.5,
+      "gather_m": 1.6,
+      "load_kg": 140,
+      "lump_n": 14,
+      "row_n": 14,
+      "hold_s": 0.6,
+      "most_s": 0.95,
+      "crash_mps": 2.4,
+      "ward_k": 0.6,
+      "nod_rad": 0.42,
+      "ink_m": 0.075,
+      "fan_k": 0.67,
+      "walk_mps": 2.4,
+      "walk_s": 1.6,
+      "back_m": 2.0,
+      "rune_go_m": 2.4,
+      "rune_side_m": 2.0,
+      "sleeve_side_m": 1.3,
+      "spill_n": 4,
+      "stand_s": 0.12,
+      "domino_s": 0.16,
+      "dominoes_s": 0.9,
+      "last_s": 0.3,
+      "off_m": 0.7,
+      "plank_mps": 2.6,
+      "slam_m": 0.6
     },
-    "doc": "Feedback impulse targets a single flat displacement measured at the torso, stopping short of solid scenery.",
-    "impl": true
+    "impl": true,
+    "doc": "scripts/duel/pairs/even_step.gd. A row: step_mps the one speed everything goes back at, brake_mps2 how dead it stops, line_s how long the ruled line is lit before anything moves, gather_m how far before the first man the comb starts, load_kg and row_n what may stand in a row (lump_n: loose rubble), hold_s the control it claims, ward_k a raised Ward's share of the speed (it goes half as far), crash_mps the speed at which a wall in the way makes a thrown man of him, nod_rad how far he nods over the line. ring_m to ring_goal_m: nova; rise_m: raise; fan_k: burst's share of the way; walk_mps, walk_s: the beam's line walks; back_m: wall and sleeve; rune_go_m. The end of a row: spill_n small things fly off each piece of furniture, the row stands stand_s, then goes over one every domino_s (all within dominoes_s) and the men last_s after the things; who is off_m from his place by then stays up; plank_mps the speed of his middle as he goes over; slam_m the last stretch of a Beam let go."
   },
   "combo.air_arcane.shove_m": {
-    "value": 2.72,
-    "doc": "Ruled air displacement before payload share. Distance, not an impulse.",
-    "impl": true
+    "value": 4.5,
+    "impl": true,
+    "doc": "How far a row goes back, metres, before the payload's share (combo.payload_share): 2.7 m at power 1. A distance, not an impulse: whoever is in the row stops on the one line."
   },
   "lab.jetstream": {
     "value": {
@@ -9202,15 +9399,42 @@
       "stone_J": 12,
       "wear_n": 14,
       "fray_n": 8,
-      "fray_s": 0.56
+      "fray_s": 0.56,
+      "ages": {
+        "bolt": 2,
+        "burst": 5,
+        "beam": 8,
+        "wall": 0,
+        "nova": 10,
+        "rune": 0,
+        "raise": 8,
+        "imbue": 0
+      },
+      "old_s": 10.0,
+      "creak_s": 0.45,
+      "grey_s": 0.8,
+      "crack_s": 1.5,
+      "lean_mps": 1.0,
+      "lean_s": 0.3,
+      "fall_J": 20,
+      "beam_age_s": 0.2,
+      "boards_s": 6.0,
+      "wall_half_m": 2.5,
+      "curtain_s": 5.0,
+      "column_s": 4.0
     },
     "impl": true,
-    "doc": "One exposed native layer per contacted face. Clots only small, non-arterial wounds."
+    "doc": "scripts/duel/pairs/weathering.gd. grey_s: how long the grey takes to cross a thing; crack_s: how long its long cracks run after it. ages: how many things of wood, straw or ice each ending makes old; old_s: how long they stay so (then they are what they were); creak_s: how long the grey takes to run through before it can give way; lean_mps: how fast a part of a body must come against it (its weight on top is always enough); lean_s: how long one who already stands against it must walk into it; fall_J: how hard the wreck is thrown (little: it runs down); beam_age_s: between two things for the ray; boards_s: how long the rune's cracked boards wait for the second step; curtain_s, column_s: how long wall and raise stand; ring_m, rise_m: reach."
   },
   "combo.weathering.depth_vox": {
     "value": 1,
     "impl": true,
     "doc": "Maximum exposed face depth per pass, expressed in the breakable model's native fracture units."
+  },
+  "combo.weathering.blow_k": {
+    "value": 0.33,
+    "impl": true,
+    "doc": "The share of its blow that a thrown chair, club or shard keeps when it crosses the curtain or strikes the worn sleeve of air+time."
   },
   "lab.held_breath": {
     "value": {
@@ -25423,10 +25647,10 @@
       "wall_m": 1.21,
       "raise_m": 2.01,
       "nova_m": 1.54,
-      "ring_m": 2.66,
+      "ring_m": 2.7,
       "damage_n": 8,
       "orb_mps": 7.18,
-      "orb_m": 0.86,
+      "orb_m": 0.95,
       "range_m": 14.5,
       "step_s": 2.65,
       "impact": 0.49,
@@ -25440,22 +25664,33 @@
       "near_m": 0.84,
       "thick_m": 0.93,
       "drop_mps": 6.91,
-      "zone_s": 1.78,
+      "zone_s": 4.0,
       "burst_m": 4.3,
       "seek_m": 2.34,
       "lead_s": 0.22,
       "walk_mps": 0.64,
-      "boost_s": 0.214,
-      "dash_mps": 4.82,
-      "dash_mps2": 24.34
+      "boost_s": 0.2,
+      "dash_mps": 7.2,
+      "dash_mps2": 60,
+      "lane_gap_m": 1.7,
+      "things_n": 3,
+      "before_m": 0.9,
+      "flying_mps": 2.5,
+      "throw_mps": 3.4,
+      "down_s": 0.7,
+      "leap_s": 0.5,
+      "leap_mps": 1.9,
+      "hop_mps": 3.4,
+      "dash_k": 1.8,
+      "coast_s": 0.5
     },
     "impl": true,
-    "doc": "The mine amplifies existing movement. A stopped opponent gets the small thump, a charging one can overshoot. Space consumes it and Gravity drops it."
+    "doc": "scripts/duel/pairs/momentum_mine.gd. zone_s: how long a ring hangs; things_n: how many things one ring doubles (one man spends it); before_m: how far before what the ray meets it lays its ring; flying_mps: a man already in the air counts from this speed; throw_mps: from this speed on he leaves his feet, and a runner lies down_s; leap_s, leap_mps: a friend leaps on with it instead of stumbling; hop_mps: what the flat ring of the rune adds upward; dash_k: how much farther the worn ring's dash goes, for coast_s at most."
   },
   "combo.momentum_mine.mult": {
     "value": 2,
     "impl": true,
-    "doc": "Top multiplier before payload share and the ordinary acceleration caps."
+    "doc": "How many times faster what goes through the ring leaves it, up to combo.true_push.max_mps."
   },
   "lab.mooring": {
     "value": {
@@ -26360,7 +26595,7 @@
       "burst_deg": 10.33,
       "nova_m": 4.4,
       "post_n": 6,
-      "half_m": 2.23,
+      "half_m": 2.25,
       "rise_m": 3.19,
       "pane_m": 0.91,
       "hit_k": 0.53,
@@ -26373,10 +26608,33 @@
       "gain_mps2": 5.84,
       "pass_m": 1.18,
       "turn_deg": 15.5,
-      "turn_deg_s": 89.4
+      "turn_deg_s": 89.4,
+      "lift_s": 0.2,
+      "lift_m": 0.14,
+      "ring_m": 3.5,
+      "ring_mps": 7.0,
+      "half_ring_m": 5.0,
+      "clear_m": 5.0,
+      "nova_mps": 8.0,
+      "rune_ring_m": 2.5,
+      "coat_ring_m": 2.5,
+      "catch_m": 1.7,
+      "mast_m": 2.5,
+      "mast_s": 1.3,
+      "mast_n": 3,
+      "lane_m": 9.0,
+      "lane_half_m": 0.8,
+      "lane_mps": 7.0,
+      "wood_k": 0.7,
+      "load_kg": 140,
+      "room_n": 24,
+      "iron_man_mps": 3.4,
+      "thing_k": 0.5,
+      "clear_s": 1.0,
+      "edge_s": 4.0
     },
     "impl": true,
-    "doc": "A bounded repulsion of worn steel, with an outgoing limit for every redirected incoming iron slug."
+    "doc": "scripts/duel/pairs/repelling_palm.gd. lift_s, lift_m: everything lifts this much and hangs this long before it leaves (the warning); ring_m and ring_mps: how far round a bolt's palm and how fast; half_ring_m (burst), clear_m (nova) and nova_mps; rune_ring_m, coat_ring_m, mast_m (mast_n palms, mast_s apart); lane_*: the held palm's empty lane; wood_k: nailed furniture's share of the iron's speed; load_kg, room_n: the heaviest thing and how many of them one cast moves; iron_man_mps: what a man in plate is given; thing_k: N s of a flying thing's blow per kg m/s; catch_m: where the worn palm turns the first hard shot; clear_s: how long no iron shot enters; edge_s: how long the swept edge stays on the floor."
   },
   "lab.plate_borer": {
     "value": {
@@ -30207,23 +30465,92 @@
       "drop_mps": 6.91,
       "burst_m": 4.3,
       "ride_s": 0.47,
-      "escape_m": 2.09,
-      "steer_mps2": 25.6,
-      "total_mps": 9.5,
-      "chip_cap": 5,
+      "escape_m": 3.6,
+      "steer_mps2": 34,
+      "total_mps": 95,
+      "chip_cap": 9,
       "collect_m": 2.02,
-      "gather_s": 0.085
+      "gather_s": 0.085,
+      "rides": {
+        "bolt": [
+          1.5,
+          1.2,
+          5.0,
+          1.1,
+          6.0
+        ],
+        "burst": [
+          0.7,
+          0.9,
+          4.0,
+          0.9,
+          5.0
+        ],
+        "beam": [
+          1.5,
+          1.2,
+          5.0,
+          1.1,
+          6.0
+        ],
+        "wall": [
+          0.7,
+          1.0,
+          4.5,
+          0.9,
+          5.0
+        ],
+        "nova": [
+          1.5,
+          2.2,
+          5.0,
+          0.9,
+          6.0
+        ],
+        "rune": [
+          0.8,
+          1.0,
+          4.0,
+          0.4,
+          2.4
+        ],
+        "raise": [
+          1.5,
+          1.0,
+          6.3,
+          2.6,
+          6.0
+        ],
+        "imbue": [
+          1.5,
+          1.2,
+          5.0,
+          0.9,
+          6.0
+        ]
+      },
+      "zone_s": 6.0,
+      "home_m": 2.4,
+      "most_s": 1.5,
+      "pass_m": 2.3,
+      "fling_up": 1.4,
+      "moon_n": 3,
+      "moon_kg": 135,
+      "moon_reach_m": 3.0,
+      "moon_out_m": 0.95,
+      "moon_mps": 2.6,
+      "moon_fling": 4.4
     },
     "impl": true,
-    "doc": "Carousel. One cast owns a brief steer per rival. The shield is made of actual loose fragments, each still travelling and colliding normally."
+    "doc": "scripts/duel/pairs/carousel.gd. rides: for each ending seconds, radius (m), speed (m/s), lift over where he stood (m) and the speed of the fling. zone_s: how long the point stays open; home_m: nova's reach round its caster; most_s: the longest one man may be held, passed on or not; pass_m: how near the next wheel must hang to take him over; moon_*: the room's own things that go round outside him (how many, how heavy, from how far, how much wider, how fast, how hard they are flung); total_mps: all the change of speed one ride may pay for."
   },
   "combo.carousel.radius_m": {
-    "value": 0.84,
+    "value": 1.2,
     "impl": true,
     "doc": "Preferred radius around a parked lilac core, metres."
   },
   "combo.carousel.tangent_speed": {
-    "value": 3.47,
+    "value": 5.0,
     "impl": true,
     "doc": "Orbit speed before the room, power and fling limits, metres per second."
   },
@@ -30347,11 +30674,65 @@
       "apex_mps": 0.91,
       "max_m": 3.12,
       "rise_slack": 1.35,
-      "spring_mps2": 190, "coil_m": 1.25, "coil_s": 0.62, "carry_k": 0.4, "soft_mps": 4.9,
-      "lift_s": 0.612
+      "spring_mps2": 190,
+      "carry_k": 0.4,
+      "soft_mps": 4.9,
+      "lift_s": 0.612,
+      "pads": {
+        "bolt": [
+          3.0,
+          2,
+          0.75
+        ],
+        "burst": [
+          2.0,
+          2,
+          0.7
+        ],
+        "beam": [
+          2.0,
+          2,
+          0.65
+        ],
+        "nova": [
+          1.8,
+          2,
+          0.7
+        ],
+        "rune": [
+          3.0,
+          1,
+          0.75
+        ],
+        "raise": [
+          2.8,
+          3,
+          0.7
+        ],
+        "imbue": [
+          2.4,
+          3,
+          0.75
+        ]
+      },
+      "sink_s": 0.18,
+      "sink_mps": 1.3,
+      "ring_n": 6,
+      "ring_m": 2.6,
+      "path_n": 5,
+      "path_m": 1.6,
+      "soles_n": 3,
+      "soles_s": 9.0,
+      "grab_rise_m": 2.0,
+      "arrow_mps": 0.95,
+      "toss_m": 1.4,
+      "post_m": 0.6,
+      "bank_k": 1.12,
+      "bank_mps": 7.5,
+      "slam_mps": 1.6
     },
     "impl": true,
-    "doc": "Springboard. Whoever steps on a pad, either side, is driven up to combo.springboard.rise_m (never faster than spring_mps2 changes him) and hangs there for apex_s x combo.payload_share. carry_k of his run goes with him; a friend comes down no faster than soft_mps, a foe falls as he falls. A whole surviving plate buys a single physical rebound."
+    "doc": "scripts/duel/pairs/springboard.gd. pads: for each ending how high a pad throws (m), how many throws it has in it and its half width (m); sink_s, sink_mps: the floor gives under him this long before it snaps; ring_n, ring_m: nova; path_n, path_m: beam; soles_n jumps in soles_s: imbue; grab_rise_m: the grabber of the worn soles; arrow_mps: the rune throws along its arrow too; post_m: the raised pad's pillar, toss_m: how high it tosses who stands beside it as it comes up; bank_k, bank_mps, slam_mps: the springy wall gives back what comes at least this fast, this much faster, up to this; apex_s: weightless at the top; spring_mps2, apex_mps, rise_slack, carry_k, soft_mps: how the height is kept."
   },
   "combo.springboard.launch": {
     "value": 7.61,
@@ -30384,9 +30765,9 @@
     "impl": true
   },
   "combo.springboard.life_s": {
-    "value": 2.47,
+    "value": 6.0,
     "impl": true,
-    "doc": "Floor and fitting lifetime in seconds."
+    "doc": "How long a pad stands, and how long a plate turned to spring stays so, s."
   },
   "lab.ceiling_drop": {
     "value": {

@@ -1,4 +1,5 @@
 extends "res://tests/hour_lane_kit.gd"
+const Stuff := preload("res://tests/room_stuff.gd")
 const ID := "weathering"
 const ORDER := "air+time"
 
@@ -98,3 +99,67 @@ func test_earth_stops_air_chaos_only_scrambles_its_clock() -> void:
 			t.check(marks.has("scrambled" if school == "chaos" else "blocked"), "contact registered")
 			t.check(not marks.has("aged") and marks.has("pressure") == (school == "chaos"), "chaos leaves physical pressure")
 		await Kit.close(self, m)
+
+
+## It stands there looking like cover until somebody leans on it.
+func test_old_wood_stands_and_runs_down_at_a_touch() -> void:
+	var m := await duel()
+	await lane(m, 7.0, 5.0)
+	var f := m.wizard(1).f
+	var table := Stuff.thing(m, foot_of(f) + Vector3(-1.3, 0, 0), Vector3(0.6, 0.8, 1.4))
+	await Kit.steps(self, 4)
+	var c := await cast_pair(m, BOOK[ID], "bolt", table.global_position + UP * 0.6)
+	if windy_paid(c, ID, "bolt"):
+		var marks: Dictionary = c.told
+		t.check(await until(HZ, func(): return marks.has("old")), "the gust ages the table")
+		await Kit.steps(self, HZ)
+		t.check(is_instance_valid(table) and not table.broken and table.collision_layer != 0, "it is still a solid that stands")
+		m.inputs[1].move_axis = Vector2(0.0, 1.0)        # (he walks up to his cover and leans on it)
+		var leaned := await until(HZ * 3, func():
+			aim_at(m, m.wizard(0).f.torso.global_position, 1)
+			return marks.has("gave_way"))
+		m.inputs[1].move_axis = Vector2.ZERO
+		if t.check(leaned, "his body against it is enough"):
+			t.check(not is_instance_valid(table) or table.broken, "all of it runs down")
+			t.check(marks.has("stumbled") and f.state == "stand" and f.alive, "he stumbles through it, no more (%s, guarded %s, %s)" % [f.state, Knockback.guarded(f), marks.keys()])
+	await Kit.close(self, m)
+
+
+func test_leaning_without_speed_brings_it_down_too() -> void:
+	var m := await duel()
+	await lane(m, 7.0, 5.0)
+	var f := m.wizard(1).f
+	var table := Stuff.thing(m, foot_of(f) + Vector3(-1.3, 0, 0), Vector3(0.6, 1.15, 1.4))
+	await Kit.steps(self, 4)
+	var c := await cast_pair(m, BOOK[ID], "bolt", table.global_position + UP * 0.6)
+	if windy_paid(c, ID, "bolt"):
+		var marks: Dictionary = c.told
+		await until(HZ, func(): return marks.has("old"))
+		await Kit.steps(self, HZ)
+		# (no part of him ever counts as fast here: only his standing against it and wanting on is left)
+		c.cfg = (c.cfg as Dictionary).duplicate()
+		c.cfg.lean_mps = 99.0
+		m.inputs[1].move_axis = Vector2(0.0, 1.0)
+		var leaned := await until(HZ * 3, func():
+			aim_at(m, m.wizard(0).f.torso.global_position, 1)
+			return marks.has("gave_way"))
+		t.check(leaned, "who stands against it and walks on leans it down (he wants %s, %s at %s, the table at %s)" % [f.last_move, f.state, f.torso.global_position,
+			table.global_position if is_instance_valid(table) else null])
+		m.inputs[1].move_axis = Vector2.ZERO
+	await Kit.close(self, m)
+
+
+func test_chaos_takes_the_years_back() -> void:
+	var m := await duel()
+	await lane(m, 7.0, 5.0)
+	var f := m.wizard(1).f
+	var table := Stuff.thing(m, foot_of(f) + Vector3(-1.3, 0, 0), Vector3(0.6, 0.8, 1.4))
+	var hp := table.hp
+	await Kit.steps(self, 4)
+	var c := await cast_pair(m, BOOK[ID], "bolt", table.global_position + UP * 0.6)
+	if windy_paid(c, ID, "bolt"):
+		var marks: Dictionary = c.told
+		if t.check(await until(HZ, func(): return marks.has("old")) and table.hp <= 1.0, "old, and weak"):
+			c.felt("chaos", table.global_position + UP * 0.5, 0.8, 1.0, c.ev.tip)
+			t.check(is_equal_approx(table.hp, hp) and not table.has_meta(&"years"), "sound again")
+	await Kit.close(self, m)
