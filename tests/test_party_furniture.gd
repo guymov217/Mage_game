@@ -121,18 +121,23 @@ func test_a_miss_with_the_same_force_and_a_brush_break_nothing() -> void:
 func test_a_clipped_corner_is_not_the_whole_man() -> void:
 	var clips := 0
 	var last := INF
-	for aside: float in [1.7, 1.76, 1.8, 1.84, 1.87, 1.9]:
+	# (The plain hold: by his arm he flies with his hands at his head, and his outermost limb is not the trailing heel.
+	# Which of his two heels meets it is the solver's, and worth up to 20 N s from one place to the next.)
+	var fun: Dictionary = Tuning.entry("party.fun").value
+	fun.held_part = false
+	for aside: float in [1.76, 1.8, 1.84, 1.86, 1.87, 1.88, 1.89, 1.9]:
 		var m := await _bare()
 		var tea := _find(m, "party_tea")
 		var row := await _throw(m, tea, Vector3(5.5, 0, Z - aside), PI / 2.0)
 		t.check(row.gripped and row.way > 1.0, "thrown from %.2f m aside" % aside)
 		var J: float = row.blows[0][1] if row.blows.size() == 1 else 0.0
-		t.check(row.blows.size() <= 1 and J <= last + 5.0, "no more than from nearer: %.1f N s after %.1f" % [J, last])
+		t.check(row.blows.size() <= 1 and J <= last + 20.0, "no more than from nearer: %.1f N s after %.1f" % [J, last])
 		last = J
 		if J > 0.0 and is_instance_valid(tea) and not tea.broken:
 			clips += 1
 			t.check(tea._alive_count() == 13, "one cup")
 		await Kit.close(self, m)
+	fun.held_part = true
 	t.check(clips > 0, "one of them is a mere clip")
 
 
