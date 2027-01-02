@@ -7,7 +7,7 @@ extends OrdanTest
 const HUB_SOURCES := ["res://scripts/ordan/hub", "res://scripts/ordan/maps/academy_hub.gd", "res://scripts/ordan/title",
 	"res://scripts/ordan/look"]
 ## Literals in those scripts that are not lines a player reads: node names, key caps, ids.
-const NOT_LINES := ["A", "B", "E", "F", "Esc", "Moon", "Bedrock", "Lectern", "HallPortal", "ArrivalArch", "WardPlane",
+const NOT_LINES := ["A", "B", "M", "E", "F", "Esc", "Moon", "Bedrock", "Lectern", "HallPortal", "ArrivalArch", "WardPlane",
 	"AcademyHub", "AcademySession", "AcademyWard", "PracticeBolt", "HubRepair", "BookCam", "MagisterUI", "Wizard",
 	"TitleScreen", "TitleCam", "TitleLogo", "Theme", "LookMaker", "MakerCam", "Column", "NameEdit", "RobingDais",
 	"RobingProbe", "Aldric", "Venn", "Aldric Venn", "Net", "MenuShade", "PauseHints", "CurrentLanguage",

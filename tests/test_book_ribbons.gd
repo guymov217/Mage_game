@@ -131,6 +131,14 @@ func _choose(key: String) -> void:
 	t.eq(_view.rows[_view.active].get("key"), key, "the line opens its page")
 
 
+## How many ribbons of sound cells lie on the right leaf (one that is laid flat was once cut from no numbers at all).
+func _loose() -> int:
+	var n := 0
+	for s: Dictionary in _view.solids:
+		n += int(s.kind == "loose" and Stage.Model.ribbon(s.cloths, 116, 0.00066, Vector2i(116, 50)).get_aabb().is_finite())
+	return n
+
+
 func _row_of(key: String) -> String:
 	return "Row%d" % _view.rows.find_custom(func(r: Dictionary) -> bool: return r.get("key") == key)
 
@@ -154,6 +162,7 @@ func test_four_are_chosen_with_the_mouse_and_a_fifth_asks() -> void:
 	await _click("RibbonButton")
 	t.check(_view.asking == "" and Grimoire.ribbons() == [k[5], k[3], k[0], k[1]], "not now")
 	await _click("RibbonButton")
+	t.check(_loose() == 4, "the four lie there to be chosen from (%d)" % _loose())
 	await _click("Out2")
 	t.eq(Grimoire.ribbons(), [k[5], k[3], k[2], k[1]], "the third leaves, the new one hangs in its place")
 	t.check(_view.asking == "" and _view.rows[_view.active].key == k[2], "on his page, and no question")

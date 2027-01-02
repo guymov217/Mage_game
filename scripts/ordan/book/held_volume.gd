@@ -278,7 +278,7 @@ func set_recipe(card: Dictionary, all := [], page := 0) -> void:
 ## The spell's name without its form, which has the other page to itself.
 static func short_name(title: String, finish: String) -> String:
 	for word: String in [finish, SpellNames.part("Ray"), SpellNames.part("Bolt")]:
-		if word != "" and title.length() > word.length() + 1 and title.to_lower().ends_with(" " + word.to_lower() if word.length() > 3 else word.to_lower()):
+		if word != "" and title.length() > word.length() + 1 and (title.ends_with(word) or title.to_lower().ends_with(" " + word.to_lower())):
 			return title.left(-word.length()).strip_edges()
 	return title
 

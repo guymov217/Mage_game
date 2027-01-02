@@ -146,7 +146,7 @@ static func ribbon(all: Array, lift := 14, cell := C, dims := Vector2i.ZERO, opt
 		r.take(r.over[piece])
 	var x := 0
 	while x < r.w:
-		var s := maxf(0.0, r.w - x - link * 0.5 - lift) / (r.w - lift)
+		var s := maxf(0.0, r.w - x - link * 0.5 - lift) / maxf(1.0, r.w - lift)
 		r.add(Vector3(x - r.w, r.h * 0.5 - roundi(drop * s * s), -roundi(drop * s * s)) * cell, x, mini(x + link, r.w), true)
 		x += link
 	return r.mesh()
@@ -157,7 +157,7 @@ static func ribbon_of(card: Dictionary) -> ArrayMesh:
 	var two: String = card.get("school_b", "") if card.get("b", "") != "" else ""
 	var key := "ribbon %s %s" % [card.school_a, two]
 	if not _made.has(key):          # (from so far one sees the signs; an ending, a nail or stitches would only make them smaller)
-		_made[key] = ribbon(Paint.cloths(card.school_a, two, card.get("form", "")), 14, C, Vector2i.ZERO, {"ending": false, "plain": true, "hidden": 9})
+		_made[key] = ribbon(Paint.cloths(card.school_a, two, card.get("form", "")), 14, C, Vector2i.ZERO, {"ending": false, "plain": true, "hidden": 12})
 	return _made[key]
 
 
@@ -178,7 +178,7 @@ func set_ribbons(cards: Array, page: int) -> void:
 			continue
 		r.mesh = ribbon_of(cards[i])
 		r.material_override = VoxelArt.material("cloth@%s" % (C * 100.0))
-		r.position = Vector3(-PAGE.x + (0.0 if i == page else 0.035), 0.148 - 0.099 * i, -0.030 if i != page else -0.018)
+		r.position = Vector3(-PAGE.x + (0.0 if i == page else 0.035), 0.148 - 0.099 * i, -0.018 if i != page else -0.010)
 
 
 # ------------------------------------------------------------------------------------------------ moving
