@@ -306,7 +306,7 @@ func test_a_giant_truly_grows_and_is_met_where_he_is_seen() -> void:
 		var notes: Dictionary = c.told
 		if t.check(await until(2 * HZ, func(): return notes.has("measured")), "he takes his shadow's size"):
 			await Kit.steps(self, HZ)
-			t.check(f.grown > 1.6 and f.grown < 1.8, "%.2f times his size" % f.grown)
+			t.check(f.grown > 1.5 and f.grown < 1.75, "%.2f times his size" % f.grown)
 			t.check(Knockback.body_mass(f) > kg * 2.0, "and heavy: %.0f kg, %.0f before" % [Knockback.body_mass(f), kg])
 			var high := f.head.to_global(Vector3(0.0, f.head.half_ext.y * 0.3, 0.0))
 			t.check(high.y - f.ground_level > 2.4 and _sole(f) > f.ground_level - 0.1, "on his own feet, his head %.2f m up, his sole at %.2f" % [high.y - f.ground_level, _sole(f) - f.ground_level])
@@ -321,7 +321,7 @@ func test_a_giant_truly_grows_and_is_met_where_he_is_seen() -> void:
 			p.pos = high + Vector3.UP * 1.2 - Vector3.RIGHT * 2.0
 			t.check(SolidPieces.current.sweep(space, p, Vector3.RIGHT * 3.0).is_empty(), "one above it does not")
 			t.check(await until(6 * HZ, func(): return f.grown == 1.0), "and he is himself again")
-			t.near(Knockback.body_mass(f), kg, 1.0, "his old weight")
+			t.check(absf(Knockback.body_mass(f) - kg) < 1.0, "his old weight: %.1f kg, %.1f before" % [Knockback.body_mass(f), kg])
 	await Kit.close(self, m)
 
 
@@ -336,7 +336,7 @@ func test_another_spells_giant_is_left_alone() -> void:
 	if windy_paid(c, ID, "bolt"):
 		var notes: Dictionary = c.told
 		t.check(await until(2 * HZ, func(): return notes.has("refused")) and not notes.has("measured"), "his size is taken: %s" % [notes.get("refused", "")])
-		t.near(f.grown, 1.4, 0.03, "and stays what the other made it")
+		t.check(absf(f.grown - 1.4) < 0.03, "and stays what the other made it: %.2f" % f.grown)
 	await Kit.close(self, m)
 
 

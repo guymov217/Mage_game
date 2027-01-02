@@ -83,7 +83,7 @@ func test_tumble_earth_cancels_wind() -> void:
 ## Over the bench he hid behind, head over heels, and down on his seat on its far side.
 func test_he_goes_over_a_bench_and_sits_down_behind_it() -> void:
 	var m := await duel()
-	await lane(m, 5.0, 5.0)
+	await lane(m, 5.0, 3.0)      # (five metres on and three to the side there is open floor)
 	var f := m.wizard(1).f
 	var from := foot_of(f)
 	var bench := Stuff.thing(m, from + Vector3(1.7, 0, 0), Vector3(0.45, 0.75, 1.8))

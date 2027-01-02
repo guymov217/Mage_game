@@ -31,6 +31,9 @@ static func room(holder: Node, o := {}) -> DuelMatch:
 static func open_ice(m: DuelMatch) -> void:
 	for b: Breakable in m.court.screens + m.court.columns + m.court.low_walls:
 		b.collision_layer = 0
+	for b: Node in m.court.get_tree().get_nodes_in_group(&"party_furniture"):      # (nor do the ice cutters' sled and bench)
+		if m.court.is_ancestor_of(b) and b.get(&"style") in ["sled", "bench"]:
+			(b as Breakable).collision_layer = 0
 
 
 ## Nothing of the court and nobody else between the two, for a bolt as broad as a hand.

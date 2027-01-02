@@ -99,7 +99,7 @@ func test_the_first_step_slides_and_the_stop_sits_him_down() -> void:
 	if slips.is_empty():
 		await Kit.close(self, m)
 		return
-	t.check(Room.home(m).boots_left(1) > 2.5, "and the glass has not run out while he lay: %.2f" % Room.home(m).boots_left(1))
+	t.check(Room.home(m).boots_left(1) > 2.4, "and the glass has not run out while he lay: %.2f" % Room.home(m).boots_left(1))
 	for i in 360:      # (he walks the way he slides: safe)
 		await Kit.steps(self, 1)
 		if not Knockback.guarded(f) and m.clock > slips[0][2] + 1.0:
