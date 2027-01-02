@@ -787,7 +787,8 @@ static func finish(res: Dictionary, made0: int) -> int:
 		for v: Dictionary in r.get("voxels", []):
 			if v.has("color"):
 				v.color = _mix(v.color as Color, tint, pk)
-	var cloth_k := Tuning.f("chip.cloth_tint_k")
+	var flesh_kk := clampf(pk, 0.0, 1.0)
+	var cloth_kk := clampf(pk * Tuning.f("chip.cloth_tint_k"), 0.0, 1.0)
 	var fresh := mini(Chunk.made - made0, Chunk.all.size())
 	var n := 0
 	for k in range(Chunk.all.size() - fresh, Chunk.all.size()):
@@ -813,7 +814,7 @@ static func finish(res: Dictionary, made0: int) -> int:
 				if dyed:
 					# (Torn cloth keeps the robe's colour: dyed through, a sleeve torn off lay there violet like a gut.)
 					var cloth := told and buf[o + 7] > 0.5 and roundi(buf[o + 4] * 16.0) % 16 == 8
-					var col := _mix(Color(buf[o], buf[o + 1], buf[o + 2], buf[o + 3]), tint, pk * cloth_k if cloth else pk)
+					var col := Color(buf[o], buf[o + 1], buf[o + 2]).lerp(tint, cloth_kk if cloth else flesh_kk)
 					buf[o] = col.r
 					buf[o + 1] = col.g
 					buf[o + 2] = col.b

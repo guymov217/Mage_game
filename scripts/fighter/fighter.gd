@@ -10873,7 +10873,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		# (A falling anvil is let by both limits below: thirty kilos of iron pulps what it lands on, a head too: `mangle`.)
 		var mangle: bool = bool(hit.get("mangle", false))
 		if remove.size() > 80 * 8 * (3 if mangle else 1):
-			remove.sort_custom(func(a, b): return part.local_of(a).distance_squared_to(lp) < part.local_of(b).distance_squared_to(lp))
+			var away := _far_from(part, lp, remove)
+			remove.sort_custom(func(a: int, b: int) -> bool: return away[a] < away[b])
 			remove = remove.slice(0, 80 * 8 * (3 if mangle else 1))
 		# The skull and the depth of it: no one blow takes more than a quarter of the brain, so a
 		# head is split blow after blow, not ended by one.
@@ -10881,7 +10882,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			var cap := ceili(0.25 * float(organ_total.get(Anatomy.BRAIN, 0)))
 			var brain := remove.filter(func(i): return part.organ[i] == Anatomy.BRAIN)
 			if brain.size() > cap:
-				brain.sort_custom(func(a, b): return part.local_of(a).distance_squared_to(lp) < part.local_of(b).distance_squared_to(lp))
+				var deep := _far_from(part, lp, brain)
+				brain.sort_custom(func(a: int, b: int) -> bool: return deep[a] < deep[b])
 				var spare := {}
 				for i in brain.slice(cap):
 					spare[i] = true
@@ -11807,6 +11809,15 @@ func _limb_end(part: VoxelPart, lump: PackedInt32Array) -> bool:
 			return true
 	return false
 
+## How far (squared) each of `voxels` lies from `lp` in `part`, by its number: for putting them in order, each measured once.
+static func _far_from(part: VoxelPart, lp: Vector3, voxels: Array) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	out.resize(part.fx.size())
+	var lps := part.local_positions()
+	for i: int in voxels:
+		out[i] = lps[i].distance_squared_to(lp)
+	return out
+
 ## (Ordan) A blast's crater `remove` on limb `part` that may not come off by it (stage one, or a trap's): voxels are spared
 ## until blast_keep_share of the limb is left (fewer than _torn_off's TORN_LEFT, so a player's next blast tears the shreds
 ## off). Spared first: the limb's far end (the hand of a forearm, the foot of a shin: _end_gone's layers), so a blast that
@@ -11823,15 +11834,18 @@ func _blast_spare(part: VoxelPart, remove: Array, bp: Vector3) -> Array:
 		over = maxi(over, ceili(0.5 * float(keep)))   # (a hand's worth of it, not one voxel)
 	var lps := part.local_positions()
 	var endk := _end_layers(part)
-	var rank := func(i: int) -> int:
-		return 0 if _in_end(part, i, endk) else (1 if part.bone[i] else 2)
+	var rank := PackedByteArray()
+	rank.resize(part.fx.size())
+	var away := PackedFloat64Array()
+	away.resize(part.fx.size())
+	for i: int in remove:
+		rank[i] = 0 if _in_end(part, i, endk) else (1 if part.bone[i] else 2)
+		away[i] = (lps[i] - bp).length_squared()
 	var by := remove.duplicate()
-	by.sort_custom(func(x, y):
-		var rx: int = rank.call(x)
-		var ry: int = rank.call(y)
-		if rx != ry:
-			return rx > ry
-		return (lps[x] - bp).length_squared() < (lps[y] - bp).length_squared())
+	by.sort_custom(func(x: int, y: int) -> bool:
+		if rank[x] != rank[y]:
+			return rank[x] > rank[y]
+		return away[x] < away[y])
 	# (The last `over` of `by` are spared: the end first. At least one of the end's voxels is, if the crater has them all.)
 	var cut := maxi(0, by.size() - over)
 	while _end_lost(part, by.slice(0, cut)) and cut > 0:
@@ -13037,21 +13051,21 @@ func _check_belly(res: Dictionary) -> void:
 				bared[k] = true
 	if bared.size() < maxi(SPILL_EXPOSED, int(organ_total.get(Anatomy.GUTS, 0) * 0.07)):
 		return
-	for i in torso.get_meta("guts_idx"):
-		if not torso.alive[i]:
+	for i: int in torso.get_meta("guts_idx"):
+		if not al[i]:
 			continue
 		var x: int = torso.fx[i]
 		var y: int = torso.fy[i]
 		var z: int = torso.fz[i]
 		var open := false
-		for d in _NB:
+		for d: Vector3i in _NB:
 			var xx: int = x + d.x
 			var yy: int = y + d.y
 			var zz: int = z + d.z
 			if xx < 0 or yy < 0 or zz < 0 or xx >= gx or yy >= gy or zz >= gz:
 				continue
 			var k := cm[(xx * gy + yy) * gz + zz]
-			if k > 0 and not torso.alive[k - 1]:
+			if k > 0 and al[k - 1] == 0:
 				open = true
 				out += Vector3(d)
 		if open:
@@ -13078,10 +13092,11 @@ func _check_belly(res: Dictionary) -> void:
 	var lout := out.normalized() if out.length_squared() > 1e-6 else Vector3(0, 0, 1)
 	# The coils nearest the wound first, in links of a few voxels each.
 	var guts := []
-	for i in torso.organ.size():
-		if torso.organ[i] == Anatomy.GUTS and torso.alive[i]:
+	for i: int in torso.get_meta("guts_idx"):   # (their numbers rise, as the trunk's own do)
+		if al[i]:
 			guts.append(i)
-	guts.sort_custom(func(a, b): return torso.local_of(a).distance_squared_to(centre) < torso.local_of(b).distance_squared_to(centre))
+	var away := _far_from(torso, centre, guts)
+	guts.sort_custom(func(a: int, b: int) -> bool: return away[a] < away[b])
 	guts = guts.slice(0, GutRope.MAX_LINKS * GutRope.LINK_VOX)
 	var groups := []
 	for k in range(0, guts.size(), GutRope.LINK_VOX):
