@@ -7,6 +7,7 @@ extends Node3D
 ##   await cut(card)     its two leaves cut from cells and kept, one a frame: a page is cut before the fight, never when it is opened
 ##   set_recipe(card, ribbons, page)     shows it; ribbons: the cards of all pages, in order
 const Endings := preload("res://scripts/ordan/book/ending_help.gd")
+const Book := preload("res://scripts/ordan/book/grimoire.gd")
 const Model := preload("res://scripts/ordan/book/book_model.gd")
 const Cloth := preload("res://scripts/ordan/book/spell_cloth.gd")
 const Paint := Model.Paint
@@ -277,6 +278,8 @@ func set_recipe(card: Dictionary, all := [], page := 0) -> void:
 
 ## The spell's name without its form, which has the other page to itself.
 static func short_name(title: String, finish: String) -> String:
+	if finish != "" and title.ends_with(Book.BETWEEN + finish):
+		return title.trim_suffix(Book.BETWEEN + finish)
 	for word: String in [finish, SpellNames.part("Ray"), SpellNames.part("Bolt")]:
 		if word != "" and title.length() > word.length() + 1 and (title.ends_with(word) or title.to_lower().ends_with(" " + word.to_lower())):
 			return title.left(-word.length()).strip_edges()

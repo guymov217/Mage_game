@@ -3,6 +3,7 @@ extends RefCounted
 ## Save owns the profile, crash backup and throwaway files for tests/probes.
 ## Store JSON values only and translate the name when the page is opened.
 
+const Endings := preload("res://scripts/ordan/book/ending_help.gd")
 const SAVE_KEY := "grimoire"
 const RIBBON_KEY := "grimoire_ribbons"
 const RIBBONS := 4
@@ -311,6 +312,13 @@ static func rename_spell(key: String, alias: String) -> bool:
 	return true
 
 
+## Where the grammar has one name for both orders of two schools ("Steam": fire then water, water then fire), a book would show two
+## different drawings under it. Those pairs go by what they really do, in words that are translated already. (Shared and still without
+## such words: tests/test_book_names.gd, WAITING.)
+const OWN_NAMES := {"fire+water": "Steam Cloud", "water+fire": "Steam Lane"}
+const BETWEEN := " · "
+
+
 static func title(row: Dictionary) -> String:
 	if row.get("state") != "known" or _key(row).is_empty():
 		return "?"
@@ -318,6 +326,9 @@ static func title(row: Dictionary) -> String:
 	if not custom.is_empty():
 		return custom
 	var inverse: bool = row.get("inverse") is bool and row.inverse
+	var own := String(OWN_NAMES.get("%s+%s" % [row.subject, row.get("payload", "")], ""))
+	if own != "":
+		return Loc.t(own) + BETWEEN + (SpellNames.part("Inverse") + " " if inverse else "") + Endings.form_name(row.form)
 	return SpellNames.render(Grammar.name_parts(row.subject, row.get("payload", ""), row.form, inverse))
 
 

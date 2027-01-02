@@ -1522,6 +1522,7 @@ test_combat_glance
 test_book_ribbons
 test_spell_line
 test_book_cloths
+test_book_names
 test_boss_motion
 test_late_motion
 test_default_hands
