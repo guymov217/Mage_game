@@ -282,3 +282,20 @@ func test_the_halls_pieces_are_read_before_the_fight() -> void:
 	t.check(not_read.is_empty(), "every file is in: %s" % [not_read.keys()])
 	t.check(m.court.get_node_or_null(^"PiecesReader") == null, "and the reader is gone")
 	await Kit.close(self, m)
+
+
+## Without a screen the engine's tables of meshes have no lock: a file with meshes in it is read here and now, never on a thread. And the
+## sound's thread is waited for once a frame (docs/tech/engine_crash.md; tools/loop_threads.sh works both hard).
+func test_what_killed_the_process_stays_mended() -> void:
+	t.check(Sfx.settles and get_tree().process_frame.is_connected(Sfx.settle_mixer), "the mixer is waited for once a frame")
+	if DisplayServer.get_name() != "headless":
+		return
+	var model := ""
+	for f in DirAccess.get_files_at("res://art/voxel"):
+		var nm := f.trim_suffix(".import")
+		if nm.ends_with("_chunks.glb") and not VoxelArt.has_read(nm.trim_suffix(".glb")):
+			model = nm.trim_suffix("_chunks.glb")
+			break
+	if t.check(model != "", "there is a file nobody has read yet"):
+		t.check(Smash._read_in(model) and VoxelArt.has_read(model + "_chunks"), "%s is in at the first asking" % model)
+		t.check(Smash._asked.is_empty(), "and no thread was asked for it: %s" % [Smash._asked.keys()])
