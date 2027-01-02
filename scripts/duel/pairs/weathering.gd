@@ -265,7 +265,7 @@ func _lean(_dt: float) -> void:
 			for i in 2:
 				var a := box.position + box.size * Vector3(rnd(i, k), 0.55 + 0.45 * rnd(i, k + 1), rnd(i, k + 2))
 				fling(a, Vector3(0.0, -0.25, 0.0) + (e.from as Vector3) * 0.15, 0.028 + 0.03 * rnd(i, k + 3), Wear.GREY[(k + i) % Wear.GREY.size()], 0.0, 0.9)
-		var hit := _touch_of(b, e)
+		var hit := _touch_of(b, e, _dt)
 		if hit.is_empty():
 			continue
 		var f: Fighter = hit.f
@@ -284,7 +284,7 @@ static func _stumble(f: Fighter, v: Vector3, lean: float) -> void:
 	f.reel(v, 0.4, 0.0, UP.cross(way) * lean, 0.44, 0.25)
 
 
-func _touch_of(b: Breakable, e: Dictionary) -> Dictionary:
+func _touch_of(b: Breakable, e: Dictionary, dt: float) -> Dictionary:
 	var q := PhysicsShapeQueryParameters3D.new()
 	var s := BoxShape3D.new()
 	var box: AABB = e.box
@@ -295,6 +295,8 @@ func _touch_of(b: Breakable, e: Dictionary) -> Dictionary:
 	var best := {}
 	var strongest := 0.0
 	var top := (b.global_transform * box).end.y
+	var pressing := {}        # who stands against it and walks into it: {slot: seconds}
+	var pressed: Dictionary = e.get("press", {})
 	for h: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, 24):
 		var part := h.collider as VoxelPart
 		if part == null or not is_instance_valid(part.fighter):
@@ -310,10 +312,19 @@ func _touch_of(b: Breakable, e: Dictionary) -> Dictionary:
 		var press := v.dot(into.normalized()) if into.length() > 0.01 else v.length()
 		# His weight on it, or a part of him that comes into it faster than a brush.
 		var weight := f.torso.global_position.y > top + 0.25 and part.global_position.y > top - 0.12 and absf(f.torso.global_position.x - mid.x) < box.size.x and f.torso.linear_velocity.y > -9.0
+		# (or he already stands against it and leans: nothing of him moves, and still he puts himself on it)
+		var near_ := f.torso.global_position.clamp((b.global_transform * box).position, (b.global_transform * box).end)
+		if f.state == "stand" and f.last_move.slide(UP).dot((near_ - f.torso.global_position).slide(UP).normalized()) > 0.3:
+			if not pressing.has(f.slot):
+				pressing[f.slot] = float(pressed.get(f.slot, 0.0)) + dt
+			if float(pressing[f.slot]) > float(cfg.lean_s):
+				weight = true
+				v = f.last_move.slide(UP) if v.length() < 0.3 else v
 		var force := maxf(press / float(cfg.lean_mps), 1.01 if weight else 0.0)
 		if force > 1.0 and (force > strongest or (is_equal_approx(force, strongest) and f.slot < (best.f as Fighter).slot)):
 			strongest = force
 			best = {"f": f, "at": at, "v": v, "part": part}
+	e.press = pressing
 	return best
 
 

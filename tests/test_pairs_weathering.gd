@@ -125,6 +125,30 @@ func test_old_wood_stands_and_runs_down_at_a_touch() -> void:
 	await Kit.close(self, m)
 
 
+func test_leaning_without_speed_brings_it_down_too() -> void:
+	var m := await duel()
+	await lane(m, 7.0, 5.0)
+	var f := m.wizard(1).f
+	var table := Stuff.thing(m, foot_of(f) + Vector3(-1.3, 0, 0), Vector3(0.6, 1.15, 1.4))
+	await Kit.steps(self, 4)
+	var c := await cast_pair(m, BOOK[ID], "bolt", table.global_position + UP * 0.6)
+	if windy_paid(c, ID, "bolt"):
+		var marks: Dictionary = c.told
+		await until(HZ, func(): return marks.has("old"))
+		await Kit.steps(self, HZ)
+		# (no part of him ever counts as fast here: only his standing against it and wanting on is left)
+		c.cfg = (c.cfg as Dictionary).duplicate()
+		c.cfg.lean_mps = 99.0
+		m.inputs[1].move_axis = Vector2(0.0, 1.0)
+		var leaned := await until(HZ * 3, func():
+			aim_at(m, m.wizard(0).f.torso.global_position, 1)
+			return marks.has("gave_way"))
+		t.check(leaned, "who stands against it and walks on leans it down (he wants %s, %s at %s, the table at %s)" % [f.last_move, f.state, f.torso.global_position,
+			table.global_position if is_instance_valid(table) else null])
+		m.inputs[1].move_axis = Vector2.ZERO
+	await Kit.close(self, m)
+
+
 func test_chaos_takes_the_years_back() -> void:
 	var m := await duel()
 	await lane(m, 7.0, 5.0)

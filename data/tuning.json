@@ -9319,6 +9319,7 @@
       "grey_s": 0.8,
       "crack_s": 1.5,
       "lean_mps": 1.0,
+      "lean_s": 0.3,
       "fall_J": 20,
       "beam_age_s": 0.2,
       "boards_s": 6.0,
@@ -9327,7 +9328,7 @@
       "column_s": 4.0
     },
     "impl": true,
-    "doc": "scripts/duel/pairs/weathering.gd. grey_s: how long the grey takes to cross a thing; crack_s: how long its long cracks run after it. ages: how many things of wood, straw or ice each ending makes old; old_s: how long they stay so (then they are what they were); creak_s: how long the grey takes to run through before it can give way; lean_mps: how fast a part of a body must come against it (its weight on top is always enough); fall_J: how hard the wreck is thrown (little: it runs down); beam_age_s: between two things for the ray; boards_s: how long the rune's cracked boards wait for the second step; curtain_s, column_s: how long wall and raise stand; ring_m, rise_m: reach."
+    "doc": "scripts/duel/pairs/weathering.gd. grey_s: how long the grey takes to cross a thing; crack_s: how long its long cracks run after it. ages: how many things of wood, straw or ice each ending makes old; old_s: how long they stay so (then they are what they were); creak_s: how long the grey takes to run through before it can give way; lean_mps: how fast a part of a body must come against it (its weight on top is always enough); lean_s: how long one who already stands against it must walk into it; fall_J: how hard the wreck is thrown (little: it runs down); beam_age_s: between two things for the ray; boards_s: how long the rune's cracked boards wait for the second step; curtain_s, column_s: how long wall and raise stand; ring_m, rise_m: reach."
   },
   "combo.weathering.depth_vox": {
     "value": 1,
