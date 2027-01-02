@@ -491,5 +491,9 @@ func test_every_piece_stands_free_in_every_social_room() -> void:
 				var near: float = m.court.spawns.map(func(s: Marker3D) -> float: return s.position.distance_to(b.position)).min()
 				t.check(near > 1.9, "%s %d: %s at %s has %.2f m to a start" % [arena, n, b.model, b.position.snappedf(0.1), near])
 			t.check(into.is_empty(), "%s %d: stands in something: %s" % [arena, n, into])
-			t.check(all.size() % n == 0 and not all.is_empty(), "%s %d: as many for each seat (%d)" % [arena, n, all.size()])
+			# (The ice cutters' sled of a duel stands behind the lane, as far from the one as from the other.)
+			var shared := all.filter(func(b: Breakable) -> bool:
+				var far: Array = m.court.spawns.map(func(s: Marker3D) -> float: return s.position.distance_to(b.position))
+				return far.max() - far.min() < 0.05)
+			t.check((all.size() - shared.size()) % n == 0 and not all.is_empty(), "%s %d: as many for each seat (%d, and %d for all)" % [arena, n, all.size() - shared.size(), shared.size()])
 			await Kit.close(self, m)

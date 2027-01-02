@@ -129,7 +129,11 @@ func test_leaving_a_wound_and_the_clock_wait_for_nobody() -> void:
 
 
 func test_a_lethal_throw_is_seen_to_hit_the_wall() -> void:
+	# (Without the pieces that stand in the court for PartyHeave: this lane moves the seat, and a cabinet with it, beside him.)
+	var fun: Dictionary = Tuning.entry("party.fun").value
+	fun.heave = false
 	var m := await _start({"max_rounds": 1})
+	fun.heave = true
 	var f: Fighter = await _lethal_bolt(m, Vector3(8.0, 0.0, -4.75), Vector3.RIGHT)
 	t.check(await Kit.wait_phase(self, m, "over", 60), "the bolt itself is the end of him")
 	t.check(m.wizard(1).hat != null and not f.alive, "dead, his hat on")

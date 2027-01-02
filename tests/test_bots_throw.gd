@@ -70,7 +70,7 @@ func _staged(sd: int, tier := 5) -> Dictionary:
 func test_it_looks_it_draws_and_he_flies_into_the_table() -> void:
 	var through := 0
 	var grips := 0
-	for sd: int in [31, 32, 33]:
+	for sd: int in range(31, 39):
 		var got := await _staged(sd)
 		if not got.gripped:
 			continue
@@ -83,8 +83,8 @@ func test_it_looks_it_draws_and_he_flies_into_the_table() -> void:
 		t.check(got.rest > 8.0 - 6.0 and got.logged == 1, "one throw, and then it rests")
 		t.check(got.worst <= 408, "nobody is without control longer than 3.4 s: %.2f" % (got.worst / 120.0))
 		t.check(got.spared, "he is left alone by bots now")
-	t.check(grips >= 2, "it gets hold of a man who stands there: %d of 3" % grips)
-	t.check(through >= 2, "and he goes through what it looked at, or what is beside it: %d of 3" % through)
+	t.check(grips >= 5, "it gets hold of a man who stands there: %d of 8" % grips)
+	t.check(through >= 4, "and he goes through what it looked at, or what is beside it: %d of 8" % through)
 
 
 func test_the_same_seed_does_the_same() -> void:
