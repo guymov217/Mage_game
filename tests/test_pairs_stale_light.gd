@@ -56,7 +56,13 @@ func _fan(task: String) -> void:
 					var before := hits.size()
 					for i in (4 if task=="twice" else 1):
 						var at: Vector3 = fan.figs[mini(1,fan.figs.size()-1)].at if not fan.figs.is_empty() else third.at
-						m.court.solid.spawn({"caster":me,"school":"earth","form":"bolt","mat":"stone_pebble","cast":8446+i,"pos":at+Vector3.LEFT*1.2,"vel":Vector3.RIGHT*22.0,"g":0.0,"size_m":0.1,"mass_kg":0.9})
+						# (From the side where no desk of the room stands between.)
+						var to := Vector3.RIGHT
+						for side: Vector3 in [Vector3.RIGHT,Vector3.LEFT]:
+							if c.sees(at-side*0.9,at) and c.sees(at,at-side*1.1):
+								to = side
+								break
+						m.court.solid.spawn({"caster":me,"school":"earth","form":"bolt","mat":"stone_pebble","cast":8446+i,"pos":at-to*0.9,"vel":to*22.0,"g":0.0,"size_m":0.1,"mass_kg":0.9})
 						await Kit.steps(self,14)
 					t.check(notes.has("late_hit") and hits.size()>before,"a shot at where he was strikes him now")
 					t.check(float(notes.get("late_J",99.0))<0.9*22.0*0.34,"at a third: %.1f" % float(notes.get("late_J",0.0)))

@@ -160,8 +160,8 @@ func intercept(p: SolidPieces.Piece,cut: Dictionary) -> bool:
 		for i in range(int(cut.fig),q.figs.size()):
 			line.append(q.figs[i].at+UP*0.15)
 		line.append(f.torso.global_position+UP*0.15)
-		threads.append({"points":line,"born":age})
-		splash(cut.at,-way,14,2.3,0.055,[WHITE,BLUE,PALE],1.0)
+		threads.append({"points":line,"born":age,"f":f,"way":way})
+		splash(cut.at,-way,26,2.8,0.07,[WHITE,BLUE,PALE],1.2)
 		cue("prism_split",cut.at)
 		if not warded(f,way,part.global_position,"light"):
 			var h := blow(f,part,part.to_global(cut.local),way,J*float(cfg.share),p.school,"blunt")
@@ -169,12 +169,24 @@ func intercept(p: SolidPieces.Piece,cut: Dictionary) -> bool:
 				h.set_meta(&"bone_safe",true)
 				eats(h,float(cfg.pit_m))
 				pay_off(f,way,float(cfg.late_mps)*clampf(J/float(cfg.full_J),0.5,1.0)/maxf(0.1,Tuning.f("knockback.gain_hit")),look_of(),"light")
+				_jolt(f,way)
 				note("late_hit",f.get_instance_id())
 				note("late_J",J*float(cfg.share))
 	p.pos = cut.at
 	p.state = SolidPieces.GONE
 	p.outcome = "blocked"
 	return true
+
+
+## Struck out of nothing: nobody is before him, and his own past has just been hit. His back arches the way the shot went, his
+## arms fly up and go slack.
+func _jolt(f: Fighter,way: Vector3) -> void:
+	splash(f.torso.global_position+UP*0.15,way,18,2.6,0.06,[WHITE,BLUE,PALE],1.2)
+	if f is Creature or f.state!="stand" or Knockback.guarded(f):
+		return
+	var flat := way.slide(UP).normalized()
+	f.reel(flat*float(cfg.jolt_mps),float(cfg.jolt_s),0.0,UP.cross(flat)*float(cfg.jolt_rad),float(cfg.jolt_s),0.16)
+	f.slack_arms(0.12,0.4,0.25)
 
 
 static func look_of() -> Dictionary:
@@ -196,7 +208,7 @@ func work(dt: float) -> void:
 		if q.gone:
 			fans.erase(q)
 			q.queue_free()
-	threads = threads.filter(func(q): return age-float(q.born) < 0.3)
+	threads = threads.filter(func(q): return age-float(q.born) < float(cfg.thread_s))
 	if fans.is_empty() and screen != null and spec.form != "raise":
 		_unscreen()
 
@@ -299,10 +311,20 @@ func paint(out: Array) -> void:
 	if halo.is_finite():
 		_sign(out,halo+UP*0.9,t)
 	for q: Dictionary in threads:
-		var u := (age-float(q.born))/0.3
+		var u := (age-float(q.born))/float(cfg.thread_s)
 		var line: Array = q.points
 		for i in line.size()-1:
-			Ink.line(out,line[i],line[i+1],0.07*(1.0-u)+0.01,WHITE if i%2 else BLUE,1.3*(1.0-u))
-		var at := clampf(u*2.2,0.0,0.999)*(line.size()-1)
-		if u < 0.46:
-			out.append(VoxelShape.cube((line[int(at)] as Vector3).lerp(line[int(at)+1],at-int(at)),0.2,WHITE,1.5))
+			Ink.line(out,line[i],line[i+1],0.11*(1.0-u*u)+0.01,WHITE if i%2 else BLUE,1.6*(1.0-u))
+		# The blow itself, a bright lump, runs the line from what he was to what he is; there it bursts in a ring round him.
+		var at := clampf(u*3.4,0.0,0.999)*(line.size()-1)
+		if u < 0.3:
+			for i in 5:
+				var back := maxf(0.0,at-i*0.12)
+				out.append(VoxelShape.cube((line[int(back)] as Vector3).lerp(line[int(back)+1],back-int(back)),0.27-0.04*i,WHITE if i<2 else BLUE,1.9))
+		elif is_instance_valid(q.f) and is_instance_valid(q.f.torso):
+			var w := (u-0.3)/0.7
+			var mid: Vector3 = q.f.torso.global_position+UP*0.15
+			var side: Vector3 = (q.way as Vector3).cross(UP).normalized()
+			for i in 30:
+				var g := TAU*i/30.0
+				out.append(VoxelShape.cube(mid+(side*cos(g)+UP*sin(g))*(0.35+0.75*sqrt(w)),0.085*(1.0-w),WHITE if i%2 else BLUE,1.7*(1.0-w)))

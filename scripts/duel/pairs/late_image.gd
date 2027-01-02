@@ -5,7 +5,7 @@ extends Node3D
 const Print := preload("res://scripts/duel/pairs/light_print.gd")
 const UP := Vector3.UP
 const PEARL := Color("fffdf4")
-const SHADE := Color("6f86b8")
+const SHADE := Color("3f5aa6")
 const BLUE := Color("6db4ff")
 var c: Node
 var cfg: Dictionary
@@ -52,11 +52,11 @@ func _take() -> void:
 		var image := Print.new()
 		image.shared = _skins
 		image.deep = SHADE
-		image.edge = PEARL
+		image.edge = Color("b9d2ff")
 		image.rim = BLUE
-		image.glow = 0.27
+		image.glow = 0.34
 		image.folds = 0.8
-		image.alpha = 0.66
+		image.alpha = 0.5
 		add_child(image)
 		image.place(f, at, 99.0)
 		q.image = image
@@ -170,7 +170,7 @@ func _process(_dt: float) -> void:
 		if not is_instance_valid(q.image):
 			continue
 		var back := float(figs.size() - 1 - i) / maxf(1.0, many)
-		var see := lerpf(0.92, 0.42, clampf(back, 0.0, 1.0)) * smoothstep(0.22, 0.6, (q.at as Vector3).distance_to(here))
+		var see := lerpf(0.9, 0.4, clampf(back, 0.0, 1.0)) * smoothstep(0.34, 0.75, (q.at as Vector3).distance_to(here))
 		var lit := maxf(0.0, 1.0 - (float(c.age) - float(q.get("lit", -9.0))) / 0.3)
 		q.image.visible = see > 0.02
 		q.image.thin(1.0 - clampf(see + lit, 0.0, 1.0))
