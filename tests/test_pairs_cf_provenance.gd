@@ -217,7 +217,8 @@ func _bolt_credit(id: String) -> void:
 		_remember_card(c, credit)
 		var notes: Dictionary = c.told
 		var removed := await until(4 * HZ, func(): return _sweep_loss(w, instance_from_id(int(w.target)) as Creature) and _rider(notes, credit, w.target, false))
-		t.check(removed and notes.has("paid_off"), "%s Bolt trial %d must remove its own cells and affect the walking target, lost %d, %s" % [id, w.trial, w.lost, notes.keys()])
+		t.check(removed and notes.has("paid_off"), "%s Bolt trial %d must remove its own cells and affect the walking target, lost %d of %d, %s" % [id, w.trial, w.lost, w.before, notes.keys()])
+		print("lost ", id, " ", w.lost, " of ", w.before)
 	await shut(d)
 
 

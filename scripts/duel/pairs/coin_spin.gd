@@ -375,6 +375,7 @@ func slap(f: Fighter, parts: Array, v := -1.0) -> void:
 	elif said != "untouched":
 		cast.struck[f.get_instance_id()] = true
 		cast.body_affected.emit(f)
+		cast.note("pressure", f.get_instance_id())
 		cast.note("swept", f.get_instance_id())
 		cast.note("sideways", side * v)
 	cast.cue("log_land", on)
