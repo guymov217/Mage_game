@@ -63,8 +63,9 @@ static func cloths(subject: String, payload: String, form: String, backwards := 
 	if not out.is_empty():
 		out[-1].last = true
 		out[-1].form = form
+		out[-1].before = subject if out.size() > 1 and Line.is_moved(subject, payload, form) else ""
 	for c: Dictionary in out:
-		c.key = "%s %s %s %s" % [c.school, c.form, c.first, c.backwards]
+		c.key = "%s %s %s %s %s" % [c.school, c.form, c.first, c.backwards, c.get("before", "")]
 	return out
 
 
@@ -180,6 +181,10 @@ static func lay(c: Dictionary, spec: Dictionary, room: Rect2, ending := true, mo
 	var tail := PackedVector2Array()
 	if ending and parts.size() > 1:
 		tail = parts[1].points
+		if c.get("before", "") != "":          # (after some first signs the same ending has to leave another way)
+			tail = Line.ending_of(c.school, c.form, c.before)
+			for i in tail.size():
+				tail[i] += sign[-1]
 		if spec.cap == 0.15:
 			var out := PackedVector2Array()
 			for p in tail:

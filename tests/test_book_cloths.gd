@@ -162,3 +162,50 @@ func test_the_name_on_the_page_is_where_one_writes_his_own() -> void:
 		t.eq((page.find_child("Title", true, false) as Button).text, "Brass ember", "and shown")
 	page.queue_free()
 	await get_tree().process_frame
+
+
+func test_the_book_shows_the_line_the_recognizer_was_asked_about() -> void:
+	var moved := 0
+	var ids: Array = Paint.SCHOOLS.keys()
+	for a: String in ids:
+		for b: String in ids:
+			for form: String in FORMS:
+				if a == b or form == "burst" or not Line.is_moved(a, b, form):
+					continue
+				moved += 1
+				if moved % 7 != 0:
+					continue
+				var all := Paint.cloths(a, b, form)
+				var l := Paint.lay(all[1], Paint.SPEC.page, Rect2(0, 0, 130, 130))
+				var asked: PackedVector2Array = Line.parts(a, b, form)[-1].points
+				var off: float = ((l.tail[-1] - l.sign[-1]) / l.k).distance_to(asked[-1] - asked[0])
+				t.check(off < 0.01, "%s + %s / %s is drawn another way than it was read (%.2f)" % [a, b, form, off])
+	t.check(moved > 300, "%d pairs have a way of their own" % moved)
+
+
+func test_a_cloth_cut_beforehand_is_the_same_cloth() -> void:
+	var all := Paint.cloths("ice", "water", "rune")
+	Cloth.warm(all, "page")
+	Cloth.warm(all, "list")
+	var made := Cloth.prepare(all, "page")
+	t.check(made.base is ArrayMesh and made.pieces.size() == 3, "all its pieces are there")
+	t.check(Cloth.prepare(all, "page") == made and Cloth.prepare(all, "list").pieces.is_empty(), "and it is cut once")
+
+
+func test_the_longest_name_is_whole_in_every_language() -> void:
+	var was: String = Loc.code()
+	var face_of := preload("res://scripts/ordan/hub/hub_fonts.gd")
+	for lang: Variant in Loc.LANGS:
+		var code: String = lang.code if lang is Dictionary else (lang[0] if lang is Array else lang)
+		Loc.apply(code)
+		var long := ["", 0.0]
+		for a: String in Paint.SCHOOLS:
+			for b: String in [""] + Paint.SCHOOLS.keys():
+				for form: String in FORMS:
+					var line := Book.title({"state": "known", "subject": a, "payload": b if b != a else "", "form": form})
+					var w: float = face_of.face(true).get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+					if w > long[1]:
+						long = [line, w]
+		print("CLOTHS longest name %s: %s, %d of 560 at 20 px" % [code, long[0], long[1]])
+		t.check(long[1] <= 560.0, "%s: %s is wider than the leaf" % [code, long[0]])
+	Loc.apply(was)

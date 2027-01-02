@@ -15,13 +15,17 @@ const PEN_OF := {"air": 0.072, "psychic": 0.062, "sound": 0.072, "chaos": 0.058,
 	"gravity": 0.072, "beasts": 0.08, "size": 0.085, "arcane": 0.085, "time": 0.085, "shadow": 0.085, "blades": 0.085}
 static var _known := {}
 static var _chosen := {}
+static var _lock := Mutex.new()                    # (cloths are also cut on other threads: spell_cloth.gd)
 
 
 static func parts(subject: String, payload: String, form: String, backwards := false) -> Array:          # (backwards: an inverse spell)
 	var key := "%s %s %s %s" % [subject, payload, form, backwards]
+	_lock.lock()
 	if not _known.has(key):
 		_known[key] = _parts(subject, payload, form, backwards)
-	return _known[key]
+	var out: Array = _known[key]
+	_lock.unlock()
+	return out
 
 
 static func sign_of(school: String) -> PackedVector2Array:
@@ -101,8 +105,10 @@ static func _parts(subject: String, payload: String, form: String, backwards: bo
 ## way that lies clearest of the sign (data/book_endings.json, chosen by tools/pick_book_endings.gd; a number: that one of ways_of). Some signs
 ## before it make the reader take it for something else: for those pairs another way is kept (tools/pick_pair_endings.gd).
 static func ending_of(school: String, form: String, before := "") -> PackedVector2Array:
+	_lock.lock()
 	if _chosen.is_empty():
 		_chosen = JSON.parse_string(FileAccess.get_file_as_string("res://data/book_endings.json"))
+	_lock.unlock()
 	var out := PackedVector2Array()
 	var way: Variant = _chosen.get(school + " " + form)
 	if before != "" and _chosen.has("%s+%s %s" % [before, school, form]):
@@ -120,6 +126,12 @@ static func ending_of(school: String, form: String, before := "") -> PackedVecto
 		if out.size() < 5:
 			out = _straight(out)
 	return out
+
+
+## After this first sign the second one's ending goes another way than it usually does.
+static func is_moved(first: String, second: String, form: String) -> bool:
+	ending_of(second, form)
+	return _chosen.has("%s+%s %s" % [first, second, form])
 
 
 ## Of the ways an ending may be drawn, the one that keeps clear of what is there already.

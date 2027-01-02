@@ -181,6 +181,9 @@ func _build() -> void:
 	var high := []                                 # [rect, height] of every board
 	var owned := {}
 	for s: Dictionary in view.solids:
+		if s.kind == "sign":
+			_warm(s.cloths, s.rect.size, s.small)
+	for s: Dictionary in view.solids:
 		var side := side_of(s.rect)
 		if s.kind in ["row", "tab"]:
 			side = side_of(s.rect)
@@ -218,6 +221,15 @@ func _build() -> void:
 			var q := _words(lying[side], side)
 			_hinge(side).add_child(q)
 			_pieces.append(q)
+
+
+	for near: Array in view.near():
+		_warm(near[0], near[1], near[2])
+
+
+static func _warm(all: Array, size_: Vector2, small: bool) -> void:
+	var cell := View.SMALL_CELL if small else FINE
+	Cloth.warm(all, "list" if small else "page", -1, View.cells(size_, cell), {"cell": cell})
 
 
 ## Pieces of the view's picture, each at the height of what it is written on.

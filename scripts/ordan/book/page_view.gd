@@ -168,6 +168,19 @@ func _small_line(row: Dictionary, where: Rect2) -> void:
 	_solid("sign", where, {"cloths": cloths(row), "small": true, "raised": row == rows[active]})
 
 
+## What the reader may turn to next, for the scissors: [cloths, the cloth's size, small].
+func near() -> Array:
+	var out := []
+	if solids.any(func(s: Dictionary) -> bool: return s.kind == "sign" and not s.small):
+		for i in [active + 1, active - 1]:
+			if i >= 0 and i < rows.size():
+				out.append([cloths(rows[i]), BIG.size, false])
+		var first := floori(float(active) / PAGE) * PAGE + PAGE
+		for i in range(first, mini(first + PAGE, rows.size())):
+			out.append([cloths(rows[i]), Vector2(PAIR_W, LIST_H - 19), true])
+	return out
+
+
 func _big_line(row: Dictionary) -> void:
 	_field = BIG
 	_solid("sign", _field, {"cloths": cloths(row), "small": false})
