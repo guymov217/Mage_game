@@ -102,3 +102,69 @@ func test_raise_aims_at_a_live_cap_with_a_real_sweep() -> void:
 		if t.check(await until(HZ, func(): return not reports.is_empty()), "the shot reached a body"):
 			t.check(reports[0].h.has_meta(&"pure_edge") and reports[0].res.get("severed", []).is_empty(), "first fresh hit is still stage one")
 	await Kit.close(self, m)
+
+
+## A real thing of the yard with a model of pieces, set in the lane.
+func _thing(m: DuelMatch, at: Vector3, tall := 1.0) -> Breakable:
+	var b = preload("res://tests/wave1c_kit.gd").tall_thing(m.court, at, tall)
+	t.check(b != null, "a thing tall enough")
+	return b
+
+
+func test_a_thing_stands_whole_for_a_second_and_then_its_upper_half_slides_off() -> void:
+	var m = await duel()
+	await lane(m, 7.0, 5.0)
+	var f = m.wizard(1).f
+	var b = _thing(m, foot_of(m.wizard(0).f).lerp(foot_of(f), 0.45), 1.4)
+	if b == null:
+		return
+	var had = b._chunks.size()
+	var c = await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if boil_paid(c, ID, "bolt"):
+		var marks: Dictionary = c.told
+		if t.check(await until(HZ, func(): return marks.has("standing")), "cut"):
+			var where = b.global_position
+			t.check(await until(HZ / 2, func(): return not c.struck.is_empty()), "the plane goes on to the man behind it (%s)" % [marks.keys()])
+			await Kit.steps(self, HZ / 2)
+			t.check(is_instance_valid(b) and not b.broken and b._alive_count() == b._chunks.size() and b.global_position == where and not marks.has("slides"), "for a while nothing has happened (%s)" % [[b.model, b.broken, b._alive_count(), b._chunks.size(), b.global_position - where, marks.keys()] if is_instance_valid(b) else "gone"])
+			if t.check(await until(HZ, func(): return marks.has("slides")), "then the upper half goes"):
+				var top: RigidBody3D = marks.slides
+				var from = top.global_position
+				await Kit.steps(self, HZ / 3)
+				var went = top.global_position - from
+				t.check(went.length() > 0.12 and went.length() < 0.5 and absf(went.y) < 0.12, "slowly, along the cut (%.2f, %.2f)" % [went.length(), went.y])
+				t.check(await until(3 * HZ, func(): return marks.has("falls")), "and falls")
+				t.check(not is_instance_valid(b) or b.broken or b._alive_count() < had or not b._chunks.is_empty(), "the foot stays")
+	await Kit.close(self, m)
+
+
+func test_a_wall_that_carries_only_takes_the_line() -> void:
+	var m = await duel()
+	await lane(m, 7.0, 5.0)
+	var c = await cast_pair(m, BOOK[ID], "nova", m.wizard(1).f.torso.global_position)
+	if boil_paid(c, ID, "nova"):
+		var stone: Array = Breakable.all.filter(func(b): return is_instance_valid(b) and b.masonry and not b.broken and m.court.is_ancestor_of(b))
+		if t.check(not stone.is_empty(), "masonry in the yard"):
+			var b: Breakable = stone[0]
+			t.check(not c.still.mark(b, b.global_position + UP * 0.2, UP, Vector3.RIGHT), "no part of it moves")
+			await Kit.steps(self, HZ * 3 / 2)
+			t.check(is_instance_valid(b) and not b.broken, "it stands")
+	await Kit.close(self, m)
+
+
+func test_what_is_thrown_at_the_wearer_comes_in_two() -> void:
+	var m = await lab_match(BOOK[ID])
+	await lane(m, 6.0, 5.0)
+	var own = m.wizard(0).f
+	var c = await cast_pair(m, BOOK[ID], "imbue", m.wizard(1).f.torso.global_position, 0.16)
+	if boil_paid(c, ID, "imbue"):
+		var took = []
+		m.court.hits.landed.connect(func(h: HitEvent, who: Fighter, _p: VoxelPart, _r: Dictionary) -> void:
+			if who == own:
+				took.append(h))
+		var p = stone_at(m, own.torso.global_position)
+		var marks: Dictionary = c.told
+		t.check(await until(HZ, func(): return marks.has("in_two")), "the stone is parted before it reaches him")
+		await Kit.steps(self, HZ / 4)
+		t.check(p.state == SolidPieces.GONE and took.is_empty() and c.coat <= 0.0, "once, and he is not hit")
+	await Kit.close(self, m)

@@ -189,3 +189,57 @@ func test_the_last_broken_thread_releases_the_sweep_immediately() -> void:
 		t.check(c.echoes.is_empty() and c.screen==null and c not in m.court.solid.blade_walls,"the sweep releases before retirement")
 		t.check(c.ev.blood_debt==paid and not c.retired,"the dispel only removes the witness and its sweep")
 	await Kit.close(self,m)
+
+
+func test_the_doll_is_shot_and_the_man_flies_the_same_way() -> void:
+	var m = await duel()
+	await lane(m,6.4,5.0)
+	var f = m.wizard(1).f
+	var c = await _image(m)
+	if is_instance_valid(c):
+		var q: Dictionary = c.echoes[f.get_instance_id()]
+		await Kit.steps(self,HZ*5/2)
+		var own = foot_of(f)
+		var foot: Vector3 = q.image.foot
+		t.check((foot-own).slide(UP).length()<2.0 and q.at.y-foot.y<(f.torso.global_position.y-own.y)*0.7,"it stands beside him, waist high %s %s q %.2f torso %.2f" % [foot, own, q.at.y, f.torso.global_position.y])
+		var from = f.torso.global_position
+		var p = _pellet(m,q.at,0.0,4821)
+		p.mass_kg = 0.8
+		p.p0 = 0.8*16.0
+		var notes: Dictionary = c.told
+		if t.check(await until(HZ/2,func(): return notes.has("shoved")),"the push goes over the thread"):
+			t.check(float(notes.shove_mps)>4.0 and int(q.shoves)==1,"by the shot's weight, one of two")
+			await Kit.steps(self,HZ/2)
+			var went = (f.torso.global_position-from).slide(UP)
+			t.check(went.dot(Vector3.LEFT)>1.0 and went.normalized().dot(Vector3.LEFT)>0.8,"he went the way the shot went: %s" % went)
+			_pellet(m,q.at,0.0,4822)
+			await Kit.steps(self,HZ/4)
+			t.check(int(q.shoves)==1,"no second push within two seconds")
+	await Kit.close(self,m)
+
+
+func test_life_ends_the_thread_and_a_ward_takes_the_push() -> void:
+	for how: String in ["life","ward"]:
+		var m = await duel()
+		await lane(m,6.4,5.0)
+		var f = m.wizard(1).f
+		var c = await _image(m)
+		if is_instance_valid(c):
+			var q: Dictionary = c.echoes[f.get_instance_id()]
+			var notes: Dictionary = c.told
+			if how=="life":
+				pairs_of(m).touch("life","bolt",f.torso.global_position)
+				await Kit.steps(self,2)
+				t.check(notes.has("thread_ended") and c.echoes.is_empty(),"life ends the thread")
+			else:
+				await Kit.steps(self,HZ*2)
+				var hand = m.casters[1].input
+				hand.press(1-hand.wand_hand())
+				await Kit.steps(self,22)
+				var p = _pellet(m,q.at,0.0,4831)
+				p.pos = q.at-Vector3(1.18,0.0,0.0)        # (from the side he is turned to)
+				p.prev = p.pos
+				p.vel = Vector3.RIGHT*16.0
+				await Kit.steps(self,HZ/4)
+				t.check(not notes.has("shoved"),"a Ward turned to the shot takes the push")
+		await Kit.close(self,m)

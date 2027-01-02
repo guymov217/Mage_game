@@ -632,8 +632,9 @@ func test_cold_bones_and_blades_follow_the_sighting() -> void:
 	_shadow_plays(sense, me, runner, "an open crossing", {
 		"ice+necromancy": "wall", "necromancy+ice": "wall", "telekinesis+necromancy": "wall",
 		"necromancy+telekinesis": "rune", "necromancy+blades": "wall", "blades+necromancy": "wall"})
+	# (Frozen Dead answers a rush with its ring: his own likeness in front of him; a book of walls alone still gives the row.)
 	_shadow_plays(sense, me, rush, "a close charge", {
-		"ice+necromancy": "wall", "necromancy+ice": "nova", "telekinesis+necromancy": "nova",
+		"ice+necromancy": "nova", "necromancy+ice": "nova", "telekinesis+necromancy": "nova",
 		"necromancy+telekinesis": "rune", "necromancy+blades": "nova", "blades+necromancy": "wall"})
 	_shadow_plays(sense, me, planted, "a planted rival inside the ring", {
 		"ice+necromancy": "nova", "necromancy+ice": "nova", "telekinesis+necromancy": "nova",

@@ -241,3 +241,55 @@ func test_the_first_missing_cell_preserves_only_the_rest_of_the_real_patch() -> 
 				await Kit.steps(self,3)
 				t.check(notes.has("restored") and not q.cell.ad.has("swapped_cells") and not panel.has_meta(&"ord_entry_trade"),"the last missing cell releases the trade")
 	await Kit.close(self,m)
+
+
+func test_the_whole_robe_turns_and_the_thing_wears_it() -> void:
+	for how: String in ["time","reverse","broken","step"]:
+		var m = await duel()
+		await lane(m,6.2,5.0)
+		var f = m.wizard(1).f
+		var panel = _wood(m,true)
+		panel.kind = "stone"
+		await Kit.steps(self,3)
+		var tough = float(f.mods.toughness)
+		var c = await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+		if windy_paid(c,ID,"bolt") and t.check(await until(HZ*2,func(): return c.told.has("rings")),"two rings round him"):
+			var notes: Dictionary = c.told
+			t.check(not notes.has("traded"),"they turn first")
+			if how=="step":
+				f.teleport(foot_of(f)+Vector3(0.0,0.0,2.2),true)
+				await Kit.steps(self,HZ*3/4)
+				t.check(notes.has("slipped_out") and not notes.has("traded"),"who is gone when they close is spared")
+			elif t.check(await until(HZ,func(): return notes.has("traded")),"traded"):
+				t.check(notes.traded=="stone" and f.has_meta(&"traded_matter") and panel.has_meta(&"cloth_thing"),"he is stone, the block is cloth")
+				await Kit.steps(self,3)
+				t.check(is_equal_approx(float(f.mods.toughness),tough*2.0) and f.slow_factor<=0.71 and f.slow_timer>0.0,"slow, and hits count half")
+				match how:
+					"reverse": pairs_of(m).alchemy_contact(f.torso.global_position)
+					"broken": panel.away()
+					_: await Kit.steps(self,3*HZ)
+				await Kit.steps(self,6)
+				t.check(notes.has("given_back") and not f.has_meta(&"traded_matter") and is_equal_approx(float(f.mods.toughness),tough) and (not is_instance_valid(panel) or not panel.has_meta(&"cloth_thing")),"both are given back ("+how+")")
+		await Kit.close(self,m)
+
+
+func test_a_stone_goes_through_a_cloth_thing() -> void:
+	var m = await lab_match(BOOK[ID])
+	await lane(m,8.0,5.0)
+	var own = foot_of(m.wizard(0).f)
+	var panel = _wood(m)
+	panel.global_position = own+Vector3(2.2,0.0,0.0)
+	await Kit.steps(self,3)
+	var c = await cast_pair(m,BOOK[ID],"raise",own+Vector3(1.6,0.0,0.0))
+	if windy_paid(c,ID,"raise") and t.check(c.told.has("thing_traded"),"a thing in cloth"):
+		var b: Breakable = null
+		for e: Dictionary in c.traded.rows:
+			if e.thing.has_meta(&"cloth_thing"):
+				b = e.thing
+		if t.check(b==panel,"the one he pointed at"):
+			var at = b.global_position+UP*0.8
+			var p = SpellPhysics.bolt({"cast":991,"school":"earth","from":at+Vector3(2.4,0.0,0.0),"to":at,"size":1,"charge":1.0,"caster":m.wizard(1).f,"draw":false,"speed":14.0,"J":24.0})
+			var hp = b.hp
+			t.check(await until(HZ/2,func(): return c.told.has("through_cloth")),"the stone goes through")
+			t.check(p.vel.length()<5.5 and p.pos.x<b.global_position.x and is_equal_approx(b.hp,hp),"with a third of its pace")
+	await Kit.close(self,m)

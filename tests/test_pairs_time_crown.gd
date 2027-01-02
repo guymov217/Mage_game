@@ -72,7 +72,7 @@ func test_local_ice_or_chaos_cancels_the_unpaid_half() -> void:
 		await Kit.close(self, m)
 
 
-func test_both_crossings_spend_local_time_and_leave_with_their_speed() -> void:
+func test_both_crossings_stop_and_go_on_with_their_speed() -> void:
 	for reverse: bool in [false, true]:
 		var m := await lab_match(BOOK[ID], {"foe":"still"})
 		await lane(m, 7.8, 5.0)
@@ -91,7 +91,135 @@ func test_both_crossings_spend_local_time_and_leave_with_their_speed() -> void:
 				if t.check(p != null, "a swept crossing"):
 					var start := p.pos
 					await Kit.steps(self, HZ / 6)
-					t.check(p.in_flight() and absf((p.pos - mid).dot(way)) < 0.7 and p.pos.distance_to(start) > 0.1, "the real shot crawls through the suspended water")
+					var stood = p.pos
+					t.check(p.in_flight() and absf((p.pos - mid).dot(way)) < 0.95 and start.is_finite(), "the real shot enters the standing water")
 					await Kit.steps(self, HZ / 3)
-					t.check((p.pos - mid).dot(way) > 0.76 and p.vel.dot(way) > 15.5, "full speed after leaving")
+					t.check(p.pos.is_equal_approx(stood) and p.vel.is_zero_approx(), "and hangs still in it")
+					if t.check(await until(HZ, func(): return not p.vel.is_zero_approx()), "the water goes on"):
+						t.check(p.vel.dot(way) > 15.5, "and the shot with it at its old speed")
 		await Kit.close(self, m)
+
+
+## A loose lump of the room, as a smashed table leaves it.
+func _lump(m: DuelMatch, at: Vector3, v: Vector3) -> RigidBody3D:
+	var b = RigidBody3D.new()
+	var box = BoxShape3D.new()
+	box.size = Vector3.ONE * 0.14
+	var shape = CollisionShape3D.new()
+	shape.shape = box
+	b.add_child(shape)
+	b.collision_layer = Breakable.LAYER_RUBBLE
+	b.collision_mask = VoxelPart.LAYER_WORLD
+	m.court.add_child(b)
+	b.global_position = at
+	b.linear_velocity = v
+	b.angular_velocity = Vector3(2.0, 1.0, 0.0)
+	return b
+
+
+func _stop_in_flight(m: DuelMatch, c: Node) -> Dictionary:
+	var at: Vector3 = c.told.crown
+	var f = m.wizard(1).f
+	f.teleport(foot_of(f) + Vector3(0.0, 0.95, 0.0), true)
+	f.fall(1.2, true)
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.freeze:
+			p.linear_velocity = Vector3(1.6, 1.8, 0.0)
+	var fast = SpellPhysics.bolt({"cast": 411511, "school": "fire", "size": 1, "charge": 1.0, "from": at + Vector3(-1.9, 0.1, 1.0), "to": at + Vector3(4.0, 0.1, 1.0), "speed": 22.0, "J": 12.0, "draw": false, "caster": f})
+	var slow = SpellPhysics.bolt({"cast": 411512, "school": "earth", "size": 1, "charge": 1.0, "from": at + Vector3(1.8, 0.0, -1.0), "to": at + Vector3(-4.0, 0.0, -1.0), "speed": 9.0, "J": 12.0, "draw": false, "caster": m.wizard(0).f})
+	var lump = _lump(m, at + Vector3(-0.6, 0.35, -0.5), Vector3(2.5, 2.0, 0.0))
+	return {"f": f, "fast": fast, "slow": slow, "lump": lump}
+
+
+func test_everything_in_the_air_stops_and_goes_on_in_one_tick() -> void:
+	for end: String in ["time", "retire", "ice", "chaos"]:
+		var m = await duel()
+		await lane(m, 6.0, 5.0)
+		var c = await cast_pair(m, BOOK[ID], "bolt", m.wizard(1).f.torso.global_position)
+		if winter_paid(c, ID, "bolt") and t.check(await until(HZ, func(): return c.told.has("crown")), "the crown stands"):
+			var o = _stop_in_flight(m, c)
+			var f: Fighter = o.f
+			var fast: SolidPieces.Piece = o.fast
+			var slow: SolidPieces.Piece = o.slow
+			var lump: RigidBody3D = o.lump
+			t.check(await until(HZ / 3, func(): return c.air.count() >= 4), "two shots, a lump and a man hang (%s)" % [c.air.held.map(func(e): return e.kind)])
+			var man = f.torso.global_position
+			var spot = lump.global_position
+			var shot = fast.pos
+			await Kit.steps(self, HZ / 4)
+			t.check(f.torso.global_position.distance_to(man) < 0.06 and lump.global_position.is_equal_approx(spot) and fast.pos.is_equal_approx(shot), "%s: nothing moves (man %.3f, %s, %s, ground %s air %.2f %s)" % [end, f.torso.global_position.distance_to(man), c.air.held.map(func(e): return e.kind), c.told.keys(), f.on_ground, f.air_time, f.state])
+			var going = {}
+			var tick = {"n": 0}
+			match end:
+				"retire":
+					c.retire()
+				"ice", "chaos":
+					pairs_of(m).touch(end, "blunt", c.told.crown)
+			for i in HZ + 10:
+				tick.n = i
+				if not going.has("fast") and (not fast.in_flight() or not fast.vel.is_zero_approx()): going["fast"] = i
+				if not going.has("slow") and (not slow.in_flight() or not slow.vel.is_zero_approx()): going["slow"] = i
+				if not going.has("lump") and not lump.freeze: going["lump"] = i
+				if not going.has("man") and Knockback.com_velocity(f).length() > 0.5: going["man"] = i
+				if going.size() == 4:
+					break
+				await Kit.steps(self, 1)
+			t.check(going.size() == 4 and going.values().max() - going.values().min() <= (3 if end != "ice" else 40), "%s: all of it in the same instant %s" % [end, going])
+			match end:
+				"time", "retire":
+					t.check(fast.vel.length() > 21.0 and fast.vel.normalized().dot(Vector3.RIGHT) > 0.99 and slow.vel.length() > 8.5 and slow.vel.normalized().dot(Vector3.LEFT) > 0.9, "each on its own way at its own speed")
+					t.check(lump.linear_velocity.x > 2.0, "the lump too")
+				"ice":
+					t.check(not fast.in_flight() and not slow.in_flight() and c.told.has("shattered"), "the ice breaks with what it holds")
+				"chaos":
+					t.check(absf(fast.vel.length() - 22.0) < 0.6 and fast.vel.normalized().dot(Vector3.RIGHT) < 0.95, "chaos turns it, at the same speed")
+			t.check(not fast.has_meta(&"catcher_hold") and not lump.has_meta(&"hour_debris"), "no mark is left on them")
+			lump.queue_free()
+		await Kit.close(self, m)
+
+
+func test_who_walks_is_never_held() -> void:
+	var m = await duel()
+	await lane(m, 6.0, 5.0)
+	var f = m.wizard(1).f
+	var c = await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if winter_paid(c, ID, "bolt") and t.check(await until(HZ, func(): return c.told.has("crown")), "the crown stands round him"):
+		await Kit.steps(self, HZ / 2)
+		t.check(not c.told.has("hangs_man") and not c.air.held.any(func(e): return e.kind == "man"), "his feet are on the floor (%s)" % [c.air.held.map(func(e): return e.kind)])
+	await Kit.close(self, m)
+
+
+func test_it_opens_on_a_shot_that_is_coming() -> void:
+	var m = await duel()
+	await lane(m, 9.0, 5.0)
+	var own = m.wizard(0).f
+	var f = m.wizard(1).f
+	var mine = own.torso.global_position
+	var p = SpellPhysics.bolt({"cast": 411513, "school": "fire", "size": 1, "charge": 1.0, "from": f.torso.global_position + Vector3(-0.7, 0.2, 0.0), "to": mine, "speed": 0.8, "J": 12.0, "draw": false, "caster": f})
+	p.g = 0.0
+	var c = await cast_pair(m, BOOK[ID], "bolt", p.pos)
+	if winter_paid(c, ID, "bolt"):
+		p.vel = p.pos.direction_to(mine) * 14.0
+		t.check(await until(HZ, func(): return c.told.has("caught_in_air")), "the water opens round the shot")
+		t.check(c.air.count() == 1 and p.vel.is_zero_approx() and p.in_flight(), "and it hangs there")
+		await Kit.steps(self, HZ + 4)
+		t.check(p.vel.length() > 13.0 or p.contacts > 0, "until the water goes on")
+	await Kit.close(self, m)
+
+
+func test_the_rune_throws_him_up_and_he_hangs_once() -> void:
+	var m = await duel()
+	await lane(m, 6.0, 5.0)
+	var f = m.wizard(1).f
+	var c = await cast_pair(m, BOOK[ID], "rune", foot_of(f))
+	if winter_paid(c, ID, "rune"):
+		var y = f.torso.global_position.y
+		if t.check(await until(2 * HZ, func(): return c.told.has("tossed")), "he is thrown up"):
+			t.check(await until(HZ, func(): return c.told.has("hangs_man")), "he stops with the drops")
+			var high = f.torso.global_position.y - y
+			t.check(high > 0.35, "over the floor (%.2f)" % high)
+			await Kit.steps(self, HZ / 2)
+			t.check(absf(f.torso.global_position.y - y - high) < 0.12, "and stays there")
+			await Kit.steps(self, HZ)
+			t.check(f.torso.global_position.y - y < 0.25 and f.alive, "then he comes down")
+	await Kit.close(self, m)

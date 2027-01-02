@@ -139,3 +139,75 @@ func test_actual_tooth_wound_on_a_moving_creature_precedes_slippery_skin() -> vo
 		if t.check(await until(HZ*3,func():return notes.has("fish")),"enemy wound"):
 			t.check(notes.get("receipt",0)==who and a.visual.cell_count()<count,"toad lost actual cells before slickness")
 	await shut(d)
+
+
+func test_the_bitten_wand_is_a_fish_and_comes_back() -> void:
+	for how: String in ["time","reverse","other_hand","walk"]:
+		var m = await duel()
+		await lane(m,5.4,5.0)
+		var wiz = m.wizard(1)
+		var f = wiz.f
+		var wand = wiz.held_wand()
+		var c = await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+		if windy_paid(c,ID,"bolt") and t.check(await until(HZ*3,func(): return c.told.has("wand_fish")),"the bite turns the wand"):
+			var notes: Dictionary = c.told
+			t.check(notes.wand_fish==wand and wiz.held_wand()==null and not wand.visible and f.has_meta(&"ord_wand_fish"),"the same wand has left his hand")
+			t.check(not m.casters[1].input.can_begin(Stroke.Hand.RIGHT),"nothing to draw with")
+			match how:
+				"reverse":
+					pairs_of(m).alchemy_contact(f.torso.global_position)
+					await Kit.steps(self,2)
+				"other_hand":
+					if t.check(await until(HZ,func(): return notes.has("leap")),"it leaps"):
+						m.casters[1].input.swap_t = 0.0
+						await Kit.steps(self,3)
+						t.check(notes.has("caught_dry") and is_instance_valid(f.weapons.get("L")),"the other hand has it, dry")
+				"walk":
+					if t.check(await until(HZ*2,func(): return notes.has("fell")),"it falls after the third leap"):
+						t.check(int(notes.get("leaps",0))==3,"three leaps")
+						var q: Dictionary = c.wands.rows.values()[0] if not c.wands.rows.is_empty() else {}
+						await Kit.steps(self,HZ/4)
+						if not q.is_empty():
+							f.teleport(Vector3(q.at.x,foot_of(f).y,q.at.z),true)
+							t.check(await until(HZ/2,func(): return notes.has("picked_up") or notes.has("wand_back")),"he walks to it and has it")
+				_:
+					t.check(await until(HZ*3,func(): return notes.has("wand_back")),"after two and a half seconds it is a wand")
+					t.check(notes.has("slap"),"it was on the floor before that")
+					t.check(float(notes.get("skid_m",9.0))<=1.55,"never far from him")
+			t.check(wiz.held_wand()==wand and wand.visible and not wand.freeze and not f.has_meta(&"ord_wand_fish"),"the same wand is back in his hand ("+how+")")
+		await Kit.close(self,m)
+
+
+func test_a_waiting_spell_waits_for_the_fish() -> void:
+	var m = await duel()
+	await lane(m,5.4,5.0)
+	var f = m.wizard(1).f
+	var pen = m.casters[1]
+	var c = await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if windy_paid(c,ID,"bolt"):
+		var ch = ChargedSpell.new()
+		ch.ev = CastEvent.new()
+		ch.ev.hand = Stroke.Hand.RIGHT
+		ch.t0 = pen.clock+30.0
+		pen.charge = ch
+		if t.check(await until(HZ*3,func(): return c.told.has("wand_fish")),"bitten"):
+			t.check(pen.charge==null,"put by")
+			var notes: Dictionary = c.told
+			t.check(await until(HZ*3,func(): return notes.has("wand_back")),"back")
+			t.check(notes.has("spell_waited") and pen.charge==ch,"the same spell waits at the tip")
+		if pen.charge==ch:
+			pen.charge = null
+	await Kit.close(self,m)
+
+
+func test_raised_beast_takes_a_stone_out_of_the_air() -> void:
+	var m = await lab_match(BOOK[ID])
+	await lane(m,8.0,5.0)
+	var own = foot_of(m.wizard(0).f)
+	var c = await cast_pair(m,BOOK[ID],"raise",own+Vector3(1.6,0.0,0.0))
+	if windy_paid(c,ID,"raise") and t.check(not c.pets.is_empty(),"it stands"):
+		var pet: Node3D = c.pets[0]
+		var at = pet.global_position+UP*0.6
+		var p = SpellPhysics.bolt({"cast":992,"school":"earth","from":at+Vector3(2.6,0.1,0.0),"to":at,"size":1,"charge":1.0,"caster":m.wizard(1).f,"draw":false,"speed":12.0,"J":20.0})
+		t.check(await until(HZ,func(): return c.told.has("snapped_up")) and p.cls=="fish","the stone comes down as a fish")
+	await Kit.close(self,m)

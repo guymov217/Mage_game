@@ -3232,22 +3232,30 @@
     ],
     "bot": [
       {
-        "form": "bolt",
-        "when": [
-          "still",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Saw a gap in the plate while the wearer is planted."
-      },
-      {
         "form": "nova",
         "when": [
           "close",
           "runs",
           "no_ward"
         ],
-        "why": "Cut into a runner’s greaves."
+        "why": "Saws at shin height all round, he cannot run through them."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "wood",
+          "no_ward"
+        ],
+        "why": "He stands behind wood: take the wood away and his shins with it."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "He stands on the floor and does not move: the disc runs there."
       },
       {
         "form": "rune",
@@ -3256,7 +3264,7 @@
           "on_floor",
           "near"
         ],
-        "why": "Leave a buried blade across the next step."
+        "why": "Leave a buried saw across his next step."
       }
     ]
   },
@@ -4882,12 +4890,20 @@
     ],
     "bot": [
       {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Stand his own likeness in front of whoever rushes in."
+      },
+      {
         "form": "bolt",
         "when": [
           "he_draws",
           "no_ward"
         ],
-        "why": "Catch the rival mid-stroke with a shard of ice."
+        "why": "He stands and draws: his likeness comes up behind his back."
       },
       {
         "form": "wall",
@@ -4896,15 +4912,7 @@
           "runs",
           "no_ward"
         ],
-        "why": "Stand a frozen guard in the path."
-      },
-      {
-        "form": "nova",
-        "when": [
-          "close",
-          "no_ward"
-        ],
-        "why": "Deny nearby remains to the next raise."
+        "why": "Stand a frozen row in the path."
       }
     ]
   },
@@ -7379,7 +7387,7 @@
           "on_floor",
           "no_ward"
         ],
-        "why": "Slice across belts before being surrounded."
+        "why": "One circle at hip height, through whoever closes in and what he hides behind."
       },
       {
         "form": "wall",
@@ -7388,7 +7396,7 @@
           "runs",
           "no_ward"
         ],
-        "why": "Let a charging foe meet the edge."
+        "why": "Let a charging foe meet the sheet."
       },
       {
         "form": "bolt",
@@ -7397,7 +7405,15 @@
           "he_draws",
           "no_ward"
         ],
-        "why": "A flat edge through the raised sleeve."
+        "why": "A flat edge through the raised sleeve and all that stands before it."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "wood",
+          "no_ward"
+        ],
+        "why": "He stands behind furniture: its upper half comes down on him."
       }
     ]
   },
@@ -7569,6 +7585,21 @@
       {
         "form": "nova",
         "when": [
+          "shots",
+          "close"
+        ],
+        "why": "Stop everything in the air round himself."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "shots"
+        ],
+        "why": "Open the crown on the shot that is coming."
+      },
+      {
+        "form": "nova",
+        "when": [
           "close",
           "no_ward"
         ],
@@ -7581,7 +7612,7 @@
           "he_draws",
           "no_ward"
         ],
-        "why": "Put a slow lane across the next incoming shot."
+        "why": "Stand a sheet of water where the next shot must pass."
       },
       {
         "form": "bolt",
@@ -17745,7 +17776,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Fan out biting jaws against a rush."
+        "why": "Three mouths at the hand that is about to strike."
       },
       {
         "form": "wall",
@@ -17755,7 +17786,7 @@
           "on_floor",
           "no_ward"
         ],
-        "why": "Eat a gap in the runner's cover."
+        "why": "Put a guard in the lane he runs."
       },
       {
         "form": "beam",
@@ -17764,7 +17795,7 @@
           "still",
           "no_ward"
         ],
-        "why": "Guide the bite at a planted rival."
+        "why": "He stands and draws: take the wand out of his hand."
       },
       {
         "form": "bolt",
@@ -17772,7 +17803,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Send a foldling to soften distant armour."
+        "why": "It runs the distance by itself; he must look at it and not at me."
       }
     ]
   },
@@ -22693,7 +22724,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Catch a rush and leave a target behind."
+        "why": "Print the rush at arm's length: the next shot throws it back."
       },
       {
         "form": "wall",
@@ -22703,7 +22734,7 @@
           "on_floor",
           "no_ward"
         ],
-        "why": "Put the thread across a runner's path."
+        "why": "Make the runner leave his doll behind him."
       },
       {
         "form": "beam",
@@ -22712,7 +22743,7 @@
           "still",
           "no_ward"
         ],
-        "why": "Pin a standing pose with the first jet."
+        "why": "Touch once, then draw him in by his doll."
       },
       {
         "form": "bolt",
@@ -22720,7 +22751,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Leave a puppet for a follow-up shot."
+        "why": "A doll does not dodge: shoot it next."
       }
     ]
   },
@@ -26089,7 +26120,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Trade the rush's armour against the entry patch."
+        "why": "Turn the rush to stone: it slows at once."
       },
       {
         "form": "rune",
@@ -26108,7 +26139,7 @@
           "still",
           "no_ward"
         ],
-        "why": "Read the first plate down the lane."
+        "why": "Let it creep up whoever stands."
       },
       {
         "form": "bolt",
@@ -26116,7 +26147,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Exchange part of a distant plate through a side gate."
+        "why": "Make him heavy, or wood for the fire that follows."
       }
     ]
   },
@@ -28198,7 +28229,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Spread equal current through a wet rush."
+        "why": "Six straight rays, none of them lost on the way."
       },
       {
         "form": "rune",
@@ -28211,13 +28242,21 @@
         "why": "Let a runner relay the charged step."
       },
       {
+        "form": "bolt",
+        "when": [
+          "wet",
+          "no_ward"
+        ],
+        "why": "He stands on wet floor: the line turns there and is as strong after it."
+      },
+      {
         "form": "beam",
         "when": [
           "near",
           "still",
           "no_ward"
         ],
-        "why": "Link the guard to other wet targets."
+        "why": "Hold the figure on whoever stands."
       },
       {
         "form": "bolt",
@@ -28225,7 +28264,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Arc through an exposed group."
+        "why": "A straight line the whole length of the yard."
       }
     ]
   },

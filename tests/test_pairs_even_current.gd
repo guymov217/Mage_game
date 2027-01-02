@@ -45,7 +45,7 @@ func _branch(case_: String) -> void:
 	var c := await cast_pair(m,BOOK[ID],"bolt",first.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
-		await Kit.steps(self,12)
+		await Kit.steps(self,HZ/2)
 		if t.check(one.size()==1,"the front conductor received one real hit"):
 			if case_=="both":
 				if t.check(two.size()==1 and notes.has("linked"),"the second wet body received one jump"):
@@ -110,3 +110,56 @@ func test_a_bystander_is_not_a_second_grabber() -> void:
 	await windy_sleeve(ID)
 	await windy_beast(ID,false)
 	await windy_beast(ID,true)
+
+
+func test_the_thread_runs_ahead_and_can_be_left() -> void:
+	var m = await duel()
+	await lane(m,6.0,5.0)
+	var f = m.wizard(1).f
+	var hits = gravity_hits(m,f,ORDER)
+	var c = await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if windy_paid(c,ID,"bolt") and t.check(await until(HZ/4,func(): return not c.figures.is_empty()),"the way is drawn"):
+		var fixed: Vector3 = c.figures[0].way[0].b
+		var told = c.told
+		t.check(hits.is_empty() and not c.figures[0].fired,"first only a thread")
+		f.teleport(foot_of(f)+Vector3(0.0,0.0,1.3),true)
+		await Kit.steps(self,HZ/8)
+		t.check(not is_instance_valid(c) or c.figures.is_empty() or (c.figures[0].way[0].b as Vector3).is_equal_approx(fixed),"it does not follow him")
+		await Kit.steps(self,HZ/2)
+		t.check(told.has("burned_at") and hits.is_empty(),"who stepped off is not hit")
+	await Kit.close(self,m)
+
+
+## True angles: off a wet floor the second leg climbs as steeply as the first came down, and whoever stands in it takes as much.
+func test_it_banks_off_a_wet_floor_at_a_true_angle() -> void:
+	var m = await duel()
+	await lane(m,6.4,5.0)
+	var f = m.wizard(1).f
+	var own = foot_of(m.wizard(0).f)
+	var mid = own.lerp(foot_of(f),0.55)
+	var hits = gravity_hits(m,f,ORDER)
+	pairs_of(m).water_floor.lay(mid,1.2,8.0)
+	var c = await cast_pair(m,BOOK[ID],"bolt",mid)
+	if windy_paid(c,ID,"bolt") and t.check(await until(HZ/4,func(): return not c.figures.is_empty()),"a figure"):
+		var way: Array = c.figures[0].way
+		if pairs_of(m).soaked(mid) and t.check(way.size()>=2,"it turns on the water"):
+			var a: Vector3 = (way[0].b-way[0].a).normalized()
+			var b: Vector3 = (way[1].b-way[1].a).normalized()
+			t.check(absf(a.y+b.y)<0.02 and a.slide(UP).normalized().dot(b.slide(UP).normalized())>0.995,"as steep up as it came down")
+			await Kit.steps(self,HZ/2)
+			t.check(hits.is_empty() or is_equal_approx(hits[0].h.momentum(),c.budget*float(c.cfg.hit_k)*minf(1.0,Tuning.f("combo.payload_share")*Tuning.f("spell.arcane_payload_power"))),"no loss at the corner")
+	await Kit.close(self,m)
+
+
+func test_the_rod_passes_on_any_lightning_that_meets_it() -> void:
+	var m = await lab_match(BOOK[ID])
+	await lane(m,8.0,5.0)
+	var f = m.wizard(1).f
+	var hits = gravity_hits(m,f,ORDER)
+	var c = await cast_pair(m,BOOK[ID],"raise",foot_of(m.wizard(0).f)+Vector3.RIGHT*1.4)
+	if windy_paid(c,ID,"raise") and t.check(not c.posts.is_empty(),"a rod"):
+		await Kit.steps(self,HZ*3/4)
+		t.check(hits.is_empty(),"he is out of its own reach")
+		pairs_of(m).touch("lightning","burn",c.posts[0]+UP*1.2)
+		t.check(await until(HZ,func(): return not hits.is_empty()),"the spark goes on to him")
+	await Kit.close(self,m)

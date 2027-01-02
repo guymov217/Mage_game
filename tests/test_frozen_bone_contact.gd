@@ -79,7 +79,7 @@ func _fall_case(move: String) -> void:
 				f.teleport(foot + Vector3.FORWARD * 1.07, true)
 			elif move == "cover":
 				_interpose(m, foot + Vector3.RIGHT * 0.5)
-			await Kit.steps(self, HZ / 2)
+			await Kit.steps(self, HZ)
 			if move == "stay":
 				t.check(landed.size() == 1 and marks.has("weight") and marks.has("pin"), "one real impact and one pin")
 				t.check(_exact(landed, touch), "fall damages the precise limb and surface touched by the ice")

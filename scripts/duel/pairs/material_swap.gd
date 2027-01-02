@@ -1,5 +1,7 @@
 extends "res://scripts/duel/pairs/door_cast.gd"
-## Both patches retain the identity of their actual material. The
+## He and the thing beside the caster trade matter (traded_matter.gd): two thin rings turn once, then his whole robe is what the thing was
+## and the thing hangs there in his cloth. The struck plate's patch is the small, exact part of the same trade:
+## both patches retain the identity of their actual material. The
 ## receiver may lose cells naturally. An unrelated replacement never
 ## inherits their weight, colour, wear or hardness.
 const Forge := preload("res://scripts/duel/pairs/forge_contact.gd")
@@ -10,11 +12,133 @@ const HONEY := Color("f9c954")
 var entry := {}
 var pending := []
 var swaps := []
+const Traded := preload("res://scripts/duel/pairs/traded_matter.gd")
+var traded: RefCounted
+var rings := []                       # {f, at, kind, thing, born, due, secs}: turning; whoever is no longer there when they close is spared
+var _climb := {}
+
+
 
 
 func start() -> void:
+	traded = Traded.new(self)
 	entry = _read_entry()
 	super()
+
+
+func spend_leaf(f: Fighter,ev_: HitEvent,part: VoxelPart) -> bool:
+	return traded.hit_on(f,ev_,part)
+
+
+## (asked by the fighter while his robe is iron or bronze): a light edge only scores it, and it weighs.
+func mail_load(_f: Fighter) -> float:
+	return float(cfg.iron_kg)
+
+
+func turn_edge(f: Fighter,part: VoxelPart,_at: Vector3,J: float) -> bool:
+	return traded.has(f) and part!=f.head and J<float(cfg.iron_turns_J)
+
+
+## The thing nearest to `at` that has a matter to give.
+func _thing_by(at: Vector3,r: float,but: Array = []) -> Breakable:
+	var best: Breakable = null
+	for b: Breakable in Breakable.all:
+		if not is_instance_valid(b) or b.broken or not b.is_inside_tree() or not court.is_ancestor_of(b) or b.family=="tile" or not Traded.MATTER.has(b.kind) or b in but or b.has_meta(&"cloth_thing"):
+			continue
+		var box := Growth.box_of(b)
+		if box.size.y<0.3:
+			continue
+		var d := at.clamp(box.position,box.end).distance_to(at)
+		if d<r:
+			r = d
+			best = b
+	return best
+
+
+func _donor() -> Breakable:
+	var b: Variant = entry.get("body")
+	return b if is_instance_valid(b) and not b.broken and Growth.box_of(b).size.y>0.3 else null
+
+
+func _ring_on(f: Fighter) -> void:
+	if f.has_meta(Traded.TAG) or rings.any(func(q): return q.f==f):
+		return
+	var kind := String(entry.get("kind","stone"))
+	var thing := _donor()
+	if spec.form in ["burst","wall","nova"]:
+		var by: Breakable = _thing_by(f.torso.global_position,3.0,rings.map(func(q): return q.thing)) if spec.form!="nova" else null
+		if by!=null:
+			kind = by.kind
+			thing = by
+		elif spec.form=="nova":
+			var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(f.torso.global_position,f.torso.global_position-UP*2.4,VoxelPart.LAYER_WORLD))
+			var under: Breakable = SolidPieces.breakable_of(hit.collider) as Breakable if not hit.is_empty() else null
+			kind = under.kind if under!=null and Traded.MATTER.has(under.kind) else "stone"
+			thing = null
+	if not Traded.MATTER.has(kind):
+		kind = "stone"
+	if thing!=null and thing.has_meta(&"cloth_thing"):
+		thing = null
+	rings.append({"f":f,"at":f.torso.global_position,"kind":kind,"thing":thing,"born":age,"due":age+float(cfg.turn_s),
+		"secs":float(cfg.long_s) if spec.form in ["bolt","rune","imbue","beam"] else float(cfg.short_s)})
+	note("rings",f)
+	cue("prism_ray",f.torso.global_position)
+	if thing!=null:
+		cue("prism_ray",thing.global_position+UP)
+
+
+func _close_rings() -> void:
+	for q: Dictionary in rings.duplicate():
+		if age<float(q.due):
+			continue
+		rings.erase(q)
+		if not is_instance_valid(q.f) or not q.f.alive or q.f.torso.global_position.distance_to(q.at)>float(cfg.ring_hold_m):
+			note("slipped_out",true)
+			continue
+		if q.thing!=null and (not is_instance_valid(q.thing) or q.thing.broken):
+			note("no_donor",true)
+			continue
+		traded.put(q.f,q.kind,float(q.secs)*(1.0 if q.f==source else float(home.room.dazes(q.f))),q.thing)
+
+
+func imbue() -> void:
+	super()
+	_ring_on(source)
+
+
+## The Ray creeps up him from the feet for as long as it is held on him.
+func _creep(dt: float) -> void:
+	if held<0.0 or jet.is_empty():
+		_climb.clear()
+		return
+	var f: Fighter = jet.hit.get("fighter") if not jet.hit.is_empty() else null
+	if f==null or not eligible(f):
+		return
+	if not _climb.has("f") or _climb.f!=f:
+		if f.has_meta(Traded.TAG) or DuelWard.covers(f,jet.dir) or not traded.put(f,String(entry.get("kind","stone")),float(cfg.long_s),_donor(),0.05):
+			return
+		_climb = {"f":f}
+		note("rings",f)
+	for e: Dictionary in traded.rows:
+		if e.f==f:
+			e.rise = minf(1.0,float(e.rise)+dt/float(cfg.creep_s))
+
+
+func raise() -> void:
+	super()
+	var at := spot_ahead()
+	if not at.is_finite():
+		return
+	var b := _thing_by(at+UP*0.8,2.6)
+	if b==null:
+		b = _donor()
+	if b==null:
+		return
+	var other := _thing_by(at+UP*0.8,6.0,[b])
+	traded.things(b,float(cfg.thing_s),Traded.robe_of(source))
+	if other!=null and other.kind!=b.kind:
+		traded.things(other,float(cfg.thing_s),Color.WHITE,b.kind)
+	cue("prism_ray",b.global_position+UP)
 
 
 func _read_entry() -> Dictionary:
@@ -69,6 +193,7 @@ func _stamp(q: Dictionary) -> void:
 			continue
 		var d: Vector3 = q.exit.direction_to(at)
 		var cell := Forge.pick(f,p,at,float(cfg.plate_m)*f.S,false)
+		Knockback._hold_hat(f)                               # (hat and all turns to stone)
 		var h := blow(f,p,at,d,budget*float(cfg.hit_k)*float(q.k),"space")
 		if h==null:
 			continue
@@ -77,6 +202,8 @@ func _stamp(q: Dictionary) -> void:
 		eats(h,float(cfg.pit_m)*sqrt(float(q.k)))
 		pay_off(f,d,float(cfg.push_mps)*sqrt(float(q.k)),Lip.mark(false),"space")
 		note("pressure",f.get_instance_id())
+		if spec.form not in ["imbue","raise","beam"]:
+			_ring_on(f)
 		if spec.form=="imbue":
 			note("returned",f.get_instance_id())
 		if not entry.is_empty():
@@ -189,7 +316,10 @@ func _restore(q: Dictionary) -> void:
 	note("restored",q.n)
 
 
-func after(_dt: float) -> void:
+func after(dt: float) -> void:
+	_close_rings()
+	_creep(dt)
+	traded.step(dt)
 	for q: Dictionary in pending.duplicate():
 		if age>=float(q.due):
 			pending.erase(q)
@@ -211,7 +341,18 @@ func after(_dt: float) -> void:
 				q.n = left
 
 
+func arcane(at: Vector3,r: float) -> void:
+	super(at,r)
+	for q: Dictionary in rings.duplicate():
+		if is_instance_valid(q.f) and q.f.torso.global_position.distance_to(at)<=r+0.9 or not entry.is_empty() and entry.at.distance_to(at)<=r+0.6:
+			rings.erase(q)
+			note("sealed",at)
+
+
 func unmake(at: Vector3,r: float) -> void:
+	for e: Dictionary in traded.rows.duplicate():
+		if is_instance_valid(e.f) and e.f.torso.global_position.distance_to(at)<=r+1.0 or is_instance_valid(e.thing) and at.distance_to(at.clamp(Growth.box_of(e.thing).position,Growth.box_of(e.thing).end))<=r+0.3:
+			traded.give_back(e)
 	var near_entry: bool = not entry.is_empty() and entry.at.distance_to(at)<=r+float(cfg.face_m)
 	for q: Dictionary in pending.duplicate():
 		if near_entry or is_instance_valid(q.p) and q.p.to_global(q.lp).distance_to(at)<=r+0.26:
@@ -222,11 +363,14 @@ func unmake(at: Vector3,r: float) -> void:
 
 
 func busy() -> bool:
-	return super() or not swaps.is_empty() or not pending.is_empty()
+	return super() or not swaps.is_empty() or not pending.is_empty() or not rings.is_empty() or (traded!=null and not traded.rows.is_empty())
 
 
 func retire() -> void:
 	pending.clear()
+	rings.clear()
+	if traded!=null:
+		traded.clear()
 	for q: Dictionary in swaps.duplicate():
 		_restore(q)
 	super()
@@ -239,12 +383,19 @@ func details(out: Array) -> void:
 		var ray_to: Vector3 = jet.to
 		for segment in 10:
 			FineInk.line(out,ray_from.lerp(ray_to,segment/10.0),ray_from.lerp(ray_to,(segment+1)/10.0),0.074,Color("e2fd92"),1.02)
+	for q: Dictionary in rings:
+		var u := clampf((age-float(q.born))/float(cfg.turn_s),0.0,1.0)
+		if is_instance_valid(q.f):
+			_two_rings(out,q.f.torso.global_position-UP*0.1,1.05,u)
+		if is_instance_valid(q.thing):
+			var box := Growth.box_of(q.thing)
+			_two_rings(out,box.get_center().clamp(box.position,Vector3(box.end.x,box.position.y+1.4,box.end.z)),minf(1.5,maxf(box.size.x,box.size.z)*0.5+0.4),u)
 	if entry.is_empty():
 		return
 	var t := 0.0 if is_instance_valid(court.hud) and court.hud.reduce_motion else age
 	Lip.lip(out,entry.at+UP*0.042,UP,float(cfg.face_m),t,0.77)
 	for q: Dictionary in swaps:
-		if not is_instance_valid(q.p):
+		if not is_instance_valid(q.p) or traded.has(q.p.fighter):      # (all of him is the thing's now: no patch to show)
 			continue
 		var p: VoxelPart = q.p
 		var steel := Color("bcdced") if ClashSound.is_metal(q.old) else HONEY
@@ -257,3 +408,16 @@ func details(out: Array) -> void:
 			var b := at+UP*float(i%3-1)*0.073+v*float(i/3-1)*0.071
 			out.append(VoxelShape.cube(b,0.081,ink,0.61))
 		Ink.line(out,at-UP*0.18,at+v*0.22,0.048,HONEY,1.04)
+
+
+## Two thin rings, one gold and one violet, crossing: they turn once, opposite ways.
+func _two_rings(out: Array,mid: Vector3,r: float,u: float) -> void:
+	var n := clampi(ceili(TAU*r/0.05),24,150)
+	for k: float in [1.0,-1.0]:
+		var axis := UP.rotated(flat_aim(),k*0.62).rotated(UP,k*u*TAU)
+		var a := axis.cross(flat_aim()).normalized()
+		var b := axis.cross(a)
+		var on := int(n*minf(1.0,u*3.0))
+		for i in on:
+			var g := TAU*i/n
+			out.append(VoxelShape.cube(mid+(a*cos(g)+b*sin(g))*r,0.032 if i%8 else 0.055,Color("ffd36a") if k>0.0 else Color("a874ff"),2.0 if i%8 else 2.8,0.0))
