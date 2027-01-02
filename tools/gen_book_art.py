@@ -31,8 +31,8 @@ BEAM = hexa("473742")
 GOLD = hexa("f0c788")
 BRASS = hexa("c49156")
 PLUM = hexa("7c2647")
-PAGE = hexa("f3dfb6")
-SHEETS = (hexa("e3c794"), hexa("c99e69"))
+PAGE = hexa("e8d0a2")          # (a step darker than the cream of the signs)
+SHEETS = (hexa("d8bb88"), hexa("bd9462"))
 
 HALF = 80            # cells from the spine to the board's edge
 TALL = 48            # from the middle to its head
@@ -86,9 +86,23 @@ def half(side):
     # Square nails along the fore-edge, and the corner blocks.
     for y in (-27, -14, 12, 25):
         s.box(((HALF - 5) * VS, y * VS, (back - 2) * VS), ((HALF - 1) * VS, (y + 3) * VS, (-THICK + 2) * VS), pack("wood", GOLD))
-    corner = (edge_x < 11) & (edge_y < 12)
-    s.put(corner & (Z >= back - 2) & (Z < -THICK + 3) & ((edge_x < 8) | (edge_y < 9)), lanes(BRASS, 1, seed + 11, 0.05))
-    s.put(corner & (edge_x >= 3) & (edge_x < 7) & (edge_y >= 3) & (edge_y < 7) & (Z >= back - 2) & (Z < -THICK + 4), pack("brass", (0.93, 0.70, 0.32)))
+    # A stepped brass piece over each corner, let into the beam with a dark joint, a light edge above it and a nail through it.
+    a, b = edge_x, edge_y
+    reach = np.maximum(a, b) + np.minimum(a, b) // 2
+    piece = (reach < 13) & (a < 12) & (b < 12)
+    joint = (reach < 15) & (a < 13) & (b < 13) & ~piece
+    s.put(joint & (Z >= back - 1) & (Z < -THICK + 1), pack("wood", hexa("2b1f29")))
+    s.put(piece & (Z >= back - 2) & (Z < -THICK + 2), lanes(hexa("b8823f"), 1, seed + 11, 0.05))
+    inner = piece & (reach < 11) & (a >= 1) & (b >= 1)
+    s.put(inner & (Z >= back - 2) & (Z < -THICK + 3), lanes(hexa("cf9a4c"), 1, seed + 12, 0.05))
+    from_head = TALL - 1 - Y
+    lit = inner & (((Y > 0) & (b == 1)) | ((Y < 0) & (from_head == TALL * 2 - 11)))
+    s.recolor(lit & (Z == -THICK + 2), pack("wood", GOLD))
+    nail = (a >= 3) & (a < 7) & (b >= 3) & (b < 7)
+    s.put(((a >= 2) & (a < 8) & (b >= 2) & (b < 8)) & (Z == -THICK + 2), pack("wood", hexa("6b4526")))
+    s.put(nail & (Z >= back - 3) & (Z < -THICK + 4), pack("wood", hexa("e0ae58")))
+    top = (from_head == np.where(Y > 0, 3, TALL * 2 - 7))
+    s.recolor(nail & top & (Z == -THICK + 3), pack("wood", hexa("ffe2a0")))
     # The back of the board: a field of cloth with the sign painter's diamond.
     mid = np.abs(X - 37) + np.abs(Y)
     s.recolor((Z == back) & (np.abs(X - 37) < 25) & (np.abs(Y) < 34), pack("wood", BRASS))
