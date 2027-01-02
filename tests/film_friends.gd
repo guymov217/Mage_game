@@ -320,14 +320,14 @@ func _doors() -> void:
 		if broke < 0 and (not is_instance_valid(table) or table.broken):
 			broke = i
 			print("FILM doors stall gone at ", frame)
-		if through >= 0 and i > maxi(through, broke) + 190:
+		if through >= 0 and i > maxi(through, broke) + 270:
 			break
 	print("FILM doors crossed ", crossed, " stall gone ", broke, " ", f.state, " phase ", m.phase)
 	_roll(false)
 	await Kit.close(self, m)
 
 
-## The rune under a runner's feet: down he goes, and up again on boots of glass that will not stop before the stall.
+## Glass under his boots: the first step runs away with him and he windmills; at the stall he wants to stop, and sits down.
 func _boots() -> void:
 	var m := await _court("boots", "bell_market", {"players": 2})
 	var home := Room.home(m)
@@ -341,31 +341,39 @@ func _boots() -> void:
 	_stand(m, 0, start + front * 2.4 - side * 1.2, start)
 	await Kit.steps(self, 90)
 	var f := m.wizard(1).f
-	_shot(start + side * 3.1 - front * 1.2 + Vector3.UP * 1.0, start + Vector3.UP * 0.8, 46.0, [f], 0.85)
+	_shot(start + side * 3.0 - front * 1.0 + Vector3.UP * 0.9, start + Vector3.UP * 0.75, 48.0, [f], 0.85)
 	_roll(true)
 	await Kit.steps(self, 16)
 	var feet := RuneTrap.feet_of(f)
-	var ev := await Room.cast(self, m, 0, ["alchemy"], "rune", ((feet[0] as Vector3) + (feet[1] as Vector3)) * 0.5)
+	var ev := await Room.cast(self, m, 0, ["alchemy"], "rune", ((feet[0] as Vector3) + (feet[1] as Vector3)) * 0.5, {"size": 0.14})
 	for i in 240:
 		await Kit.steps(self, 1)
 		if home.boots_left(1) > 0.0:
 			print("FILM boots on at ", frame, " cast ", ev != null)
 			break
-	var up := -1
-	for i in 700:
-		var gap := (f.torso.global_position - table.global_position).slide(Vector3.UP).length()
-		if gap > 2.9:
-			_walk(m, 1, table.global_position)
-		else:
-			_walk(m, 1, f.torso.global_position + front, table.global_position)     # (back! back!)
-		cam_at = f.torso.global_position.slide(Vector3.UP) + side * 3.1 - front * 0.9 + Vector3.UP * 1.0
+	var slips := []
+	home.lab.glass.slipped.connect(func(_f, sat):
+		slips.append(sat)
+		print("FILM boots slip, sat ", sat, " at ", frame))
+	var ready := 0
+	var walked := 0
+	var after := -1
+	for i in 1100:
+		ready = ready + 1 if f.state == "stand" and f.reel_t <= 0.0 else 0
+		if after < 0 and (walked > 0 or ready > 75):
+			walked += int(not slips.is_empty())
+			var gap := (f.torso.global_position - table.global_position).slide(Vector3.UP).length()
+			if walked > 120 and not Knockback.guarded(f) or gap < 1.9:
+				_stop(m, 1)
+			else:
+				_walk(m, 1, table.global_position)
+		cam_at = f.torso.global_position.slide(Vector3.UP) + side * 3.0 - front * 0.7 + Vector3.UP * 0.9
 		await Kit.steps(self, 1)
-		if up < 0 and i > 60 and f.state == "stand":
-			up = i
-			print("FILM boots up again at ", frame, " glass for ", home.boots_left(1))
-		if up >= 0 and i > up + 200:
+		if after < 0 and true in slips:
+			after = i
+		if after >= 0 and i > after + 175:
 			break
-	print("FILM boots gap ", (f.torso.global_position - table.global_position).slide(Vector3.UP).length(), " ", f.state)
+	print("FILM boots ", slips, " ", f.state, " ", (f.torso.global_position - table.global_position).slide(Vector3.UP).length())
 	_stop(m, 1)
 	_roll(false)
 	await Kit.close(self, m)

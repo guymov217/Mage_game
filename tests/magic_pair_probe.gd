@@ -147,6 +147,9 @@ func _host() -> void:
 			break
 	if not await _until("glass boots", func(): return home.boots_left(1) > 0.0, 2.0):
 		return
+	m.inputs[1].arm_load = float(Tuning.value("lab.mud_cast").arm_load)      # (as mud on his wand arm has it)
+	await get_tree().create_timer(3.0).timeout
+	m.inputs[1].arm_load = 0.0
 	print("HOST table ", b.global_position, " broken ", b.broken, " guest at ", m.wizard(1).f.torso.global_position)
 	m.court.solid.contacted.connect(func(p, h):
 		if p.caster == m.wizard(1).f:
@@ -193,6 +196,17 @@ func _guest() -> void:
 	if not ok:
 		return
 	if not await _until("his glass boots", func(): return magic.call() != null and magic.call().boots.has(1), 60.0):
+		return
+	# One quick turn with mud on the arm: his own eye comes round less, and the host's copy no further behind than that.
+	var hand: CasterInput = pair.m.inputs[1]
+	if not await _until("the mud on his arm", func(): return hand.told_share < 1.0, 2.5):
+		return
+	var flick := InputEventMouseMotion.new()
+	flick.relative = Vector2(60.0 / Tuning.f("camera.sensitivity_deg_per_px"), 0.0)
+	var yaw := hand.cam.yaw
+	pair.commands.input(flick, hand)
+	print("FLICK ", JSON.stringify({"t":pair.m.clock, "deg":rad_to_deg(absf(wrapf(hand.cam.yaw - yaw, -PI, PI)))}))
+	if not await _until("the mud off again", func(): return hand.told_share == 1.0, 6.0):
 		return
 	if not await _throw(["animation"], plan.table, func(): return magic.call() != null and not magic.call().march.rows.is_empty()):
 		return
@@ -262,7 +276,7 @@ func _physics_process(_dt: float) -> void:
 		return
 	said = k
 	var wire: Node = m.court.get_node("FriendsWire")
-	var row := {"k":k, "doors":{}, "boots":[], "march":{}, "seat":[]}
+	var row := {"k":k, "doors":{}, "boots":[], "march":{}, "seat":[], "yaw":m.cams[1].yaw}
 	if server:
 		for r: Array in wire._all_doors():
 			row.doors[str(r[0])] = r[1].size() / 2

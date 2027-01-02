@@ -81,6 +81,13 @@ def main():
                 eye, point = max(eye, dist(g["eye"], shot["eye"])), max(point, dist(g["at"], shot["at"]))
         print(f"AIMED {aimed} shots; the guest's eye at most {eye:.3f} m from the host's copy, his crosshair's point at most {point:.3f} m")
         ok = ok and aimed >= 3 and eye < 0.1 and point < 0.15
+        flicks = [json.loads(s[6:]) for s in children[1][1].read_text(errors="replace").splitlines() if s.startswith("FLICK ")]
+        for f in flicks:      # (mud on his arm, one quick turn: a second later both eyes stand the same)
+            k = int((f["t"] + 1.0) * 4)
+            behind = abs(host[k]["yaw"] - guest[k]["yaw"]) * 57.2958 if k in host and k in guest else 999.0
+            print(f"MUD a mouse turn of 60 deg came to {f['deg']:.1f} deg on his own screen; the host's copy {behind:.2f} deg from it")
+            ok = ok and behind < 0.5 and 30.0 < f["deg"] < 40.0
+        ok = ok and len(flicks) == 1
         return 0 if ok and not wrong and same > 20 and walked > 0 and worst < 0.6 else 1
     finally:
         for proc, _ in children:

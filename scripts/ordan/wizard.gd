@@ -448,7 +448,7 @@ func drive_input() -> Dictionary:
 	var step_wish := move_world
 	if is_instance_valid(f) and f.has_meta(&"psychic_step"):
 		step_wish = f.get_meta(&"psychic_step").drive(move_world)
-	if step_wish.length_squared() < 1e-6 and aim_point == null and react.is_empty() and not f.has_meta(&"wipe_ink") and hauled.is_empty() and not f.has_meta(&"lift_brim") and not f.has_meta(&"ord_hat_hand") and not _jump_due and dash_v.length_squared() == 0.0:
+	if step_wish.length_squared() < 1e-6 and aim_point == null and react.is_empty() and not f.has_meta(&"wipe_ink") and hauled.is_empty() and not f.has_meta(&"lift_brim") and not f.has_meta(&"ord_hat_hand") and not f.has_meta(&"glass_arms") and not _jump_due and dash_v.length_squared() == 0.0:
 		return _stance
 	var inp := _stance.duplicate(true)
 	if _jump_due:
@@ -474,6 +474,13 @@ func drive_input() -> Dictionary:
 		var lifting_side := -1.0 if wand_side() == "L" else 1.0
 		var brim_hand := "off" if wand_side() == f.two_side else "main"
 		inp[brim_hand] = {"x": lifting_side * lerpf(-0.18, 0.30, lift), "y": lerpf(0.63, 1.03, lift), "tuck": 0.0}
+	# His feet run away on glass and his arms go round for balance, the wand's too while he draws nothing (glass_boots.gd).
+	if f.has_meta(&"glass_arms"):
+		var round_ := float(f.get_meta(&"glass_arms"))
+		var out_ := -1.0 if wand_side() == "L" else 1.0
+		inp["off" if wand_side() == f.two_side else "main"] = {"x": -out_ * (0.6 + 0.3 * cos(round_)), "y": 0.8 + 0.5 * sin(round_), "tuck": 0.0}
+		if aim_point == null:
+			inp["main" if wand_side() == f.two_side else "off"] = {"x": out_ * (0.6 + 0.3 * cos(round_)), "y": 0.8 - 0.5 * sin(round_), "tuck": 0.0}
 	# (Social rooms: he straightens his hat with the empty hand. HatGesture)
 	if f.has_meta(&"ord_hat_hand"):
 		var hat_mark: Dictionary = f.get_meta(&"ord_hat_hand").mark()

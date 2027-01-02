@@ -34,6 +34,8 @@ One bad row refuses a whole batch, so the host checks its own rows with the same
 
 One hold at a time (`RuneTrap.claim_control`) and then `defense.cc_immunity_s`. The Ward is the sure answer to a corked wand, so it is not sealed in the last seconds here (`DuelMatch.wards_seal()`); the mana still flows faster. Illusion holds nobody: ink in the air shows who is real, a shot through an image ends it, a Light bolt ends them all. The wind takes no hold, so it has a limit of its own (`party.magic.raise.most_s`), shared by all winds.
 
+Glass boots act on his own steps (`glass_boots.gd`, `lab.glass_slip`): the first step from a standstill nearly throws him, the first stop or turn at a walk sits him down, once for each pair. The fall is a hold like the others; the near fall is not, he can still act.
+
 The frozen lake's sheets are a floor for what rises and for a cord's end, as long as they are frozen: what stands on one goes when it melts.
 
 A table is open between its legs: an Animation bolt has to meet the top, or the floor within `party.march.near_m` of it.
@@ -49,5 +51,7 @@ Not open yet: the other marks, the Air and Nature tethers, ordered pairs with an
 `tests/test_friends_*.gd`, and `tools/magic_pair_probe.py` (two real instances, 120 ms, `--rejoin`).
 
 The pair probe also compares the guest's eye and the point under his crosshair at his click with the host's copy at the shot (standing still: 2 cm and 3 cm apart). A script that plays a guest has to turn his own camera with mouse motion through `DuelCommands.input()`; a bare `aim()` turns only the host's copy, and the script then aims from a place where the host never saw him.
+
+What slows his hand on the host (mud on the wand arm, poppy) is told to him alone with the pose (`share`): his own camera and ink are slowed by it, and the host takes his absolute aim as it is (`CasterInput.steer`). The probe checks it with one quick turn.
 
 Films: `-- --probe film_friends pillar boots doors stall march` (and `guest`, through a guest's own eyes).

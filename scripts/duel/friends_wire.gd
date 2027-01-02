@@ -14,6 +14,7 @@ extends Node3D
 ##   doors  slot, [at, n, at, n], seconds left                   that seat's doors as they now stand ([] none)
 ##   cross  slot, from, to                                       that wizard went through
 ##   boots  slot, seconds left                                   glass on his boots (0: off)
+##   skid   slot, sat                                            the glass ran away with him: he saved himself, or sat down
 ##   cork   slot, seconds left                                   no drawing and no click with that wand (0: popped)
 ##   images slot, [places round him], seconds left               the images of that wizard as they now stand ([] none)
 ##   mark, stamp, unmark, rime                                   a dart that writes flies; where it wrote; it is gone
@@ -37,7 +38,7 @@ const Hush := preload("res://scripts/duel/root_quiet_art.gd")
 const Cord := preload("res://scripts/duel/school_tether.gd")
 const Pictures := preload("res://scripts/duel/friends_mirage.gd")
 const Friends := preload("res://scripts/duel/friends_magic.gd")
-const NAMES := ["spell", "turn", "bend", "land", "lost", "doors", "cross", "boots", "cork", "ring", "ring_spend", "ring_end", "images", "mark", "stamp", "unmark", "rime", "cord", "cord_a", "cord_b", "cord_pull", "cord_end", "march", "cue", "pen", "book"]
+const NAMES := ["spell", "turn", "bend", "land", "lost", "doors", "cross", "boots", "skid", "cork", "ring", "ring_spend", "ring_end", "images", "mark", "stamp", "unmark", "rime", "cord", "cord_a", "cord_b", "cord_pull", "cord_end", "march", "cue", "pen", "book"]
 const LIMIT := 64              # rows waiting: past it the cues go first, never what lasts
 const SHOTS := 32
 const NOBODY := 99
@@ -273,6 +274,8 @@ func valid(a: Variant) -> bool:
 			return a.size() == 4 and _seat(a[1]) and _vec(a[2]) and _vec(a[3])
 		"boots", "cork":
 			return a.size() == 3 and _seat(a[1]) and _num(a[2], 20.0)
+		"skid":
+			return a.size() == 3 and _seat(a[1]) and a[2] is bool
 		"march":
 			return _marcher(a)
 		"mark":
@@ -349,6 +352,8 @@ func apply(a: Array) -> void:
 				duel.court.sound.play("spell.air.impact", a[3], "portal_out", -5.0)
 		"boots":
 			_boots(a[1], a[2])
+		"skid":
+			Glass.skid(duel, duel.wizard(a[1]).f, a[2])      # (how he falls comes with the pose)
 		"cork":
 			_cork(a[1], a[2])
 		"images":

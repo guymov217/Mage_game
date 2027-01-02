@@ -216,7 +216,7 @@ func test_a_guest_and_a_late_one_see_what_the_host_plays() -> void:
 	# Nothing that does not belong on the wire is taken.
 	for bad: Array in [["spell", 1, 0, "fire", "", Vector3.ZERO, Vector3.FORWARD * 20.0, 0.1], ["spell", 1, 3, "space", "", Vector3.ZERO, Vector3.FORWARD * 20.0, 0.1],
 			["spell", 1, 0, "space", "alchemy", Vector3.ZERO, Vector3.FORWARD * 20.0, 0.1], ["spell", 1, 0, "space", "", Vector3(NAN, 0, 0), Vector3.FORWARD * 20.0, 0.1],
-			["doors", 0, [Vector3.ZERO, Vector3.UP], 4.0], ["doors", 0, [Vector3.ZERO, Vector3.RIGHT], INF], ["boots", 5, 3.0], ["cross", 1, Vector3.ZERO],
+			["doors", 0, [Vector3.ZERO, Vector3.UP], 4.0], ["doors", 0, [Vector3.ZERO, Vector3.RIGHT], INF], ["boots", 5, 3.0], ["cross", 1, Vector3.ZERO], ["skid", 9, true], ["skid", 1, 1],
 			["march", 99999, 1, Vector3.ZERO, 0.0, Vector3.ZERO, 0, 1], ["march", 0, 7, Vector3.ZERO, 0.0, Vector3.ZERO, 0, 1], ["cue", 0, "nonsense", Vector3.ZERO, 1.0, Vector3.ZERO],
 			["turn", 0, Vector3.ZERO, Vector3.RIGHT], ["book", 1, [], [], [], [], []], ["pen", 7], ["give_me_everything", 1]]:
 		t.check(not world.apply([bad]), "refused: %s" % [bad])
