@@ -16,6 +16,9 @@ const Traded := preload("res://scripts/duel/pairs/traded_matter.gd")
 var traded: RefCounted
 var rings := []                       # {f, at, kind, thing, born, due, secs}: turning; whoever is no longer there when they close is spared
 var _climb := {}
+var _opening := Vector3.INF           # from the place struck to the ring that opens for it
+var fizzles := []                     # {at, born}: where no ring had room
+const MOUTH_R := 0.31                 # (the aperture door_cast asks for)
 
 
 
@@ -174,11 +177,65 @@ func _read_entry() -> Dictionary:
 
 
 func exit_vector(at: Vector3) -> Vector3:
-	var axis := flat_aim().cross(UP)
-	var step := axis*float(cfg.approach_m)
-	if not sees(at+UP*float(cfg.side_h),at+UP*float(cfg.side_h)+step):
-		step = -step
-	return step+UP*float(cfg.side_h)
+	return _opening if _opening.is_finite() else flat_aim().cross(UP)*float(cfg.approach_m)+UP*float(cfg.side_h)
+
+
+## The ring opens wherever there is room for it: first at his side as it always did, then round him, then nearer, higher, and at last
+## over his head; and if the very place is crowded by furniture, half a step beside it. {at, step} or {}.
+func _way_in(at: Vector3) -> Dictionary:
+	var side := flat_aim().cross(UP)
+	for off: Vector3 in [Vector3.ZERO,-flat_aim()*float(cfg.aside_m),side*float(cfg.aside_m),-side*float(cfg.aside_m),flat_aim()*float(cfg.aside_m)]:
+		var foot := at if off.is_zero_approx() else ground(at+off+UP*0.2)
+		if not foot.is_finite() or not sees(at+UP*0.9,foot+UP*0.9):
+			continue
+		for high: float in [float(cfg.side_h),float(cfg.side_top_m)]:
+			for far: float in [float(cfg.approach_m),float(cfg.near_side_m)]:
+				for turn: float in [0.0,PI,0.8,-0.8,PI-0.8,PI+0.8,PI*0.5,-PI*0.5]:
+					var step := side.rotated(UP,turn)*far+UP*high
+					if Mouth.clear(self,foot,foot+step,MOUTH_R):
+						return {"at":foot,"step":step}
+		if Mouth.clear(self,foot,foot+UP*float(cfg.drop_m),MOUTH_R):
+			return {"at":foot,"step":UP*float(cfg.drop_m)}
+	return {}
+
+
+## Something stands between him and every place it could open at: then it ends there, and one sees it end.
+func _shut_out(from: Vector3,goal: Vector3) -> void:
+	if retired or not marks.is_empty() or not fizzles.is_empty():
+		return
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,goal,MASK))
+	_fizzle((hit.position if not hit.is_empty() else goal)-from.direction_to(goal)*0.15-UP*0.95)
+
+
+func bolt() -> void:
+	super()
+	_shut_out(ev.tip,ev.lock_point if ev.lock_point.is_finite() else ev.tip+ev.aim_dir*float(cfg.drop_m))
+
+
+func burst() -> void:
+	super()
+	var chest := feet_point()+UP*0.95
+	_shut_out(chest,chest+flat_aim()*float(cfg.blast_m))
+
+
+func _point(at: Vector3,r: float,k: float,wait := 0.0,single := 0) -> void:
+	_opening = Vector3.INF
+	if not retired and at.is_finite() and _count<int(cfg.damage_n):
+		var found := _way_in(at)
+		if found.is_empty():
+			_fizzle(at)
+		else:
+			_opening = found.step
+			at = found.at
+	super(at,r,k,wait,single)
+
+
+## No room for a ring anywhere: it shows, and it shows where. Two small rings begin to turn and fall in.
+func _fizzle(at: Vector3) -> void:
+	fizzles.append({"at":at+UP*0.95,"born":age})
+	splash(at+UP*0.95,UP,12,1.6,0.05,[HONEY,Color("a874ff"),Color("5b5470")],0.5)
+	note("fizzled",at)
+	cue("prism_split",at+UP)
 
 
 func _stamp(q: Dictionary) -> void:
@@ -317,6 +374,7 @@ func _restore(q: Dictionary) -> void:
 
 
 func after(dt: float) -> void:
+	fizzles = fizzles.filter(func(q): return age-float(q.born)<float(cfg.fizzle_s))
 	_close_rings()
 	_creep(dt)
 	traded.step(dt)
@@ -363,12 +421,13 @@ func unmake(at: Vector3,r: float) -> void:
 
 
 func busy() -> bool:
-	return super() or not swaps.is_empty() or not pending.is_empty() or not rings.is_empty() or (traded!=null and not traded.rows.is_empty())
+	return super() or not fizzles.is_empty() or not swaps.is_empty() or not pending.is_empty() or not rings.is_empty() or (traded!=null and not traded.rows.is_empty())
 
 
 func retire() -> void:
 	pending.clear()
 	rings.clear()
+	fizzles.clear()
 	if traded!=null:
 		traded.clear()
 	for q: Dictionary in swaps.duplicate():
@@ -390,6 +449,9 @@ func details(out: Array) -> void:
 		if is_instance_valid(q.thing):
 			var box := Growth.box_of(q.thing)
 			_two_rings(out,box.get_center().clamp(box.position,Vector3(box.end.x,box.position.y+1.4,box.end.z)),minf(1.5,maxf(box.size.x,box.size.z)*0.5+0.4),u)
+	for q: Dictionary in fizzles:
+		var u := clampf((age-float(q.born))/float(cfg.fizzle_s),0.0,1.0)
+		_two_rings(out,q.at-UP*0.5*u*u,0.5*(1.0-u*u),0.34+0.3*u)
 	if entry.is_empty():
 		return
 	var t := 0.0 if is_instance_valid(court.hud) and court.hud.reduce_motion else age

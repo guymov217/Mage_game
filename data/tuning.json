@@ -24614,6 +24614,10 @@
       "drop_m": 2.36,
       "approach_m": 2.26,
       "side_h": 1.14,
+      "side_top_m": 2.0,
+      "near_side_m": 2.02,
+      "aside_m": 0.6,
+      "fizzle_s": 0.5,
       "plate_m": 0.36,
       "reach_entry_m": 1.55,
       "face_m": 0.29,
@@ -24631,7 +24635,7 @@
       "iron_turns_J": 14.0
     },
     "impl": true,
-    "doc": "Two rings turn turn_s; who has left ring_hold_m when they close is spared. Then his whole robe, hat and plate are the thing's matter for long_s (short_s where many are taken) and the thing hangs in his cloth: traded_matter.gd holds the table of matters (walk, share of a hit, look). Equal live cells of the struck plate trade material with the entry; reversal restores all."
+    "doc": "Two rings turn turn_s; who has left ring_hold_m when they close is spared. Then his whole robe, hat and plate are the thing's matter for long_s (short_s where many are taken) and the thing hangs in his cloth: traded_matter.gd holds the table of matters (walk, share of a hit, look). Equal live cells of the struck plate trade material with the entry; reversal restores all. Where the ring has no room: side_top_m the higher ring, near_side_m the nearer one, aside_m how far beside the place struck it may still look; fizzle_s how long the two small rings fall in when there is none."
   },
   "lab.furniture_door": {
     "value": {

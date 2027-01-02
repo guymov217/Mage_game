@@ -293,3 +293,24 @@ func test_a_stone_goes_through_a_cloth_thing() -> void:
 			t.check(await until(HZ/2,func(): return c.told.has("through_cloth")),"the stone goes through")
 			t.check(p.vel.length()<5.5 and p.pos.x<b.global_position.x and is_equal_approx(b.hp,hp),"with a third of its pace")
 	await Kit.close(self,m)
+
+
+## A man among furniture is a man like any other: the ring finds room round him, and where there is none at all it shows.
+func test_aimed_at_a_man_in_a_crowded_room_it_does_something() -> void:
+	var done := 0
+	var of := 0
+	for row: Array in [["alchemy_lab",212,4.5],["alchemy_lab",31,6.0],["greenhouse",212,5.0],["greenhouse",97,6.5],["library",528,5.0]]:
+		for form: String in ["bolt","burst"]:
+			var m := await duel({"arena":row[0],"seed":row[1]})
+			await lane(m,float(row[2]) if form=="bolt" else 1.8,m.wizard(1).f.torso.global_position.z)
+			var f := m.wizard(1).f
+			var c := await cast_pair(m,BOOK[ID],form,f.torso.global_position)
+			if windy_paid(c,ID,form):
+				var notes: Dictionary = c.told
+				await until(HZ*3/2,func():return notes.has("pressure") or not is_instance_valid(c))
+				of += 1
+				done += 1 if notes.has("pressure") else 0
+				print("   MATERIAL SWAP %s %s %d: %s" % [form,row[0],row[1],notes.keys()])
+				t.check(notes.has("pressure") or notes.has("fizzled") or notes.has("ward"),"never nothing at all: %s" % [notes.keys()])
+			await Kit.close(self,m)
+	t.check(done>=of-2,"it reaches the man %d of %d times" % [done,of])
