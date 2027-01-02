@@ -1847,24 +1847,7 @@ static func shown(p: VoxelPart, indices: Array, on: bool) -> void:
 		var looked: PackedInt32Array = nc.fine_show(p, PackedInt32Array(indices), on, true)
 		if fine.has("far_mm"):
 			fine.band_was = INF
-		var wounds: Dictionary = fine.wound
-		var bare := PackedInt32Array()
-		var now := PackedInt32Array()
-		for q in looked.size() / 2:
-			var i := looked[q * 2]
-			if looked[q * 2 + 1] == 1:
-				if not wounds.has(i):
-					now.append(i)
-			elif wounds.has(i):
-				# (In the order they were met: a cell's place left by one is the next one's.)
-				if not now.is_empty():
-					_expose_all(p, now)
-					bare.append_array(now)
-					now.clear()
-				_cover(p, i)
-		if not now.is_empty():
-			_expose_all(p, now)
-			bare.append_array(now)
+		var bare := _turn(p, looked)
 		_wounds(p, bare, 0)
 		_fill(p, indices, on)
 		_crater_glow(p)
@@ -2558,13 +2541,12 @@ static func _expose(p: VoxelPart, i: int, write := true) -> void:
 	if write:
 		_write_wound(p, i)
 
-## _expose for all a blow bared, none of them bared before, their cells not written (_wounds writes them).
-static func _expose_all(p: VoxelPart, voxels: PackedInt32Array) -> void:
+## _expose and _cover for all a blow bared or took (`looked`: a voxel, whether it is bare now, and so on), in the order they were met: a
+## cell's place left by one is the next one's. Those newly bared, their cells not written yet (_wounds writes them).
+static func _turn(p: VoxelPart, looked: PackedInt32Array) -> PackedInt32Array:
 	var fine: Dictionary = p.fine
 	var wound: Dictionary = fine.wound
-	if cloth_sync.is_valid():
-		cloth_sync.call(p)
-	inner_flesh_on(p)
+	var bare := PackedInt32Array()
 	var free: Array = fine.wfree
 	var top := int(fine.wn)
 	var fill: Dictionary = fine.get("fill", {})
@@ -2572,7 +2554,19 @@ static func _expose_all(p: VoxelPart, voxels: PackedInt32Array) -> void:
 	var none := Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)
 	var boxes: bool = p.mm != null and p._boxes()
 	var ns := p.shape_xf.size()
-	for i in voxels:
+	for q in range(0, looked.size(), 2):
+		var i := looked[q]
+		if looked[q + 1] != 1:
+			if wound.has(i):
+				_cover(p, i)
+			continue
+		if wound.has(i):
+			continue
+		if bare.is_empty():
+			if cloth_sync.is_valid():
+				cloth_sync.call(p)
+			inner_flesh_on(p)
+		bare.append(i)
 		if free.is_empty():
 			wound[i] = top
 			top += 1
@@ -2586,6 +2580,7 @@ static func _expose_all(p: VoxelPart, voxels: PackedInt32Array) -> void:
 			if boxes:
 				p.mm.set_instance_transform(i, none)
 	fine.wn = top
+	return bare
 
 ## (Ordan) Voxels `voxels` of part `p` drawn bared, though none of them is gone (a wizard's neck's stump on his trunk,
 ## Fighter._neck_stump): their cells as deep in him as they lie, as a wound's.

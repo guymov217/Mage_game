@@ -3,7 +3,7 @@ extends Node
 ##   godot --headless --fixed-fps 120 --path . -- --probe blow_speed [--plain] [--cold]
 ## (--plain: without the C++ core, as a player's own copy runs. --cold: nothing worked out ahead of the blows, BlowAhead: the worst there can be)
 ## (with a screen too: then the drawing's own buffers are hashed as well)
-## Each line: the blow, what all of SpellHits.apply took (us), and a hash of ALL it left: every
+## Each line: the blow, what all of SpellHits.apply took (us; `own`: less what the machine took away for others meanwhile), and a hash of ALL it left: every
 ## voxel, its colour and shade, the colliders, the wounds' drawing, hp, blood, bones, the pieces that fell (mass, size, place, speed, cells),
 ## the blow's own report and where the shared random row stands. A change for speed alone leaves every hash as it was; the last line has
 ## them all in one. The rng is seeded before each blow.
@@ -94,27 +94,37 @@ func _chunks() -> Array:
 	return out
 
 
-## The blow is done (`us` took): the hash of all it left, its line.
-func _done(label: String, us: int, res: Variant, f: Fighter) -> void:
+## What this thread itself has run till now, us (Linux; 0 elsewhere): a busy machine takes the core away in the middle of a blow, and the
+## clock on the wall counts that as the blow's. (The sleep makes the kernel write the sum down.)
+func _own() -> int:
+	OS.delay_usec(1)
+	var f := FileAccess.open("/proc/thread-self/schedstat", FileAccess.READ)
+	return int(f.get_line().get_slice(" ", 0)) / 1000 if f != null else 0
+
+
+## The blow is done (`us` took, `own` of them this thread's): the hash of all it left, its line.
+func _done(label: String, us: int, own: int, res: Variant, f: Fighter) -> void:
 	var rn := randi()
 	var parts := [hash(_state(f)), hash(_chunks()), hash(_canon(res)), rn]
 	all.append(hash(parts))
 	var n := Kit.removed_n(res) if res is Dictionary else 0
-	took.append([us, label, n])
+	took.append([us, label, n, own])
 	var sev := []
 	if res is Dictionary:
 		for s: Variant in (res as Dictionary).get("severed", []):
 			sev.append(String(s.part_name))
-	print("BS %-30s %6d us, took %3d, off %s, hash %d %s" % [label, us, n, sev, all[-1], parts])
+	print("BS %-30s %6d us, took %3d, own %6d us, off %s, hash %d %s" % [label, us, n, own, sev, all[-1], parts])
 
 
 func _blow(label: String, f: Fighter, p: VoxelPart, src: Vector3, kind: String, school: String, J: float, up: float) -> void:
 	if p == null or not is_instance_valid(p):
 		return
 	seed(hash(label))
+	var o0 := _own()
 	var t0 := Time.get_ticks_usec()
 	var res := Kit.strike(f, p, src, kind, school, J, up)
-	_done(label, Time.get_ticks_usec() - t0, res, f)
+	var us := Time.get_ticks_usec() - t0
+	_done(label, us, _own() - o0, res, f)
 
 
 func _ready() -> void:
@@ -160,9 +170,11 @@ func _ready() -> void:
 			var e := Kit.ev("blunt", "fire", Kit.face(bp, src, 0.05), (bp.global_position - src).normalized() * 12.0, 3.0)
 			e.radius_m = 1.6
 			seed(hash(nm))
+			var o0 := _own()
 			var t0 := Time.get_ticks_usec()
 			var res := SpellHits.apply(e, f, bp, 36.0)
-			_done(n + "blast " + nm, Time.get_ticks_usec() - t0, res, f)
+			var us := Time.get_ticks_usec() - t0
+			_done(n + "blast " + nm, us, _own() - o0, res, f)
 		# (What takes limbs, head and trunk off: two or three great cuts at one place each.)
 		for nm in ["forearmL", "upperR", "shinR", "thighL", "head", "torso"]:
 			for k in 3:
@@ -176,6 +188,7 @@ func _ready() -> void:
 		print("BS settled %d %d" % [k, hash(all)])
 	_sum("all blows", took)
 	_sum("wounds", took.filter(func(t): return t[2] > 0))
+	_sum("wounds, this thread's own", took.filter(func(t): return t[2] > 0).map(func(t): return [t[3]]))
 	print("BS ALL %d of %d" % [hash(all), all.size()])
 	get_tree().quit(0)
 
