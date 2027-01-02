@@ -1,5 +1,6 @@
 # The physics gate: one suite name per line (tools/gate.sh, run_tests.sh). Names are matched as substrings by tests/runner.gd,
 # so every suite is listed in full and gate.sh checks each one ran. Lines starting with # are comments.
+# Not a suite, run beside a full gate: tools/loop_threads.sh 3 (the rare native crash: docs/tech/engine_crash.md).
 test_anvil_hollow
 test_arm_cracks
 test_arms

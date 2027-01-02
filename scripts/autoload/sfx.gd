@@ -27,6 +27,7 @@ var _ui_player: AudioStreamPlayer = null
 const LENGTH := {"ward_touch": 0.22, "grunt": 0.3, "pain": 0.45, "scream": 0.9, "growl": 0.7, "hiss": 0.6, "trumpet": 1.0, "screech": 0.6, "roar": 1.1, "clang": 0.5, "whoosh": 0.35, "cheer": 1.4, "boo": 1.2, "honk": 0.45, "slap": 0.12, "pickup": 0.12, "bell": 1.2, "horn": 1.0, "draw": 0.5, "twang": 0.4, "shatter": 0.45, "thump": 0.28, "boing": 0.5, "squeak": 0.18, "freeze": 0.4, "giggle": 0.6, "tick": 0.07, "scrape": 0.32, "chop": 0.22, "crunch": 0.28, "flat": 0.14, "slash": 0.2, "stab": 0.22, "boom": 1.8, "buzz": 0.6, "crack": 0.5, "hum": 1.0, "zap": 0.3, "thunder": 1.5}
 
 func _ready() -> void:
+	get_tree().process_frame.connect(settle_mixer)   # (every frame, in a pause too)
 	_vary.randomize()
 	if DisplayServer.get_name() == "headless":
 		return
@@ -42,6 +43,18 @@ func _ready() -> void:
 		_players.append(p)
 	_bank_thread = Thread.new()
 	_bank_thread.start(_fill_bank, Thread.PRIORITY_LOW)
+
+## The engine's own fault, kept from us (docs/tech/engine_crash.md): a voice whose loudness or place changes gets a new block of bus
+## details, and the engine frees the old one a frame later, trusting that the sound's thread is long through with it. Where that
+## thread is cut into in the middle of copying the block (a busy machine, short frames), it copies freed memory, and the game dies
+## then or much later. The driver holds its lock for as long as it mixes: who has had it once since the change knows that no mixing
+## begun before the change is still going on. So once a frame, between the change and the freeing; where nothing mixes it costs nothing.
+static var settles := true   # (tests/loop_threads.gd --old shows the fault)
+
+func settle_mixer() -> void:
+	if settles:
+		AudioServer.lock()
+		AudioServer.unlock()
 
 ## Every sound made before it is first heard (user: the frame rate drops in a fight). Made when
 ## first played, a blow's sound took the frame the blow landed in: 30 to 80 ms each, at the first

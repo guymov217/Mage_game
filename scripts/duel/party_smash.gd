@@ -113,10 +113,23 @@ static func warm(f: Fighter, g: Dictionary, v: Vector3) -> void:
 	g.warm = left
 
 
+## Without a screen the engine's stand-in renderer keeps its tables of meshes, materials and textures without a lock (the real ones have
+## one): a file with meshes in it read on a thread, while a hall is being built here, broke the heap and killed the process a while later
+## (docs/tech/engine_crash.md). There is no picture to hold up there: the file is read here.
+static var thread_anyway := false   # (tests/loop_threads.gd --old shows the fault)
+
+static func threaded() -> bool:
+	return thread_anyway or DisplayServer.get_name() != "headless"
+
+
 static func _read_in(model: String) -> bool:
 	if VoxelArt.has_read(model + "_chunks"):
 		return true
 	var path := VoxelArt.path_of(model + "_chunks")
+	if not threaded():
+		if ResourceLoader.exists(path):
+			Breakable.template(model)
+		return true
 	if not _asked.has(path):
 		if not ResourceLoader.exists(path):
 			return true
