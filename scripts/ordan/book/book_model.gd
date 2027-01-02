@@ -24,6 +24,8 @@ const FIELD := Vector2i(130, 126)                  # its cloth, in cells
 const FIELD_X := 0.0275                            # from the spine
 const FIELD_TOP := 0.126
 const LEAFING_S := 0.35                            # (who turns on sooner than this is looking for another page)
+const RIBBON_ONE := Vector2i(84, 36)               # a ribbon in the hand, in cells: for one sign and its ending, for two and theirs
+const RIBBON_TWO := Vector2i(110, 36)
 const TITLE := 0.078
 const TITLE_Y := 0.163
 var left: Node3D
@@ -155,9 +157,10 @@ static func ribbon(all: Array, lift := 14, cell := C, dims := Vector2i.ZERO, opt
 ## Not before his eyes: a ribbon that hangs in a book is cut once for all books. card.school_a "": nobody else's business, a bare one.
 static func ribbon_of(card: Dictionary) -> ArrayMesh:
 	var two: String = card.get("school_b", "") if card.get("b", "") != "" else ""
-	var key := "ribbon %s %s" % [card.school_a, two]
-	if not _made.has(key):          # (from so far one sees the signs; an ending, a nail or stitches would only make them smaller)
-		_made[key] = ribbon(Paint.cloths(card.school_a, two, card.get("form", "")), 14, C, Vector2i.ZERO, {"ending": false, "plain": true, "hidden": 12})
+	var form := String(card.get("form", "")) if card.school_a != "" else ""
+	var key := "ribbon %s %s %s" % [card.school_a, two, form]
+	if not _made.has(key):          # (from so far one sees the signs; nails and stitches would only make them smaller, and the ending stands beside them)
+		_made[key] = ribbon(Paint.cloths(card.school_a, two, form), 14, C, RIBBON_TWO if two != "" else RIBBON_ONE, {"ending": false, "badge": true, "plain": true, "hidden": 12})
 	return _made[key]
 
 
