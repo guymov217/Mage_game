@@ -7,7 +7,7 @@ extends Node
 ## VIEWS="x,y,z,x,y,z,fov;..." (eye and spot from its foot): each of them from these besides the film's own camera.
 const Bells := preload("res://tests/bell_throw_kit.gd")
 const START_S := 5.0
-const END := 7.0
+const END := 6.35
 var FROM := 0.12 + float(OS.get_environment("TURN"))         # where he flies from, round the block (rad)
 ## ALONE=1: nobody near it, nothing happens (AT=-2, VIEWS): the thing as it stands.
 var ALONE := OS.get_environment("ALONE") != ""
@@ -77,7 +77,7 @@ func _run() -> void:
 	b = m.court.things.things[0]
 	m.court.get_node("PartyRules").set_physics_process(false)      # (the arena's own pulse is not in this story)
 	m.clock = START_S - 1.2
-	_say("cracks %s lane %.0f slabs %d, seats %s" % [b.cracks.map(func(a): return roundi(rad_to_deg(a))), rad_to_deg(b.lane), b.slabs.size(), m.court.spawns.map(func(s): return s.position - b.position)])
+	_say("cracks %s lanes %s slabs %d, seats %s" % [b.cracks.map(func(a): return roundi(rad_to_deg(a))), b.lanes.map(func(a): return roundi(rad_to_deg(a))), b.slabs.size(), m.court.spawns.map(func(s): return s.position - b.position)])
 	_place(0, HER if not ALONE else Vector3(-6.5, 0, -6.0), Vector3.ZERO)                                    # she throws
 	_place(1, _round(FROM, 2.75) if not ALONE else Vector3(6.5, 0, -6.0), HER)                              # him
 	m.court.knock.pushed.connect(func(f: Fighter, i: Dictionary):
@@ -223,14 +223,14 @@ func _cut(n: int, eye: Vector3, spot: Vector3, fov: float, dt: float, pull := 3.
 	cam.current = true
 
 
-## The look: one side view of the throw and the blow; one over the whole lake, from the boom to the last slab; one for what slides.
+## The look: the throw and the blow from behind her, so that he flies out from behind her back; then, while the block hangs still, the one cut: an unbroken look from above
+## that holds the fall, the cracks, the slabs, her flight and the last piece that stops before them.
 func _look(dt: float) -> void:
 	var o: Vector3 = b.position
 	var t := Basis(Vector3.UP, float(OS.get_environment("TURN")))
 	var age := _age()
-	if age < 1.0:
-		_cut(0, o + t * Vector3(-2.0, 1.6, 4.9), o + t * Vector3(0.95, 1.3, 2.05), 43.0, dt, 4.0)
-	elif age < 3.7:
-		_cut(1, o + t * Vector3(-2.6, 2.7, 5.2), o + t * Vector3(0.5, 0.6, 1.4), 47.0, dt, 1.0)
+	var her: Vector3 = t.inverse() * (m.wizard(0).f.torso.global_position - o) * Vector3(1, 0, 1)
+	if age < 0.95:
+		_cut(0, o + t * Vector3(3.35, 1.95, 5.35), o + t * Vector3(0.55, 1.15, 1.4), 50.0, dt, 4.0)
 	else:
-		_cut(2, o + t * Vector3(2.4, 1.7, 4.6), o + t * Vector3(-0.7, 0.6, 2.95), 46.0, dt, 1.0)
+		_cut(1, o + t * Vector3(3.7, 4.1, 5.4), o + t * (Vector3(0.25, 0.6, 2.0) + her * 0.1), 46.0, dt, 1.2)
