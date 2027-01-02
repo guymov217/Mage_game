@@ -47,7 +47,7 @@ static func cells(size_: Vector2, cell: float) -> Vector2i:
 
 
 static func cloths(row: Dictionary) -> Array:
-	if row.trace.size() < 2:          # (only seen, never caught: a bare cloth)
+	if row.trace.size() < 2 and row.state != "known":          # (only seen, never caught: a bare cloth)
 		return []
 	return Paint.cloths(row.subject, row.get("payload", ""), row.get("form", ""), row.get("inverse") == true)
 

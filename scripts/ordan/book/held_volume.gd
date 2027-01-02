@@ -17,6 +17,7 @@ const BACK := 0.082                  # how deep the spine is, behind the pages
 const PAGE_W := 0.31                 # what a line may take of a page's width
 const GLOW := 0.10                   # (dark cloth in a dark hall: it must not sink into the night)
 const TITLE := 0.078
+const OVER := 0.034                  # .. and where two lines stand over a cloth
 const TITLE_Y := Model.TITLE_Y
 const NOTHING := {"school_a": "", "school_b": "", "a": "", "b": "", "form": ""}
 
@@ -268,7 +269,7 @@ func set_recipe(card: Dictionary, all := [], page := 0) -> void:
 	var finish := Endings.form_name(card.form)
 	var title := short_name(card.name, finish)
 	var one: bool = _leaves[_shown].size() == 1
-	_write(_heads[0], title, TITLE * (1.1 if one else 1.0), 2)
+	_write(_heads[0], title, TITLE * (1.1 if one else 1.0), 2, 0.061 if one else OVER)
 	_write(_tails[0] if one else _heads[1], finish, TITLE, 1)
 	_heads[0].position.y = 0.05 if one else TITLE_Y
 	_tails[0].position.y = -0.055
@@ -277,19 +278,20 @@ func set_recipe(card: Dictionary, all := [], page := 0) -> void:
 ## The spell's name without its form, which has the other page to itself.
 static func short_name(title: String, finish: String) -> String:
 	for word: String in [finish, SpellNames.part("Ray"), SpellNames.part("Bolt")]:
-		if word != "" and title.length() > word.length() + 1 and title.ends_with(word):
-			return title.trim_suffix(word).strip_edges()
+		if word != "" and title.length() > word.length() + 1 and title.to_lower().ends_with(" " + word.to_lower() if word.length() > 3 else word.to_lower()):
+			return title.left(-word.length()).strip_edges()
 	return title
 
 
 ## As big as the page lets it, on one line or `lines`; letters are lost only when even the smallest would not fit.
-static func fit(font: Font, text: String, height: float, lines: int) -> Dictionary:
+## two: how high the letters of two lines may be (over a cloth there is little room).
+static func fit(font: Font, text: String, height: float, lines: int, two_high := 0.061) -> Dictionary:
 	var px := 64
 	var room := func(h: float) -> float: return PAGE_W * px / h
 	var wide := func(t: String) -> float: return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var flat := text.replace("\n", " ").strip_edges()
 	var best := {"text": flat, "h": minf(height, PAGE_W * px / maxf(1.0, wide.call(flat))), "cut": false}
-	if lines > 1 and best.h < height * 0.8:
+	if lines > 1 and best.h < two_high:
 		# Two lines, broken where the longer one is shortest, at a space or behind a hyphen. Scripts that write without either break
 		# anywhere.
 		var spaced := flat.contains(" ") or flat.contains("-")
@@ -298,7 +300,7 @@ static func fit(font: Font, text: String, height: float, lines: int) -> Dictiona
 				continue
 			var one := flat.left(i).strip_edges()
 			var two := flat.substr(i).strip_edges()
-			var h := minf(height * 0.78, PAGE_W * px / maxf(1.0, maxf(wide.call(one), wide.call(two))))
+			var h := minf(two_high, PAGE_W * px / maxf(1.0, maxf(wide.call(one), wide.call(two))))
 			if h > best.h:
 				best = {"text": one + "\n" + two, "h": h, "cut": false}
 	var least := height * 0.34
@@ -310,12 +312,12 @@ static func fit(font: Font, text: String, height: float, lines: int) -> Dictiona
 	return best
 
 
-func _write(label: Label3D, phrase: String, height: float, lines: int) -> void:
+func _write(label: Label3D, phrase: String, height: float, lines: int, two_high := 0.061) -> void:
 	if phrase == "":
 		label.text = ""
 		return
 	label.font = OrdanFonts.name_font(Loc.code())
-	var f := fit(label.font, phrase, height, lines)
+	var f := fit(label.font, phrase, height, lines, two_high)
 	label.pixel_size = f.h / label.font_size
 	label.text = f.text
 
@@ -420,7 +422,10 @@ func _place(wrist: Vector3, forward: Vector3, side: String) -> void:
 	var frame := Basis(x, n.cross(x), n)
 	# The palm is under the spine, the boards between the fingers behind and the thumb before.
 	var held: Dictionary = Tuning.value("book.grip")
-	var along := lerpf(float(held.out), float(held.out_up), rise if _mine else 0.0) * edge * (1.0 - _fold)
+	var along := lerpf(float(held.out), float(held.out_up), rise if _mine else 0.0)
+	if _mine and side == "R":          # (the ribbons hang on his own hat's side)
+		along += float(held.ribbons)
+	along *= edge * (1.0 - _fold)
 	var middle := frame.x * along + frame.y * (RISE * zoom + float(held.foot)) + n * float(held.fore)
 	_frame = frame
 	_planes = Vector2(float(held.fore) - BACK * zoom, float(held.fore) + 0.008 * zoom)

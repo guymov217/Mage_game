@@ -400,7 +400,7 @@ func test_every_line_fits_the_page_in_every_language() -> void:
 				for two: String in ["", "water", "telekinesis", "necromancy"]:
 					names += 1
 					var name_ := SpellNames.render(Grammar.name_parts(one, two, form, false))
-					var f: Dictionary = Volume.fit(font, Volume.short_name(name_, finish), Volume.TITLE, 2)
+					var f: Dictionary = Volume.fit(font, Volume.short_name(name_, finish), Volume.TITLE, 2, Volume.OVER)
 					least = minf(least, f.h)
 					if f.cut:
 						cut.append("%s %s" % [lang[0], name_])

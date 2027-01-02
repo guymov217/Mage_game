@@ -164,15 +164,9 @@ func open_book() -> void:
 	air.environment.background_color = NIGHT
 	air.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	air.environment.ambient_light_color = Color("8f86b8")
-	air.environment.ambient_light_energy = 0.75
+	air.environment.ambient_light_energy = 0.9
 	air.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	room.add_child(air)
-	var lamp := OmniLight3D.new()
-	lamp.light_color = Color("ffc98c")
-	lamp.light_energy = 1.6
-	lamp.omni_range = 3.0
-	lamp.position = Vector3(-0.35, 1.15, 0.85)
-	room.add_child(lamp)
 	var view: Control = Stage.read(room, true)          # (there is no lab to go to from here: "Resume")
 	view.closed.connect(close_book)
 
