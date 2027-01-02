@@ -55,7 +55,12 @@ func raise() -> void:
 
 
 func nova() -> void:
-	var pet := introduce(start_at+flat_aim()*0.84,flat_aim(),float(cfg.pet_s))
+	# (who is rushed has somebody standing right in front of him: then it comes up at his side)
+	var pet: Pet
+	for turn: float in [0.0,0.9,-0.9,1.8,-1.8]:
+		pet = introduce(start_at+flat_aim().rotated(UP,turn)*0.84,flat_aim(),float(cfg.pet_s))
+		if pet!=null:
+			break
 	if pet==null:
 		return
 	var a := start_at+UP*0.25

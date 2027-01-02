@@ -12,6 +12,7 @@ var stills := OS.get_environment("STILLS") == "1"
 var lens: Camera3D
 var frame := 0
 var m: DuelMatch
+var slow := 1.0                        # held against the game's own hit stop
 var pan := Callable()                  # () -> [at, to, fov]: where the lens is this frame
 
 
@@ -43,11 +44,14 @@ func _process(_dt: float) -> void:
 			lens.look_at(v[1])
 			lens.fov = v[2]
 		lens.current = true
+	if slow < 1.0:
+		Engine.time_scale = slow
 
 
 func roll(on: bool) -> void:
 	get_viewport().disable_3d = stills or not on
 	print("CUT ", "in " if on else "out ", frame)
+	slow = 1.0
 
 
 func snap(what: String) -> void:
@@ -337,12 +341,16 @@ func scene_even_current() -> void:
 	roll(true)
 	await secs(0.4)
 	var c := await fire(corner)
+	slow = 0.36           # (the whole spell is a third of a second: it is shown slowly)
 	await secs(0.12)
 	await snap("thread")
 	await until_(func() -> bool: return c == null or c.told.has("burned_at"), 1.0)
 	await frames(4)
 	await snap("burns")
-	await secs(0.5)
+	await secs(0.3)
+	slow = 1.0
+	Engine.time_scale = 1.0
+	await secs(0.3)
 	await snap("after")
 	if is_instance_valid(c):
 		print("TOLD ", c.told)
@@ -430,6 +438,7 @@ func scene_poppet() -> void:
 	await load_spell(g)
 	await frames(30)
 	look(Vector3(X + 3.7, 1.3, -0.9), Vector3(X, 0.95, -1.5), 58.0)
+	lens.near = 2.1                    # (the flagstone his feet tear up goes straight past the lens and would hide him)
 	roll(true)
 	await secs(0.3)
 	var c := await fire(foe.torso.global_position)
