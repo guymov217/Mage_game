@@ -102,6 +102,10 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   "you are making very impressive spells now; I want you to put the same into all the other spells that have to be sharpened or rebuilt"): every
   one of the 464 pairs and 290 single spells of the review gets the care of those six: a real thing in the room, seen from across the hall, that
   both wizards can use, with an end of its own, filmed and judged. The spells are the main work after the join, before new maps and bosses.
+- EVERY KIND OF BLOW LEAVES ITS OWN MARK (Guy, 2 Jan 2027: "and improve the damage, the hit and the tearing of the clothes from different
+  blows"): blade, pierce, blunt, crash, gravel, scrape, gust, fire, lightning, frost, water and acid each tear the cloth, open the body, burst
+  and move the man in a way of their own, told apart from 10 m by shape first and colour second. Cloth gives first and wider than the wound;
+  a face stays a face; nothing hangs in the air; who wins does not change. The plan is docs/tech/wounds_and_tears.md.
 - THE LAB'S SPELLS OPEN IN FRIENDS' BATTLES (Guy's yes, 31 Dec): what works today only in the School Lab and in practice (waking furniture,
   space doors, glass boots, the doubles, marks, tethers, orbits, raises that do something) also works in friends' rooms. Ranked, exams and
   the campaign stay closed to it until each is measured fair and Guy says so.
