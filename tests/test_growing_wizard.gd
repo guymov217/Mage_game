@@ -3,6 +3,9 @@ extends "res://tests/air_kit.gd"
 ## walking, drawing, thrown and lying; whole, on the floor, with his wounds; and as he was when it is over.
 const Growing := preload("res://scripts/ordan/growing_wizard.gd")
 const Pose := preload("res://scripts/duel/duel_pose.gd")
+const Archive := preload("res://scripts/duel/replay_archive.gd")
+const Stage := preload("res://scripts/duel/replay_stage.gd")
+const Duel := preload("res://tests/duel_bot_kit.gd")
 const HERE := Vector3(-2.0, 0, 3.2)
 const OPEN_JOINT := 0.004        # no joint of his stands open more than this by his size (m, of his own)
 
@@ -61,7 +64,9 @@ func watch(n: int, each := Callable()) -> Dictionary:
 		if each.is_valid():
 			each.call(i)
 		await get_tree().physics_frame
-		out.gap = maxf(out.gap, gap())
+		if gap() > out.gap:
+			out.gap = gap()
+			out.when = i
 		out.low = minf(out.low, sole())
 		out.high = maxf(out.high, sole())
 		out.least = minf(out.least, lowest())
@@ -277,13 +282,82 @@ func test_a_ceiling_and_a_wall_hold_him() -> void:
 	var wall := _slab(Vector3(here.x + 0.5, 1.5, here.z), Vector3(0.4, 3.0, 4.0))
 	await steps(2)
 	Growing.grow(who, 2.9, {"by": self})
-	await steps(140)
+	await steps(240)     # (slower than in the open: his arms are given the time to come in)
 	var deep := 0.0
 	for p: VoxelPart in [f.torso, f.head]:
 		var b := p.global_basis
 		deep = maxf(deep, p.global_position.x + absf(b.x.x) * p.half_ext.x + absf(b.y.x) * p.half_ext.y + absf(b.z.x) * p.half_ext.z - (wall.global_position.x - 0.2))
 	print("WALL ", Growing.metres(f), " deep ", deep, " moved ", f.torso.global_position.x - here.x)
 	t.check(Growing.metres(f) > 2.8 and deep < 0.05, "beside a wall he is moved over, never into it (%.3f m)" % deep)
+	await _shut()
+
+
+## Every step of him growing to `to` and a moment after: {gap, who (the part whose joint stood the widest), over (steps over OPEN_JOINT), fast}.
+func grow_watched(to: float, n := 130, walls := []) -> Dictionary:
+	var out := {"gap": 0.0, "who": "", "over": 0, "fast": 0.0, "deep": 0.0}
+	Growing.grow(who, to, {"by": self})
+	for i in n:
+		await get_tree().physics_frame
+		var g := 0.0
+		for p: VoxelPart in f.parts:
+			if p.severed or p.missing or p.parent_part == null:
+				continue
+			var d := (p.global_transform * p.ca).distance_to(p.parent_part.global_transform * p.pa) / f.grown
+			g = maxf(g, d)
+			if d > out.gap:
+				out.gap = d
+				out.who = p.part_name
+			out.fast = maxf(out.fast, p.linear_velocity.length())
+			for z: float in walls:      # (how far it is in the wall: its middle line, wall at z)
+				for end: float in [-0.9, 0.9]:
+					out.deep = maxf(out.deep, ((p.global_transform * Vector3(0, p.half_ext.y * end, 0)).z - z) * signf(z - HERE.z) / f.grown)
+		out.over += int(g > OPEN_JOINT)
+	return out
+
+
+## Something at his side that gives no way, both his sides, or his own arm still swinging from a walk: his arm gives way, it does not leave his shoulder.
+func test_his_joints_hold_beside_walls_and_after_a_walk() -> void:
+	await _open()
+	for to: float in [2.3, 2.9]:
+		for row: Array in [[0.35, false], [0.35, true], [0.5, false], [0.5, true], [0.7, true]]:
+			await put(HERE, PI * 0.5)
+			var here := f.torso.global_position
+			var walls := [_slab(Vector3(here.x, 1.6, here.z + float(row[0]) + 0.2), Vector3(3.0, 3.2, 0.4))]
+			if row[1]:
+				walls.append(_slab(Vector3(here.x, 1.6, here.z - float(row[0]) - 0.2), Vector3(3.0, 3.2, 0.4)))
+			await steps(20)
+			var own := gap()     # (in 0.7 m between two walls his elbows are pressed at his own size)
+			var got := await grow_watched(to, 260, [here.z + row[0]] + ([here.z - row[0]] if row[1] else []))
+			print("SIDE ", to, " ", row, " ", got, " own ", own, " ", Growing.metres(f), " ", f.state, " ", f.growing.stuck)
+			t.check(got.gap < maxf(OPEN_JOINT, own + 0.001), "%.1f m, %s %.2f m from his middle: no joint opens (%s %.4f m)" % [to, "walls on both sides" if row[1] else "a wall at his side", row[0], got.who, got.gap])
+			t.check(f.state == "stand" and got.fast < 2.0 and got.deep < 0.02, "and he stands, thrown nowhere, no arm in the wall (%.1f m/s, %.3f m)" % [got.fast, got.deep])
+			t.check(Growing.metres(f) > to - 0.01 or (row[1] and Growing.metres(f) > lerpf(1.8, 2.45, float(row[0] > 0.4))), "as tall as he was to be, unless it is too narrow for his shoulders (%.2f m)" % Growing.metres(f))
+			for b: Node in walls:
+				b.queue_free()
+			Growing.let_go(who, self)
+			await steps(110)
+	for to: float in [2.9, 2.3, 0.9]:
+		for wait: int in [0, 6, 25]:
+			var most := [{}, {}]
+			for i in 2:      # (the same without growing, then growing: his arms fly round at 10 m/s, and give 6 mm at his own size)
+				await put(HERE + Vector3(1.0, 0, 0), -PI * 0.5)
+				f.teleport(HERE)
+				who.face_yaw = PI * 0.5
+				await steps(wait)
+				most[i] = await grow_watched(to if i == 1 else Growing.built(f), 90)
+				Growing.let_go(who, self)
+				await steps(100)
+			print("PLACED ", to, " after ", wait, " ", most[1], " own ", most[0].gap)
+			t.check(most[1].gap < 0.01 and most[1].over < 20, "%.1f m, %d steps after he was turned about at once: no joint comes off (%s %.4f m, %.4f not growing)" % [to, wait, most[1].who, most[1].gap, most[0].gap])
+		await put(HERE, PI * 0.5)
+		m.inputs[1].move_axis = Vector2(0, 1)
+		await steps(70)
+		m.inputs[1].move_axis = Vector2.ZERO
+		var walked := await grow_watched(to)
+		print("WALKED ", to, " ", walked)
+		t.check(walked.gap < OPEN_JOINT, "%.1f m: no joint opens after a walk (%s %.4f m)" % [to, walked.who, walked.gap])
+		Growing.let_go(who, self)
+		await steps(110)
 	await _shut()
 
 
@@ -435,3 +509,76 @@ func test_a_guest_sees_the_same() -> void:
 	t.check(said.fighters[1].sizes[3 + int(side == "L")] == 3.0 and (drawn == null or drawn.get_meta("large_pose", "") == "grab"), "and what its fingers do")
 	t.check(pose.apply(m, plain) and f.grown == 1.0 and absf(f.head.global_basis.x.length() - 1.0) < 1e-4, "and his own size after it")
 	await _shut()
+
+
+## The match looked at again at its end: a giant is a giant there, his large hand is told, and he is himself again a moment later.
+func test_the_review_has_him_as_large_as_he_was() -> void:
+	await _open({"full_replay": true, "probe": false, "max_rounds": 1, "round_s": 3.0, "final_test_at_s": 2.9})
+	var side := CastBody.other(who.wand_side())
+	Growing.grow(who, 2.9, {"by": self, "s": 0.3})
+	Growing.hand(who, side, 4.0, {"by": self})
+	await steps(60)
+	Growing.pose(who, side, "fist")
+	await steps(8)
+	var tall := f.grown
+	var span := f.head.global_position.distance_to(f.torso.global_position)
+	Growing.let_go(who, self)
+	Growing.hand_go(who, side, self)
+	t.check(await Kit.wait_phase(self, m, "match_over", 600), "the match is over")
+	var reel: Dictionary = m.archive.reels[0]
+	var head: int = int(reel.stride) + f.parts.find(f.head)
+	var most := 0.0
+	var at := 0.0
+	var fist := false
+	for fr: Dictionary in reel.frames:
+		var k := Archive.unpack(fr.pose, head).basis.x.length()
+		if k > most:
+			most = k
+			at = fr.t
+		fist = fist or fr.get("large", {}).has(1) and fr.large[1][int(side == "L")] > 3.9 and fr.large[1][2 + int(side == "L")] == 2.0
+	t.check(tall > 1.5 and absf(most - tall) < 0.01, "kept as large as he was (%.3f of %.3f)" % [most, tall])
+	t.check(fist, "and his large hand, closed")
+	var last := Archive.unpack(reel.frames[-1].pose, head).basis
+	t.check(last.x.length() == Basis(last.get_rotation_quaternion()).x.length() and not reel.frames[-1].has("large"), "nothing of it once he is himself")
+	var stage := Stage.new()
+	stage.attach(m)
+	stage.seek(at)
+	var drawn: Node3D = f.head.mmi if is_instance_valid(f.head.mmi) else f.head.skin
+	var on: Node3D = f.torso.mmi if is_instance_valid(f.torso.mmi) else f.torso.skin
+	if drawn != null and on != null:
+		t.check(absf(drawn.global_basis.x.length() - tall) < 0.01 and absf(drawn.global_position.distance_to(on.global_position) - span) < 0.03, "drawn so: %.2f times his size, his head as far up" % drawn.global_basis.x.length())
+	stage.restore()
+	t.check(f.head.global_basis.x.is_equal_approx(f.head.global_basis.x.normalized()), "his body itself is not touched")
+	await _shut()
+
+
+## With no size spell in it a duel is what it was before there were any: the camera's sums are the old ones to the bit (a bot aims from its lens, and one
+## digit more or less at the sixth place made another fight), and nobody's lengths are touched.
+func test_a_duel_without_it_is_the_old_duel() -> void:
+	await get_tree().process_frame
+	var home := Duel.own_space(self)
+	var seen := {"steps": 0, "off": 0, "sized": 0}
+	var look := func() -> void:
+		for d: Node in home.get_children():
+			if not d is DuelMatch or (d as DuelMatch).court == null:
+				continue
+			for s in 2:
+				var w: Wizard = d.wizard(s)
+				var cam: MagisterCam = d.cams[s] as MagisterCam
+				if w == null or cam == null or not is_instance_valid(w.f) or not cam.is_inside_tree():
+					continue
+				seen.steps += 1
+				var p := cam.pivot()
+				var side := -1.0 if w.wand_side() == "L" else 1.0
+				var shoulder := Vector3(sin(cam.yaw), 0.0, cos(cam.yaw)).cross(UP)
+				var old := p - cam._free_direction() * Tuning.f("camera.distance_m") + UP * Tuning.f("camera.height_m") + shoulder * Tuning.f("camera.side_m") * side
+				seen.off += int(old != cam.wanted(p))
+				seen.sized += int(w.f.S != 1.0 or w.f.Sb != 1.0 or w.f.grown != 1.0 or w.f.growing != null or w.f.torso_y != Fighter.TORSO_Y)
+	get_tree().physics_frame.connect(look)
+	var r := await Duel.play(home, 3, 4, 17, 10.0)
+	get_tree().physics_frame.disconnect(look)
+	home.queue_free()
+	print("OLD ", seen)
+	t.check(r.ended and seen.steps > 1500, "a seeded duel of two bots was looked at on every step (%d)" % seen.steps)
+	t.check(seen.off == 0, "the camera stands where it stood, to the bit (%d not)" % seen.off)
+	t.check(seen.sized == 0, "and nobody's size is anything but his own")

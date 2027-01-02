@@ -399,17 +399,10 @@ static func _large(w: Node, fi: Fighter, side: String, mi: MeshInstance3D) -> vo
 			mi.mesh = big.get_meta("own")
 			big.free()
 		return
-	var skin := skin_color(w)
-	var deep: Array = Tuning.value("growing.hand").skin_k
-	skin = Color(skin.r * float(deep[0]), skin.g * float(deep[1]), skin.b * float(deep[2]))
-	if big == null and not LargeHand.ready(skin):
-		return      # (a few frames, and he is hardly larger yet: his own hand is drawn)
 	if big == null:
-		big = LargeHand.make(skin, side)
-		big.set_meta("own", mi.mesh)
-		big.set_meta("curl", LargeHand.curl("rest"))
-		mi.add_child(big)
-		mi.mesh = null
+		big = _large_model(w, side, mi)
+	if big == null:
+		return      # (a few frames, and he is hardly larger yet: his own hand is drawn)
 	var curl: PackedFloat32Array = big.get_meta("curl")
 	if now:
 		curl = fi.growing.hands[side].curl
@@ -418,6 +411,44 @@ static func _large(w: Node, fi: Fighter, side: String, mi: MeshInstance3D) -> vo
 		big.set_meta("curl", curl)
 	LargeHand.put(big, curl)
 	var k := float(mi.get_meta("large_k")) if not now else float(fi.growing.hands[side].k)
-	# (It comes out of his own, which is slimmer: no step in the first moment.)
+	_lay_large(big, fi, side, mi, k)
+
+
+## The model in the place of his own hand, or null while it is not made yet.
+static func _large_model(w: Node, side: String, mi: MeshInstance3D) -> Node3D:
+	var skin := skin_color(w)
+	var deep: Array = Tuning.value("growing.hand").skin_k
+	skin = Color(skin.r * float(deep[0]), skin.g * float(deep[1]), skin.b * float(deep[2]))
+	if not LargeHand.ready(skin):
+		return null
+	var big := LargeHand.make(skin, side)
+	big.set_meta("own", mi.mesh)
+	big.set_meta("curl", LargeHand.curl("rest"))
+	mi.add_child(big)
+	mi.mesh = null
+	return big
+
+
+## (It comes out of his own, which is slimmer: no step in the first moment.)
+static func _lay_large(big: Node3D, fi: Fighter, side: String, mi: MeshInstance3D, k: float) -> void:
 	var size := k * (fi.arm[side].fore as VoxelPart).part_scale * lerpf(0.86, 1.0, clampf(k - 1.0, 0.0, 1.0))
 	big.transform = Transform3D(Basis() * size, mi.get_meta("wrist"))
+
+
+## His hand as it was at some moment of the match that is looked at again (ReplayStage), whatever it is now: `k` times its size, its fingers so.
+static func hand_was(w: Node, side: String, k: float, pose: String) -> void:
+	var fi: Fighter = w.get("f")
+	var mi := (w.get("hands") as Dictionary).get(side) as MeshInstance3D
+	if fi == null or not is_instance_valid(mi):
+		return
+	var big := mi.get_node_or_null("Large") as Node3D
+	if k <= 1.01:
+		if big != null:
+			mi.mesh = big.get_meta("own")
+			big.free()
+		return
+	if big == null:
+		big = _large_model(w, side, mi)
+	if big != null:
+		LargeHand.put(big, LargeHand.curl(pose))
+		_lay_large(big, fi, side, mi, k)

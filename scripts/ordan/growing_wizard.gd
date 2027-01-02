@@ -223,6 +223,7 @@ class Man extends RefCounted:
 	var s := 1.0
 	var stuck := ""              ## what does not let him grow on: "ceiling", "wall" or ""
 	var stuck_t := 0.0
+	var _had := 0.0              ## how far a joint of his stood open when he began to grow (m, by his size): what presses him already does not keep him small
 	var hands := {}              ## side -> {k, from, to, u, s, by, hold, shape, box, swing, met, was}
 	var knocks := []             ## (tests, films) what his head or his hand struck: {what, J, at, broke}
 	var _mass := {}              ## body -> [mass, nominal mass or -1, inertia] as they were when he began, and what of each is his growth's: another spell's own weight on him stays
@@ -261,6 +262,7 @@ class Man extends RefCounted:
 			return
 		from = k
 		to = k_
+		_had = _widest()
 		u = 0.0 if not is_equal_approx(from, to) else 1.0
 		var c: Array = Growing.cfg().seconds
 		s = secs if secs > 0.0 else lerpf(float(c[0]), float(c[1]), clampf(absf(log(to / from)) / log(2.0), 0.0, 1.0))
@@ -293,10 +295,16 @@ class Man extends RefCounted:
 		if f.petrified or f.torso.freeze:
 			return
 		if u < 1.0:
-			var next_u := minf(1.0, u + dt / s)
+			var next_u := minf(1.0, u + dt / s * (_pace() if to > k else 1.0))
 			var e := next_u * next_u * (3.0 - 2.0 * next_u)
 			var next := to if next_u >= 1.0 else from * pow(to / from, e)
-			if next <= k or _room(next, dt):
+			if next_u == u and to > k:
+				# (Still open, pressed between two walls: he gives back what was too much.)
+				stuck_t += dt
+				if stuck == "wall" and k > maxf(from, 1.0):
+					_scale(maxf(maxf(from, 1.0), k * (1.0 - float(Growing.cfg().give_back) * dt)))
+					u = minf(u, _way(k))
+			elif next <= k or _room(next, dt):
 				u = next_u
 				stuck = ""
 				stuck_t = 0.0
@@ -311,6 +319,12 @@ class Man extends RefCounted:
 		if quiet():
 			_done()
 		Growing.spent_usec += Time.get_ticks_usec() - t0
+
+
+	## How far on his way he is at that size (step's own sum, backwards).
+	func _way(size: float) -> float:
+		var e := clampf(log(size / from) / log(to / from), 0.0, 1.0) if not is_equal_approx(from, to) else 1.0
+		return clampf(0.5 - sin(asin(1.0 - 2.0 * e) / 3.0), 0.0, 1.0)
 
 
 	# ---------------------------------------------------------------------------------------- the body
@@ -336,7 +350,34 @@ class Man extends RefCounted:
 		return mid
 
 
+	## A limb that something holds off its place, a wall at his side or its own swing, is put back into its socket before he grows on, and all that
+	## hangs on it with it: a joint that is let open for the time he grows is a hole in him.
+	func _close() -> void:
+		var moved := {}
+		for p: VoxelPart in f.parts:       # (each after what it hangs on)
+			var on := p.parent_part if is_instance_valid(p) else null
+			if on == null or p.severed or p.missing or on.severed or on.missing:
+				continue
+			var d: Vector3 = moved.get(on, Vector3.ZERO)
+			var gap := on.global_transform * p.pa - (p.global_transform * p.ca + d)
+			d += gap
+			if d.length_squared() > 1e-7:
+				moved[p] = d
+				p.global_position += d
+				# (and it goes on with him there, not away from him)
+				var at := on.global_transform * p.pa
+				var apart := (on.velocity_at(at) - p.velocity_at(at)).dot(gap.normalized())
+				if apart > 0.0:
+					p.linear_velocity += gap.normalized() * apart
+		var held: Variant = w.held_wand()
+		for side: String in ["R", "L"]:
+			var fo: VoxelPart = f.arm[side].fore
+			if moved.has(fo) and is_instance_valid(held) and f.weapons.get(side) == held:
+				held.global_position += moved[fo]
+
+
 	func _scale(next: float) -> void:
+		_close()
 		var r := next / k
 		var c := _pivot(r)
 		var held: Variant = w.held_wand()
@@ -465,7 +506,8 @@ class Man extends RefCounted:
 	func _room(next: float, _dt: float) -> bool:
 		var r := next / k
 		var c := _pivot(r)
-		for p: VoxelPart in [f.head, f.torso]:
+		var side := Vector3.ZERO     # (the wall he was moved from)
+		for p: VoxelPart in [f.head, f.torso, f.arm.R.upper, f.arm.L.upper, f.arm.R.fore, f.arm.L.fore]:
 			if p.severed or p.missing:
 				continue
 			var hit := _meets(p, c + (p.global_position - c) * r, next)
@@ -476,6 +518,18 @@ class Man extends RefCounted:
 			var at: Vector3 = hit.point
 			if n.y > 0.5 and at.y < p.global_position.y:
 				continue     # (the floor he lies on)
+			if p != f.head and p != f.torso:     # (his shoulders: a wall at one side moves him over, between two he is as wide as they let him)
+				if absf(n.y) > 0.5 or _loose_thing(thing):
+					continue
+				n = n.slide(UP).normalized()
+				var hand_: bool = p == f.arm.R.fore or p == f.arm.L.fore
+				if not hand_ and n.dot(side) < -0.5 or not _aside(n * (next - k) * (0.5 if hand_ else absf(p.pa.x) * 2.0)) and not hand_:
+					stuck = "wall"
+					return false
+				if hand_:
+					continue
+				side = n
+				continue
 			if thing is Breakable and not (thing as Breakable).broken:
 				if _knock_t <= 0.0:
 					_knock_t = float(Growing.cfg().knock_every_s)
@@ -490,6 +544,45 @@ class Man extends RefCounted:
 				stuck = "wall"
 				return false
 		return true
+
+
+	## The widest any joint of his stands open (m, by his size).
+	func _widest() -> float:
+		var wide := 0.0
+		for p: VoxelPart in f.parts:
+			if is_instance_valid(p) and not p.severed and not p.missing and p.parent_part != null:
+				wide = maxf(wide, (p.global_transform * p.ca).distance_to(p.parent_part.global_transform * p.pa))
+		return wide / k
+
+
+	## Furniture, not a block of a wall or a column: it breaks before it stops him.
+	static func _loose_thing(b: Object) -> bool:
+		return b is Breakable and not (b as Breakable).masonry and not (b as Breakable).topples
+
+
+	## How fast he may grow on now (0..1): an arm with a wall at it is given the time to go in before him, and while a joint of his stands open he waits.
+	func _pace() -> float:
+		var c := Growing.cfg()
+		var wide := _widest()
+		var open: Array = c.open_m
+		var go := 1.0 - clampf((wide - maxf(_had, float(open[0]))) / (float(open[1]) - float(open[0])), 0.0, 1.0)
+		if f.state != "stand":
+			go = maxf(go, 0.3)     # (thrown or lying his joints work all the time)
+		for side: String in ["R", "L"]:
+			for p: VoxelPart in [f.arm[side].upper, f.arm[side].fore]:
+				if p.severed or p.missing:
+					continue
+				var hit: Dictionary = _meets(p, p.global_position, k * 1.06)
+				if hit.is_empty():
+					continue
+				f.slack_arms(0.05, 0.25, float(c.slack))     # (it gives way, and does not press itself off the wall)
+				if _loose_thing(hit.collider):
+					go = maxf(go, 0.3)      # (his head goes through that)
+				else:
+					go = minf(go, float(c.squeezed))
+					if go <= 0.0:
+						stuck = "wall"
+		return go
 
 
 	## What stands in the way of that part of him there, at that size, and does not touch him already: {collider, point, normal} or {}.

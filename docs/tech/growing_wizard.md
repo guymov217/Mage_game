@@ -45,6 +45,7 @@ His physics bodies themselves are scaled, and Jolt scales their shapes and the p
 * From 0.9 to 2.9 m. A hand up to 6 times its size.
 * Refused: a creature, a dead man, one turned to stone, a guest's puppet, a hand that is gone or whose arm is broken, a man another spell has.
 * A solid ceiling stops him (`man.stuck` is `"ceiling"`), and he grows on by himself once it is gone. A wall moves him aside; with no room to move he stays (`"wall"`).
+* His shoulders and arms count too. A wall at one side moves him over; while an arm has a wall at it that arm goes slack and he grows at two fifths of the speed; while a joint of his stands open more than before he waits. Between two walls he grows until his shoulders fill the room (2.5 m tall in a passage of 1 m), stays so, and grows on when he is out of it.
 * What can break, he goes through with his head: each knock is one blow, until it breaks or he is through.
 * The older size spells (Marrow and its kin, `scripts/duel/pairs/measure_body.gd`) still make a body thicker and heavier, not taller. Sending them through here was tried and taken back: ten of their suites hold them to a weight that changes and returns at once, and here it takes 0.3 to 0.6 s. Such a spell asks here by itself, and its suite is rewritten with it.
 
@@ -63,6 +64,10 @@ What it does not do yet:
 
 `DuelPose` sends `sizes` for a wizard only while something of him is not his own size: the whole, each hand, what its fingers do, then each part. Otherwise nothing is added.
 
+## The match looked at again
+
+`ReplayArchive` keeps each part's size with its place (as the length of the quaternion it stores, so no frame is larger), and how large a hand was and what its fingers did while one was. `ReplayStage` draws both.
+
 ## What was measured
 
 Headless, 120 steps a second, on a machine shared with other work.
@@ -71,6 +76,9 @@ Headless, 120 steps a second, on a machine shared with other work.
 | --- | --- |
 | Joints, standing, growing and shrinking | opened 0.7 mm at most |
 | Joints, walking, thrown, lying | 6 mm at most |
+| Joints, growing beside a wall or between two, 0.5 or 0.7 m from his middle | 3.7 mm by his size at most (it was 39) |
+| The same 0.35 m from his middle on both sides | 7.3 mm, which is what that passage does to him at his own size; he cannot grow in it |
+| Joints, growing just after he was turned about at once | 8 mm by his size for a few steps; 7.5 at his own size without growing |
 | All over after the spell | every length, mass, inertia and joint as before, to the last digit |
 | Lowest point of him, walking | 4 cm under the floor at 0.9 m, 10 cm at his own size, 18 cm at 2.9 m |
 | Lowest point of him, landing from a throw | 9 cm under at 0.9 m, 21 cm at 2.9 m; 22 cm at his own size |

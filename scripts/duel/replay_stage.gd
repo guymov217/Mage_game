@@ -3,6 +3,7 @@ extends RefCounted
 ## Only draw meshes change pose. No writes to physics transforms,
 ## spell execution, network state, score, the save or Engine.time_scale.
 const Archive := preload("res://scripts/duel/replay_archive.gd")
+const LargeHand := preload("res://scripts/ordan/large_hand.gd")
 const SPEEDS := [0.25, 0.5, 1.0, 2.0]
 const WIDE := 2
 
@@ -138,6 +139,9 @@ func _paint() -> void:
 			var x := Archive.pose(pair, base + i)
 			x.origin -= p.draw_shift
 			p._draw_at(p.draw_turn.affine_inverse() * x)
+		var large: PackedFloat32Array = (pair.a.get("large", {}) as Dictionary).get(s, PackedFloat32Array([1, 1, 0, 0]))
+		for i in 2:
+			WizardLook.hand_was(w, ["R", "L"][i], large[i], LargeHand.NAMES[int(large[2 + i])])
 		var accessories := [w._wand_draw, w.hat.mi if is_instance_valid(w.hat) else null]
 		for j in 2:
 			var n: Variant = accessories[j]

@@ -170,6 +170,7 @@ func _puffs() -> Dictionary:
 func puff(from: Vector3, v: Vector3, floor_y: float, wide: float, life: float, tint: Color, thick: float, after := 0.0) -> void:
 	_puffs()
 	dust.made = int(dust.made) + 1
+	life = Tuning.f("fx.dust_gone_s") * clampf(life / 1.8, 0.55, 1.0)     # (what is asked for is how long by the others; none stands there)
 	var mm: MultiMesh = dust.mm
 	var i: int = dust.head
 	dust.head = (i + 1) % mm.instance_count

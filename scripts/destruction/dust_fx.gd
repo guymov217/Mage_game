@@ -88,6 +88,10 @@ static func _emit(kind: String, p: Vector3, n: int, life: float, col: Color, ext
 	var fx := _fx()
 	if fx == null or n <= 0:
 		return null
+	# (Ordan's courts are lit by lamps: this dust was drawn by its own colour alone, and stood pale over a broken floor for two seconds.)
+	if Fx.lit_dust:
+		col = Color(grit(col), col.a)
+		life = minf(life, Tuning.f("fx.dust_gone_s"))
 	if fx.quality == "low":
 		n = maxi(1, n / 3)
 	var pm: ParticleProcessMaterial = _mat(kind).duplicate()
@@ -115,7 +119,7 @@ static func _emit(kind: String, p: Vector3, n: int, life: float, col: Color, ext
 		ps.lifetime = maxf(life, seconds)
 		ps.explosiveness = 0.0
 	ps.process_material = pm
-	ps.draw_pass_1 = Fx._draw_mesh("dust")
+	ps.draw_pass_1 = Fx._draw_mesh("dust_lit" if Fx.lit_dust else "dust")
 	ps.visibility_aabb = AABB(Vector3(-5, -5, -5), Vector3(10, 10, 10))
 	fx.add_child(ps)
 	ps.global_position = p

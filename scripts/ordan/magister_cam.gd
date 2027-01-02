@@ -151,8 +151,12 @@ func wanted(p: Vector3) -> Vector3:
 	# (out to his wand side: the right, a left-hander's left)
 	var side := -1.0 if wizard != null and wizard.wand_side() == "L" else 1.0
 	var shoulder := Vector3(sin(yaw),0.0,cos(yaw)).cross(Vector3.UP)
+	if wizard == null or not is_instance_valid(wizard.f) or wizard.f.grown == 1.0:
+		# (At his own size the sum stays in this order, to the bit: where the lens stands is what a bot's shot is aimed from, and the last
+		# digit of it made another duel of the same seed.)
+		return p - _free_direction() * Tuning.f("camera.distance_m") + Vector3.UP * Tuning.f("camera.height_m") + shoulder * Tuning.f("camera.side_m") * side
 	# (Farther off a wizard who is larger for now: GrowingWizard.)
-	var size := lerpf(1.0, wizard.f.grown, float(Tuning.value("growing.body").camera_k)) if wizard != null and is_instance_valid(wizard.f) else 1.0
+	var size := lerpf(1.0, wizard.f.grown, float(Tuning.value("growing.body").camera_k))
 	return p + (-_free_direction() * Tuning.f("camera.distance_m") + Vector3.UP * Tuning.f("camera.height_m") + shoulder * Tuning.f("camera.side_m") * side) * size
 
 

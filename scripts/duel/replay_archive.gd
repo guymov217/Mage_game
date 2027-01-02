@@ -1,7 +1,8 @@
 extends RefCounted
 ## One optional, local, post-match archive. It plays only when a player
 ## opens it. Nothing here retains a body, caster, court or effect.
-## Poses use seven floats per rigid transform. Even at both trace limits
+## Poses use seven floats per transform: where, how turned, and how many times its built size (a grown wizard's parts) as the
+## quaternion's length. Even at both trace limits
 ## and eight simultaneous missiles, packed payload stays below 30 MiB.
 ## The frame, event and channel caps also bound container overhead.
 
@@ -14,6 +15,7 @@ const MAX_POINTS := 64
 const MAX_NAME := 96
 const SHOT_SIZE := 8
 const EXTRA := 3  # camera, wand and hat
+const Growing := preload("res://scripts/ordan/growing_wizard.gd")
 
 var reels: Array = []
 var frames := 0
@@ -80,7 +82,7 @@ func add_spell(slot: int, at: float, title: String, tint: Color, glyph := Packed
 
 
 static func _put(buf: PackedFloat32Array, index: int, x: Transform3D) -> void:
-	var q := x.basis.get_rotation_quaternion()
+	var q := x.basis.get_rotation_quaternion() * x.basis.x.length()
 	var k := index * 7
 	buf[k] = x.origin.x
 	buf[k+1] = x.origin.y
@@ -94,8 +96,11 @@ static func _put(buf: PackedFloat32Array, index: int, x: Transform3D) -> void:
 static func unpack(buf: PackedFloat32Array, index: int) -> Transform3D:
 	var k := index * 7
 	var q := Quaternion(buf[k+3], buf[k+4], buf[k+5], buf[k+6])
-	return Transform3D(Basis(q.normalized()) if q.length_squared() > 0.01 else Basis.IDENTITY,
-		Vector3(buf[k], buf[k+1], buf[k+2]))
+	var size := q.length()
+	var b := Basis(q / size) if size > 0.1 else Basis.IDENTITY
+	if size > 0.1 and absf(size - 1.0) > 0.001:
+		b = b * size
+	return Transform3D(b, Vector3(buf[k], buf[k+1], buf[k+2]))
 
 
 func capture(m: DuelMatch, sample: Dictionary) -> void:
@@ -110,7 +115,11 @@ func capture(m: DuelMatch, sample: Dictionary) -> void:
 	poses.resize(2 * stride * 7)
 	var traces := []
 	var flags := 0
+	var large := {}   # (slot -> how large his right and left hand are and what their fingers do: only while one is)
 	for s in 2:
+		var said := Growing.told(m.wizard(s))
+		if not said.is_empty() and (said[1] > 1.01 or said[2] > 1.01):
+			large[s] = said.slice(1, 5)
 		var base := s * stride
 		var w := m.wizard(s)
 		var parts: Array = sample.bodies[s]
@@ -129,7 +138,10 @@ func capture(m: DuelMatch, sample: Dictionary) -> void:
 		var tr: Dictionary = sample.traces[s]
 		var pts: PackedVector3Array = tr.get("pts", PackedVector3Array())
 		traces.append({} if pts.size() < 2 else {"pts": pts.slice(0, MAX_POINTS), "color": tr.get("color", Color.WHITE)})
-	reel.frames.append({"t": float(sample.t), "pose": poses, "flags": flags, "traces": traces, "shots": _shots(m)})
+	var frame := {"t": float(sample.t), "pose": poses, "flags": flags, "traces": traces, "shots": _shots(m)}
+	if not large.is_empty():
+		frame.large = large
+	reel.frames.append(frame)
 	frames += 1
 
 
