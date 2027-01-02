@@ -83,12 +83,12 @@ func _pan(m: DuelMatch, coin: Variant, notes: Dictionary, back: bool) -> void:
 	var goal := Vector3(-2.6, 0.9, 4.1)
 	if notes.has("swept"):
 		var man: Vector3 = m.wizard(0 if back else 1).f.torso.global_position
-		goal = thing.lerp(man, 0.5)
+		goal = thing.lerp(man, 0.5 if back else 0.62)
 		goal.y = 0.75
 	elif notes.has("glanced") or coin.state == Coin.COIN:
 		goal = thing.lerp(m.wizard(0 if back else 1).f.torso.global_position, 0.45)
 		goal.y = 0.9
-	cam_to = cam_to.lerp(goal, 0.03)
+	cam_to = cam_to.lerp(goal, 0.075 if notes.has("swept") and not back else 0.035)
 
 
 func _take(row: Array) -> void:
@@ -134,7 +134,7 @@ func _take(row: Array) -> void:
 		await Kit.steps(self, 1)
 		if i % 12 == 0 and OS.has_environment("ORDAN_FILM_SAY"):
 			var f := m.wizard(1).f
-			print("SAY ", snappedf(i / 120.0, 0.1), " ", f.state, " ", f.torso.global_position.snappedf(0.01), " frozen ", f.torso.freeze, " layer ", f.torso.collision_mask, " mode ", f.torso.can_process(), " v ", f.torso.linear_velocity.snappedf(0.1), " coin ", coin.state if is_instance_valid(coin) else -1, " ", coin.at.snappedf(0.01) if is_instance_valid(coin) else Vector3.ZERO)
+			print("SAY ", snappedf(i / 120.0, 0.1), " ", f.state, " ", f.torso.global_position.snappedf(0.01), " frozen ", f.torso.freeze, " layer ", f.torso.collision_mask, " mode ", f.torso.can_process(), " v ", f.torso.linear_velocity.snappedf(0.1), " off ", f.parts.filter(func(p: VoxelPart) -> bool: return not is_instance_valid(p) or p.severed or p.missing).map(func(p: VoxelPart) -> String: return String(p.part_name)), " lost ", f.parts.map(func(p: VoxelPart) -> int: return p.fx.size() - p.alive_count), " coin ", coin.state if is_instance_valid(coin) else -1, " ", coin.at.snappedf(0.01) if is_instance_valid(coin) else Vector3.ZERO)
 		for what: String in notes:
 			if not moments.has(what):
 				moments[what] = snappedf(i / 120.0, 0.01)

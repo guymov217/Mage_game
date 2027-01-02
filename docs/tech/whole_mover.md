@@ -30,8 +30,9 @@ mover.lay(h)   # or hurl(h, v, w), or burst(h, at, way, mps, "stone")
 
 ## What it keeps true
 
-- **Loose things** on it wake, ride as far as they can and slide off. Who stands on it rides, then falls. A candle goes out when the
-  table stands on its edge.
+- **Loose things** on it wake, ride as far as they can and slide off. What belongs to it (the cup, the pot, a book) goes with `shed`,
+  one a call, with the speed that place had; china breaks where it comes down. Who stands on it rides, then falls. A candle goes out
+  when the table stands on its edge.
 - **It never ends in a wall or in a man.** It rests only in a free pose, at most `place_m` from where it is; where there is none it
   breaks. An owner that dies lets it down in the same way.
 - **Nobody is broken for good by it**: one man a thing, its wound bounded by `wound_J`, no limb taken off, never a death by itself.
