@@ -382,7 +382,9 @@ static func _tint_cells(ch: Chunk, tint: Color) -> void:
 		return
 	var buf := fmi.multimesh.buffer
 	for i in range(0, buf.size() - 19, 20):
+		# (Torn cloth keeps the robe's colour: HitChips.finish.)
+		var cloth := buf[i + 19] > 0.5 and roundi(buf[i + 16] * 16.0) % 16 == 8
 		for k in 3:
-			buf[i + 12 + k] = lerpf(buf[i + 12 + k], [tint.r, tint.g, tint.b][k], tint.a)
+			buf[i + 12 + k] = lerpf(buf[i + 12 + k], [tint.r, tint.g, tint.b][k], tint.a * (Tuning.f("chip.cloth_tint_k") if cloth else 1.0))
 	fmi.multimesh.buffer = buf
 

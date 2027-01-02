@@ -61,8 +61,8 @@ static func grow_by(w: Wizard, k: float, o := {}) -> Man:
 ## Back to what he was (only for who asked; null: whoever did).
 static func let_go(w: Wizard, by: Object = null) -> void:
 	var man := of(w)
-	if man == null or (by != null and man.by != by.get_instance_id()):
-		return
+	if man == null or not w.f.alive or (by != null and man.by != by.get_instance_id()):
+		return      # (a dead man stays as large as he died)
 	man.by = 0
 	man.hold = 0.0
 	man.aim(1.0, 0.0)
@@ -87,7 +87,7 @@ static func hand(w: Wizard, side: String, k: float, o := {}) -> Man:
 
 static func hand_go(w: Wizard, side: String, by: Object = null) -> void:
 	var man := of(w)
-	if man == null or not man.hands.has(side) or (by != null and man.hands[side].by != by.get_instance_id()):
+	if man == null or not w.f.alive or not man.hands.has(side) or (by != null and man.hands[side].by != by.get_instance_id()):
 		return
 	var h: Dictionary = man.hands[side]
 	h.merge({"by": 0, "hold": 0.0, "from": h.k, "to": 1.0, "u": 0.0, "s": float(Tuning.value("growing.hand").s)}, true)
@@ -98,7 +98,7 @@ static func swat(w: Wizard, side: String, high := 0.0) -> bool:
 	var man := of(w)
 	if man == null or not man.hands.has(side) or man.hands[side].swing >= 0.0 or w.f.state != "stand" or w.f.arm_broken(side):
 		return false
-	man.hands[side].swing = 0.0
+	man.hands[side].merge({"swing": 0.0, "aim": Vector2.ZERO, "at": null}, true)
 	man.hands[side].act = "swat"
 	man.hands[side].high = clampf(high, -1.0, 1.0)
 	(man.hands[side].met as Dictionary).clear()
@@ -283,6 +283,18 @@ class Man extends RefCounted:
 		var t0 := Time.get_ticks_usec()
 		_space = Match.dss(f.torso)
 		_knock_t = maxf(0.0, _knock_t - dt)
+		if not f.alive:
+			# As large as he died he lies there, until the next round has him new.
+			to = k
+			u = 1.0
+			_keep()
+			_land()
+			for h: Dictionary in hands.values():
+				h.merge({"to": h.k, "u": 1.0, "swing": -1.0}, true)
+			if quiet():
+				_done()
+			Growing.spent_usec += Time.get_ticks_usec() - t0
+			return
 		if by != 0 and not is_instance_id_valid(by):
 			by = 0
 			aim(1.0, 0.0)
@@ -644,7 +656,7 @@ class Man extends RefCounted:
 		cs.shape = BoxShape3D.new()
 		cs.disabled = true
 		fo.add_child(cs)
-		hands[side] = {"k": 1.0, "from": 1.0, "to": 1.0, "u": 1.0, "s": 0.4, "by": 0, "hold": 0.0, "shape": cs, "box": box, "swing": -1.0, "act": "swat", "pose": "rest", "curl": curl, "high": 0.0, "met": {}, "was": Vector3.INF, "v": Vector3.ZERO}
+		hands[side] = {"k": 1.0, "from": 1.0, "to": 1.0, "u": 1.0, "s": 0.4, "by": 0, "hold": 0.0, "shape": cs, "box": box, "swing": -1.0, "act": "swat", "pose": "rest", "curl": curl, "high": 0.0, "aim": Vector2.ZERO, "at": null, "met": {}, "was": Vector3.INF, "v": Vector3.ZERO}
 		return hands[side]
 
 
@@ -689,6 +701,8 @@ class Man extends RefCounted:
 			var was := float(h.swing)
 			h.swing += dt / float(Tuning.value("growing.hand")["flick_s" if h.act == "flick" else "swing_s"])
 			var go := float(Tuning.value("growing.hand").flick_go)
+			if h.act == "flick" and h.swing < go:
+				_point(h, side, fo, dt)
 			if h.act == "flick" and was < go and h.swing >= go:
 				_flick(h, side, fo)
 			if h.swing >= 1.0:
@@ -735,7 +749,7 @@ class Man extends RefCounted:
 		var at := Vector2(rest[0], rest[1])
 		if h.swing >= 0.0 and h.act == "flick":
 			var up := clampf(minf(float(h.swing) / 0.35, (1.0 - float(h.swing)) / 0.2), 0.0, 1.0)
-			at = at.lerp(Vector2(c.flick_at[0], c.flick_at[1]), smoothstep(0.0, 1.0, up))
+			at = at.lerp(Vector2(c.flick_at[0], c.flick_at[1]) + (h.aim as Vector2), smoothstep(0.0, 1.0, up))
 		elif h.swing >= 0.0:
 			var load_ := float(c.swing_load)
 			var q := float(h.swing)
@@ -769,6 +783,40 @@ class Man extends RefCounted:
 		_hits(h, q, v, h.was)
 
 
+	## The end of his fingers, as they are.
+	func _tip(h: Dictionary, side: String, fo: VoxelPart) -> Vector3:
+		var b: AABB = h.box
+		return fo.global_transform * (hand_xf(side) * Vector3(b.get_center().x, b.position.y, b.get_center().z))
+
+
+	## The finger drawn back is brought before the chest of who stands there, so that it is seen to touch him.
+	func _point(h: Dictionary, side: String, fo: VoxelPart, dt: float) -> void:
+		var c: Dictionary = Tuning.value("growing.hand")
+		var ahead := Vector3(sin(f.yaw), 0.0, cos(f.yaw))
+		var him: Variant = h.at
+		if not (is_instance_valid(him) and him is Fighter):
+			h.at = null
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = SphereShape3D.new()
+			q.shape.radius = float(c.flick_see) * 0.5 * f.S
+			q.transform.origin = f.torso.global_position + ahead * (q.shape.radius + 0.2)
+			q.collision_mask = VoxelPart.LAYER_BODY
+			q.exclude = _mine
+			var near := INF
+			for r: Dictionary in _space.intersect_shape(q, 24):
+				var who: Fighter = (r.collider as VoxelPart).fighter if r.collider is VoxelPart else null
+				if who != null and who != f and who.torso.global_position.distance_to(f.torso.global_position) < near:
+					near = who.torso.global_position.distance_to(f.torso.global_position)
+					h.at = who
+			if h.at == null:
+				return
+		var him_: Fighter = h.at
+		var off := him_.torso.global_position + him_.torso.global_basis.y * him_.torso.half_ext.y * 0.3 - _tip(h, side, fo)
+		var out := 1.0 if side == "R" else -1.0
+		var turn := Vector2(off.dot(ahead.cross(UP)) * out, off.y) * float(c.flick_aim) * dt
+		h.aim = ((h.aim as Vector2) + turn).clamp(Vector2(-0.9, -0.9), Vector2(0.9, 0.5))
+
+
 	## The finger let go: along the hand, over the room it opens into.
 	func _flick(h: Dictionary, side: String, fo: VoxelPart) -> void:
 		var c: Dictionary = Tuning.value("growing.hand")
@@ -786,6 +834,18 @@ class Man extends RefCounted:
 		Sfx.play("whoosh", at, 1.0)
 
 
+	## The stones he is knocked off he leaves whole, and the next on his way, over which his feet trail; what he comes down on he breaks.
+	func _leaves(who: Fighter, way: Vector3, met: Dictionary) -> void:
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = BoxShape3D.new()
+		q.shape.size = Vector3(2.0, 0.16, 2.0)
+		q.transform.origin = Vector3(who.torso.global_position.x, who.ground_level, who.torso.global_position.z) + way.slide(UP) * 0.5
+		q.collision_mask = VoxelPart.LAYER_WORLD
+		for r: Dictionary in _space.intersect_shape(q, 16):
+			if r.collider is Breakable and (r.collider as Breakable).family == "tile":
+				met[r.collider.get_instance_id()] = true
+
+
 	func _hits(h: Dictionary, q: PhysicsShapeQueryParameters3D, v: Vector3, at: Vector3) -> void:
 		var c: Dictionary = Tuning.value("growing.hand")
 		q.collision_mask = VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY
@@ -797,12 +857,17 @@ class Man extends RefCounted:
 			if who == null or who == f or (h.met as Dictionary).has(who.get_instance_id()):
 				continue
 			if who is Fighter:
+				if h.act == "flick" and h.swing >= 0.0:
+					# (A finger as thick as his chest: it takes the whole man, and not his head alone, whose neck it bent over his back.)
+					b = (who as Fighter).torso
 				var J := minf(float(c.man_J[1]), float(c.man_J[0]) * v.length() * h.k / float(c.most_k)) * pow(k, 2.5)
 				h.met[who.get_instance_id()] = true
 				Knockback.push_only(who as Fighter, J, (way + UP * float(c.lift)).normalized(), (b as VoxelPart).global_position, "", false, b as VoxelPart)
 				var kb := Knockback.current      # (off his hand, the man does not fell him who swung it)
 				if kb != null and is_instance_valid(kb) and kb.flights.has(who.get_instance_id()):
-					(kb.flights[who.get_instance_id()].struck as Dictionary)[f.get_instance_id()] = true
+					var met: Dictionary = kb.flights[who.get_instance_id()].struck
+					met[f.get_instance_id()] = true
+					_leaves(who as Fighter, way, met)
 				knocks.append({"what": "hand", "on": who.get_instance_id(), "J": J, "at": at, "broke": false})
 				Sfx.play("thud", at, 1.0)
 			elif b is Breakable and not (b as Breakable).broken:

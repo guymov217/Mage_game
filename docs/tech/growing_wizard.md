@@ -43,17 +43,22 @@ His physics bodies themselves are scaled, and Jolt scales their shapes and the p
 ## Limits, and what it refuses
 
 * From 0.9 to 2.9 m. A hand up to 6 times its size.
+* Who dies stays as large, or as small, as he died, until the next round is built; `let_go` does nothing to a dead man.
 * Refused: a creature, a dead man, one turned to stone, a guest's puppet, a hand that is gone or whose arm is broken, a man another spell has.
 * A solid ceiling stops him (`man.stuck` is `"ceiling"`), and he grows on by himself once it is gone. A wall moves him aside; with no room to move he stays (`"wall"`).
 * His shoulders and arms count too. A wall at one side moves him over; while an arm has a wall at it that arm goes slack and he grows at two fifths of the speed; while a joint of his stands open more than before he waits. Between two walls he grows until his shoulders fill the room (2.5 m tall in a passage of 1 m), stays so, and grows on when he is out of it.
 * What can break, he goes through with his head: each knock is one blow, until it breaks or he is through.
 * The older size spells (Marrow and its kin, `scripts/duel/pairs/measure_body.gd`) still make a body thicker and heavier, not taller. Sending them through here was tried and taken back: ten of their suites hold them to a weight that changes and returns at once, and here it takes 0.3 to 0.6 s. Such a spell asks here by itself, and its suite is rewritten with it.
 
+## Held by the arm
+
+Anybody, of any size, whom the aimed throw holds by an arm has both hands beside his head and paws with them (`Knockback._by_part`, `party.held_part.arm`); off his feet the wide sleeve of a raised hand falls back to the elbow (`WizardLook.sleeves_fall`), sized with him. This is the mend of the lifted-furniture branch, taken over word for word except for `fi.grown` in `sleeves_back`, so that the join finds one and not two. What a blow tears off his robe keeps the robe's colour (`chip.cloth_tint_k`).
+
 ## The large hand
 
 It has a model of its own, `data/large_hand.json`, baked by `tools/gen_large_hand.py`: fifteen jointed pieces, each closed, in cells as fine as his body's are at five and a half times the hand's size. `scripts/ordan/large_hand.gd` colours it with his own skin and bends it. It is made off the game's own thread the first time a skin is met, and his own hand is drawn for those few frames.
 
-What things meet is one box round the hand as it is bent now: a fist is shorter than an open hand. A slap has at least 6 m/s along its round, whoever leans on it. A flick strikes once, 1.1 to 1.5 m before him, and sends a man nearly where he who flicks looks.
+What things meet is one box round the hand as it is bent now: a fist is shorter than an open hand. A slap has at least 6 m/s along its round, whoever leans on it. A flick points first: the finger drawn back is brought before the chest of whoever stands within 2 m before him, and strikes once, only what its end reaches (a man 1.5 to 1.9 m away, middle to middle; nearer, the hand lies against his side). It sends him nearly where he who flicks looks, takes hold of his trunk and not of his head, and he leaves the floor he stood on whole. It lies on a visual layer of its own (`LargeHand.LAYER`), lit by all but the glow of a wand's tip, which coloured the whole palm.
 
 What it does not do yet:
 

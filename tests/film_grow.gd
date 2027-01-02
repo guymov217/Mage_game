@@ -92,20 +92,8 @@ func _gone(b: Variant) -> bool:
 	return not is_instance_valid(b) or b.broken
 
 
-## Where a man can stand under what hangs out from `b`.
-func _under(m: DuelMatch, b: Breakable) -> Vector3:
-	var space: PhysicsDirectSpaceState3D = Match.dss(m.wizard(0).f.torso)
-	var sum := Vector3.ZERO
-	var n := 0
-	for ix in range(-16, 17):
-		for iz in range(-16, 17):
-			var at := b.global_position * Vector3(1, 0, 1) + Vector3(ix * 0.1, 1.5, iz * 0.1)
-			var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at - UP_ * 1.6, VoxelPart.LAYER_WORLD))
-			var over := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + UP_ * 1.2, VoxelPart.LAYER_WORLD))
-			if not down.is_empty() and down.position.y < 0.1 and not over.is_empty() and over.collider == b:
-				sum += at
-				n += 1
-	return Vector3(sum.x / maxi(n, 1), 0, sum.z / maxi(n, 1))
+func _apart(m: DuelMatch) -> float:
+	return (m.wizard(0).f.torso.global_position - m.wizard(1).f.torso.global_position).slide(UP_).length()
 
 
 func _say(what: String, m: DuelMatch) -> void:
@@ -129,7 +117,7 @@ func _grow_film() -> void:
 		_stand(m, 0, at, from)
 		_stand(m, 1, from, at)
 		await _tick(90)
-		_shot(Vector3(5.0, 1.15, 6.0), Vector3(5.2, 1.05, 1.7), 46.0)
+		_shot(Vector3(4.7, 1.15, 5.5), Vector3(5.2, 1.15, 1.7), 46.0, m.wizard(0).f, 0.5)
 		_roll(true)
 		await _tick(40)
 		Growing.grow(m.wizard(0), 0.9, {"by": self, "s": 0.45})
@@ -138,17 +126,21 @@ func _grow_film() -> void:
 		SpellPhysics.bolt({"school": "earth", "caster": m.wizard(1).f, "from": tip, "to": Vector3(7.6, 1.5, 1.85), "size": 2, "charge": 2.5, "J": 110.4, "speed": 15.0, "cast": 800300})
 		await _tick(85)
 		_say("small", m)
-		for i in 190:       # (and off, past his knees)
-			await _tick(1)
-			_look_at(m, 0, Vector3(from.x - 3.0, 0, from.z + 1.5) if m.wizard(0).f.torso.global_position.x > from.x else Vector3(-20, 0, from.z + 1.5))
-			m.inputs[0].move_axis = Vector2(0, 1) if i > 15 else Vector2.ZERO
-			_look_at(m, 1, m.wizard(0).f.torso.global_position)
-		m.inputs[0].move_axis = Vector2.ZERO
-		Growing.let_go(m.wizard(0), self)
-		for i in 85:
+		for i in 210:       # (and up to him, as far as his belt)
 			await _tick(1)
 			_look_at(m, 0, m.wizard(1).f.torso.global_position)
 			_look_at(m, 1, m.wizard(0).f.torso.global_position)
+			m.cams[1].pitch = move_toward(m.cams[1].pitch, -0.5, 0.01)
+			m.inputs[0].move_axis = Vector2(0, 1) if i > 15 and _apart(m) > 0.8 else Vector2.ZERO
+		_say("before him", m)
+		Growing.let_go(m.wizard(0), self)
+		for i in 150:       # (and is himself again, into his face: the other starts back)
+			await _tick(1)
+			_look_at(m, 0, m.wizard(1).f.torso.global_position)
+			_look_at(m, 1, m.wizard(0).f.torso.global_position)
+			m.cams[1].pitch = move_toward(m.cams[1].pitch, 0.0, 0.02)
+			m.inputs[1].move_axis = Vector2(0, -1) if i > 24 and _apart(m) < 1.7 else Vector2.ZERO
+		m.inputs[1].move_axis = Vector2.ZERO
 		_say("himself", m)
 		_roll(false)
 		print("FILM study ", Breakable.all.filter(func(b): return is_instance_valid(b) and m.court.is_ancestor_of(b) and b.is_in_group("party_furniture") and not b.broken).map(func(b): return b.name))
@@ -156,24 +148,36 @@ func _grow_film() -> void:
 	if _scene("roof"):
 		var m := await _court("bell_market")
 		var stall := _prop(m, "party_stall")
-		var at := _under(m, stall)
-		var front := (at - stall.global_position * Vector3(1, 0, 1)).normalized()
+		# (The awning's edge is 1.64 m up: a man of 1.8 has no room there, his hat stood through it. A small one has.)
+		var front := stall.global_basis.z.normalized()
+		var at := stall.global_position * Vector3(1, 0, 1) + front * 0.52
 		var side := front.cross(UP_)
-		_stand(m, 1, at, at + front * 4.0)
+		_stand(m, 1, at + front * 1.2, at + front * 4.0)
 		_stand(m, 0, at + front * 2.4 - side * 1.3, at)
-		await _tick(90)
+		await _tick(30)
+		Growing.grow(m.wizard(1), 0.9, {"by": self, "s": 0.2})
+		await _tick(60)
+		_stand(m, 1, at, at + front * 4.0)
+		await _tick(130)      # (till what the floor lost under him lies)
+		get_viewport().disable_3d = false      # (and its crumbs, which fall only while they are drawn)
+		await _tick(150)
 		_say("under", m)
-		_shot(at + front * 5.2 + side * 2.2 + UP_ * 1.5, at + UP_ * 1.5, 48.0)
+		_shot(at + front * 4.9 + side * 1.9 + UP_ * 1.4, at - side * 0.25 + UP_ * 1.5, 46.0)
 		_roll(true)
 		await _tick(55)
 		Growing.grow(m.wizard(1), 2.9, {"by": self})
-		await _tick(290)
+		for i in 280:       # (the other gives way before him, and looks up)
+			await _tick(1)
+			_look_at(m, 0, m.wizard(1).f.torso.global_position)
+			m.cams[0].pitch = move_toward(m.cams[0].pitch, 0.4, 0.006)
+			m.inputs[0].move_axis = Vector2(0, -1) if i > 70 and _apart(m) < 3.0 else Vector2.ZERO
+		m.inputs[0].move_axis = Vector2.ZERO
 		_say("giant", m)
 		_roll(false)
 		await Kit.close(self, m)
 	if _scene("table"):
 		var m := await _court()
-		_shot(Vector3(5.6, 1.9, 3.2), Vector3(5.5, 1.55, -2.5), 54.0)
+		_shot(Vector3(4.5, 1.7, 1.7), Vector3(5.9, 1.6, -2.6), 60.0)     # (the cabinet beside the lens, not before it)
 		follow = m.wizard(1).f
 		follow_k = 0.4
 		_stand(m, 1, Vector3(5.6, 0, -2.6), Vector3(3.6, 0, -2.7))
@@ -189,7 +193,7 @@ func _grow_film() -> void:
 		var at := Vector3(5.9, 0, -2.4)
 		_shot(Vector3(4.9, 1.75, 2.3), Vector3(3.6, 1.4, -2.4), 46.0)
 		follow = m.wizard(1).f
-		follow_k = 0.5
+		follow_k = 0.7
 		_stand(m, 0, at - Vector3(2.35, 0, 0), at)
 		_stand(m, 1, at, at - Vector3(2.35, 0, 0))
 		await _tick(90)
@@ -198,7 +202,7 @@ func _grow_film() -> void:
 		Growing.hand(a, "L", 5.5, {"by": self})
 		await _tick(60)
 		for i in 110:       # (he comes to see what it is)
-			m.inputs[1].move_axis = Vector2(0, 0.8) if absf(m.wizard(1).f.torso.global_position.x - a.f.torso.global_position.x) > 1.4 else Vector2.ZERO
+			m.inputs[1].move_axis = Vector2(0, 0.8) if absf(m.wizard(1).f.torso.global_position.x - a.f.torso.global_position.x) > 1.68 else Vector2.ZERO
 			if i == 50:
 				Growing.flick(a, "L")
 			await _tick(1)

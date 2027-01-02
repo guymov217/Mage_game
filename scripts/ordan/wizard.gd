@@ -239,6 +239,7 @@ func _make_glow() -> void:
 	_tip_light.light_energy = Tuning.f("wizard.wand_glow_energy")
 	_tip_light.omni_range = Tuning.f("wizard.wand_glow_range_m")
 	_tip_light.shadow_enabled = false
+	_tip_light.light_cull_mask = 0xFFFFFFFF & ~WizardLook.LargeHand.LAYER
 	add_child(_tip_light)
 	_tip_orb = MeshInstance3D.new()
 	var sm := SphereMesh.new()
@@ -600,5 +601,6 @@ func _square_feet() -> void:
 
 func _process(_dt: float) -> void:
 	WizardLook.hands_live(self)
+	WizardLook.sleeves_fall(self, _dt)
 	_update_wand()
 	_update_glow()

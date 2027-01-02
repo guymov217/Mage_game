@@ -1677,9 +1677,33 @@ static func _color(p: VoxelPart, s: int, j: int) -> Color:
 				# (Its own hue kept, only darker: lerped toward the blood, a blue sleeve soaked read as a brown leather cuff.)
 				return own.darkened(0.5 * t).lerp(Color(bl.r * k, bl.g * k, bl.b * k).linear_to_srgb(), 0.04 * t)
 			return own.lerp(Color(bl.r * k, bl.g * k, bl.b * k).linear_to_srgb(), t)
+		# (Ordan: a bruise is in the flesh. The robe over it kept the bruised skin's brown, and a struck sleeve was a brown bulb.)
+		if p.cloth_soak_reach > 0.0 and _cloth_cell(p, s):
+			var soaked := _bruised(b0, p.colors[j])
+			if soaked >= 0.0 or _hangs(p, s) and (fine.get("tint", {}) as Dictionary).has(j):   # (nor does a sleeve that hangs free take the rim of the wound under it: HitChips._mark)
+				return ((fine.own as PackedColorArray)[s]).darkened(0.5 * maxf(0.0, soaked))
 		var c := p.colors[j].srgb_to_linear()
 		return Color(c.r * k, c.g * k, c.b * k).linear_to_srgb()
 	return (fine.own as PackedColorArray)[s]
+
+## (Ordan) Whether fine voxel `s` is cloth that hangs off him, the skirt or a wide sleeve.
+static func _hangs(p: VoxelPart, s: int) -> bool:
+	var cl: PackedInt32Array = (p.fine.get("d", {}) as Dictionary).get("cl", PackedInt32Array())
+	return s < cl.size() and (ClothLayout.cls(cl[s]) == ClothLayout.LOOSE or ClothLayout.cls(cl[s]) == ClothLayout.TRIM and ClothLayout.region(cl[s]) in [ClothLayout.R_BELL_R, ClothLayout.R_BELL_L])   # (its cuff with it)
+
+## (Ordan) How much blood is in paint `c` laid over `b0` when it is nothing but bruise and blood in any order (-1: something else is).
+static func _bruised(b0: Color, c: Color) -> float:
+	var at := func(q: Color) -> Vector3: return Vector3(q.r - b0.r, q.g - b0.g, q.b - b0.b)
+	var bruise: Vector3 = at.call(VoxelPart.BRUISE)
+	var blood: Vector3 = at.call(VoxelPart.SMEAR)
+	var d: Vector3 = at.call(c)
+	var n := bruise.cross(blood)
+	var nn := n.length_squared()
+	if nn < 1e-6 or absf(d.dot(n)) / sqrt(nn) > 0.02:
+		return -1.0
+	var u := d.cross(blood).dot(n) / nn
+	var t := bruise.cross(d).dot(n) / nn
+	return clampf(t, 0.0, 1.0) if u > -0.02 and t > -0.02 and u + t < 1.02 else -1.0
 
 ## (Ordan) Whether part `p` is a wizard's limb, whose loose robe (sleeve, skirt) shows its lining from inside.
 static func lined(p: VoxelPart) -> bool:

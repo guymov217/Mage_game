@@ -9,6 +9,7 @@ extends RefCounted
 ##   make(skin, side) / put(hand, curl)   the drawn one, and its fingers bent
 
 const FILE := "res://data/large_hand.json"
+const LAYER := 1 << 5      # its own visual layer: a wand's glow is made for a man's hand, and over one this near it the whole palm was green
 const NAMES := ["rest", "slap", "fist", "grab", "flick_load", "flick_out"]
 ## A cell's sides, as the generator names them: +x -x +y -y +z -z.
 const SIDES := [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
@@ -92,6 +93,7 @@ static func make(skin: Color, side: String) -> Node3D:
 		var mi := MeshInstance3D.new()
 		mi.mesh = m
 		mi.material_override = mat
+		mi.layers = LAYER
 		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		flip.add_child(mi)
 	put(root, curl("rest"))

@@ -5,6 +5,7 @@ const Growing := preload("res://scripts/ordan/growing_wizard.gd")
 const Pose := preload("res://scripts/duel/duel_pose.gd")
 const Archive := preload("res://scripts/duel/replay_archive.gd")
 const Stage := preload("res://scripts/duel/replay_stage.gd")
+const Smash := preload("res://scripts/duel/party_smash.gd")
 const Duel := preload("res://tests/duel_bot_kit.gd")
 const HERE := Vector3(-2.0, 0, 3.2)
 const OPEN_JOINT := 0.004        # no joint of his stands open more than this by his size (m, of his own)
@@ -549,6 +550,65 @@ func test_the_review_has_him_as_large_as_he_was() -> void:
 		t.check(absf(drawn.global_basis.x.length() - tall) < 0.01 and absf(drawn.global_position.distance_to(on.global_position) - span) < 0.03, "drawn so: %.2f times his size, his head as far up" % drawn.global_basis.x.length())
 	stage.restore()
 	t.check(f.head.global_basis.x.is_equal_approx(f.head.global_basis.x.normalized()), "his body itself is not touched")
+	await _shut()
+
+
+func test_dead_he_stays_as_large_as_he_died() -> void:
+	await _open({"between_s": 3.0})
+	t.check(Growing.grow(who, 2.9, {"by": self}) != null, "he grows")
+	var side := CastBody.other(who.wand_side())
+	Growing.hand(who, side, 3.0, {"by": self})
+	await steps(60)
+	f.die("test") if f.has_method("die") else f.set("alive", false)
+	var k := f.grown
+	await steps(5)
+	Growing.let_go(who, self)
+	Growing.hand_go(who, side, self)
+	await steps(110)      # (and the next round is not built yet)
+	t.check(not f.alive and k > 1.1 and absf(f.grown - k) < 0.02 and all_of(f.grown), "dead at %.2f times his size, and he lies there so (%.2f)" % [k, f.grown])
+	t.check(f.growing != null and f.growing.hands.has(side) and f.growing.hands[side].k > 1.5, "and his hand with him")
+	t.check(lowest() > -0.25 and gap() < 0.03, "on the floor, in one piece (%.2f m, a joint %.3f m)" % [lowest(), gap()])
+	await _shut()
+
+
+## What he flies into is felt for about his own size (Knockback._flight_contacts, PartySmash.fence).
+func test_a_thrown_giant_meets_walls_with_all_of_him() -> void:
+	await _open({"party": true})
+	var near := [0, 0]
+	var out := [0.0, 0.0]
+	var knock: Knockback = m.court.knock
+	for i in 2:
+		if i == 1:
+			Growing.grow(who, 2.9, {"by": self})
+			await steps(240)
+		var wall := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		cs.shape = BoxShape3D.new()
+		cs.shape.size = Vector3(0.1, 0.1, 0.1)
+		wall.add_child(cs)
+		wall.collision_layer = VoxelPart.LAYER_WORLD
+		wall.collision_mask = 0
+		m.court.add_child(wall)
+		var tor := f.torso
+		wall.global_position = tor.global_position + tor.global_basis.z.normalized() * (tor.half_ext.z * 1.3 + 0.05)
+		await steps(1)
+		wall.global_position = tor.global_position + tor.global_basis.z.normalized() * (tor.half_ext.z * 1.3 + 0.05)
+		await steps(1)
+		near[i] = knock._flight_contacts(f, Vector3.ZERO, VoxelPart.LAYER_WORLD).filter(func(r: Dictionary) -> bool: return r.collider == wall and r.source == tor).size()
+		wall.queue_free()
+		# The ward, as far from him as a third more than the part of him it holds back at his own size.
+		var w: AcademyWard = m.court.ward
+		var was := w.x1
+		w.x1 = tor.global_position.x + 0.3 * minf(tor.half_ext.x, tor.half_ext.z) * 1.3
+		var v := tor.linear_velocity
+		tor.linear_velocity = Vector3(5, 0, 0)
+		Smash.fence(f, {"smash": {}}, 1.0 / 120.0)
+		out[i] = tor.linear_velocity.x
+		tor.linear_velocity = v
+		w.x1 = was
+	print("MEETS ", near, " ward ", out)
+	t.check(near == [0, 1], "a wall a third farther than his own chest: only the giant's meets it")
+	t.check(out[0] > 0.5 and out[1] <= 0.01, "and the ward lets him no nearer than his own skin (%.2f, %.2f m/s on)" % [out[0], out[1]])
 	await _shut()
 
 

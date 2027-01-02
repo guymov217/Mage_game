@@ -407,7 +407,7 @@ static func _wizard_key(c: Courtyard, root: Node3D) -> void:
 		key.light_color = Color(0.9, 0.93, 1.0)
 		key.light_energy = Tuning.f("env.key_energy")
 		key.shadow_enabled = false
-		key.light_cull_mask = 1
+		key.light_cull_mask = 1 | WizardLook.LargeHand.LAYER
 		key.transform = Transform3D(Basis.looking_at(Vector3(sgn * cos(p), sin(p), 0.0), Vector3.UP), Vector3.ZERO)
 		root.add_child(key)
 

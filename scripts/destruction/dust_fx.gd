@@ -90,7 +90,7 @@ static func _emit(kind: String, p: Vector3, n: int, life: float, col: Color, ext
 		return null
 	# (Ordan's courts are lit by lamps: this dust was drawn by its own colour alone, and stood pale over a broken floor for two seconds.)
 	if Fx.lit_dust:
-		col = Color(grit(col), col.a)
+		col = Color(grit(col), col.a * Tuning.f("fx.dust_thin"))
 		life = minf(life, Tuning.f("fx.dust_gone_s"))
 	if fx.quality == "low":
 		n = maxi(1, n / 3)

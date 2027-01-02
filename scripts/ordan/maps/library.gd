@@ -232,7 +232,7 @@ func _key_lights() -> void:
 		k.light_energy = Tuning.f("lib.key_energy")
 		k.omni_range = Tuning.f("lib.key_range_m")
 		k.omni_attenuation = 1.0
-		k.light_cull_mask = 1
+		k.light_cull_mask = 1 | WizardLook.LargeHand.LAYER
 		k.shadow_enabled = false
 		k.light_specular = 0.15
 		k.position = point - point.normalized() * Tuning.f("lib.key_ahead_m") + Vector3.UP * Tuning.f("lib.key_y_m")
