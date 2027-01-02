@@ -1055,7 +1055,16 @@ the old way through every line of `Knockback`.
   him and a man he is thrown against are one move. None of it cuts a spinal cord (`Fighter.cord_mark`, `cord_back`: the voxels of the
   spine it tears out never count, so the next scratch there does not cut it either), the gripping Bolt takes no part off
   (`grip_spares`), a leg that is bad takes no more, a broken pelvis counted in, and the pelvis breaks only on legs that still carry him
-  then (`pelvis_least`). Five to seven full throws in a row may kill. Ranked, exams and the campaign have no such throw: as before.
+  then (`pelvis_least`). In a landing on his feet (`Fighter._land_hard`) the good leg takes its own half, never the bad one's as well.
+  Ranked, exams and the campaign have no such throw: as before.
+- **The Bolt that grips takes hold, it does not dig** (`light`; `party.smash grip`): it tears the cloth where it has him and takes up to 16
+  voxels of what was his skin (`VoxelPart.skin_at`), at most 3 hit points, and nothing of his head. Its push is the whole Bolt's. Before,
+  each Bolt dug on in the hole of the last one until his bowels ran out.
+- **One throw has one bill** (`toll`, `mark(f, part, h)`, `spare`; `party.smash toll`): crash, floor, falling stone and the landing on his
+  feet together take at most 20 hit points of his trunk and 20 of his head, 13 % of the voxels of each, never his heart or brain
+  (`Fighter._within_toll`), and start at most 3 of bleeding, over all his parts. 4 x (20 + 3) is less than 100, and 3 of bleeding is 12 of
+  100 blood in 10 s: FOUR THROWS IN A ROW NEVER KILL A SOUND MAN, from the fifth on he may die. The bill is opened by `launch`; who is hit
+  by a flying man has one of his own. A new blow that belongs to a throw must go through `mark` and `spare` too, else it is not on the bill.
 - **Up** (`up`): followed until he stands straight. Past `lie_s` he is helped up and turned upright; what he leans on lets him a step
   away; pieces of the wreck, and his own arms against his own body, do not meet him until then (`_past`, `_arms_free`, `done`).
 - **The ward** (`fence`): no part of him goes into it further than its own skin.
@@ -1065,4 +1074,5 @@ the old way through every line of `Knockback`.
   `DustFx.grit`.
 
 Measured by `-- --probe harder_probe` and, over edges, corners and every room, `-- --probe harder_edges` (LIST=arena:mode:seed,...);
-tests in `tests/test_party_smash.gd` and `tests/test_crash_wounds.gd`.
+tests in `tests/test_party_smash.gd` and `tests/test_crash_wounds.gd`. `tests/test_party_evening.gd` (beside the gate, about two minutes) plays
+throws, the maps' own things, falls through the floor and rounds that end in the middle of them on all seven maps in one process.
