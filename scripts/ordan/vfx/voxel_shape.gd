@@ -79,7 +79,7 @@ static func is_energy(c: Array) -> bool:
 	return float(c[3]) > 0.0 and float(c[4]) <= 0.0
 
 
-## cubes: [[pos: Vector3, size: float, colour: Color, emit: float, bevel: float, (sheen: float)], ...]
+## cubes: [[pos: Vector3, size: float, colour: Color, emit: float, bevel: float, (sheen: float, (inner light of matter: float))], ...]
 func set_cubes(cubes: Array) -> void:
 	count = cubes.size()
 	var lit := []
@@ -102,7 +102,7 @@ static func _fill(mm: MultiMesh, cubes: Array) -> void:
 		var sz := float(c[1])
 		mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(sz, sz, sz)), c[0]))
 		mm.set_instance_color(k, c[2])
-		mm.set_instance_custom_data(k, Color(float(c[3]), float(c[4]), float(c[5]) if c.size() > 5 else 0.0, 0.0))
+		mm.set_instance_custom_data(k, Color(float(c[3]), float(c[4]), float(c[5]) if c.size() > 5 else 0.0, float(c[6]) if c.size() > 6 else 0.0))
 
 
 func set_fade(f: float, energy := 1.0) -> void:

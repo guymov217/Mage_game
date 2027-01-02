@@ -39,7 +39,8 @@ static var current: DuelMatch
 
 ## {mode: "bot" | "net", bot_tier: 1..5, seed: int, headless: bool, rounds_to_win: int, max_rounds: int,
 ##  round_s: float, final_test_at_s: float, between_s: float (tests run short rounds; the defaults are duel.*),
-##  foe: "bot" | "beginner" | "dummy", drive_time_scale: bool (default: not headless), first_matches: bool}
+##  foe: "bot" | "beginner" | "dummy", drive_time_scale: bool (default: not headless), first_matches: bool,
+##  public: bool (LeagueServer and its guests: a stranger's match out of a public line, which keeps its old rooms and clock)}
 var opts: Dictionary = {}
 var phase := "bow"
 var round_i := 0                   ## 1-based once the first round starts
@@ -349,7 +350,7 @@ func _next_round() -> void:
 		c.spawns[partner] = spot
 	if opts.party:
 		# Before the wizards and the wire's list of props, the same on every peer.
-		preload("res://scripts/ordan/maps/party_furnish.gd").populate(c, opts.arena)
+		preload("res://scripts/ordan/maps/party_furnish.gd").populate(c, opts.arena, opts.get("public", false))
 		preload("res://scripts/ordan/maps/map_things.gd").place(c, opts)
 	c.rules.teams = opts.teams
 	c.rules.open_arena = opts.open_arena or opts.coop

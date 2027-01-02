@@ -2,7 +2,7 @@ extends "res://tests/party_furniture_kit.gd"
 ## Every social arena's furniture (party_furnish.gd): the same from every seat, clear of what else stands there, thrown
 ## through by a real Telekinesis Bolt, and whole again the next round. Contacts, breaks and flights are the physics' own.
 const Furnish := preload("res://scripts/ordan/maps/party_furnish.gd")
-const NAMES := {"catch": "party_catch", "casket": "party_casket", "stall": "party_stall", "still": "party_still", "pots": "party_pots", "tea": "party_tea", "study": "party_study"}
+const NAMES := {"catch": "party_catch", "casket": "party_casket", "stall": "party_stall", "still": "party_still", "pots": "party_pots", "tea": "party_tea", "study": "party_study", "sled": "party_sled", "bench": "party_bench"}
 
 
 static func _all(m: DuelMatch) -> Array:
@@ -165,9 +165,51 @@ func test_the_way_to_a_beacons_table_is_clear() -> void:
 		await Kit.steps(self, 32)
 		stand -= (m.wizard(1).f.torso.global_position - stand).slide(Vector3.UP)
 		var row := await _throw(m, tea, stand, atan2(-front.x, -front.z), front)
-		t.check(row.flight_hits.size() == 1 and row.flight_hits[0].broken, "%.1f m aside: through the table: %s" % [aside, row.flight_hits.map(func(h): return [h.J, h.broken])])
+		# (Past the beacon he may come as far as the ice cutters' bench: that is a second blow, and a good one.)
+		t.check(row.flight_hits.size() >= 1 and row.flight_hits[0].broken, "%.1f m aside: through the table: %s" % [aside, row.flight_hits.map(func(h): return [h.J, h.broken])])
 		t.check(not m.court.knock.hits.any(func(h): return h.get("slam", false) and is_instance_valid(h.what) and "Screen" in String(h.what.name)), "and not into the screen")
 		await Kit.close(self, m)
+
+
+## The ice cutters' things stand where people are, and the lake's own thing has its four metres (at 0, 3.2 in a duel for two).
+func test_out_on_the_ice_and_clear_of_its_middle() -> void:
+	for n: int in [2, 3, 4, 8]:
+		var o := OPTS.duplicate()
+		o.merge(_options("lake", n), true)
+		var m := Kit.start(self, o)
+		await Kit.wait_phase(self, m, "bow", 600)
+		var mine := _all(m).filter(func(b: Breakable) -> bool: return b.model in ["party_sled", "party_bench"])
+		t.eq(mine.size(), {2: 3, 3: 6, 4: 8, 8: 8}[n], "lake for %d: the sleds and benches" % n)
+		var free := INF
+		var out := 0.0
+		for b: Breakable in mine:
+			for c: Vector3 in [Vector3(-0.8, 0, -0.42), Vector3(0.8, 0, -0.42), Vector3(-0.8, 0, 0.42), Vector3(0.8, 0, 0.42), Vector3(0, 0, 0.42), Vector3(0, 0, -0.42)]:
+				var at := b.to_global(c)
+				free = minf(free, at.length())
+				if n == 2:
+					free = minf(free, at.distance_to(Vector3(0, 0, 3.2)))
+			out = maxf(out, b.position.length() / m.court.spawns[0].position.length())
+		print("   lake for ", n, ": ", mine.map(func(b: Breakable) -> Array: return [b.model, b.position.snappedf(0.01)]), " nearest ", snappedf(free, 0.01))
+		t.check(free > 3.9, "lake for %d: %.2f m round the middle stay free" % [n, free])
+		t.check(out < 1.15, "and none of it lies behind the seats")
+		await Kit.close(self, m)
+	# The public casual queue's lake is the old one, for the server and for its guests.
+	for o: Dictionary in [{"dedicated": true}, {"replica": true, "local_slot": 1}]:
+		o.merge({"mode": "net", "foe": "dummy", "public": true, "arena": "lake"})
+		var m := Kit.start(self, OPTS.merged(o, true))
+		await Kit.wait_phase(self, m, "bow", 600)
+		var kinds := _all(m).map(func(b: Breakable) -> String: return b.model)
+		t.check(kinds.size() > 0 and not "party_sled" in kinds and not "party_bench" in kinds, "the public queue's ice stays bare: " + str(kinds))
+		await Kit.close(self, m)
+
+
+func test_through_the_sled_and_the_bench() -> void:
+	var m := await _room({"arena": "lake"})
+	await _through(m, "party_sled", Vector3(0.1, 0, -2.3), "saw", "snowman")
+	await Kit.close(self, m)
+	m = await _room({"arena": "lake"})
+	await _through(m, "party_bench", Vector3(5.1, 0, 0.7), "kettle", "cup")
+	await Kit.close(self, m)
 
 
 func test_through_the_stall_and_the_casket() -> void:

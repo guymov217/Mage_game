@@ -12,6 +12,7 @@ var drawn := 0                      # cubes drawn last frame (budget probes)
 var drawn_lodged := 0
 var cool_s := maxf(0.01, float(SolidMatter.rule("draw.cool_s")))
 var cool_keep := float(SolidMatter.rule("draw.cool_keep"))
+var _lain := {}                     # piece id -> how long a piece of ice has lain (s): it tips over from its point, `lying`
 var _dark := {}                     # piece id -> the darkest of its matter colours (alpha 0: it has none: all of it glows)
 
 
@@ -25,8 +26,30 @@ static func attach(holder: Node, pieces: SolidPieces) -> SolidDraw:
 	return d
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	if src != null and is_instance_valid(src):
+		var still := {}
+		for p: SolidPieces.Piece in src.pieces:
+			if p.school == "ice" and not p.in_flight() and p.state != SolidPieces.LODGED and (p.state == SolidPieces.REST or _lain.has(p.id)):
+				still[p.id] = float(_lain.get(p.id, 0.0)) + dt
+		_lain = still
 	redraw()
+
+
+## A long shard stops tumbling in quarter turns, so many come to rest on their point. Ice at rest is drawn tipped over flat on
+## the ground it stands on within `LIE_S`; the piece itself is not moved.
+const LIE_S := 0.2
+static func lying(p: SolidPieces.Piece, x: Transform3D, t: float) -> Transform3D:
+	var h := p.half
+	if h.z < 1.5 * maxf(h.x, h.y) or t <= 0.0:
+		return x
+	var z := x.basis.z.normalized()
+	var flat := z.slide(Vector3.UP)
+	flat = flat.normalized() if flat.length() > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, p.id * 2.4)
+	var u := smoothstep(0.0, 1.0, t / LIE_S)
+	var b := Basis(Quaternion.IDENTITY.slerp(Quaternion(z, flat), u)) * x.basis
+	var ground := x.origin.y - SolidPieces.reach(p, Vector3.UP)
+	return Transform3D(b, Vector3(x.origin.x, ground + absf(b.x.y) * h.x + absf(b.y.y) * h.y + absf(b.z.y) * h.z, x.origin.z))
 
 
 ## The darkest of a piece's own matter colours (what its glowing cubes cool to), by piece id (its look never changes);
@@ -48,6 +71,18 @@ func darkest(p: SolidPieces.Piece) -> Color:
 	return best
 
 
+## A cube of a piece that is all glow, `u` of the way to cold: matter in its own colour, `keep` of its glow left inside.
+## Ice (`ice`): its dark ridges take the clear blue of its body, and nothing of it is so pale that a bright room burns it white.
+static func cooled(c: Array, ice: bool, u: float, keep: float) -> Array:
+	var tint: Color = c[2]
+	if ice:
+		var pal := VfxPalette.get_default()
+		if tint == pal.color("ice", "edge"):
+			tint = tint.lerp(pal.color("ice", "body"), u)
+		tint = tint.darkened(0.3 * u)
+	return [c[0], c[1], tint, 0.0, 1.0, 0.5, float(c[3]) * lerpf(1.0, keep, u)]
+
+
 func redraw() -> void:
 	if src == null or not is_instance_valid(src):
 		set_cubes([])
@@ -67,9 +102,12 @@ func redraw() -> void:
 		var x := src.world_xform(p, true)
 		if p.in_flight() and src.has_meta(&"stale_solid") and is_instance_valid(src.get_meta(&"stale_solid")):
 			x = src.get_meta(&"stale_solid").old_flight(p,x)
+		if _lain.has(p.id):
+			x = lying(p, x, _lain[p.id])
 		var k := p.draw_s * (p.fade if p.fade < 1.0 else 1.0)
 		# (after its first contact its glow cools, draw.cool_s: then its glowing cubes are matter of its darkest colour, or,
-		# when all of it glows (ice), keep their colours at draw.cool_keep of their glow, shaded by the scene)
+		# when all of it glows (ice), are matter in their own colours, lit by the room, with draw.cool_keep of their glow left
+		# inside; its dark ridge lines take its clear blue)
 		var u := clampf((p.age - p.hit_age) / cool_s, 0.0, 1.0) if p.hit_age >= 0.0 else 0.0
 		var dark := darkest(p) if u > 0.0 else Color.BLACK
 		for c: Array in p.cubes:
@@ -82,8 +120,7 @@ func redraw() -> void:
 			row[1] = float(c[1]) * k
 			if u > 0.0 and float(c[3]) > 0.0:
 				if dark.a <= 0.0:
-					row[3] = float(c[3]) * lerpf(1.0, cool_keep, u)
-					row[4] = 1.0
+					row = cooled(row, p.school == "ice", u, cool_keep)
 				elif u >= 1.0:
 					row[2] = dark
 					row[3] = 0.0

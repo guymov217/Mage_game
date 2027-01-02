@@ -49,7 +49,7 @@ var _eyes: Array = []
 
 static func enabled(m: DuelMatch) -> bool:
 	return m.opts.get("party", false) and not m.opts.get("ranked", false) and not m.opts.get("cup", false) \
-		and not m.opts.get("teams", false) and not m.opts.get("coop", false) and Rules.gag("heave")
+		and not m.opts.get("teams", false) and not m.opts.get("coop", false) and not m.opts.get("public", false) and Rules.gag("heave")
 
 
 static func attach(m: DuelMatch) -> Node:

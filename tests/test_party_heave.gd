@@ -457,7 +457,7 @@ func test_a_guest_sees_the_same_throw_and_a_late_one_the_same_room() -> void:
 
 
 func test_every_other_room_stays_as_it_was() -> void:
-	for o: Dictionary in [{"mode": "net"}, {"mode": "net", "ranked": true}, {"mode": "net", "ranked": true, "party": true}, {"mode": "net", "teams": true, "party": true, "players": 4, "arena": "lake", "dedicated": true}, {"coop": true, "arena": "lake"}]:
+	for o: Dictionary in [{"mode": "net"}, {"mode": "net", "ranked": true}, {"mode": "net", "ranked": true, "party": true}, {"mode": "net", "teams": true, "party": true, "players": 4, "arena": "lake", "dedicated": true}, {"coop": true, "arena": "lake"}, {"mode": "net", "party": true, "public": true, "dedicated": true}]:
 		var m := Kit.start(self, o)
 		await Kit.wait_phase(self, m, "bow", 600)
 		t.check(_heave(m) == null and not m.court.solid.prop_grip.is_valid(), "nobody lifts anything: %s" % [o])

@@ -1,7 +1,8 @@
 // Ordan spell bodies (VoxelShape, scripts/ordan/vfx/voxel_shape.gd): a MultiMesh of cubes rasterised on the effect-voxel
 // grid (bible 1.2: crisp shapes, stair-stepped edges). Per instance: COLOR = albedo, INSTANCE_CUSTOM.x = emission energy
 // (0 = shaded matter, > 0 = a faint inner light on shaded matter, or energy drawn opaque while the shape is at full fade),
-// INSTANCE_CUSTOM.y = bevel on/off, INSTANCE_CUSTOM.z = sheen (wet or icy matter: glossier).
+// INSTANCE_CUSTOM.y = bevel on/off, INSTANCE_CUSTOM.z = sheen (wet or icy matter: glossier),
+// INSTANCE_CUSTOM.w = light inside shaded matter (broken ice: lit by the room and a little from within).
 // The solid pass: matter cubes, and a shape's energy cubes while it is at full strength. A fading shape's MATTER shrinks
 // out about each cube's centre in quarter steps over the last half of its fade (C4, voxel-native: never a dark ghost);
 // a fading shape's ENERGY is drawn by fx_shape_voxel_add (C1: additive, energy x f^2, so it fades to nothing, never to
@@ -17,11 +18,13 @@ uniform float shrink_steps = 4.0;        // in this many steps (stepped, like th
 varying float emit_k;
 varying float face;
 varying float sheen;
+varying float inner;
 
 void vertex() {
 	emit_k = INSTANCE_CUSTOM.x;
 	float bev = INSTANCE_CUSTOM.y;
 	sheen = INSTANCE_CUSTOM.z;
+	inner = INSTANCE_CUSTOM.w;
 	face = 1.0 + bevel * bev * clamp(dot(NORMAL, normalize(vec3(-0.6, 1.0, 0.2))), -1.0, 1.0);
 	if (emit_k > 0.0) {
 		face = mix(0.8, 1.0, clamp(dot(NORMAL, normalize(vec3(0.35, 1.0, 0.55))) * 0.5 + 0.5, 0.0, 1.0));
@@ -48,5 +51,6 @@ void fragment() {
 		ALBEDO = col * face;
 		ROUGHNESS = mix(0.85, 0.18, sheen);
 		SPECULAR = mix(0.3, 0.8, sheen);
+		EMISSION = col * inner * energy_mult * f2;
 	}
 }

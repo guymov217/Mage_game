@@ -2,6 +2,7 @@ extends Control
 ## Group HUD. The connection owns the local seat. Following another wizard
 ## only switches the view, leaving the seat and its commands untouched.
 const Teams := preload("res://scripts/duel/team_insignia.gd")
+const Landing := preload("res://scripts/duel/landing_beat.gd")
 const LETTERS := Teams.LETTERS
 const BADGE_STEP := 47
 const MINT := Color("94ecd9")
@@ -32,6 +33,8 @@ var _goal := ""
 var _scores := []
 var _order := []
 var _departed := 0
+var _fallen := {}        # a guest's: who went out, and since when (landing_beat.gd guest_holds)
+var _falling := false
 
 
 static func attach(hud: OrdanHud) -> Control:
@@ -144,7 +147,9 @@ func _follow() -> void:
 		if previous >= 0:
 			_select(-1)
 	elif duel.beat != null and duel.beat.holds(slot if previous < 0 else previous):
-		return     # (offline: the view stays with him until he has landed)
+		return     # (the referee's own eyes: the view stays with him until he has landed)
+	elif _falling and duel.beat == null:
+		return     # (a guest's too)
 	elif not _eligible(watching):
 		var start := slot if previous < 0 else previous
 		var next := -1
@@ -206,6 +211,9 @@ func _physics_process(_dt: float) -> void:
 		_gust.hide()
 	if not _active():
 		return
+	if not duel.is_out(slot):
+		_fallen.clear()
+	_falling = Landing.guest_holds(duel, slot if watching < 0 else watching, _fallen, _dt)
 	_camera = get_viewport().get_camera_3d()
 	if not is_instance_valid(_camera):
 		return

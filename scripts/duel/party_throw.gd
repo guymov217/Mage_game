@@ -19,7 +19,8 @@ static func eligible(m: DuelMatch, slot: int, f: Fighter) -> bool:
 static func source(ev: HitEvent, f: Fighter) -> int:
 	if ev.spell_name != "bolt" or ev.school != "telekinesis" or ev.radius_m > 0.0 \
 			or ev.has_meta(&"mix") or ev.has_meta(&"fixed_throw") or f.state != "stand" \
-			or not eligible(DuelMatch.current, ev.caster_id, f):
+			or not eligible(DuelMatch.current, ev.caster_id, f) \
+			or load("res://scripts/duel/bot/bot_throw.gd").spares(DuelMatch.current, ev.caster_id, f):
 		return -1
 	return ev.caster_id
 

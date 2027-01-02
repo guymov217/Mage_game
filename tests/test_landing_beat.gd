@@ -1,5 +1,5 @@
 extends "res://tests/duel_a_kit.gd"
-## Let him land (docs/plans/fun_plan_he.md item 2; scripts/duel/landing_beat.gd): in an offline party room what follows the
+## Let him land (docs/plans/fun_plan_he.md item 2; scripts/duel/landing_beat.gd): in a party room (its guests: test_landing_guests) what follows the
 ## half-second beat waits until the loser has come down and lies still, or for duel.landing_max_s. The result is in before
 ## any of it, the next round keeps its step, a lethal throw is seen to hit its wall, and everybody else keeps today's clock.
 const Kit := preload("res://tests/duel_c_kit.gd")
@@ -164,18 +164,18 @@ func test_a_lethal_throw_is_seen_to_hit_the_wall() -> void:
 func test_everybody_else_keeps_todays_clock() -> void:
 	var m := Kit.start(self, PARTY)
 	t.check(m.beat != null and Beat.social(m), "a party duel for two, offline")
-	for key: String in ["ranked", "cup", "teams", "coop", "open_arena", "replica", "dedicated"]:
+	for key: String in ["ranked", "cup", "teams", "coop", "open_arena", "replica", "public"]:
 		m.opts[key] = true
 		t.check(not Beat.social(m), "not " + key)
 		m.opts[key] = false
-	m.networked = true
-	t.check(not Beat.social(m), "not over the network")
-	m.networked = false
+	m.opts.dedicated = true
+	t.check(not Beat.social(m), "not a server with no network")
+	m.opts.dedicated = false
 	m.opts.erase("land_wait")
 	t.check(not m.beat.waits(), "a headless run does not wait unless it asks")
 	await Kit.close(self, m)
 	# The same knockout in the air: at once after the beat, whatever the room was asked for.
-	for o: Dictionary in [{"party": false}, {"party": false, "ranked": true}, {"mode": "net", "ranked": true, "party": false, "dedicated": true}, {"mode": "net", "dedicated": true}]:
+	for o: Dictionary in [{"party": false}, {"party": false, "ranked": true}, {"mode": "net", "ranked": true, "party": false, "dedicated": true}, {"mode": "net", "dedicated": true, "public": true}]:
 		m = await _start(o)
 		var fs := m._feel()
 		t.check(m.beat == null, "no landing beat: %s" % str(o))
