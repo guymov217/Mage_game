@@ -80,7 +80,7 @@ static func begin(c: Node, f: Fighter, p: VoxelPart, k: float, span: float, whol
 	var beast := f is Creature
 	# The whole of a living wizard truly grows (GrowingWizard): bones, joints, robe, weight and reach. A boot or a beast is done as before.
 	var him := f.get_parent() as Wizard
-	var true_size := not lease.feet and not beast and Growing.grow_by(him, k, {"by": c}) != null
+	var true_size: bool = not lease.feet and not beast and Growing.grow_by(him, k, {"by": c}) != null
 	var boots := RuneTrap.shins_of(f) if lease.feet and not beast else []
 	for limb: VoxelPart in f.parts:
 		if not is_instance_valid(limb) or limb.severed or limb.missing or limb.freeze or limb.has_meta(PART_OWNER) or (lease.feet and limb != p and limb not in boots):

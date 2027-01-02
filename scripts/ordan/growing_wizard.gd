@@ -18,6 +18,9 @@ static var why := ""             ## what the last refusal was for
 static var spent_usec := 0       ## (tests: the time it took, all told)
 
 
+const LargeHand := preload("res://scripts/ordan/large_hand.gd")
+
+
 static func cfg() -> Dictionary:
 	return Tuning.value("growing.body")
 
@@ -96,8 +99,24 @@ static func swat(w: Wizard, side: String, high := 0.0) -> bool:
 	if man == null or not man.hands.has(side) or man.hands[side].swing >= 0.0 or w.f.state != "stand" or w.f.arm_broken(side):
 		return false
 	man.hands[side].swing = 0.0
+	man.hands[side].act = "swat"
 	man.hands[side].high = clampf(high, -1.0, 1.0)
 	(man.hands[side].met as Dictionary).clear()
+	return true
+
+
+## What the large hand's fingers do until they are told otherwise: "rest", "slap" (flat), "fist", "grab" (growing.poses).
+static func pose(w: Wizard, side: String, what: String) -> void:
+	var man := of(w)
+	if man != null and man.hands.has(side) and LargeHand.NAMES.has(what):
+		man.hands[side].pose = what
+
+
+## It is held out before him, a finger drawn back behind the thumb, and let go: who stands before it flies. False while it cannot.
+static func flick(w: Wizard, side: String) -> bool:
+	if not swat(w, side):
+		return false
+	of(w).hands[side].act = "flick"
 	return true
 
 
@@ -129,36 +148,31 @@ static func _man(w: Wizard, o: Dictionary, side := "") -> Man:
 	return man
 
 
-## The hand's box in its forearm's own frame, as it is drawn (FineBody's build: a palm, four fingers and a thumb).
-static func hand_box(w: Wizard, side: String) -> AABB:
+## The large hand's box in its forearm's own frame, at his own size, with the fingers bent so.
+static func hand_box(w: Wizard, side: String, curl: PackedFloat32Array) -> AABB:
 	var fo: VoxelPart = w.f.arm[side].fore
-	var id := WizardLook.build_of(w)
-	var hd: Array = ((FineBody.for_build(id).get("builds", {}) as Dictionary).get(id, {}) as Dictionary).get("hands", {}).get(side, [])
-	var box := AABB(w.f.hand_point, Vector3.ZERO)
-	for i in hd.size():
-		var c: Array = hd[i]
-		for e: int in [0, 3]:
-			var at := Vector3(c[e], c[e + 1], c[e + 2]) * fo.part_scale
-			var r := Vector3.ONE * float(c[6 if e == 0 else 7]) * fo.part_scale
-			box = AABB(at - r, r * 2.0) if i == 0 and e == 0 else box.merge(AABB(at - r, r * 2.0))
-	return box
+	var b := LargeHand.box(curl, side, fo.part_scale)
+	b.position.y += Tuning.f("wizard.wrist_y_m") * fo.part_scale
+	return b
 
 
 # ------------------------------------------------------------------------------------------------ what a guest is told (DuelPose)
 
-## [the whole of him, a large right hand, a large left one, then each part's own size], or nothing while all of it is 1.
+## [the whole of him, a large right hand, a large left one, what the fingers of each do (LargeHand.NAMES), then each part's own size], or nothing while all of it is 1.
 static func told(w: Wizard) -> PackedFloat32Array:
 	var f := w.f
-	var out := PackedFloat32Array([f.grown, 1.0, 1.0])
+	var out := PackedFloat32Array([f.grown, 1.0, 1.0, 0.0, 0.0])
 	var any := f.growing != null
 	for i in 2:
 		var side: String = ["R", "L"][i]
 		if f.growing != null and f.growing.hands.has(side):
 			out[1 + i] = f.growing.hands[side].k
+			out[3 + i] = LargeHand.NAMES.find(f.growing.now(f.growing.hands[side]))
 		else:
 			var mi: Variant = w.hands.get(side)
 			if mi != null and is_instance_valid(mi) and mi.has_meta("large_k"):
 				out[1 + i] = mi.get_meta("large_k")
+				out[3 + i] = LargeHand.NAMES.find(mi.get_meta("large_pose", "rest"))
 				any = true
 	for p: VoxelPart in f.parts:
 		var k := p.size_now() if is_instance_valid(p) and p.is_inside_tree() else 1.0
@@ -170,7 +184,7 @@ static func told(w: Wizard) -> PackedFloat32Array:
 ## A guest's: drawn as the host says he is. What is missing or makes no sense is his own size.
 static func hear(w: Wizard, said: Variant) -> void:
 	var f := w.f
-	var fits: bool = said is PackedFloat32Array and said.size() == f.parts.size() + 3
+	var fits: bool = said is PackedFloat32Array and said.size() == f.parts.size() + 5
 	var most := float(cfg().metres[1]) / built(f) * 1.05
 	var size := func(i: int, top: float) -> float:
 		return clampf(said[i], 0.2, top) if fits and is_finite(said[i]) else 1.0
@@ -181,7 +195,7 @@ static func hear(w: Wizard, said: Variant) -> void:
 	if fits:
 		for i in f.parts.size():
 			var p: VoxelPart = f.parts[i]
-			var k: float = size.call(i + 3, most)
+			var k: float = size.call(i + 5, most)
 			if is_instance_valid(p) and k != 1.0:     # (DuelPose has just put it there, its own size)
 				p.global_transform = Transform3D(Basis(PD.quat_of(p)) * k, p.global_position)
 	for i in 2:
@@ -191,6 +205,7 @@ static func hear(w: Wizard, said: Variant) -> void:
 		var k: float = size.call(1 + i, float(Tuning.value("growing.hand").most_k))
 		if k > 1.01:
 			mi.set_meta("large_k", k)
+			mi.set_meta("large_pose", LargeHand.NAMES[clampi(int(said[3 + i]) if is_finite(said[3 + i]) else 0, 0, LargeHand.NAMES.size() - 1)])
 		elif mi.has_meta("large_k"):
 			mi.remove_meta("large_k")
 
@@ -529,13 +544,14 @@ class Man extends RefCounted:
 
 	func take_hand(side: String) -> Dictionary:
 		var fo: VoxelPart = f.arm[side].fore
-		var box := Growing.hand_box(w, side)
+		var curl := LargeHand.curl("rest")
+		var box := Growing.hand_box(w, side, curl)
 		var cs := CollisionShape3D.new()
 		cs.name = "GrownHand"
 		cs.shape = BoxShape3D.new()
 		cs.disabled = true
 		fo.add_child(cs)
-		hands[side] = {"k": 1.0, "from": 1.0, "to": 1.0, "u": 1.0, "s": 0.4, "by": 0, "hold": 0.0, "shape": cs, "box": box, "swing": -1.0, "high": 0.0, "met": {}, "was": Vector3.INF, "v": Vector3.ZERO}
+		hands[side] = {"k": 1.0, "from": 1.0, "to": 1.0, "u": 1.0, "s": 0.4, "by": 0, "hold": 0.0, "shape": cs, "box": box, "swing": -1.0, "act": "swat", "pose": "rest", "curl": curl, "high": 0.0, "met": {}, "was": Vector3.INF, "v": Vector3.ZERO}
 		return hands[side]
 
 
@@ -554,6 +570,7 @@ class Man extends RefCounted:
 			var mi: Variant = w.hands.get(side)
 			if mi != null and is_instance_valid(mi):
 				mi.set_meta("large_k", float(h.k))
+				mi.set_meta("large_pose", now(h))
 			hands.erase(side)
 			return
 		if int(h.by) != 0 and not is_instance_id_valid(h.by) or not CastBody.hand_there(w, side) and h.to != 1.0:
@@ -565,11 +582,7 @@ class Man extends RefCounted:
 		if h.u < 1.0 or h.k != h.to:
 			h.u = minf(1.0, h.u + dt / maxf(h.s, 0.05))
 			h.k = lerpf(h.from, h.to, h.u * h.u * (3.0 - 2.0 * h.u)) if h.u < 1.0 else h.to
-			var xf := hand_xf(side)
-			var box: AABB = h.box
-			(h.shape.shape as BoxShape3D).size = box.size * h.k * float(Tuning.value("growing.hand").fit)
-			h.shape.position = xf * box.get_center()
-			h.shape.disabled = h.k <= 1.01
+			_fit_hand(h, side)
 			_weigh()
 		if h.to == 1.0 and h.k == 1.0:
 			h.shape.queue_free()
@@ -580,10 +593,39 @@ class Man extends RefCounted:
 		h.v = (mid - h.was) / dt if (h.was as Vector3).is_finite() else Vector3.ZERO
 		h.was = mid
 		if h.swing >= 0.0:
-			h.swing += dt / float(Tuning.value("growing.hand").swing_s)
+			var was := float(h.swing)
+			h.swing += dt / float(Tuning.value("growing.hand")["flick_s" if h.act == "flick" else "swing_s"])
+			var go := float(Tuning.value("growing.hand").flick_go)
+			if h.act == "flick" and was < go and h.swing >= go:
+				_flick(h, side, fo)
 			if h.swing >= 1.0:
 				h.swing = -1.0
-		_sweep(h, fo)
+		if _bend(h, dt):
+			h.box = Growing.hand_box(w, side, h.curl)
+			_fit_hand(h, side)
+		if h.swing < 0.0 or h.act != "flick":
+			_sweep(h, side, fo)
+
+
+	func _fit_hand(h: Dictionary, side: String) -> void:
+		var box: AABB = h.box
+		(h.shape.shape as BoxShape3D).size = box.size * h.k * float(Tuning.value("growing.hand").fit)
+		h.shape.position = hand_xf(side) * box.get_center()
+		h.shape.disabled = h.k <= 1.01
+
+
+	## What its fingers do now.
+	func now(h: Dictionary) -> String:
+		if h.swing < 0.0:
+			return h.pose
+		if h.act == "flick":
+			return "flick_load" if h.swing < float(Tuning.value("growing.hand").flick_go) else "flick_out"
+		return "slap"
+
+
+	## Its fingers on their way there; true while they move.
+	func _bend(h: Dictionary, dt: float) -> bool:
+		return LargeHand.bend(h.curl, now(h), dt)
 
 
 	## Where the arm that carries it goes: held out at his side so as not to drag, and round before him in a swing.
@@ -598,7 +640,10 @@ class Man extends RefCounted:
 		var a: Array = c.swing_from
 		var b: Array = c.swing_to
 		var at := Vector2(rest[0], rest[1])
-		if h.swing >= 0.0:
+		if h.swing >= 0.0 and h.act == "flick":
+			var up := clampf(minf(float(h.swing) / 0.35, (1.0 - float(h.swing)) / 0.2), 0.0, 1.0)
+			at = at.lerp(Vector2(c.flick_at[0], c.flick_at[1]), smoothstep(0.0, 1.0, up))
+		elif h.swing >= 0.0:
 			var load_ := float(c.swing_load)
 			var q := float(h.swing)
 			if q < load_:
@@ -611,14 +656,43 @@ class Man extends RefCounted:
 
 
 	## What the large hand runs into, at the speed it has: things break or fly, people go over.
-	func _sweep(h: Dictionary, fo: VoxelPart) -> void:
+	func _sweep(h: Dictionary, side: String, fo: VoxelPart) -> void:
 		var c: Dictionary = Tuning.value("growing.hand")
 		var v: Vector3 = h.v
+		if h.swing >= 0.0:
+			# (Drawn back it meets nobody; let go it has the swing's own speed along its round, whoever leans on it.)
+			if h.swing < float(c.swing_load) or h.swing > 0.8:
+				return
+			var out := ((h.was as Vector3) - f.torso.global_position).slide(UP).normalized()
+			var round_ := out.cross(UP) if side == "L" else UP.cross(out)
+			if v.dot(round_) < float(c.swat_mps):
+				v = round_ * float(c.swat_mps)
 		if h.k < 1.5 or v.length() < float(c.least_mps):
 			return
 		var q := PhysicsShapeQueryParameters3D.new()
 		q.shape = h.shape.shape
 		q.transform = Transform3D(fo.global_basis.orthonormalized(), fo.global_transform * (h.shape as Node3D).position)
+		q.margin = float(c.touch_m)      # (what stops the hand is touched, not entered)
+		_hits(h, q, v, h.was)
+
+
+	## The finger let go: along the hand, over the room it opens into.
+	func _flick(h: Dictionary, side: String, fo: VoxelPart) -> void:
+		var c: Dictionary = Tuning.value("growing.hand")
+		var b := Growing.hand_box(w, side, LargeHand.curl("flick_out"))
+		var big := fo.global_basis.get_scale().x * float(h.k)
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = BoxShape3D.new()
+		q.shape.size = Vector3(b.size.x, b.size.y * float(c.flick_reach), b.size.z) * big
+		var turn := fo.global_basis.orthonormalized()
+		var at := fo.global_transform * (hand_xf(side) * Vector3(b.get_center().x, b.position.y, b.get_center().z))
+		q.transform = Transform3D(turn, at)
+		_hits(h, q, -turn.y * float(c.flick_mps), at)
+		Sfx.play("whoosh", at, 1.0)
+
+
+	func _hits(h: Dictionary, q: PhysicsShapeQueryParameters3D, v: Vector3, at: Vector3) -> void:
+		var c: Dictionary = Tuning.value("growing.hand")
 		q.collision_mask = VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY
 		q.exclude = _mine
 		var way := v.normalized()
@@ -627,7 +701,6 @@ class Man extends RefCounted:
 			var who: Object = (b as VoxelPart).fighter if b is VoxelPart else b
 			if who == null or who == f or (h.met as Dictionary).has(who.get_instance_id()):
 				continue
-			var at: Vector3 = h.was
 			if who is Fighter:
 				var J := minf(float(c.man_J[1]), float(c.man_J[0]) * v.length() * h.k / float(c.most_k)) * pow(k, 2.5)
 				h.met[who.get_instance_id()] = true

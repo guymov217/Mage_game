@@ -22,6 +22,7 @@ extends RefCounted
 ##   hands_live(w)      each frame: a hand drawn only while the flesh it is drawn over is there
 
 const FILE := "res://data/wizard_identities.json"
+const LargeHand := preload("res://scripts/ordan/large_hand.gd")
 ## Palette slots of the wizard builds (tools/gen_wizard_body.py P_*: a cell's paint - 1) that take his robe's colour.
 const SLOT_ROBE := 1
 const SLOT_LINING := 2
@@ -242,7 +243,7 @@ static func put_hands(w: Node) -> Dictionary:
 			continue
 		var mi := MeshInstance3D.new()
 		mi.name = "Hand" + side
-		mi.mesh = _hand_mesh(hd[side], fo.part_scale, 1.0, sides)
+		mi.mesh = _hand_mesh(hd[side], fo.part_scale, sides)
 		mi.material_override = mat
 		mi.top_level = true
 		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -255,12 +256,11 @@ static func put_hands(w: Node) -> Dictionary:
 	return out
 
 
-## `full`: so much fuller than his own (a hand made large: thin as his own are, its fingers were sticks).
-static func _hand_mesh(rows: Array, size: float, full: float, sides: int) -> Mesh:
+static func _hand_mesh(rows: Array, size: float, sides: int) -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for c: Array in rows:
-		_capsule(st, Vector3(c[0], c[1], c[2]) * size, Vector3(c[3], c[4], c[5]) * size, float(c[6]) * size * full, float(c[7]) * size * full, sides)
+		_capsule(st, Vector3(c[0], c[1], c[2]) * size, Vector3(c[3], c[4], c[5]) * size, float(c[6]) * size, float(c[7]) * size, sides)
 	st.generate_normals()
 	return st.commit()
 
@@ -390,24 +390,34 @@ static func hands_live(w: Node) -> void:
 		_large(w, fi, side, mi)
 
 
-## A hand made larger than his own (GrowingWizard.hand): the same hand, drawn about its wrist; the one his size is not drawn under it.
+## A hand made larger than his own (GrowingWizard.hand): a finer model of it (LargeHand) about its wrist; the one his size is not drawn under it.
 static func _large(w: Node, fi: Fighter, side: String, mi: MeshInstance3D) -> void:
-	var big := mi.get_node_or_null("Large") as MeshInstance3D
+	var big := mi.get_node_or_null("Large") as Node3D
 	var now: bool = fi.growing != null and fi.growing.hands.has(side)
 	if not now and not mi.has_meta("large_k"):
 		if big != null:
 			mi.mesh = big.get_meta("own")
 			big.free()
 		return
+	var skin := skin_color(w)
+	var deep: Array = Tuning.value("growing.hand").skin_k
+	skin = Color(skin.r * float(deep[0]), skin.g * float(deep[1]), skin.b * float(deep[2]))
+	if big == null and not LargeHand.ready(skin):
+		return      # (a few frames, and he is hardly larger yet: his own hand is drawn)
 	if big == null:
-		big = MeshInstance3D.new()
-		big.name = "Large"
-		var id := _id_of(w)
-		var rows: Array = ((FineBody.for_build(id).get("builds", {}) as Dictionary).get(id, {}) as Dictionary).get("hands", {}).get(side, [])
-		big.mesh = _hand_mesh(rows, (fi.arm[side].fore as VoxelPart).part_scale, float(Tuning.value("growing.hand").full), 2 * Tuning.i("wizard.hand_sides"))
+		big = LargeHand.make(skin, side)
 		big.set_meta("own", mi.mesh)
-		big.material_override = mi.material_override
+		big.set_meta("curl", LargeHand.curl("rest"))
 		mi.add_child(big)
 		mi.mesh = null
+	var curl: PackedFloat32Array = big.get_meta("curl")
+	if now:
+		curl = fi.growing.hands[side].curl
+	else:       # (a guest's, or one that lies cut off)
+		LargeHand.bend(curl, String(mi.get_meta("large_pose", "rest")), mi.get_process_delta_time())
+		big.set_meta("curl", curl)
+	LargeHand.put(big, curl)
 	var k := float(mi.get_meta("large_k")) if not now else float(fi.growing.hands[side].k)
-	big.transform = Transform3D(Basis() * k, (mi.get_meta("wrist") as Vector3) * (1.0 - k))
+	# (It comes out of his own, which is slimmer: no step in the first moment.)
+	var size := k * (fi.arm[side].fore as VoxelPart).part_scale * lerpf(0.86, 1.0, clampf(k - 1.0, 0.0, 1.0))
+	big.transform = Transform3D(Basis() * size, mi.get_meta("wrist"))

@@ -57,20 +57,26 @@ func _tick(n: int) -> void:
 		await get_tree().physics_frame
 
 
-## Four real frames beside one another: a dwarf, himself, a giant, and the one great hand.
+## Real frames beside one another: a dwarf, himself, a giant, and the one great hand at rest, flat, closed and about to flick.
 func _drawing() -> void:
 	var m := await _court("courtyard")
 	var b := m.wizard(1)
-	for row: Array in [["1", 0.9, 0.0], ["2", 1.8, 0.0], ["3", 2.9, 0.0], ["4", 1.8, 5.0]]:
+	for row: Array in [["1", 0.9, ""], ["2", 1.8, ""], ["3", 2.9, ""], ["4", 1.8, "rest"], ["5", 1.8, "slap"], ["6", 1.8, "fist"], ["7", 1.8, "flick_load"]]:
+		if OS.get_environment("ONLY") != "" and not OS.get_environment("ONLY").contains(row[0]):
+			continue
 		_stand(m, 0, Vector3(4.2, 0, -3.0), Vector3(4.2, 0, 4.0))
 		_stand(m, 1, Vector3(5.7, 0, -3.0), Vector3(5.7, 0, 4.0))
 		await _tick(70)
 		if absf(row[1] - 1.8) > 0.05:
 			Growing.grow(b, row[1], {"by": self})
-		if row[2] > 0.0:
-			Growing.hand(b, "L", row[2], {"by": self})
+		if row[2] != "":
+			Growing.hand(b, "L", 5.5, {"by": self})
+			Growing.pose(b, "L", row[2])
 		await _tick(150)
-		_see(Vector3(5.0, 1.5, 3.2), Vector3(5.0, 1.4, -3.0), 34.0)
+		if row[2] == "":
+			_see(Vector3(5.2, 1.75, 4.2), Vector3(5.2, 1.62, -3.0), 32.0)
+		else:
+			_see(Vector3(6.0, 1.5, 1.2), Vector3(6.1, 1.25, -3.0), 34.0)
 		get_viewport().disable_3d = false
 		await _snap("grow_" + row[0])
 		get_viewport().disable_3d = true
@@ -168,27 +174,27 @@ func _grow_film() -> void:
 		_stand(m, 1, Vector3(5.6, 0, -2.6), Vector3(3.6, 0, -2.7))
 		Growing.grow(m.wizard(1), 2.9, {"by": self})
 		await _tick(100)
-		await _throw(m, Vector3(3.4, 0, -2.9), Vector3(5.6, 0, -2.6), atan2(7.75 - 5.6, -1.95 + 2.6), 3.5, {}, "giant over the table")
+		await _throw(m, Vector3(3.4, 0, -2.9), Vector3(5.6, 0, -2.6), atan2(7.75 - 5.6, -1.95 + 2.6), 3.0, {}, "giant over the table")
 		_say("thrown", m)
 		await Kit.close(self, m)
 	if _scene("hand"):
 		var m := await _court()
 		var a := m.wizard(0)
-		_shot(Vector3(5.2, 1.5, 2.6), Vector3(5.3, 1.15, -2.6), 44.0)
-		_stand(m, 0, Vector3(6.1, 0, -2.3), Vector3(4.0, 0, -2.3))
-		_stand(m, 1, Vector3(4.95, 0, -2.45), Vector3(6.1, 0, -2.3))
+		_shot(Vector3(5.0, 1.55, 2.3), Vector3(5.0, 1.2, -2.6), 46.0)
+		_stand(m, 0, Vector3(6.2, 0, -2.3), Vector3(4.0, 0, -2.3))
+		_stand(m, 1, Vector3(4.72, 0, -2.3), Vector3(6.1, 0, -2.3))
 		await _tick(90)
 		_roll(true)
-		await _tick(40)
+		await _tick(30)
 		Growing.hand(a, "L", 5.5, {"by": self})
-		await _tick(95)
-		Growing.swat(a, "L", 0.0)
-		await _tick(210)
-		_say("swat", m)
+		await _tick(85)
+		Growing.flick(a, "L")
+		await _tick(190)
+		_say("flick", m)
 		_look_at(m, 0, Vector3(7.75, 0, -1.95))
-		await _tick(50)
-		Growing.swat(a, "L", -0.6)
-		await _tick(150)
+		await _tick(45)
+		Growing.swat(a, "L", -1.0)
+		await _tick(140)
 		_say("tea", m)
 		_roll(false)
 		await Kit.close(self, m)

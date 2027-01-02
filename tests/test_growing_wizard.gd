@@ -130,6 +130,53 @@ func test_he_walks_and_draws_at_any_size() -> void:
 	await _shut()
 
 
+## A C and a bolt drawn with his own hand as a player draws it, and let fly: his line fits his arm whatever he is, and he grows while he draws.
+func test_he_casts_at_any_size() -> void:
+	await _open()
+	var ci: CasterInput = m.inputs[1]
+	var wide := {}
+	for row: Array in [["himself", 1.8, 0], ["dwarf", 0.9, 0], ["giant", 2.9, 0], ["growing", 2.9, 12]]:
+		await put(HERE, PI * 0.5)
+		if row[1] != 1.8 and row[2] == 0:
+			Growing.grow(who, row[1], {"by": self})
+			await steps(90)
+		ci.caster.pool.mana = ci.caster.pool.mana_max() if ci.caster.pool.has_method("mana_max") else 100.0
+		var st := StrokeSynth.new(hash("Cbolt") & 0xffff).draw({"symbol": "C", "ending": "bolt", "noise": 0.3, "size": 0.42, "events": true, "hz": 120, "screen": get_viewport().get_visible_rect().size})
+		var h := ci.wand_hand()
+		var box := AABB()
+		ci.press(h)
+		var i := 1
+		for k in range(1, 600):
+			if k == row[2]:
+				Growing.grow(who, row[1], {"by": self})
+			while i < st.size() and st.times[i] <= k / 120.0:
+				ci.look(st.points[i] - st.points[i - 1])
+				i += 1
+			await get_tree().physics_frame
+			var at := who.tip() - f.torso.global_position
+			box = AABB(at, Vector3.ZERO) if k == 1 else box.expand(at)
+			if i >= st.size() and k / 120.0 >= maxf(st.released_at, st.times[st.size() - 1]):
+				break
+		ci.unpress(h)
+		await steps(30)
+		var got = ci.charged()
+		wide[row[0]] = box.size.length()
+		print("CAST ", row[0], " line ", box.size, " charged ", got, " state ", f.state, " ", Growing.metres(f))
+		t.check(bool(got), "%s: what he drew is a spell in his wand" % row[0])
+		var shots := [0]
+		var note_ := func(_a = null, _b = null, _c = null) -> void: shots[0] += 1
+		if ci.caster.has_signal("cast_fired"):
+			ci.caster.connect("cast_fired", note_)
+		ci.press(h)
+		ci.unpress(h)
+		await steps(60)
+		t.check(not bool(ci.charged()), "%s: and it flies" % row[0])
+		Growing.let_go(who, self)
+		await steps(120)
+	t.check(wide.dwarf < wide.himself * 0.75 and wide.giant > wide.himself * 1.25, "his line in the air is as large as he is (%s)" % str(wide))
+	await _shut()
+
+
 func test_he_grows_in_the_air_and_on_the_floor() -> void:
 	await _open()
 	for to: float in [0.9, 2.9]:
@@ -299,6 +346,27 @@ func test_one_hand_grows_and_knocks_things_over() -> void:
 	print("SWAT ", man.knocks, " far ", far, " felled ", felled, " me ", f.state)
 	t.check(felled and far > 0.6, "and the other goes over (%.2f m)" % far)
 	t.check(f.state == "stand", "and he who swung it stands")
+	# The next one, by a finger.
+	m.wizard(0).f.recover() if m.wizard(0).f.has_method("recover") else null
+	await steps(500)
+	await put(HERE, PI * 0.5)
+	rival.teleport(f.torso.global_position + Vector3(1.35, 0, 0.1))
+	await steps(60)
+	before = rival.torso.global_position
+	far = 0.0
+	t.check(Growing.flick(who, side), "a finger is drawn back")
+	t.check(not Growing.flick(who, side) and not Growing.swat(who, side), "one thing at a time")
+	for i in 200:
+		await get_tree().physics_frame
+		far = maxf(far, rival.torso.global_position.distance_to(before))
+	print("FLICK ", man.knocks.slice(-1), " far ", far, " me ", f.state)
+	t.check(far > 0.6 and f.state == "stand", "let go, he before it flies (%.2f m), and he who flicked stands" % far)
+	# His fingers close, and the shape things meet closes with them.
+	var long: float = man.hands[side].box.size.y
+	Growing.pose(who, side, "fist")
+	await steps(90)
+	t.check(man.hands[side].box.size.y < long * 0.75, "a fist is shorter than a hand (%.3f, %.3f m)" % [man.hands[side].box.size.y, long])
+	Growing.pose(who, side, "rest")
 	# The tea table.
 	var tea: Breakable = null
 	for b: Breakable in Breakable.all:
@@ -306,7 +374,8 @@ func test_one_hand_grows_and_knocks_things_over() -> void:
 			tea = b
 	if tea != null:
 		await put(tea.global_position * Vector3(1, 0, 1) + Vector3(-1.45, 0, 0), PI * 0.5)
-		Growing.swat(who, side, -0.6)
+		await steps(60)
+		t.check(Growing.swat(who, side, -1.0), "he swings it low")
 		await steps(150)
 		var gone := not is_instance_valid(tea) or tea.broken
 		print("TEA ", man.knocks.slice(-2), " broken ", gone)
@@ -349,6 +418,7 @@ func test_a_guest_sees_the_same() -> void:
 	var side := CastBody.other(who.wand_side())
 	Growing.grow(who, 2.6, {"by": self})
 	Growing.hand(who, side, 4.0, {"by": self})
+	Growing.pose(who, side, "grab")
 	await steps(100)
 	var said: Dictionary = bytes_to_var(var_to_bytes(pose.capture(m, 0)))
 	var tall := Growing.metres(f)
@@ -361,5 +431,7 @@ func test_a_guest_sees_the_same() -> void:
 	pose.freeze(m, 0)
 	t.check(pose.apply(m, said), "a guest takes it")
 	t.check(absf(Growing.metres(f) - tall) < 0.01 and f.head.global_transform.is_equal_approx(head), "and has him as tall, his head where it was")
+	var drawn: Variant = who.hands.get(side)      # (nothing is drawn without a screen)
+	t.check(said.fighters[1].sizes[3 + int(side == "L")] == 3.0 and (drawn == null or drawn.get_meta("large_pose", "") == "grab"), "and what its fingers do")
 	t.check(pose.apply(m, plain) and f.grown == 1.0 and absf(f.head.global_basis.x.length() - 1.0) < 1e-4, "and his own size after it")
 	await _shut()
