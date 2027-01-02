@@ -51,6 +51,12 @@ var cloth_n := 0
 var hat := false
 const UNDERSIDE_GAP := 2
 var _skirt_rest := PackedInt32Array()   # (lazy, rest_of_skirt; its first is -1)
+var rooms: Array[PackedInt32Array] = []   # the buckets in a row, and the middle of each
+var room_mid := PackedVector3Array()
+var mask := PackedByteArray()        # 1 where a cell is cloth (the C++ search's)
+var lo_at := Vector3.ONE * 1e9       # the box round all the cloth's cells
+var hi_at := -Vector3.ONE * 1e9
+var top_at := -1                     # (a hat's) its highest cell
 var _by_par := {}                    # (lazy, cells_over) body voxel -> Array of the cells over it
 
 
@@ -155,11 +161,19 @@ func _index() -> void:
 	bsz = fsz * 4.0
 	var tmp := {}
 	var lo_: Dictionary = {}
+	mask.resize(n)
+	var hi_y := -INF
 	for s in n:
+		if pos[s].y > hi_y:
+			hi_y = pos[s].y
+			top_at = s
 		var v := cl[s]
 		if cls(v) == NONE:
 			continue
 		cloth_n += 1
+		mask[s] = 1
+		lo_at = lo_at.min(pos[s])
+		hi_at = hi_at.max(pos[s])
 		var b := Vector3i((pos[s] / bsz).floor())
 		if not tmp.has(b):
 			tmp[b] = []
@@ -169,8 +183,10 @@ func _index() -> void:
 			if not lo_.has(r):
 				lo_[r] = []
 			(lo_[r] as Array).append(s)
-	for b in tmp:
+	for b: Vector3i in tmp:
 		buckets[b] = PackedInt32Array(tmp[b])
+		rooms.append(buckets[b])
+		room_mid.append((Vector3(b) + Vector3.ONE * 0.5) * bsz)
 	for r in lo_:
 		var arr: Array = lo_[r]
 		arr.sort_custom(func(a: int, b: int) -> bool:
@@ -190,86 +206,20 @@ func _index() -> void:
 			if had:
 				seen += 1
 		start[BINS] = arr.size()
-		loose[r] = {"cells": PackedInt32Array(arr), "start": start, "line": _strip_lines(arr, start)}
+		loose[r] = {"cells": PackedInt32Array(arr), "start": start}
 		region_bins[r] = seen
 
 
-## Each bin's strip of a loose region as a short line down it: the middle of its cells in LINE_STEPS bands of t, and how
-## far a cell of the band lies from it (a cut finds the bands its plane crosses without visiting every cell).
-const LINE_STEPS := 16
-
-
-func _strip_lines(arr: Array, start: PackedInt32Array) -> Array:
-	var out := []
-	for bi in BINS:
-		var mids := PackedVector3Array()
-		var spread := PackedFloat32Array()
-		var cnt := PackedInt32Array()
-		mids.resize(LINE_STEPS)
-		spread.resize(LINE_STEPS)
-		cnt.resize(LINE_STEPS)
-		for k in range(start[bi], start[bi + 1]):
-			var j := mini(LINE_STEPS - 1, tq(cl[arr[k]]) * LINE_STEPS / 256)
-			mids[j] += pos[arr[k]]
-			cnt[j] += 1
-		for j in LINE_STEPS:
-			if cnt[j] > 0:
-				mids[j] /= float(cnt[j])
-		var from := PackedInt32Array()   # (where each band starts in the strip: the strip is sorted by t)
-		from.resize(LINE_STEPS + 1)
-		var at := start[bi]
-		for j in LINE_STEPS:
-			from[j] = at
-			at += cnt[j]
-		from[LINE_STEPS] = at
-		for k in range(start[bi], start[bi + 1]):
-			var j := mini(LINE_STEPS - 1, tq(cl[arr[k]]) * LINE_STEPS / 256)
-			spread[j] = maxf(spread[j], pos[arr[k]].distance_to(mids[j]))
-		out.append([mids, spread, cnt, from])
-	return out
-
-
-## The cells of loose region `r` that may lie within `w` of the plane through `c` square to `n` (a superset: the caller
-## keeps the ones it wants), by the bands of each bin's strip the plane comes near.
-func near_plane(r: int, c: Vector3, n: Vector3, w: float) -> PackedInt32Array:
+## The cloth cells nearer than `w` to the plane through `c` square to `n`, bucket by bucket (nothing of a bucket the plane stays clear of is looked at).
+func near_plane(c: Vector3, n: Vector3, w: float) -> PackedInt32Array:
 	var out := PackedInt32Array()
-	if not loose.has(r):
-		return out
-	var L: Dictionary = loose[r]
-	var cells: PackedInt32Array = L.cells
-	var start: PackedInt32Array = L.start
-	var lines: Array = L.line
-	for bi in BINS:
-		if start[bi] == start[bi + 1]:
+	var reach := w + bsz * 0.8661
+	for k in room_mid.size():
+		if absf((room_mid[k] - c).dot(n)) >= reach:
 			continue
-		var mids: PackedVector3Array = lines[bi][0]
-		var spread: PackedFloat32Array = lines[bi][1]
-		var cnt: PackedInt32Array = lines[bi][2]
-		var want := PackedByteArray()
-		want.resize(LINE_STEPS)
-		var any := false
-		var prev_d := 0.0
-		var prev_j := -1
-		for j in LINE_STEPS:
-			if cnt[j] == 0:
-				continue
-			var d := (mids[j] - c).dot(n)
-			if absf(d) <= w + spread[j]:
-				want[j] = 1
-				any = true
-			if prev_j >= 0 and signf(d) != signf(prev_d):
-				for q in range(prev_j, j + 1):
-					want[q] = 1
-				any = true
-			prev_d = d
-			prev_j = j
-		if not any:
-			continue
-		var from: PackedInt32Array = lines[bi][3]
-		for j in LINE_STEPS:
-			if want[j] == 1:
-				for k in range(from[j], from[j + 1]):
-					out.append(cells[k])
+		for s in rooms[k]:
+			if absf((pos[s] - c).dot(n)) < w:
+				out.append(s)
 	return out
 
 
@@ -291,6 +241,121 @@ func near(lp: Vector3, r: float) -> PackedInt32Array:
 	return out
 
 
+const WIDER := 1.00001   # (the C++ search measures a hair apart from here: it is asked a hair wider, and each cell it finds is measured here)
+
+static var _core: Object = null
+static var _core_asked := false
+
+static func _native() -> Object:
+	if not _core_asked:
+		_core_asked = true
+		var c := Greedy.core()
+		if c != null and c.has_method("points_near"):
+			_core = c
+	return _core
+
+
+## `near`'s cells in the order of their numbers, without those marked in `skip` (the C++ core's search over them all, where there is one:
+## for a reach of more than a few cells many times as fast as the buckets here).
+func near_set(lp: Vector3, r: float, skip := PackedByteArray()) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var nc := _native()
+	if nc == null:
+		for s in near(lp, r):
+			if s >= skip.size() or skip[s] == 0:
+				out.append(s)
+		out.sort()
+		return out
+	var r2 := r * r
+	for s: int in nc.points_near(pos, mask, skip, lp, r * WIDER):
+		if pos[s].distance_squared_to(lp) <= r2:
+			out.append(s)
+	return out
+
+
+## Every cloth cell within `r` of any of the points `at`, each once, in the order of their numbers, without those marked in `skip`.
+## The points are taken in clumps: the cells round a clump are picked out once, and each of its points measured against those few.
+## `from`, where it is given, gets the number of the point each was found by, in the same order (and then they come as they were found).
+func near_any(at: PackedVector3Array, r: float, skip := PackedByteArray(), from: Variant = null) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var by := PackedInt32Array()
+	var seen := skip.duplicate()
+	seen.resize(n)
+	var nc := _native()
+	if nc == null:
+		for i in at.size():
+			for s in near(at[i], r):
+				if seen[s] == 0:
+					seen[s] = 1
+					out.append(s)
+					by.append(i)
+		if from != null:
+			(from as Array).append(by)
+		else:
+			out.sort()
+		return out
+	var r2 := r * r
+	var wide := r * WIDER
+	var size := fsz * 8.0
+	var clumps := {}
+	for i in at.size():
+		var k := Vector3i((at[i] / size).floor())
+		if clumps.has(k):
+			(clumps[k] as Array).append(i)
+		else:
+			clumps[k] = [i]
+	for k: Vector3i in clumps:
+		var row: Array = clumps[k]
+		var lo := at[row[0]]
+		var hi := lo
+		for i: int in row:
+			lo = lo.min(at[i])
+			hi = hi.max(at[i])
+		var few: PackedInt32Array = nc.points_near(pos, mask, seen, (lo + hi) * 0.5, (lo.distance_to(hi) * 0.5 + r) * WIDER)
+		if few.is_empty():
+			continue
+		var m := few.size()
+		if from == null and m < row.size():
+			# (Fewer cells than points: each cell asks whether a point is near it.)
+			var pts := PackedVector3Array()
+			pts.resize(row.size())
+			for i in row.size():
+				pts[i] = at[row[i]]
+			var all := PackedByteArray()
+			all.resize(row.size())
+			all.fill(1)
+			for s in few:
+				var c := pos[s]
+				for i: int in nc.points_near(pts, all, PackedByteArray(), c, wide):
+					if c.distance_squared_to(pts[i]) <= r2:
+						seen[s] = 1
+						out.append(s)
+						break
+			continue
+		var sub := PackedVector3Array()
+		sub.resize(m)
+		for q in m:
+			sub[q] = pos[few[q]]
+		var ones := PackedByteArray()
+		ones.resize(m)
+		ones.fill(1)
+		var got := PackedByteArray()
+		got.resize(m)
+		for i: int in row:
+			var c := at[i]
+			for q: int in nc.points_near(sub, ones, got, c, wide):
+				if sub[q].distance_squared_to(c) <= r2:
+					got[q] = 1
+					seen[few[q]] = 1
+					out.append(few[q])
+					by.append(i)
+	if from != null:
+		(from as Array).append(by)
+	else:
+		out.sort()
+	return out
+
+
 ## The cloth cell nearest `lp` within `r` (-1 none).
 func nearest(lp: Vector3, r: float) -> int:
 	var best := -1
@@ -303,25 +368,59 @@ func nearest(lp: Vector3, r: float) -> int:
 	return best
 
 
-## Cloth cells within `r` of the segment a..b (part frame), walked bucket by bucket along it.
+## Cloth cells within `r` of the segment a..b (part frame), in the order of their numbers: walked slab by slab of buckets along the
+## way the segment runs most, and only where it is in the cloth's own box.
 func along_segment(a: Vector3, b: Vector3, r: float) -> PackedInt32Array:
 	var out := PackedInt32Array()
-	var seen := {}
-	var ln := a.distance_to(b)
-	var steps := maxi(1, ceili(ln / (bsz * 0.5)))
+	# The stretch of it inside the box round the cloth, `r` wider.
+	var t0 := 0.0
+	var t1 := 1.0
+	var ab := b - a
+	var wide := r * WIDER + 1e-6
+	for x in 3:
+		var lo := lo_at[x] - wide - a[x]
+		var hi := hi_at[x] + wide - a[x]
+		if absf(ab[x]) < 1e-9:
+			if lo > 0.0 or hi < 0.0:
+				return out
+			continue
+		var u := lo / ab[x]
+		var v := hi / ab[x]
+		t0 = maxf(t0, minf(u, v))
+		t1 = minf(t1, maxf(u, v))
+	if t0 > t1:
+		return out
+	var p := a + ab * t0
+	var q := a + ab * t1
+	var run := (q - p).abs()
+	var m := 0 if run.x >= run.y and run.x >= run.z else (1 if run.y >= run.z else 2)
+	if p[m] > q[m]:
+		var swap := p
+		p = q
+		q = swap
 	var r2 := r * r
-	for k in steps + 1:
-		var c := a.lerp(b, float(k) / float(steps))
-		var lo3 := Vector3i(((c - Vector3.ONE * (r + bsz * 0.5)) / bsz).floor())
-		var hi3 := Vector3i(((c + Vector3.ONE * (r + bsz * 0.5)) / bsz).floor())
+	var rr := Vector3.ONE * wide
+	var along := q[m] - p[m]
+	for k in range(floori((p[m] - wide) / bsz), floori((q[m] + wide) / bsz) + 1):
+		# (The piece of it whose neighbourhood reaches this slab of buckets.)
+		var u := 0.0
+		var v := 1.0
+		if along > 1e-9:
+			u = clampf((float(k) * bsz - wide - p[m]) / along, 0.0, 1.0)
+			v = clampf((float(k + 1) * bsz + wide - p[m]) / along, 0.0, 1.0)
+		var c := p + (q - p) * u
+		var d := p + (q - p) * v
+		var lo3 := Vector3i(((c.min(d) - rr) / bsz).floor())
+		var hi3 := Vector3i(((c.max(d) + rr) / bsz).floor())
+		lo3[m] = k
+		hi3[m] = k
 		for x in range(lo3.x, hi3.x + 1):
 			for y in range(lo3.y, hi3.y + 1):
 				for z in range(lo3.z, hi3.z + 1):
-					var bk := Vector3i(x, y, z)
-					if seen.has(bk) or not buckets.has(bk):
+					var cells = buckets.get(Vector3i(x, y, z))
+					if cells == null:
 						continue
-					seen[bk] = true
-					for s in (buckets[bk] as PackedInt32Array):
+					for s: int in (cells as PackedInt32Array):
 						if _seg_d2(pos[s], a, b) <= r2:
 							out.append(s)
 	out.sort()
@@ -381,6 +480,13 @@ func cells_over(j: int) -> Array:
 					_by_par[q] = []
 				(_by_par[q] as Array).append(s)
 	return _by_par.get(j, [])
+
+
+## What a first blow would otherwise stop to work out (ClothLayer._prewarm).
+func ready_lists() -> void:
+	cells_over(-1)
+	if not loose.is_empty():
+		rest_of_skirt()
 
 
 func is_loose(s: int) -> bool:

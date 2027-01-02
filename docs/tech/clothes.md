@@ -384,4 +384,5 @@ real moving segment; never state written by hand; seeded; compare numbers)
 - **Cost** (GDScript, on a machine running many Godots at once; test_cloth_budget prints it with the machine's
   stretch measured): a plain blow's cloth step is a few hundred µs; a blow that cuts off loose cloth or leaves a flap
   about three times cloth.budget_hit_us; the slow step and uploads a few hundred µs a frame with two wizards burning.
-  test_cloth_budget is a timing suite and stays out of the gate.
+  test_cloth_budget is a timing suite and stays out of the gate. (2 Jan 2027: a wounding blow's cloth 3040 us before, about 830 us
+  now, the same cells: docs/tech/engine_crash.md 2; tests/cloth_speed.gd.)

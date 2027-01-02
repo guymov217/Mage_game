@@ -1,0 +1,97 @@
+# The rare native crash, and the slow cloth step
+
+Two pieces of one branch (2 Jan 2027). Numbers were taken on a machine of four cores shared with other work.
+
+## 1. The crash: two causes
+
+Seen: `signal 11`, "corrupted size" or a hang, now and then, in suites that go through the halls one after another
+(`test_pairs_lane_spinner.test_in_every_hall`), once at the start of `test_duel_full_replay`, and once as "The caller thread can't
+call propagate_notification() on /root". That last line is no cause of its own: Godot's crash handler tells the tree of a crash,
+and says so when the crash happened on another thread than the main one.
+
+### A. Files with meshes read on a thread, without a screen
+
+`PartySmash.read_ahead` asked for a piece's `*_chunks.glb` by `ResourceLoader.load_threaded_request` while a hall was being built.
+Without a screen the engine's stand-in renderer keeps its tables of meshes, multimeshes, materials, shaders and textures **without a
+lock** (`RID_Owner<...>` in `servers/rendering/dummy`); the two real renderers' tables have one. The worker and the main thread wrote
+into one table at once, the heap broke, and the process died a while later somewhere else. Headless only: tests, gates, bots and a
+host without a screen.
+
+Mend: `PartySmash.threaded()`: without a screen the file is read on the main thread (there is no picture to hold up). Drawn games read
+as before.
+
+### B. The sound's thread copies freed memory (everywhere, the player's game too)
+
+When a playing voice's loudness or place changes, `AudioServer` gives it a new block of bus details and frees the old one a frame
+later. `_mix_step`, on the driver's thread, first loads the pointer and then copies the block, with nothing that says it is being
+read. Cut into between the two for longer than a frame (a busy machine, short frames) it copies freed memory. Every 3D voice changes
+its block every physics frame, so the chance is small each time and taken very often. Two older wild crashes
+(the creature suite, `test_ordan_knockback`) have the same stack, address for address, as the one the loop makes.
+
+Mend: `Sfx.settle_mixer()`, once every frame (in a pause too): `AudioServer.lock()` and `unlock()`. Every driver holds this lock for
+as long as it mixes, so once it has been held no mixing begun before the change is still going on, and the freeing a frame later is
+safe. Cost a frame (`--part mixer --time`): with 60 voices median 0 us, one frame in a hundred 1 us, worst 6.0 ms in 137,000
+frames (the main thread then waits for a mixing that was itself held up). In the loop's own hard case, 250 voices on one busy core:
+1 us, 5.3 ms, 11.7 ms. Not measured in a drawn game on a player's machine with a real sound driver.
+
+### The loop
+
+    GODOT=... tools/loop_threads.sh [times] [--old]
+
+(`tests/loop_threads.gd`; `--old` works without the mends.) For the full gate: `tools/loop_threads.sh 3`.
+
+| part | before the mend | after |
+|---|---|---|
+| files (10 s each) | died 4 of 5 | 15 of 15 whole |
+| mixer (250 voices, one busy core, freed memory overwritten, 25 s each) | died 2 of 5 | 15 of 15 whole |
+| halls (30 s each, about 40 halls a run) | 3 of 3 whole: **not provoked** | 6 of 6 whole |
+
+So the two faults are each shown and mended by themselves. The crash in the suite's own setting (halls one after another) is too rare to be
+brought about in a few runs; that it was A is concluded from the code and from what the suite does, not seen. Nor is it known which of
+the two hung `test_pairs_lens_parade` once. With 60 voices on a free core the mixer's fault did not show either (4 of 4 whole).
+
+### Read and found safe
+
+The save's writer (works on its own copy, waited for), the trial ending's ink plate (pure, waited for on leaving), the sound bank's
+thread (not headless, behind mutexes), the C++ core (no threads), Jolt's jobs (inside the engine's step). Two are not in use and
+would want a look before they are: `match.gd`'s control on worker threads (`control_threads`, off), and the frame meter's census
+thread (unsafe if its node were freed while it runs; the node is never made in Ordan).
+
+## 2. The cloth step
+
+A blow's cloth took 3040 us at the median; it takes about 830 us, and every cell of cloth is as it was.
+
+`tests/cloth_speed.gd` gives the two wizards 50 blows and 8 sweeps and hashes the cloth's cells after each, and as they settle (66 hashes):
+
+| | before | after | after, without the C++ core |
+|---|---|---|---|
+| a blow's cloth, median | 3040 us | 821 to 834 us | 1714 us |
+| nine in ten under | 6303 us | 1913 to 2502 us | 3777 us |
+| the ring round the wounds, all | 118 ms | 27 ms | |
+| all hashes in one | 2320210814 | 2320210814 | 2320210814 |
+
+The third column is a machine the core was not built for: a guest there and a host here still have the same cloth, bit for bit.
+
+What it does less of:
+
+- **The ring round a wound** looked through the buckets once for each voxel gone. Now the voxels are taken in clumps
+  (`ClothLayout.near_any`): the cells round a clump are picked out once by the core's `points_near`, each voxel is measured against those
+  few, and a cell found is not looked at again. The core measures a hair differently, so it is asked a hair wider and every cell it
+  finds is measured again here with the old test. That is why nothing changes.
+- **The frayed rim** goes the same way; **the soaked inside** skips what is soaked already.
+- **A cut's search** passes over whole buckets that the plane stays clear of, and **a sweep's** walks only inside the cloth's own box.
+- **The hat's cut** passes over the buckets under the cut.
+- The lists a first blow used to stop for are made beforehand (`ClothLayout.ready_lists`, with the surfaces in `_prewarm`).
+
+The budget numbers are as they were. `test_cloth_budget` was red (3100 to 3600 us) and is green: median 911 us with the machine
+stretched x1.03. It is green **with its slack** (`cloth.budget_slack`, 4 x 300 us): the 300 us themselves are not reached. That wants the
+ring written in the C++ core, which cannot be built here.
+
+Pictures before and after (`tests/clothes.gd`: slit, sleeve, hem, ice, hat, deep, 640 x 640): no pixel differs in any of the six.
+
+### Most of a blow's hitch is elsewhere
+
+The same 44 blows take about 6 to 46 ms each, whole. The cloth is now about a tenth of it. Timed statement by statement over all of them
+(537 ms): the block of `Fighter.apply_hit` that takes the voxels out, makes the falling piece and looks for what came loose
+(`if not remove.is_empty():`) 367 ms, 68 %; `HitChips._take` 52 ms; the cloth 41 ms; the search for what an edge takes 18 ms. Which
+part of that block it is was not measured. That is where to look next if a blow is felt as a hitch.
