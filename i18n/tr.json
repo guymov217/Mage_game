@@ -1184,7 +1184,6 @@
  "New glyph": "Yeni glif",
  "This school's glyph is drawn anew. The old one is no longer read.": "Bu ekolün glifi yeniden çizildi. Eskisi artık tanınmıyor.",
  "No spells yet": "Henüz büyü yok",
- "Pause": "Bekle",
  "Book in hand": "Eldeki kitap",
  "Forgot the symbol? Hold F to open your book.": "Sembolü unuttun mu? Kitabını açmak için F'yi basılı tut.",
  "Forgot the symbol? Hold LB to open your book.": "Sembolü unuttun mu? Kitabını açmak için LB'yi basılı tut.",
@@ -1193,5 +1192,6 @@
  "Put a ribbon in": "Kurdele koy",
  "Take ribbon out": "Kurdeleyi çıkar",
  "Not now": "Şimdi değil",
- "All four ribbons are in use. Which one comes out?": "Dört kurdele de kullanımda. Hangisi çıksın?"
+ "All four ribbons are in use. Which one comes out?": "Dört kurdele de kullanımda. Hangisi çıksın?",
+ "Come near, and a molten boulder rolls at you.": "Yaklaşırsan erimiş bir kaya sana doğru yuvarlanır."
 }

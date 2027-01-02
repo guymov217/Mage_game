@@ -5,7 +5,7 @@ extends RefCounted
 ##   cloths(subject, payload, form, backwards) -> Array     what a spell is made of: one cloth for each sign, left is first. Each is
 ##        {school, symbol, first: bool, last: bool, form: the ending's id ("" if it does not end here), backwards, key: String}
 ##   cut(all, size, which, dims) -> Relief                  the cloths with their signs, cut from cells
-##        size: "page" (246 x 150 cells, two cloths side by side), "list" (110 x 64), "ribbon" (74 x 30), "hand" (130 x 126, one cloth)
+##        size: "page" (246 x 150 cells, two cloths side by side), "list" (110 x 64), "ribbon" (80 x 34), "hand" (130 x 126, one cloth)
 ##        which: -1 all of `all` side by side; 0 or 1: only that one (the leaves of the hand's book). Always hand over ALL cloths
 ##        of the spell: a sign's size depends on the other one.        dims: another size in cells (Vector2i.ZERO: the usual one)
 ##        opts: {"ending": false}   without the ending (ribbons seen from afar)
@@ -17,7 +17,7 @@ const BASE := 0
 const SIGN_A := 1
 const SIGN_B := 2
 const ENDING := 3
-const SIZES := {"page": Vector2i(246, 150), "list": Vector2i(110, 64), "ribbon": Vector2i(74, 30), "hand": Vector2i(130, 126)}
+const SIZES := {"page": Vector2i(246, 150), "list": Vector2i(110, 64), "ribbon": Vector2i(80, 34), "hand": Vector2i(130, 126)}
 const Relief := preload("res://scripts/ordan/book/book_relief.gd")
 const Line := preload("res://scripts/ordan/book/spell_line.gd")
 const Ink := preload("res://scripts/ordan/book/ink_line.gd")
@@ -42,15 +42,13 @@ const SCHOOLS := {
 
 static func cloth(school: String) -> Color:
 	var c := Color(SCHOOLS[school][0]) if SCHOOLS.has(school) else PLUM
+	if school in ["air", "ice"]:          # (brass has to stand out on every cloth)
+		c = c.darkened(0.10)
 	return Color.from_hsv(c.h, c.s * 0.84, c.v)          # (dyed by hand and hung in the sun)
 
 
 static func paint(school: String) -> Color:
 	return Color(SCHOOLS[school][1]) if SCHOOLS.has(school) else CREAM
-
-
-static func tones(payload: String) -> Dictionary:
-	return {"first": CREAM, "second": paint(payload), "ending": ARROW}
 
 
 
@@ -68,214 +66,366 @@ static func cloths(subject: String, payload: String, form: String, backwards := 
 	return out
 
 
-## (the names stand; the drawing of the plan follows)
-static func cut(all: Array, size: String, which := -1, dims := Vector2i.ZERO, _opts := {}) -> Relief:
+const SPEC := {          # in cells; cap, slim: the stroke as a share of the sign's diagonal; tail: the ending's size; big: the first sign at most so much larger
+	"page": {"pen": 12.0, "edge": 2.0, "pad": 8, "cap": 0.11, "slim": 1.0, "tail": 1.0, "big": 1.15, "frame": 2, "mix": 0.05, "sign": 6},
+	"list": {"pen": 8.0, "edge": 1.0, "pad": 4, "cap": 0.12, "slim": 1.0, "tail": 1.0, "big": 1.15, "frame": 1, "mix": 0.0, "sign": 4},
+	"ribbon": {"pen": 6.0, "edge": 1.0, "pad": 3, "cap": 0.16, "slim": 1.15, "tail": 1.0, "big": 1.3, "frame": 0, "mix": 0.04, "sign": 4},
+	"hand": {"pen": 13.0, "edge": 3.0, "pad": 7, "cap": 0.15, "slim": 1.12, "tail": 0.8, "big": 1.3, "frame": 2, "mix": 0.04, "sign": 6}}
+const TAIL := 11                                   # how deep a ribbon is cut at its end
+const SEAT := 1
+const CLOTH := 2
+
+
+static func cut(all: Array, size: String, which := -1, dims := Vector2i.ZERO, opts := {}) -> Relief:
+	var spec: Dictionary = SPEC[size]
 	var d: Vector2i = SIZES[size] if dims == Vector2i.ZERO else dims
-	var some := all if which < 0 else [all[which]]
 	var r := Relief.new(d.x, d.y)
-	for i in some.size():
-		var x := d.x * i / some.size()
-		var w := d.x / some.size()
-		var c: Dictionary = some[i]
-		r.rect(x, 0, w, d.y, 2, FRAME, 0.07, Vector2i(9, 2))
-		r.rect(x + 2, 2, w - 4, d.y - 4, 1, cloth(c.school), 0.05, Vector2i(3, 5))
-		var parts := Line.parts(c.school, "", c.form if c.last else "", c.backwards)
-		if not c.last:
-			parts = [parts[0].merged({"lone": false}, true)]
-		var pen_ := pen(parts, d.y * 0.09)
-		emblem(r, laid(parts, Rect2(x + 6, 6, w - 12, d.y - 12), pen_), tones(""), pen_, {"start": c.first, "end": c.last})
-	return r
-
-
-## The frame and the cloth in it. Level 1: the cloth, 2: what is nailed round it.
-static func panel(w: int, h: int, dye: Color, small := false) -> Relief:
-	var r := Relief.new(w, h)
-	r.rect(0, 0, w, h, 2, FRAME, 0.07, Vector2i(9, 2))
-	r.rect(2, 2, w - 4, h - 4, 1, dye, 0.06, Vector2i(3, 5))
-	if small or h < 110:          # (a low field keeps its room for the emblem)
+	if all.is_empty():
+		r.weave(0, 0, d.x, d.y, CLOTH, PLUM, spec.mix)
+		_frame(r, [Rect2i(0, 0, d.x, d.y)] as Array[Rect2i], spec.frame)
+		if size == "ribbon":
+			_hem(r, [Rect2i(0, 0, d.x, d.y)] as Array[Rect2i])
 		return r
-	var inset := maxi(6, w / 14)
-	for y in [6, h - 8]:
-		r.rect(inset, y, w - inset * 2, 2, 2, TRIM, 0.05)
-	for x in [1, w - 5]:
-		for y in [1, h - 5]:
-			r.rect(x, y, 4, 4, 3, TRIM, 0.03)
+	var show: bool = opts.get("ending", true)
+	var pad: int = spec.pad
+	var seen: int = d.x - int(opts.get("hidden", 0))          # (a ribbon's signs stay out from under the board that holds it)
+	var laid_ := []
+	var rooms: Array[Rect2i] = []
+	if size == "hand" or which >= 0 or all.size() == 1:
+		var i := maxi(which, 0)
+		var room := Rect2(pad, pad, d.x - pad * 2, d.y - pad * 2) if size != "ribbon" else Rect2(TAIL, 5, seen - TAIL - 4, d.y - 10)
+		var mine := lay(all[i], spec, room, show)
+		if i == 0 and all.size() > 1:
+			mine = lay(all[0], spec, room, show, lay(all[1], spec, room, show).k * spec.big)
+		laid_ = [mine]
+		rooms = [Rect2i(0, 0, d.x, d.y)]
+	elif size == "ribbon":          # (its tail and its stitches keep their place)
+		var x := (seen + TAIL - 4) / 2
+		var two := lay(all[1], spec, Rect2(x + 2, 5, seen - x - 5, d.y - 10), show)
+		laid_ = [lay(all[0], spec, Rect2(TAIL, 5, x - TAIL - 2, d.y - 10), show, two.k * spec.big), two]
+		rooms = [Rect2i(0, 0, x, d.y), Rect2i(x, 0, d.x - x, d.y)]
+	else:          # (the seam stands where both signs become largest)
+		var best := -1.0
+		for share: float in [0.38, 0.42, 0.46, 0.50, 0.54]:
+			var x := roundi(d.x * share)
+			var two := lay(all[1], spec, Rect2(x + pad - 1, pad, d.x - x - pad * 2 + 1, d.y - pad * 2), show)
+			var one := lay(all[0], spec, Rect2(pad, pad, x - pad * 2, d.y - pad * 2), show, two.k * spec.big)
+			var worth := minf(one.k, two.k) + 0.3 * maxf(one.k, two.k)
+			if worth > best:
+				best = worth
+				laid_ = [one, two]
+				rooms = [Rect2i(0, 0, x, d.y), Rect2i(x, 0, d.x - x, d.y)]
+	for i in rooms.size():
+		var c: Dictionary = laid_[i].cloth
+		r.weave(rooms[i].position.x, 0, rooms[i].size.x, d.y, CLOTH, cloth(c.school), spec.mix)
+	r.laid = laid_
+	r.seam = rooms[-1].position.x
+	_frame(r, rooms, spec.frame)
+	if size == "ribbon":
+		_hem(r, rooms)
+	for l: Dictionary in laid_:
+		_sign(r, l, spec, show)
+	for piece: int in r.over:          # (a dark seat under every board)
+		var on: Relief = r.over[piece]
+		for i in d.x * d.y:
+			if on.high[i] > 0 and r.high[i] <= CLOTH:
+				r.high[i] = SEAT
+	for i in rooms.size():
+		var dark := cloth(laid_[i].cloth.school) * 0.42
+		dark.a = 1.0
+		for y in d.y:
+			for x in range(rooms[i].position.x, rooms[i].end.x):
+				if r.high[x + d.x * y] == SEAT:
+					r.put(x, y, SEAT, dark, 0.03)
 	return r
 
 
-## The emblem of a spell (or of the part of it that lies on this leaf), its points already in the relief's cells (laid). wide: of the
-## stroke. Boards lie on boards in the order of the hand: what is drawn later lies higher, every board on its own dark under-edge, so
-## that one sees at a crossing which goes over which. opts: start, end (both on), high: cells of the first board, step: of each next.
-static func emblem(r: Relief, parts: Array, tone: Dictionary, wide: float, opts := {}) -> void:
-	if parts.is_empty():
+static func _frame(r: Relief, rooms: Array[Rect2i], thick: int) -> void:
+	if thick == 0:
 		return
-	var up: int = opts.get("high", 5)
-	var step: int = opts.get("step", 4)
-	var rim := maxf(1.0, wide * 0.14)
-	var from := 0.0
-	for i in parts.size():
-		var part: Dictionary = parts[i]
-		var points: PackedVector2Array = part.points
-		var c: Color = tone[part.role]
-		var level := up + i * step
-		r.stroke(points, wide + rim * 2.0, level - 1, EDGE, 0.03, from)
-		r.stroke(points, wide, level, c, 0.035, from)
-		from += Ink.long(points)
-	var last: Dictionary = parts[-1]
-	var top := up + (parts.size() - 1) * step
-	r.now = from
-	if opts.get("end", true) and last.role == "ending":
-		var way: Vector2 = Ink._heading(last.points)
-		var tip := _arrow(r, last.points[-1], way, wide, rim, top, tone.ending)
-		match last.form:          # (each ending has its own thing at its tip)
-			"beam": _hourglass(r, tip + way * wide * 1.45, wide * 0.88, rim, top, tone.ending)
-			"wall": _palisade(r, tip + way * wide * 0.95, wide * 0.86, rim, top, tone.ending)
-			"rune": _seal(r, tip + way * wide * 1.3, wide * 0.86, rim, top, tone.ending)
-	elif opts.get("end", true) and last.form == "":          # (a Burst: let go here; the target's rings)
-		r.disc(last.points[-1], wide * 1.7 + rim, top + step - 1, EDGE, 0.03, wide * 1.0 - rim)
-		r.disc(last.points[-1], wide * 1.7, top + step, ARROW, 0.04, wide * 1.0)
-	r.now = 0.0
-	if opts.get("start", true):
-		_nail(r, parts[0].points[0], wide * 0.64, up + 2)
-	r.now = -1.0
+	for i in rooms.size():
+		var q := rooms[i]
+		var x := q.position.x - (thick / 2 if i > 0 else 0)
+		r.rect(q.position.x, 0, q.size.x, thick, CLOTH + 1, FRAME, 0.05, Vector2i(9, 2))
+		r.rect(q.position.x, r.h - thick, q.size.x, thick, CLOTH + 1, FRAME, 0.05, Vector2i(9, 2))
+		r.rect(x, 0, thick, r.h, CLOTH + 1, FRAME, 0.05, Vector2i(2, 9))
+	r.rect(r.w - thick, 0, thick, r.h, CLOTH + 1, FRAME, 0.05, Vector2i(2, 9))
+	if thick < 2:
+		return
+	var edges := [0, r.w - 4] + ([rooms[1].position.x - 2] if rooms.size() > 1 else [])
+	for x: int in edges:
+		for y: int in [0, r.h - 4]:
+			r.rect(x, y, 4, 4, CLOTH + 2, TRIM, 0.02)
 
 
-const EDGE := Color("34182a")
-const HEAD_LONG := 2.0
-const HEAD_WIDE := 1.25
-## How far beyond the line's end the ending's own thing reaches, and how far to its sides (in strokes).
-const REACH := {"beam": [4.5, 1.15], "wall": [3.5, 2.0], "rune": [4.2, 1.2]}
-## Signs whose strokes run close beside each other are sawn slimmer, so that the cloth is seen between them.
-const SLIM := {"air": 0.62, "psychic": 0.66, "lightning": 0.82, "light": 0.85, "ice": 0.9, "time": 0.85, "shadow": 0.9}
+## A ribbon is cloth too: a row of stitches along both edges and down the seam, and a swallow tail.
+static func _hem(r: Relief, rooms: Array[Rect2i]) -> void:
+	for x in r.w:
+		if x % 7 < 4:
+			r.rect(x, 1, 1, 2, CLOTH + 1, TRIM, 0.04)
+			r.rect(x, r.h - 3, 1, 2, CLOTH + 1, TRIM, 0.04)
+	for y in r.h:
+		if rooms.size() > 1 and y % 5 < 3:
+			r.put(rooms[1].position.x, y, CLOTH + 1, TRIM.darkened(0.25), 0.04)
+		for x in maxi(TAIL - absi(y * 2 - (r.h - 1)) * TAIL / r.h, 0):
+			r.high[x + r.w * y] = 0
 
 
-static func _arrow(r: Relief, at: Vector2, way: Vector2, wide: float, rim: float, level: int, c: Color) -> Vector2:
-	var tip := at + way * wide * HEAD_LONG
-	var out := way.orthogonal() * wide * HEAD_WIDE
-	var base := at - way * wide * 0.2
-	r.triangle(tip + way * rim * 2.4, base + out + (out.normalized() * 1.8 - way) * rim, base - out - (out.normalized() * 1.8 + way) * rim, level - 1, EDGE, 0.03)
-	r.triangle(tip, base + out, base - out, level, c)
-	return tip
+# ------------------------------------------------------------------------------------------------ where everything lies
 
-
-static func _nail(r: Relief, at: Vector2, radius: float, level: int) -> void:
-	r.disc(at, radius + 1.0, level - 1, EDGE, 0.03)
-	r.disc(at, radius, level, NAIL.darkened(0.16), 0.04)
-	r.disc(at, radius * 0.72, level + 1, NAIL, 0.03)
-	r.disc(at - Vector2(0.2, 0.2) * radius, radius * 0.28, level + 2, NAIL.lightened(0.45), 0.0)
-
-
-## A Ray: stay here and keep holding.
-static func _hourglass(r: Relief, at: Vector2, wide: float, rim: float, up: int, c: Color) -> void:
-	var a := Vector2(wide * 0.95, 0)
-	var b := Vector2(0, wide * 1.15)
-	for under: bool in [true, false]:
-		var g := rim if under else 0.0
-		var k := 1.0 + g * 2.0 / wide
-		var tone := EDGE if under else CREAM
-		var z := up - int(under)
-		r.triangle(at - b * 0.14 - Vector2(0, g * 2.0), at + b - a * k, at + b + a * k, z, tone, 0.03)
-		r.triangle(at + b * 0.14 + Vector2(0, g * 2.0), at - b - a * k, at - b + a * k, z, tone, 0.03)
-		for s: float in [-1.0, 1.0]:
-			r.rect(roundi(at.x - a.x * 1.1 - g), roundi(at.y + b.y * s - wide * 0.22 - g), roundi(a.x * 2.2 + g * 2.0), roundi(wide * 0.44 + g * 2.0), z + 1 - int(under), EDGE if under else c, 0.03)
-
-
-## A Wall: a few stakes stand up at its end.
-static func _palisade(r: Relief, at: Vector2, wide: float, rim: float, up: int, c: Color) -> void:
-	var a := wide * 0.62
-	var b := wide * 2.0
-	r.rect(roundi(at.x - a - rim), roundi(at.y - b - rim), roundi((a + rim) * 2.0), roundi((b + rim) * 2.0), up - 1, EDGE, 0.03)
-	var rows := 5
-	for k in rows:          # (bricks, course by course)
-		var y0 := roundi(at.y - b + b * 2.0 * k / rows)
-		var y1 := roundi(at.y - b + b * 2.0 * (k + 1) / rows)
-		r.rect(roundi(at.x - a), y0, roundi(a * 2.0), maxi(1, y1 - y0 - (1 if wide > 5.0 else 0)), up, c if k % 2 == 0 or wide > 5.0 else c.darkened(0.3), 0.05)
-
-
-## A Rune: the mark it leaves on the floor.
-static func _seal(r: Relief, at: Vector2, wide: float, rim: float, up: int, c: Color) -> void:
-	r.diamond(at, wide * 1.35 + rim * 1.4, up - 1, EDGE, 0.03)
-	r.diamond(at, wide * 1.35, up, c)
-	r.diamond(at, wide * 0.55, up - 1, EDGE, 0.03)
-
-
-## The parts moved and scaled so that all that is cut of them fills the middle of `room` (x right, y down, in cells). An ending that
-## would run along the sign it leaves lies beside it, so that both are seen.
-static func laid(parts: Array, room: Rect2, wide: float, most := INF) -> Array:
-	if parts.is_empty():
-		return []
+## A sign with its ending, as large as `room` allows (or as `most`: cells a unit of the line). {cloth, sign, tail, pen, k}
+static func lay(c: Dictionary, spec: Dictionary, room: Rect2, ending := true, most := INF) -> Dictionary:
+	var parts := Line.parts(c.school, "", c.form if c.last else "", c.backwards)
+	var sign: PackedVector2Array = parts[0].points
+	var tail := PackedVector2Array()
+	if ending and parts.size() > 1:
+		tail = parts[1].points
+		if spec.cap == 0.15:
+			var out := PackedVector2Array()
+			for p in tail:
+				out.append(p - sign[-1])
+			tail = Line.short(out, c.school, c.form)
+			for i in tail.size():
+				tail[i] += sign[-1]
+	var burst: bool = ending and c.last and c.form == "burst"
 	var lo := 1.0
-	var hi := minf(most, 600.0)
-	for i in 14:
+	var hi := 600.0
+	for i in 16:
 		var k := (lo + hi) * 0.5
-		var box := reach(beside(Ink.moved(parts, k, Vector2.ZERO), wide), wide)
+		var box := _reach(c, sign, tail, burst, k, spec)
 		if box.size.x > room.size.x or box.size.y > room.size.y:
 			hi = k
 		else:
 			lo = k
-	var there := beside(Ink.moved(parts, lo, Vector2.ZERO), wide)
-	return Ink.moved(there, 1.0, room.get_center() - reach(there, wide).get_center())
+	var k := minf(lo, most)
+	var by := room.get_center() - _reach(c, sign, tail, burst, k, spec).get_center()
+	return {"cloth": c, "sign": _put(sign, k, by), "tail": _put(tail, k, by), "pen": _pen(c.school, k, spec), "k": k, "burst": burst}
 
 
-static func pen(parts: Array, wide: float) -> float:
-	var k := 1.0
-	for part: Dictionary in parts:
-		k = minf(k, SLIM.get(part.school, 1.0))
-	return maxf(wide * k, 3.2)
+static func _pen(school: String, k: float, spec: Dictionary) -> float:
+	return minf(spec.pen, minf(Line.PEN_OF.get(school, 9.0) * spec.slim, spec.cap) * k)
 
 
-## In the hand there is little room and the distance is long: a straight ending is cut short there (its direction stays), and the sign
-## before it grows.
-static func cut_short(parts: Array) -> Array:
-	if parts.size() < 2 or parts[-1].role != "ending":
-		return parts
-	var p: PackedVector2Array = parts[-1].points
-	if p[0].distance_to(p[-1]) < Ink.long(p) * 0.98:
-		return parts
-	var box := Line.bounds(Line.whole(parts.slice(0, -1)))
-	var long := p[0].distance_to(p[-1])
-	var most := maxf(box.size.x, box.size.y) * 0.34
-	if long <= most:
-		return parts
-	var last: Dictionary = parts[-1].duplicate()
-	last.points = PackedVector2Array([p[0], p[0].move_toward(p[-1], most)])
-	return parts.slice(0, -1) + [last]
+static func _put(points: PackedVector2Array, k: float, by: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in points:
+		out.append(p * k + by)
+	return out
 
 
-static func beside(parts: Array, wide: float) -> Array:
-	if parts.size() < 2 or parts[-1].role != "ending":
-		return parts
-	var tail: PackedVector2Array = parts[-1].points
-	var all := Line.whole(parts.slice(0, -1))
-	var along := 0
-	var n := 0
-	for p in tail:
-		if p.distance_to(tail[0]) < wide * 1.5:
-			continue
-		n += 1
-		for q in all:
-			if p.distance_squared_to(q) < wide * wide * 0.5:
-				along += 1
-				break
-	if n == 0 or along < n * 0.5:
-		return parts
-	var way := (tail[-1] - tail[0]).normalized()
-	var out := way.orthogonal()
-	if out.dot(Line.bounds(all).get_center() - tail[0]) > 0.0:
-		out = -out
-	return parts.slice(0, -1) + Ink.moved([parts[-1]], 1.0, out * wide * 1.3)
+const HEAD := 1.9                                  # an arrow's head, in strokes: long ..
+const HEAD_HALF := 1.22                            # .. and half as wide
+const BEYOND := {"wall": [1.25, 2.0], "beam": [2.2, 1.3], "rune": [2.1, 1.3], "raise": [0.9, 1.6]}          # its thing: how far past the tip, and to its sides
 
 
-static func reach(parts: Array, wide: float) -> Rect2:
-	var box := Line.bounds(Line.whole(parts)).grow(wide * 0.64)
-	box = box.expand(parts[0].points[0] - Vector2.ONE * wide * 0.8).expand(parts[0].points[0] + Vector2.ONE * wide * 0.8)
-	var last: Dictionary = parts[-1]
-	if last.role == "ending":
-		var way: Vector2 = Ink._heading(last.points)
-		var far: Array = REACH.get(last.form, [HEAD_LONG + 0.3, HEAD_WIDE + 0.25])
-		for s: float in [-1.0, 1.0]:
-			box = box.expand(last.points[-1] + way * wide * far[0] + way.orthogonal() * s * wide * far[1])
-			box = box.expand(last.points[-1] + way.orthogonal() * s * wide * (HEAD_WIDE + 0.25))
-	elif last.form == "" and last.get("lone", true):
-		box = box.merge(Rect2(last.points[-1], Vector2.ZERO).grow(wide * 1.9))
+static func _reach(c: Dictionary, sign: PackedVector2Array, tail: PackedVector2Array, burst: bool, k: float, spec: Dictionary) -> Rect2:
+	var pen_ := _pen(c.school, k, spec)
+	var edge: float = spec.edge
+	var s := Line.bounds(sign)
+	var box := Rect2(s.position * k, s.size * k).grow(pen_ * 0.62 + edge)
+	box = box.expand(sign[0] * k - _first_way(sign) * pen_ * 1.25)
+	if not tail.is_empty():
+		var t := Line.bounds(tail)
+		box = box.merge(Rect2(t.position * k, t.size * k).grow(pen_ * spec.tail * 0.45 + edge))
+		var way := Ink._heading(tail)
+		var pe: float = pen_ * spec.tail
+		var far: Array = BEYOND.get(c.form, [0.1, 0.2])
+		for side: float in [-1.0, 1.0]:
+			box = box.merge(Rect2(tail[-1] * k + way * pe * far[0] + way.orthogonal() * side * pe * far[1], Vector2.ZERO).grow(edge))
+	if burst:
+		box = box.merge(Rect2(sign[-1] * k, Vector2.ZERO).grow(pen_ * 2.3 + edge))
 	return box
+
+
+static func _first_way(p: PackedVector2Array) -> Vector2:
+	return (p[mini(4, p.size() - 1)] - p[0]).normalized()
+
+
+# ------------------------------------------------------------------------------------------------ the boards
+
+const EDGE := Color("34182a")
+## The line returns to its own start: a notch says which way it goes first.
+const TWO_WAYS := ["earth", "ice", "psychic", "shadow", "necromancy", "life", "blood", "arcane", "time"]
+
+
+static func _sign(r: Relief, l: Dictionary, spec: Dictionary, _ending: bool) -> void:
+	var c: Dictionary = l.cloth
+	var on := Relief.new(r.w, r.h)
+	var pen_: float = l.pen
+	var edge: float = spec.edge
+	var up: int = spec.sign
+	on.board(l.sign, pen_, edge, up, CREAM, EDGE, CLOTH + 1)
+	var tail := Relief.new(r.w, r.h)
+	if l.burst:
+		for i in 8:
+			var a := Vector2.from_angle(TAU * (i + 0.5) / 8.0)
+			var n := a.orthogonal() * pen_ * 0.30
+			var at: Vector2 = l.sign[-1]
+			tail.shape(PackedVector2Array([at + a * pen_ * 1.25 + n, at + a * pen_ * 2.25, at + a * pen_ * 1.25 - n]), maxf(edge * 0.5, minf(edge, 1.0)), up + 2, ARROW, EDGE)
+	elif not l.tail.is_empty():
+		_tail(tail, l.tail, c.form, pen_ * spec.tail, edge, up + 3)
+	var slid := _start(on, l, edge, up)
+	if c.school in TWO_WAYS and pen_ > 5.0:
+		_notch(on, l.sign, pen_, pen_ * 2.1 if c.first else slid + pen_ * 1.35, up)
+	r.over[SIGN_A if c.first else SIGN_B] = on
+	_stand(on)
+	if l.burst or not l.tail.is_empty():
+		r.over[ENDING] = tail
+		_stand(tail, Vector2.INF if l.burst else l.tail[0])
+
+
+## Where a piece stands up from: its edge nearest to where the hand comes from.
+static func _stand(on: Relief, from := Vector2.INF) -> void:
+	var box := Rect2i(on.w, on.h, 0, 0)
+	var first := true
+	for y in on.h:
+		for x in on.w:
+			if on.high[x + on.w * y] > 0:
+				box = Rect2i(x, y, 0, 0) if first else box.expand(Vector2i(x, y))
+				first = false
+	var mid := Vector2(box.get_center())
+	if from == Vector2.INF:
+		from = on.origin if on.origin != Vector2.ZERO else mid
+	var way := mid - from
+	# (along the cells' own rows or columns: a board tips over its edge)
+	way = Vector2(signf(way.x) if way.x != 0.0 else 1.0, 0) if absf(way.x) >= absf(way.y) else Vector2(0, signf(way.y))
+	on.lean = way
+	on.origin = Vector2(box.position.x if way.x > 0.0 else box.end.x + 1, mid.y) if way.x != 0.0 else Vector2(mid.x, box.position.y if way.y > 0.0 else box.end.y + 1)
+
+
+static func _tail(r: Relief, path: PackedVector2Array, form: String, pe: float, edge: float, up: int) -> void:
+	var wide := pe * 0.80
+	if form == "tether":
+		r.board(path, wide, edge, up, ARROW, EDGE, up - 1)
+		return
+	var tip := path[-1]
+	var shaft := path.duplicate()
+	var left := pe * HEAD * 0.9
+	while shaft.size() > 2 and shaft[-1].distance_to(shaft[-2]) <= left:
+		left -= shaft[-1].distance_to(shaft[-2])
+		shaft.remove_at(shaft.size() - 1)
+	shaft[-1] = shaft[-1].move_toward(shaft[-2], left)
+	r.board(shaft, wide, edge, up, ARROW, EDGE, up - 1)
+	var u := (tip - shaft[-1]).normalized()
+	var n := Vector2(-u.y, u.x)
+	var base := tip - u * pe * HEAD
+	r.shape(PackedVector2Array([tip, base - u * pe * 0.15 + n * pe * HEAD_HALF, base - u * pe * 0.15 - n * pe * HEAD_HALF]), edge, up + 1, ARROW, EDGE)
+	match form:
+		"wall":          # (it runs into bricks)
+			var at := tip + u * pe * 0.62
+			var a := pe * 0.52
+			var b := pe * 1.9
+			r.shape(_block(at, a, b), edge, up + 1, ARROW, EDGE)
+			if pe > 7.0:
+				for i in range(1, 4):
+					r.rect(roundi(at.x - a), roundi(at.y - b + b * 0.5 * i - 0.5), roundi(a * 2.0), 1, up, EDGE, 0.02)
+				for i in 4:
+					r.rect(roundi(at.x + (a * 0.28 if i % 2 else -a * 0.28) - 0.5), roundi(at.y - b + b * 0.5 * i), 1, roundi(b * 0.5), up, EDGE, 0.02)
+		"raise":          # (it carries a slab up)
+			r.shape(_block(tip + u * pe * 0.42, pe * 1.5, pe * 0.36), edge, up + 1, ARROW, EDGE)
+		"beam":          # (hold: a ring that closes)
+			var at := tip + u * pe * 1.15
+			r.disc(at, pe * 0.98 + edge, up, EDGE, 0.02, pe * 0.5)
+			r.disc(at, pe * 0.98, up + 1, ARROW, 0.03, pe * 0.46)
+			r.disc(at, pe * 0.46, up - 2, EDGE, 0.02)
+		"rune":          # (a mark on the floor)
+			var at := tip + u * pe * 0.95
+			r.diamond(at, pe * 1.15 + edge * 1.4, up, EDGE, 0.02)
+			r.diamond(at, pe * 1.15, up + 1, ARROW, 0.03)
+			r.diamond(at, pe * 0.42, up - 1, EDGE, 0.02)
+
+
+static func _block(at: Vector2, a: float, b: float) -> PackedVector2Array:
+	return PackedVector2Array([at + Vector2(-a, -b), at + Vector2(a, -b), at + Vector2(a, b), at + Vector2(-a, b)])
+
+
+static func _along(p: PackedVector2Array, far: float) -> Vector2:
+	for i in range(1, p.size()):
+		var n := p[i].distance_to(p[i - 1])
+		if far <= n and n > 0.0:
+			return p[i - 1].lerp(p[i], far / n)
+		far -= n
+	return p[-1]
+
+
+static func _clear(at: Vector2, of: PackedVector2Array) -> float:
+	var near := INF
+	for i in range(1, of.size()):
+		near = minf(near, Geometry2D.get_closest_point_to_segment(at, of[i - 1], of[i]).distance_to(at))
+	return near
+
+
+## The nail where the wand goes down: a large one just before the first stroke of the spell, a small one on the second sign's, pushed
+## along it until the ending leaves it free. Returns how far it was pushed.
+static func _start(r: Relief, l: Dictionary, edge: float, up: int) -> float:
+	var p: PackedVector2Array = l.sign
+	var pen_: float = l.pen
+	var u := _first_way(p)
+	r.origin = p[0]
+	if l.cloth.first:
+		var rest := PackedVector2Array()          # (the sign without its first bit)
+		for q in p:
+			if q.distance_to(p[0]) > pen_ * 1.3:
+				rest.append(q)
+		var n := Vector2(-u.y, u.x)
+		var best := p[0]
+		var most := pen_ * 0.9
+		var some := [p[0] - u * pen_ * 0.72]
+		var room := minf(_clear(some[0], rest), _clear(some[0], l.tail))
+		if room < pen_ * 1.05:
+			some += [p[0] + (-u + n) * pen_ * 0.5, p[0] + (-u - n) * pen_ * 0.5, p[0] + n * pen_ * 0.72, p[0] - n * pen_ * 0.72]
+		for q: Vector2 in some:
+			room = minf(_clear(q, rest), _clear(q, l.tail))
+			if room > most:
+				most = room
+				best = q
+		_nail(r, best, maxf(pen_ * 0.60, 1.6), edge, up + 2)
+		return 0.0
+	var far := 0.0
+	while not l.tail.is_empty() and far < pen_ * 3.0 and _clear(_along(p, far), l.tail) < pen_ * 0.95:
+		far += pen_ * 0.15
+	_nail(r, _along(p, far), pen_ * 0.36, minf(edge, 1.0), up + 2)
+	return far
+
+
+static func _nail(r: Relief, at: Vector2, radius: float, edge: float, up: int) -> void:
+	r.disc(at, radius + minf(edge, 1.6), up - 1, EDGE, 0.02)
+	r.disc(at, radius, up, NAIL.darkened(0.18), 0.02)
+	r.disc(at, radius * 0.74, up + 1, NAIL, 0.02)
+	if radius > 2.5:
+		r.disc(at - Vector2(0.22, 0.22) * radius, radius * 0.30, up + 2, NAIL.lightened(0.55), 0.0)
+
+
+## One saw cut across the first board, pointed the way the hand goes.
+static func _notch(r: Relief, p: PackedVector2Array, pen_: float, far: float, up: int) -> void:
+	var at := _along(p, far)
+	var u := (_along(p, far + 1.0) - _along(p, far - 1.0)).normalized()
+	var w := maxf(0.8, pen_ * 0.10)
+	for y in range(floori(at.y - pen_), ceili(at.y + pen_)):
+		for x in range(floori(at.x - pen_), ceili(at.x + pen_)):
+			var q := Vector2(x + 0.5, y + 0.5) - at
+			var s := absf(u.cross(q))
+			if s <= pen_ * 0.5 and absf(q.dot(u) + s * 0.9 - pen_ * 0.3) <= w and r.level_at(x, y) == up:
+				r.put(x, y, up - 2, EDGE.lightened(0.06), 0.02)
+
+
+## A quick look at a relief from the front, without an engine's picture: shadow to the lower right, dark sides (tests, sheets).
+static func picture(r: Relief, k := 2) -> Image:
+	var all := Relief.new(r.w, r.h)
+	all.take(r)
+	for piece: int in r.over:
+		all.take(r.over[piece])
+	var out := Image.create(r.w * k, r.h * k, false, Image.FORMAT_RGB8)
+	for y in r.h * k:
+		for x in r.w * k:
+			var i := x / k + r.w * (y / k)
+			var c := Color.hex(all.tint[i])
+			var z := all.high[i]
+			for n in range(1, 2 * k + 2):
+				var a := (x - int(n * 0.55)) / k
+				var b := (y - int(n * 0.8)) / k
+				if a >= 0 and b >= 0 and all.high[a + r.w * b] - z > float(n) / k * 0.9:
+					c = c.darkened(0.42)
+					break
+			out.set_pixel(x, y, c)
+	return out

@@ -1184,7 +1184,6 @@
  "New glyph": "อักษรใหม่",
  "This school's glyph is drawn anew. The old one is no longer read.": "อักษรเวทของสำนักนี้เขียนแบบใหม่ แบบเก่าใช้ไม่ได้แล้ว",
  "No spells yet": "ยังไม่มีคาถา",
- "Pause": "หยุดพัก",
  "Book in hand": "ตำราในมือ",
  "Forgot the symbol? Hold F to open your book.": "ลืมสัญลักษณ์หรือ? กด F ค้างเพื่อเปิดตำรา",
  "Forgot the symbol? Hold LB to open your book.": "ลืมสัญลักษณ์หรือ? กด LB ค้างเพื่อเปิดตำรา",
@@ -1193,5 +1192,6 @@
  "Put a ribbon in": "คั่นริบบิ้น",
  "Take ribbon out": "เอาริบบิ้นออก",
  "Not now": "ไว้ก่อน",
- "All four ribbons are in use. Which one comes out?": "ริบบิ้นทั้งสี่ถูกใช้อยู่ จะเอาเส้นไหนออก?"
+ "All four ribbons are in use. Which one comes out?": "ริบบิ้นทั้งสี่ถูกใช้อยู่ จะเอาเส้นไหนออก?",
+ "Come near, and a molten boulder rolls at you.": "เข้าใกล้เมื่อไร หินหลอมเหลวจะกลิ้งเข้าใส่"
 }

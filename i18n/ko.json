@@ -1184,7 +1184,6 @@
  "New glyph": "새 문양",
  "This school's glyph is drawn anew. The old one is no longer read.": "이 학파의 문양이 새로 바뀌었습니다. 옛 문양은 더 이상 인식되지 않습니다.",
  "No spells yet": "아직 주문 없음",
- "Pause": "멈춤",
  "Book in hand": "손에 든 책",
  "Forgot the symbol? Hold F to open your book.": "기호를 잊었나요? F를 길게 눌러 책을 펴세요.",
  "Forgot the symbol? Hold LB to open your book.": "기호를 잊었나요? LB를 길게 눌러 책을 펴세요.",
@@ -1193,5 +1192,6 @@
  "Put a ribbon in": "리본 끼우기",
  "Take ribbon out": "리본 빼기",
  "Not now": "나중에",
- "All four ribbons are in use. Which one comes out?": "리본 네 개를 모두 쓰고 있어요. 어느 것을 뺄까요?"
+ "All four ribbons are in use. Which one comes out?": "리본 네 개를 모두 쓰고 있어요. 어느 것을 뺄까요?",
+ "Come near, and a molten boulder rolls at you.": "가까이 가면 녹아내린 바위가 굴러온다."
 }

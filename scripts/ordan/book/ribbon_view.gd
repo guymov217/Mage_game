@@ -22,6 +22,7 @@ var _silks := {}                                   # key -> Silk
 var _tag: Silk
 var _just := false                                 # (this page was opened by its own ribbon's button)
 var _flat_ribbons := true                         # (page_view.gd cuts them from cells instead)
+var _lines := Vector2(ROW_Y, ROW_H)                # where the list's first line is, and how far they stand apart
 var _quiet := true                                 # (the first page: the ribbons are simply there)
 var _touched := false                              # (something the book in his hand shows was changed here)
 
@@ -308,7 +309,7 @@ func _draggable() -> void:
 func _dragged(e: InputEvent, line: Button, i: int) -> void:
 	if not e is InputEventMouse or (e is InputEventMouseMotion and not e.button_mask & MOUSE_BUTTON_MASK_LEFT):
 		return
-	var slot := floori((line.position.y + e.position.y - ROW_Y) / ROW_H)
+	var slot := floori((line.position.y + e.position.y - _lines.x) / _lines.y)
 	var mine := i % PAGE
 	var there := slot != mine and slot >= 0 and slot < LIMIT and slot + i - mine < rows.size() and absf(e.position.x - line.size.x * 0.5) < line.size.x
 	if e is InputEventMouseMotion:

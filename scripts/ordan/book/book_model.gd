@@ -4,10 +4,12 @@ extends Node3D
 ## bold emblem cut from board (book_paint.gd, book_relief.gd). The world's own voxel material and nothing but the scene's light.
 ## Nothing here knows of hands, wizards or keys: whoever carries it sets its transform. The same book lies on the academy's lectern.
 ## +Z is the reading side, the spine is the local Y axis, 0.80 x 0.48 m when it lies open.
-##   show_spell(card)     {a, b: symbol ids, school_a, school_b, form, name}: the line of spell_line.gd: one sign on each leaf, the
-##                        ending with the last one; a single sign has the right leaf and its name the left
+##   show_spell(card)     {a, b: symbol ids, school_a, school_b, form, name}: one cloth on each leaf, the ending with the last one; a
+##                        single sign has the right leaf and its name the left. The signs stand up in the order of the hand, unless he
+##                        leafs on fast or has seen this page before
 ##   set_ribbons(cards, page)     up to four ribbons out of the left edge, the open page's one further out
 ##   unfold(k)            0 shut .. 1 open            turn_page()          tick(dt) every frame while it is open
+const Cloth := preload("res://scripts/ordan/book/spell_cloth.gd")
 const Relief := preload("res://scripts/ordan/book/book_relief.gd")
 const Paint := preload("res://scripts/ordan/book/book_paint.gd")
 const Line := Paint.Line
@@ -21,18 +23,19 @@ const PAGE := Vector2(0.365, 0.405)                # a leaf that can be written 
 const FIELD := Vector2i(130, 126)                  # its cloth, in cells
 const FIELD_X := 0.0275                            # from the spine
 const FIELD_TOP := 0.126
-const PEN := 12.0
+const LEAFING_S := 0.35                            # (who turns on sooner than this is looking for another page)
 const TITLE := 0.078
 const TITLE_Y := 0.163
 var left: Node3D
 var right: Node3D
 var _turn: Node3D
-var _fields: Array = [null, null]
+var _cloths: Array = [Cloth.new(), Cloth.new()]
 var _names: Array[Label3D] = []
 var _hold: Label3D
 var _ribbons: Array[Node3D] = []
 var _clock := 0.0
-var _parts := [[], []]                              # what lies on each leaf
+var _since := INF                                  # seconds since a page was last turned to
+var _seen := {}
 var _turning := -1.0
 var _still := false
 static var _made := {}
@@ -49,6 +52,8 @@ func _init() -> void:
 	_turn.position.z = 0.016
 	_turn.visible = false
 	add_child(_turn)
+	left.add_child(_cloths[0])
+	right.add_child(_cloths[1])
 	art.free()
 	_still = preload("res://scripts/ordan/book/book_look.gd").still()
 
@@ -103,16 +108,9 @@ static func write(l: Label3D, line: String, height: float, wide := 0.325) -> voi
 
 # ------------------------------------------------------------------------------------------------ the spell on the leaves
 
-## With two signs each has a leaf; a single one has the right leaf and its name the left. One nail says where the line begins; the
-## ending goes on from the last sign's own end.
-func show_spell(card: Dictionary) -> void:
-	_clock = 0.0
-	var all := Line.parts(card.get("school_a", ""), card.get("school_b", "") if card.get("b", "") != "" else "", card.get("form", ""), card.get("inverse") == true)
-	if card.get("a", "") == "":
-		all = []
+func show_spell(card: Dictionary, moving := true) -> void:
 	var one: bool = card.get("b", "") == ""
-	if not one and not all.is_empty():          # (the first sign stands alone on its leaf: nothing ends there)
-		all = [all[0].merged({"lone": false}, true)] + all.slice(1)
+	var all := [] if card.get("a", "") == "" else Paint.cloths(card.get("school_a", ""), "" if one else card.get("school_b", ""), card.get("form", ""), card.get("inverse") == true)
 	var said := String(card.get("name", "")).split(" ", false)
 	var cut := ceili(said.size() / 2.0)
 	write(_names[0], " ".join(said.slice(0, cut)), TITLE)
@@ -121,27 +119,17 @@ func show_spell(card: Dictionary) -> void:
 	_names[1].reparent(left if one else right, false)
 	_names[1].position = Vector3(-middle(), -0.045, 0.002) if one else Vector3(middle(), TITLE_Y, 0.002)
 	_hold.text = ""
-	_parts = [all.slice(0, 0 if one else 1), all.slice(0 if one else 1)]
-	var room := Rect2(Vector2(10, 12), Vector2(FIELD) - Vector2(20, 24))
+	var key := "%s" % [all.map(func(c: Dictionary) -> String: return c.key)]
+	moving = moving and not _still and not _seen.has(key) and _since > LEAFING_S
+	_since = 0.0
+	if moving:
+		_seen[key] = true
 	for i in 2:
-		if _fields[i] != null:
-			_fields[i].queue_free()
-			_fields[i] = null
-		if _parts[i].is_empty():
-			continue
-		var pen := Paint.pen(_parts[i], PEN if i == 0 or one else PEN - 1.5)
-		_parts[i] = Paint.laid(Paint.cut_short(_parts[i]), room, pen, 112.0)
-		var key := "%s %s %s %d %d" % [card.get("school_a", ""), card.get("school_b", "") if not one else "", card.get("form", ""), i, int(one)]
-		if not _made.has(key):
-			var r := Paint.panel(FIELD.x, FIELD.y, Paint.cloth(card.school_b if i == 1 and not one else card.school_a))
-			Paint.emblem(r, _parts[i], Paint.tones(card.get("school_b", "")), pen, {"start": i == 0 or one, "end": i == 1, "high": 5, "step": 3})
-			_made[key] = r.mesh()
-		var node := MeshInstance3D.new()
-		node.mesh = _made[key]
-		node.material_override = VoxelArt.material("cloth@%s" % (C * 100.0))
-		node.position = corner(i)
-		(left if i == 0 else right).add_child(node)
-		_fields[i] = node
+		var cloth: Cloth = _cloths[i]
+		cloth.dress([] if one and i == 0 else all, "hand", 0 if one else i)
+		cloth.position = corner(i)
+		if moving:
+			cloth.begin(Cloth.FIGHT_S)
 
 
 ## The upper left corner of a leaf's cloth, in the hinge's space.
@@ -151,40 +139,28 @@ static func corner(i: int) -> Vector3:
 
 # ------------------------------------------------------------------------------------------------ ribbons
 
-const RIBBON := Vector2i(74, 30)                   # cells
-const LINK := 5                                    # it bends after so many
-
-
-## A ribbon that hangs to the left from x = 0: cloth of cells with a stitched border, a swallow tail and one or two cream signs. It
-## bends in steps, link by link. out: this many cells lie on the board, before it bends.
-static func ribbon(schools: Array, lift := 14, cell := C) -> ArrayMesh:
-	var r := Relief.new(RIBBON.x, RIBBON.y, cell)
-	var dye := Paint.cloth(schools[0]).lightened(0.05)
-	r.rect(0, 0, r.w, r.h, 2, dye, 0.07, Vector2i(3, 5))
-	for y in [2, r.h - 4]:
-		for x in range(0, r.w):
-			if x % 7 < 4:
-				r.rect(x, y, 1, 2, 3, Paint.TRIM, 0.04)
-	for y in r.h:          # (the tail)
-		var deep := 11 - absi(y * 2 - (r.h - 1)) * 11 / r.h
-		for x in maxi(deep, 0):
-			r.high[x + r.w * y] = 0
-	var signs := schools.filter(func(id: String) -> bool: return id != "").map(func(id: String) -> PackedVector2Array: return Line.sign_of(id))
-	var room := 42.0 / 2.0
-	for i in signs.size():
-		var box := Line.bounds(signs[i])
-		var k := minf(15.0 / box.size.y, 18.0 / box.size.x)
-		var mid := Vector2(13.0 + room * (i + (1.0 if signs.size() == 1 else 0.5)), r.h * 0.5)
-		var line := PackedVector2Array()
-		for p: Vector2 in signs[i]:
-			line.append((p - box.get_center()) * k + mid)
-		r.stroke(line, 3.6, 3, Paint.CREAM, 0.03)
+## A ribbon that hangs to the left from x = 0 (book_paint.gd cuts it): it bends in steps, link by link, and hangs a little lower at its
+## tail. lift: this many cells lie on the board, before it bends; link: it bends after so many; drop: how many cells its tail hangs lower.
+static func ribbon(all: Array, lift := 14, cell := C, dims := Vector2i.ZERO, opts := {}, link := 5, drop := 9.0) -> ArrayMesh:
+	var r := Paint.cut(all, "ribbon", -1, dims, opts)
+	r.cell = cell
+	for piece: int in r.pieces():
+		r.take(r.over[piece])
 	var x := 0
 	while x < r.w:
-		var s := maxf(0.0, r.w - x - LINK * 0.5 - lift) / (r.w - lift)
-		r.add(Vector3(x - r.w, r.h * 0.5 - roundi(9.0 * s * s), -roundi(9.0 * s * s)) * cell, x, mini(x + LINK, r.w), true)
-		x += LINK
+		var s := maxf(0.0, r.w - x - link * 0.5 - lift) / (r.w - lift)
+		r.add(Vector3(x - r.w, r.h * 0.5 - roundi(drop * s * s), -roundi(drop * s * s)) * cell, x, mini(x + link, r.w), true)
+		x += link
 	return r.mesh()
+
+
+## Not before his eyes: a ribbon that hangs in a book is cut once for all books. card.school_a "": nobody else's business, a bare one.
+static func ribbon_of(card: Dictionary) -> ArrayMesh:
+	var two: String = card.get("school_b", "") if card.get("b", "") != "" else ""
+	var key := "ribbon %s %s" % [card.school_a, two]
+	if not _made.has(key):          # (from so far one sees the signs; the ending would only make them smaller)
+		_made[key] = ribbon(Paint.cloths(card.school_a, two, card.get("form", "")), 14, C, Vector2i.ZERO, {"ending": false, "hidden": 13})
+	return _made[key]
 
 
 func set_ribbons(cards: Array, page: int) -> void:
@@ -198,11 +174,7 @@ func set_ribbons(cards: Array, page: int) -> void:
 		r.visible = i < cards.size()
 		if not r.visible:
 			continue
-		var card: Dictionary = cards[i]
-		var key := "ribbon %s %s" % [card.school_a, card.get("school_b", "") if card.get("b", "") != "" else ""]
-		if not _made.has(key):
-			_made[key] = ribbon([card.school_a, card.get("school_b", "") if card.get("b", "") != "" else ""])
-		r.mesh = _made[key]
+		r.mesh = ribbon_of(cards[i])
 		r.material_override = VoxelArt.material("cloth@%s" % (C * 100.0))
 		r.position = Vector3(-PAGE.x + (0.0 if i == page else 0.035), 0.148 - 0.099 * i, -0.030 if i != page else -0.018)
 
@@ -221,6 +193,9 @@ func turn_page() -> void:
 
 func tick(dt: float) -> void:
 	_clock += dt
+	_since += dt
+	for cloth: Cloth in _cloths:
+		cloth.tick(dt)
 	for i in _ribbons.size():
 		_ribbons[i].rotation.z = 0.0 if _still else 0.030 * sin(_clock * 1.25 + i * 1.7)
 	if _turning >= 0.0:

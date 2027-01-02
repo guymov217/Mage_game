@@ -3701,9 +3701,6 @@
  "No spells yet": [
   "scripts/ordan/book/held_volume.gd"
  ],
- "Pause": [
-  "scripts/ordan/book/held_volume.gd"
- ],
  "Book in hand": [
   "scripts/ordan/spell_practice.gd"
  ],
@@ -3730,5 +3727,8 @@
  ],
  "All four ribbons are in use. Which one comes out?": [
   "scripts/ordan/book/ribbon_view.gd"
+ ],
+ "Come near, and a molten boulder rolls at you.": [
+  "scripts/ordan/book/grimoire.gd"
  ]
 }

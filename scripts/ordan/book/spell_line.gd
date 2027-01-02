@@ -7,7 +7,14 @@ extends RefCounted
 ## A hand that moves along it stops between the signs (rest_s): that is how the reader knows that a new one begins.
 const FLICKS := [42.0, 138.0, -42.0, -138.0]       # a Bolt's or a Ray's ways out, the one that is taught first
 const NEAR := 0.075                                # an ending this close to the signs is hard to see
+const HAND_SHAFT := 0.16
+const HAND_HEAD := 1.52
+const WALL_WIDE := 0.70
+## The widest stroke a sign bears, as a share of its diagonal: the cloth between two turns is never narrower than the stroke.
+const PEN_OF := {"air": 0.072, "psychic": 0.062, "sound": 0.072, "chaos": 0.058, "necromancy": 0.066, "light": 0.085, "nature": 0.08,
+	"gravity": 0.072, "beasts": 0.08, "size": 0.085, "arcane": 0.085, "time": 0.085, "shadow": 0.085, "blades": 0.085}
 static var _known := {}
+static var _chosen := {}
 
 
 static func parts(subject: String, payload: String, form: String, backwards := false) -> Array:          # (backwards: an inverse spell)
@@ -22,11 +29,29 @@ static func sign_of(school: String) -> PackedVector2Array:
 	if symbol == "":
 		return PackedVector2Array()
 	var line := GlyphShapes.build(symbol)
+	if symbol == "three_loops":          # (the recognizer knows it with wider loops too: their eyes stay open under a broad stroke)
+		line.clear()
+		for i in 151:
+			var t := 6.0 * PI * float(i) / 150.0 - PI * 0.5
+			line.append(Vector2((t - 2.9 * sin(t)) * 0.06, 0.5 - 0.28 * cos(t)))
 	var box := bounds(line)
 	var out := PackedVector2Array()
 	for p in line:
 		out.append((p - box.position) / box.size.length())
 	return out
+
+
+## The same ending for the book in the hand, where there is little room: a straight one is cut short, its way stays.
+static func short(path: PackedVector2Array, school: String, form: String) -> PackedVector2Array:
+	if form not in ["bolt", "beam", "wall", "rune", "raise"]:
+		return path
+	var long := HAND_SHAFT + HAND_HEAD * minf(PEN_OF.get(school, 9.0) * 1.12, 0.15)
+	if form == "wall":          # (the reader wants its sweep wider than six tenths of the sign)
+		long = maxf(long, WALL_WIDE * bounds(sign_of(school)).size.x)
+	var bend := path.size() - 2
+	while bend > 0 and absf((path[bend] - path[bend - 1]).angle_to(path[-1] - path[bend])) < 0.5:
+		bend -= 1
+	return _straight(Array(path.slice(0, bend + 1)) + [path[bend].move_toward(path[-1], long)])
 
 
 static func bounds(points: PackedVector2Array) -> Rect2:
@@ -59,13 +84,38 @@ static func _parts(subject: String, payload: String, form: String, backwards: bo
 		out.append({"role": "first" if out.is_empty() else "second", "school": id, "form": "", "points": line})
 	if out.is_empty():
 		return out
-	var tail := _ending(form, out[-1].points, whole(out))
+	var tail := ending_of(out[-1].school, form) if not (backwards and out.size() == 1) else PackedVector2Array()
+	if tail.is_empty():
+		tail = _ending(form, out[-1].points, whole(out))
+	else:
+		for i in tail.size():
+			tail[i] += pen
 	if tail.size() > 1:
 		out.append({"role": "ending", "school": "", "form": form, "points": tail})
 	return out
 
 
 # ------------------------------------------------------------------------------------------------ endings
+
+## How this ending leaves this sign, from the sign's last point to the arrow's tip: of all that the recognizer reads as this very spell, the
+## way that lies clearest of the sign (data/book_endings.json, chosen by tools/pick_book_endings.gd; a number: that one of ways_of).
+static func ending_of(school: String, form: String) -> PackedVector2Array:
+	if _chosen.is_empty():
+		_chosen = JSON.parse_string(FileAccess.get_file_as_string("res://data/book_endings.json"))
+	var out := PackedVector2Array()
+	var way: Variant = _chosen.get(school + " " + form)
+	if way is float or way is int:
+		var sign := sign_of(school)
+		var some := ways_of(form, sign)
+		for p in some[mini(int(way), some.size() - 1)]:
+			out.append(p - sign[-1])
+	elif way is Array:
+		for p: Array in way:
+			out.append(Vector2(p[0], p[1]))
+		if out.size() < 5:
+			out = _straight(out)
+	return out
+
 
 ## Of the ways an ending may be drawn, the one that keeps clear of what is there already.
 static func _ending(form: String, sign: PackedVector2Array, all: PackedVector2Array) -> PackedVector2Array:
@@ -134,7 +184,7 @@ static func _crowding(way: PackedVector2Array, all: PackedVector2Array) -> float
 	return float(bad) / maxi(n, 1)
 
 
-static func _straight(corners: Array) -> PackedVector2Array:
+static func _straight(corners: Variant) -> PackedVector2Array:
 	var out := PackedVector2Array([corners[0]])
 	for i in range(1, corners.size()):
 		var n := ceili((corners[i] as Vector2).distance_to(corners[i - 1]) / 0.02)

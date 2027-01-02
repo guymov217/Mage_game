@@ -1184,7 +1184,6 @@
  "New glyph": "新しいグリフ",
  "This school's glyph is drawn anew. The old one is no longer read.": "この系統のグリフは新しくなった。古いグリフはもう読み取られない。",
  "No spells yet": "呪文はまだない",
- "Pause": "一拍おく",
  "Book in hand": "手元の本",
  "Forgot the symbol? Hold F to open your book.": "記号を忘れましたか？Fを長押しすると本が開きます。",
  "Forgot the symbol? Hold LB to open your book.": "記号を忘れましたか？LBを長押しすると本が開きます。",
@@ -1193,5 +1192,6 @@
  "Put a ribbon in": "リボンを挟む",
  "Take ribbon out": "リボンを外す",
  "Not now": "今はやめる",
- "All four ribbons are in use. Which one comes out?": "リボンは4本とも使用中。どれを外す？"
+ "All four ribbons are in use. Which one comes out?": "リボンは4本とも使用中。どれを外す？",
+ "Come near, and a molten boulder rolls at you.": "近づくと、溶けた大岩が転がってくる。"
 }

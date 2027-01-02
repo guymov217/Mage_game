@@ -1184,7 +1184,6 @@
  "New glyph": "Neue Glyphe",
  "This school's glyph is drawn anew. The old one is no longer read.": "Die Glyphe dieser Schule ist neu gezeichnet. Die alte wird nicht mehr erkannt.",
  "No spells yet": "Noch keine Zauber",
- "Pause": "Pause",
  "Book in hand": "Buch in der Hand",
  "Forgot the symbol? Hold F to open your book.": "Symbol vergessen? Halte F, um dein Buch zu öffnen.",
  "Forgot the symbol? Hold LB to open your book.": "Symbol vergessen? Halte LB, um dein Buch zu öffnen.",
@@ -1193,5 +1192,6 @@
  "Put a ribbon in": "Band einlegen",
  "Take ribbon out": "Band entfernen",
  "Not now": "Jetzt nicht",
- "All four ribbons are in use. Which one comes out?": "Alle vier Bänder sind vergeben. Welches kommt heraus?"
+ "All four ribbons are in use. Which one comes out?": "Alle vier Bänder sind vergeben. Welches kommt heraus?",
+ "Come near, and a molten boulder rolls at you.": "Komm näher, und ein glühender Felsbrocken rollt auf dich zu."
 }

@@ -124,6 +124,8 @@ func _every_pair() -> void:
 
 func test_the_shown_sign_is_the_first_template() -> void:
 	for symbol: String in GlyphShapes.all_symbols():
+		if symbol == "three_loops":          # (shown with wider loops, so that one sees through them; the other tests draw it)
+			continue
 		var shown := Line.sign_of(Grammar.school_for_symbol(symbol))
 		var kept := GlyphBank.canonical_path(symbol)
 		var box := Line.bounds(kept)

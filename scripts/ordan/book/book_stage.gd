@@ -6,14 +6,15 @@ extends Node3D
 const Model := preload("res://scripts/ordan/book/book_model.gd")
 const Relief := Model.Relief
 const Paint := Model.Paint
-const Line := Model.Line
-const Ink := Model.Ink
+const Cloth := Model.Cloth
 const View := preload("res://scripts/ordan/book/page_view.gd")
 const U := 0.00056                                 # metres a page unit
 const MID := [Vector2(358, 393), Vector2(1080, 393)]          # the middle of each leaf, on the sheet
 const LEAF := 0.1915                               # .. and how far that is from the spine
 const FINE := 0.00125
 const TINY := Relief.CELL / 3.0
+signal landed(piece: int)
+const WALNUT := Color("6a4630")
 const TILT := 28.0
 const ASIDE := 0.13                                # (the eye stands a little to the right: one sees how thick the leaves are)
 const FLAT := 0.055
@@ -25,7 +26,10 @@ var eye := Camera3D.new()
 var _pieces: Array[Node3D] = []
 var _boards: Array[Dictionary] = []                # {node, button, down}: what moves when it is pressed
 var _ink: StandardMaterial3D
-var _run := {}                                     # the big emblem: its material, times, clock, rect, and the plates of its words
+var _big: Cloth                                    # the open spell's cloth ..
+var _big_rect := Rect2()
+var _shown := ""                                   # .. and which one that was (a page that is only written anew lies still)
+var _hop := 0.0
 var _rest: Node3D
 var _pointed := false
 var _still := false
@@ -60,6 +64,8 @@ func open(pages: View) -> void:
 	view.sharp = clampf(high / 1080.0 * 1.25, 1.0, 2.5)
 	port.size = Vector2i((Vector2(1440, 800 + View.HEAD) * view.sharp).ceil())
 	add_child(port)
+	for side in 2:
+		_hinge(side).add_child(_shade(side))
 	view.filled.connect(_build)
 	port.add_child(view)
 	_ink = StandardMaterial3D.new()
@@ -129,6 +135,37 @@ static func spot(p: Vector2, side: int) -> Vector3:
 	return Vector3((p.x - MID[side].x) * U + (LEAF if side == 1 else -LEAF), (MID[side].y - p.y) * U, 0)
 
 
+## The light on a leaf: it falls off toward the spine in steps, and the outer upper corner is the warmest place.
+static func _shade(side: int) -> MeshInstance3D:
+	var size_ := Vector2(Model.PAGE.x - 0.008, Model.PAGE.y - 0.008)
+	var cells := Vector2i((size_ / 0.005).round())
+	var im := Image.create(cells.x, cells.y, false, Image.FORMAT_RGBA8)
+	for y in cells.y:
+		for x in cells.x:
+			var far := (x + 0.5) / cells.x if side == 1 else 1.0 - (x + 0.5) / cells.x          # from the spine
+			var grain := (fposmod(sin(x * 12.9898 + y * 78.233) * 43758.5453, 1.0) - 0.5) * 0.05
+			var dark := 0.34 * pow(clampf(1.0 - far / 0.55, 0.0, 1.0), 1.7) + 0.10 * pow((y + 0.5) / cells.y, 3.0)
+			var warm := 0.30 * clampf(1.0 - Vector2((1.0 - far) * 0.9, (y + 0.5) / cells.y).length() / 0.8, 0.0, 1.0)
+			dark = snappedf(clampf(dark + grain, 0.0, 1.0), 0.025)
+			im.set_pixel(x, y, Color(Color("5a2c14"), dark) if dark > warm else Color(Color("fff0c4"), snappedf(maxf(warm + grain, 0.0), 0.025)))
+	var quad := QuadMesh.new()
+	quad.size = size_
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = ImageTexture.create_from_image(im)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.roughness = 1.0
+	mat.metallic_specular = 0.0
+	mat.render_priority = -1
+	var node := MeshInstance3D.new()
+	node.name = "Light"
+	node.mesh = quad
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.position = Vector3(LEAF if side == 1 else -LEAF, 0, 0.0003)
+	return node
+
+
 func _hinge(side: int) -> Node3D:
 	return book.left if side == 0 else book.right
 
@@ -138,9 +175,8 @@ func _build() -> void:
 		p.queue_free()
 	_pieces.clear()
 	_boards.clear()
-	_run = {}
+	_big = null
 	var lying := [[], []]                          # the letters on the paper, leaf by leaf: [rect, height]
-	var plates: Array[Node3D] = []
 	var high := []                                 # [rect, height] of every board
 	var owned := {}
 	for s: Dictionary in view.solids:
@@ -151,8 +187,6 @@ func _build() -> void:
 		_hinge(side).add_child(node)
 		_pieces.append(node)
 		var up := _cut_out(s, node, side)
-		if s.has("part"):
-			plates.append(node)
 		high.append([s.rect, up, node])
 		if s.has("node"):
 			var b: Button = s.node
@@ -178,8 +212,6 @@ func _build() -> void:
 		lying[side_of(r)].append([r.grow(3), z])
 	for r in view.flats:
 		lying[side_of(r)].append([r, 0.0])
-	if not _run.is_empty():
-		_run.plates = plates
 	for side in 2:
 		if not lying[side].is_empty():
 			var q := _words(lying[side], side)
@@ -214,18 +246,15 @@ func _cut_out(s: Dictionary, to: Node3D, side: int) -> float:
 	var key := "%s %s" % [s.kind, r.size]
 	var off: bool = s.has("node") and (s.node as Button).disabled
 	match s.kind:
-		"sign":
-			cell = TINY if s.small else FINE
-			stuff = "cloth"
-			key += " %s %s %s %s" % [s.subject, s.payload, s.end, hash(s.parts)]
+		"sign": return _cloth(s, spot(r.position, side), to)
 		"row": key += " %s" % s.chosen
 		"tag", "post", "cloth": key += " " + (s.tone as Color).to_html()
 		"tab": key += " " + s.dye
 		"ribbon": return _hang(s, to)
 		"loose":
-			cell = 0.001
+			cell = 0.00066
 			stuff = "cloth"
-			key += " %s" % [s.signs]
+			key += " %s" % [s.cloths]
 	key += " %s" % off
 	var w := roundi(r.size.x * U / cell)
 	var h := roundi(r.size.y * U / cell)
@@ -242,56 +271,52 @@ func _cut_out(s: Dictionary, to: Node3D, side: int) -> float:
 			at = spot(r.position + Vector2(r.size.x - 3.0, 38.0), side)
 		node.position = at + Vector3(0, 0, Z0 + (3.0 * FINE if s.get("raised", false) else 0.0))
 		to.add_child(node)
-	if s.kind == "sign" and not s.small and not (made[2] as Array).is_empty():
-		var face := to.get_child(to.get_child_count() - 1) as MeshInstance3D
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://art/shaders/book/emblem.gdshader")
-		mat.set_shader_parameter("voxel_size", cell)
-		mat.set_shader_parameter("laid", 1e6)
-		var dye := Paint.cloth(s.subject).srgb_to_linear()
-		mat.set_shader_parameter("cloth", Vector3(dye.r, dye.g, dye.b))
-		face.material_override = mat
-		if s.get("moves", true):
-			_run = {"mat": mat, "times": Ink.timeline(made[2]), "clock": 0.0, "rect": r, "plates": []}
 	return made[1] * cell
 
 
-## [mesh, how many cells high its face is, the emblem's parts].
+## The spell itself: the large one is made of things that stand up, the small ones in the list are one still piece.
+func _cloth(s: Dictionary, at: Vector3, to: Node3D) -> float:
+	var cell := View.SMALL_CELL if s.small else FINE
+	var cloth := Cloth.new()
+	to.add_child(cloth)
+	cloth.position = at + Vector3(0, 0, Z0 + (3.0 * FINE if s.get("raised", false) else 0.0))
+	cloth.dress(s.cloths, "list" if s.small else "page", -1, View.cells(s.rect.size, cell), {"cell": cell})
+	if not s.small and s.get("moves", true):
+		_big = cloth
+		_big_rect = s.rect
+		var key := "%s" % [s.cloths.map(func(c: Dictionary) -> String: return c.key)]
+		if key != _shown and not _still:
+			cloth.begin()
+		_shown = key
+	return 2.0 * cell
+
+
+## [mesh, how many cells high its face is].
 func _carve(s: Dictionary, w: int, h: int, off: bool) -> Array:
 	var r := Relief.new(w, h, FINE)
 	match s.kind:
-		"sign":
-			r = Paint.panel(w, h, Paint.cloth(s.subject), s.small)
-			r.cell = TINY if s.small else FINE
-			if s.parts.is_empty():
-				return [r.mesh(), 1, []]
-			var pen: float = Paint.pen(s.parts, 4.0 if s.small else s.get("pen", 11.0))
-			var edge := 5.0 if s.small else s.get("edge", 15.0)
-			var there := Paint.laid(Ink.apart(s.parts), Rect2(edge, edge, w - edge * 2.0, h - edge * 2.0), pen)
-			Paint.emblem(r, there, Paint.tones(s.payload), pen, {"end": s.end, "high": 3 if s.small else 5, "step": 2 if s.small else 4})
-			return [r.mesh(), 1, there]
 		"row":
 			if not s.chosen:
 				for x in range(6, w - 6):
 					if x % 8 < 5:
 						r.rect(x, h - 1, 1, 1, 1, Color("c99e69"), 0.05)
-				return [r.mesh(), 0, []]
+				return [r.mesh(), 0]
 			_board(r, Color("e6bf82"), Paint.FRAME, 3, 2, 0.05)
-			return [r.mesh(), 3, []]
+			return [r.mesh(), 3]
 		"board":
-			_board(r, Color("dcc294") if off else Color("84442f"), Color("c9a878") if off else Paint.DARK, 2 if off else 5, 2)
-			return [r.mesh(), 2 if off else 5, []]
+			_board(r, Color("dcc294") if off else WALNUT, Color("c9a878") if off else Paint.DARK, 2 if off else 5, 2)
+			return [r.mesh(), 2 if off else 5]
 		"main":
 			_board(r, Paint.ARROW, Color("8a4a30"), 6, 3, 0.04)
 			for x in [8, w - 12]:
 				r.rect(x, h / 2 - 2, 4, 4, 7, Paint.DARK, 0.03)
-			return [r.mesh(), 6, []]
+			return [r.mesh(), 6]
 		"tag":
 			_board(r, s.tone, Paint.DARK, 4, 2, 0.035)
-			return [r.mesh(), 4, []]
+			return [r.mesh(), 4]
 		"cloth":
 			_board(r, s.tone, Paint.FRAME, 3, 2, 0.05)
-			return [r.mesh(), 3, []]
+			return [r.mesh(), 3]
 		"post":
 			_board(r, s.tone, Paint.DARK, 4, 2, 0.035)
 			for y in h:          # (sawn to a point, as on a signpost)
@@ -300,7 +325,12 @@ func _carve(s: Dictionary, w: int, h: int, off: bool) -> Array:
 					r.high[x + w * y] = 0
 				for x in range(maxi(0, w - cut - 3), w - cut):
 					r.put(x, y, 3, Paint.DARK)
-			return [r.mesh(), 4, []]
+			return [r.mesh(), 4]
+		"title":          # (a row of stitches under the name: here one can write)
+			for x in range(w / 2 - 56, w / 2 + 56):
+				if posmod(x, 8) < 5:
+					r.rect(x, h - 4, 1, 1, 1, Color("c99e69"), 0.05)
+			return [r.mesh(), 0]
 		"tab":
 			var dye := Color(s.dye)
 			r.rect(0, 0, w, h, 3, dye, 0.07)
@@ -313,14 +343,14 @@ func _carve(s: Dictionary, w: int, h: int, off: bool) -> Array:
 					var deep := 14 - absi(y * 2 - (h - 1)) * 14 / h
 					for x in range(w - maxi(deep, 0), w):
 						r.high[x + w * y] = 0
-			return [r.mesh(), 3, []]
+			return [r.mesh(), 3]
 		"write":
 			r.rect(0, 0, w, h, 1, Color("e8cf9f"), 0.03)
 			r.rect(0, h - 3, w, 3, 3, Color("84442f"), 0.05)
-			return [r.mesh(), 1, []]
+			return [r.mesh(), 1]
 		"loose":
-			return [Model.ribbon(s.signs, 73, 0.001), 3, []]
-	return [null, 0, []]
+			return [Model.ribbon(s.cloths, 116, 0.00066, Vector2i(116, 50)), 3]
+	return [null, 0]
 
 
 ## A painted board with its frame.
@@ -332,7 +362,7 @@ static func _board(r: Relief, paint: Color, edge: Color, level: int, thick: int,
 ## A place for a ribbon at the leaf's edge, and the ribbon in it.
 func _hang(s: Dictionary, to: Node3D) -> float:
 	var y := spot(s.rect.get_center(), 0).y
-	if s.signs.is_empty():
+	if s.cloths.is_empty():
 		if not _cut.has("slit"):
 			var r := Relief.new(8, 20)
 			r.rect(0, 0, 8, 20, 4, Paint.FRAME, 0.06)
@@ -344,12 +374,12 @@ func _hang(s: Dictionary, to: Node3D) -> float:
 		node.position = Vector3(-0.380, y, -0.0305)
 		to.add_child(node)
 		return 0.0
-	var key := "hung %s" % [s.signs]
+	var key := "hung %s" % [s.cloths]
 	if not _cut.has(key):
-		_cut[key] = Model.ribbon(s.signs, 14, 0.0016)
+		_cut[key] = Model.ribbon(s.cloths, 24, 0.001, Vector2i(126, 54), {"hidden": 12}, 8, 13.0)
 	var node := MeshInstance3D.new()
 	node.mesh = _cut[key]
-	node.material_override = VoxelArt.material("cloth@0.16")
+	node.material_override = VoxelArt.material("cloth@0.1")
 	node.position = Vector3(-0.358 if s.out else -0.346, y, -0.012)
 	to.add_child(node)
 	return 0.0
@@ -368,25 +398,22 @@ func _process(dt: float) -> void:
 	_lay(dt)
 
 
-## The boards of the big emblem come up out of the cloth in the order of the hand, and the word of each part comes forward with it.
-## Then it stands. Whoever points at the field sees it again.
+## The signs stand up in the order of the hand; when the last of them drops, everything on the leaf jumps one cell.
 func _lay(dt: float) -> void:
-	if _run.is_empty():
+	if not is_instance_valid(_big):
 		return
-	_run.clock += dt
-	var mat: ShaderMaterial = _run.mat
-	var over: bool = _run.clock >= _run.times[-1][0] or _still
-	mat.set_shader_parameter("laid", 1e6 if over else Ink.light(_run.times, _run.clock).x)
-	for i in _run.plates.size():
-		var leg: Array = _run.times[mini(i, _run.times.size() - 1)]
-		var on: bool = not over and _run.clock >= leg[0] and _run.clock <= leg[1]
-		var plate: Node3D = _run.plates[i]
-		plate.position.z = move_toward(plate.position.z, 0.006 if on else 0.0, dt * 0.06)
+	for piece: int in _big.tick(dt):
+		landed.emit(piece)
+		if not _big.moving():
+			_hop = 1.0
+	if _hop > 0.0:
+		_hop = maxf(0.0, _hop - dt / 0.09)
+		book.right.position.z = FINE * sin(_hop * PI)
 
 
 func show_again() -> void:
-	if not _run.is_empty() and not _still:
-		_run.clock = 0.0
+	if is_instance_valid(_big) and not _still and not _big.moving():
+		_big.begin()
 
 
 func _input(e: InputEvent) -> void:
@@ -394,7 +421,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouse:
 		var p := find(e.position)
-		var there: bool = not _run.is_empty() and (_run.rect as Rect2).has_point(p)
+		var there: bool = is_instance_valid(_big) and _big_rect.has_point(p)
 		if there and not _pointed:
 			show_again()
 		_pointed = there

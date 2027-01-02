@@ -33,6 +33,7 @@ var _scrawls: Array[MeshInstance3D] = []    ## .. and what everybody else does
 var _leaves := {}                ## every page cut for this book: its key -> [left cloth, right cloth]
 var _shown := ""
 var _stood := {}                 ## pages whose signs have stood up once
+var _since := INF                ## seconds since he turned to this one
 var _heads: Array[Label3D] = []
 var _tails: Array[Label3D] = []
 var _ribbons := [[], -1]         ## the cards of all pages, and which is open
@@ -221,15 +222,14 @@ func cut(card: Dictionary, at_once := false) -> void:
 
 ## The ribbons and the strangers' page, which every book in the court has.
 func cut_ribbons(cards: Array, at_once := false) -> void:
-	book.set_ribbons([NOTHING], -1)
+	Model.ribbon_of(NOTHING)
 	_scribble()
 	for k in cards.size():
 		if not at_once and is_inside_tree():
 			await get_tree().process_frame
 			if not is_inside_tree():
 				return
-		book.set_ribbons(cards.slice(0, k + 1), -1)
-	_ribbons_for = ""
+		Model.ribbon_of(cards[k])
 
 
 ## One spell on the open spread: its first sign left, its second right ({}: nothing learned yet).
@@ -247,14 +247,16 @@ func set_recipe(card: Dictionary, all := [], page := 0) -> void:
 	_shown = key_of(card)
 	if not has_page(card):
 		cut(card, true)
-	var lie: bool = _stood.has(_shown) or not open
+	# (Who turns on at once is looking for another page: there everything lies already.)
+	var lie: bool = _stood.has(_shown) or not open or _since < Model.LEAFING_S or book._still
+	_since = 0.0
 	_stood[_shown] = true
 	for c: Node3D in _leaves[_shown]:
 		c.visible = true
 		if lie:
 			c.lie()
 		else:
-			c.begin(STAND_S)
+			c.begin(Cloth.FIGHT_S)
 	var finish := Endings.form_name(card.form)
 	var title := short_name(card.name, finish)
 	var one: bool = _leaves[_shown].size() == 1
@@ -262,9 +264,6 @@ func set_recipe(card: Dictionary, all := [], page := 0) -> void:
 	_write(_tails[0] if one else _heads[1], finish, TITLE, 1)
 	_heads[0].position.y = 0.05 if one else TITLE_Y
 	_tails[0].position.y = -0.055
-
-
-const STAND_S := 0.25
 
 
 ## The spell's name without its form, which has the other page to itself.
@@ -337,8 +336,10 @@ func _process(dt: float) -> void:
 	_follow(dt)
 	if open:
 		book.tick(dt)
-		for c: Node3D in _leaves.get(_shown, []):
-			c.tick(dt)
+		_since += dt
+		if _fold < 0.3 and (_turn_t < 0.0 or _turn_t > _s("turn") * 0.5):          # (nothing stands up before he can see it)
+			for c: Node3D in _leaves.get(_shown, []):
+				c.tick(dt)
 	if _turn_t >= 0.0:
 		_turn_t += dt
 		var u := smoothstep(0.0, _s("turn"), _turn_t)
@@ -596,5 +597,5 @@ static func _scribble() -> void:
 		var line := PackedVector2Array()
 		for k in roundi((w - 10 - 9 * ((i * 2) % 3)) / 2.0):
 			line.append(Vector2(5.0 + k * 2.0, y + 2.2 * sin(k * 1.9 + i) * (0.35 + 0.65 * absf(sin(k * 0.37 + i * 2.0)))))
-		r.stroke(line, 1.3, 2, Color("6d4333"), 0.05)
+		r.board(line, 1.6, 0.0, 2, Color("6d4333"), Color("6d4333"), 1)
 	_scrawl = r.mesh()

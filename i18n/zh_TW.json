@@ -1184,7 +1184,6 @@
  "New glyph": "新符文",
  "This school's glyph is drawn anew. The old one is no longer read.": "這一學派的符文已重新繪製，舊符文不再有效。",
  "No spells yet": "還沒有咒語",
- "Pause": "停頓",
  "Book in hand": "手中的書",
  "Forgot the symbol? Hold F to open your book.": "忘了符號？按住 F 打開咒語書。",
  "Forgot the symbol? Hold LB to open your book.": "忘了符號？按住 LB 打開咒語書。",
@@ -1193,5 +1192,6 @@
  "Put a ribbon in": "夾入絲帶",
  "Take ribbon out": "取出絲帶",
  "Not now": "暫不",
- "All four ribbons are in use. Which one comes out?": "四條絲帶都在用。取出哪一條？"
+ "All four ribbons are in use. Which one comes out?": "四條絲帶都在用。取出哪一條？",
+ "Come near, and a molten boulder rolls at you.": "一旦靠近，熔岩巨石就會朝你滾來。"
 }

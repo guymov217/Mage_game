@@ -1184,7 +1184,6 @@
  "New glyph": "Новый глиф",
  "This school's glyph is drawn anew. The old one is no longer read.": "Глиф этой школы начертан заново. Старый больше не распознаётся.",
  "No spells yet": "Пока нет заклинаний",
- "Pause": "Пауза",
  "Book in hand": "Книга в руке",
  "Forgot the symbol? Hold F to open your book.": "Забыли символ? Удерживайте F, чтобы открыть книгу.",
  "Forgot the symbol? Hold LB to open your book.": "Забыли символ? Удерживайте LB, чтобы открыть книгу.",
@@ -1193,5 +1192,6 @@
  "Put a ribbon in": "Вложить ленту",
  "Take ribbon out": "Вынуть ленту",
  "Not now": "Не сейчас",
- "All four ribbons are in use. Which one comes out?": "Все четыре ленты заняты. Какую вынуть?"
+ "All four ribbons are in use. Which one comes out?": "Все четыре ленты заняты. Какую вынуть?",
+ "Come near, and a molten boulder rolls at you.": "Подойди ближе, и раскалённый валун покатится на тебя."
 }

@@ -1520,6 +1520,8 @@ test_people_walk
 test_pairs_u_returns
 test_combat_glance
 test_book_ribbons
+test_spell_line
+test_book_cloths
 test_boss_motion
 test_late_motion
 test_default_hands

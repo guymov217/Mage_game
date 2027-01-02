@@ -16,6 +16,7 @@ const SIX := [["telekinesis", "", "bolt"], ["ice", "water", "beam"], ["earth", "
 var _before := {}
 var _room: Node3D
 var _view: Control
+var _aspect := Window.CONTENT_SCALE_ASPECT_EXPAND
 
 
 func _fresh() -> void:
@@ -38,6 +39,8 @@ func _keys() -> Array:
 # ------------------------------------------------------------------------------------------------ the solid book and a real hand on it
 
 func _open() -> void:
+	_aspect = get_window().content_scale_aspect          # (the headless window is square)
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	_room = Node3D.new()
 	add_child(_room)
 	_view = Stage.read(_room, false)
@@ -47,6 +50,7 @@ func _open() -> void:
 func _shut() -> void:
 	_view.queue_free()
 	_room.queue_free()
+	get_window().content_scale_aspect = _aspect
 	await frames(2)
 
 
@@ -70,7 +74,7 @@ func _mouse(at: Vector2, down: Variant) -> void:
 	ev.button_mask = MOUSE_BUTTON_MASK_LEFT if down is bool and down or (down == null and _held) else 0
 	ev.position = at
 	ev.global_position = at
-	get_viewport().push_input(ev)
+	get_viewport().push_input(ev, true)
 	if down != null:
 		_held = down
 
@@ -118,13 +122,11 @@ func _pad(b: int) -> void:
 
 ## Turns to the list's page with this spell and clicks its line.
 func _choose(key: String) -> void:
-	for i in 3:
-		if _view.sheet.get_node_or_null(_row_of(key)) != null:
-			break
+	if _view.sheet.get_node_or_null(_row_of(key)) == null:
 		for b: Node in _view.sheet.find_children("*", "Button", true, false):
-			if not b.is_queued_for_deletion() and b.text == Loc.t("Next"):
-				b.name = "Next"
-		await _click("Next")
+			if not b.is_queued_for_deletion() and b.text in [Loc.t("Next"), Loc.t("Previous")]:
+				b.name = "Over"
+		await _click("Over")
 	await _click(_row_of(key))
 	t.eq(_view.rows[_view.active].get("key"), key, "the line opens its page")
 
@@ -161,6 +163,7 @@ func test_four_are_chosen_with_the_mouse_and_a_fifth_asks() -> void:
 	await _tap(KEY_4)
 	t.eq(Grimoire.ribbons(), [k[1], k[3], k[5], k[2]], "4: with the last")
 	# The mouse: a line is taken to another place.
+	await _choose(k[5])
 	await _drag("Row0", "Row2")
 	t.eq(Grimoire.ribbons(), [k[5], k[3], k[1], k[2]], "the first line dragged to the third place")
 	await _drag("Row1", "Row0")
@@ -188,6 +191,7 @@ func test_keys_and_pad_alone() -> void:
 	await _tap(KEY_2)
 	t.eq(Grimoire.ribbons(), [k[0], k[4], k[2], k[3]], "and the second digit says which one")
 	# His own name for a spell may have digits in it.
+	await _click("Title")
 	var line: LineEdit = _view.edit
 	if t.check(line != null, "a name can be written"):
 		line.grab_focus()
@@ -198,7 +202,7 @@ func test_keys_and_pad_alone() -> void:
 			ev.physical_keycode = KEY_4
 			ev.unicode = 52
 			ev.pressed = down
-			get_viewport().push_input(ev)
+			get_viewport().push_input(ev, true)
 		await frames(1)
 		t.check(line.text.contains("4") and Grimoire.ribbons()[1] == k[4], "a 4 in a name is a letter (%s)" % line.text)
 		line.release_focus()
@@ -266,7 +270,7 @@ func test_the_hand_has_the_same_four() -> void:
 	var g := DuelMatch.Glance.of(m.court)
 	var b := Book.of(m.wizard(0))
 	t.eq(_cards(m), [k[2], k[0], k[4], k[1]], "the ribbons are the pages, in their order")
-	var cut := Cloth._made.size()
+	var cut := Cloth._cut.size()
 	var hung := Volume.Model._made.size()
 	# Every key as its own frame's work.
 	var ms := []
@@ -290,7 +294,7 @@ func test_the_hand_has_the_same_four() -> void:
 	m.court.caster.read_book(f)
 	print("   F, then five notches of the wheel, ms: ", ms)
 	t.check(ms.max() < 16.0, "no frame is lost (%.1f ms at most)" % ms.max())
-	t.eq([Cloth._made.size() - cut, Volume.Model._made.size() - hung], [0, 0], "nothing is cut from cells at F or a notch")
+	t.eq([Cloth._cut.size() - cut, Volume.Model._made.size() - hung], [0, 0], "nothing is cut from cells at F or a notch")
 	if b.open:
 		m.court.caster.book(false)
 	# F held and a digit.
@@ -342,7 +346,6 @@ func test_two_ribbons_then_the_rest() -> void:
 	# A guest's keys go through the commands.
 	var commands := Commands.new()
 	var ci: CasterInput = m.inputs[0]
-	ci.book(true)
 	Input.parse_input_event(_press(KEY_F))
 	await frames(1)
 	t.check(commands.input(_press(KEY_2), ci), "a guest's 2 is the book's")

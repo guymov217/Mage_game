@@ -1,8 +1,8 @@
 # The spellbook in the empty hand
 
 Guy, 1 January 2027: in every kind of battle, yes. A real book in the other hand with up to four of the player's own
-spells. Not a limit: every other symbol he knows still works. No list of symbols on the screen. Until the four favourites
-(coloured ribbons, approved the same day) are joined in, the rule below chooses.
+spells. Not a limit: every other symbol he knows still works. No list of symbols on the screen. Four coloured ribbons, which he
+puts in himself in the academy's book, say which four. It is the academy's book: one model, one painter, one way a symbol is drawn.
 
 ## What the player does
 
@@ -12,6 +12,7 @@ spells. Not a limit: every other symbol he knows still works. No list of symbols
 | let go | it stays beside him, lower, on that page, until the spell on it has left his wand |
 | F again | put away; it opens next time where he left it |
 | wheel (pad: left, right) | leafs, as long as it is open |
+| F held and 1 to 4 | opens at that ribbon, first to last |
 | the empty hand's button | the Ward: the book is gone in the same step, and lowering the Ward gives the same page back |
 | Esc | lets the mouse go, and puts the book away |
 
@@ -23,22 +24,49 @@ It is told once, in the first story chapter, after two drawings in a row came to
 `data/creatures/trial_guidance.json`), and never if he has opened it himself. F stands in the practice court's line of keys
 and on the page behind Tab in the campaign. Nothing about it is ever on the battle screen.
 
+The digits are the book's only while F is down (`CasterInput.read_book`, asked before anything else; a guest's through
+`DuelCommands.input`). In a fight nothing else uses them but the School Lab, where 1 to 3 choose the target: without F they still do
+(`test_book_ribbons.test_the_labs_digits_are_its_own`). In ranked play, the exams and the boss rooms they were free.
+
+## Four ribbons
+
+In the open book (`ribbon_view.gd`, `page_view.gd`), on the page of a spell he has discovered:
+
+| | |
+|---|---|
+| the ribbon over the page (pad: X) | puts one in, or takes it out |
+| 1 to 4 | its ribbon to that place; whose place it was changes with it, so the other two keep their keys |
+| a line of the list, dragged | to that one of the four places, the same way |
+| pad: shoulders | one place up or down |
+| a fifth | the book asks which of the four comes out: a click, a digit, or "Not now" |
+
+The four stand first in the list. They are kept in the profile (`Grimoire.ribbons`, `set_ribbons`, key `grimoire_ribbons`: the
+spells' keys in order) and never trusted when read: unknown, tried but never cast, twice, more than four, or a spell the game no
+longer has: no ribbon, and the next one moves up. A save from before has none. A name or a ribbon changed while a court stands is
+told to the book in his hand (group `ordan_quick_book`, `renew`).
+
+B or F opens the same book in the friends' waiting room (`queue_view.gd`, `open_book`), on a dark desk in a viewport of its own. It
+shuts when the room goes on.
+
 ## Which pages
 
-`glance_pages.gd`, `pages(caster)`, and nowhere else. First the spells he has really cast: those he has named himself, then
-the latest. Blank pages left over: symbols he has been taught (`StoryGlyphs.known`, and what the first chapter explained to
-him), each as a plain Bolt, the last taught first. Nothing cast and nothing taught: the four symbols of the first lessons
-(Fire, Water, Earth, Air), so that the book is never empty. Otherwise never a symbol he was not taught; never one the room has
-banned or this caster cannot read. Chosen favourites are a third source in front of these, in this function. It reads the
-saved rows through `Grimoire.handy`, which stops at four: opening the book with a full grimoire costs no frame.
+`glance_pages.gd`, `pages(caster)`, and nowhere else. First the ribbons, in their order. Room left: the spells he has really cast,
+those he has named himself, then the latest. Still room: symbols he has been taught (`StoryGlyphs.known`, and what the first chapter
+explained to him), each as a plain Bolt, the last taught first. Nothing cast and nothing taught: the four symbols of the first
+lessons (Fire, Water, Earth, Air), so that the book is never empty. Otherwise never a symbol he was not taught; never one the room
+has banned or this caster cannot read: then the next ribbon has its page, and the ribbon itself waits in the profile.
+
+They are chosen and cut from cells once, when the court is built (`combat_glance.gd`, `renew`), a leaf a frame. Every cut cloth and
+ribbon is kept for the whole session (`spell_cloth.gd`, `book_model.gd`), so a later round and a new body cut nothing. F, the wheel and a digit only
+show what is there. What he discovers in a fight has its page in the next round.
 
 ## What is on a page
 
-The drawing is one line, so there is ONE red dot, on the first symbol, where the pen goes down. A faint dotted way leads over
-the gutter to the second symbol ("Pause": stop there a moment), and a red arrow goes on from the last symbol's end the way the
-ending is drawn (`EndingHelp.TAIL`, the same for every book that draws one). A single symbol has the second page to itself and
-its name the first. Each of these is a function of its own in `held_volume.gd` (`_draw_sign`, `_draw_start`, `_draw_link`,
-`_draw_arrow`, `_board_cells`, `_spine_cells`, `_leaf_cells`, `_scrawl_cells`), to be given another look.
+What `book_paint.gd` cuts (`size "hand"`): one cloth a leaf, the first symbol left, the second right, its ending with the last one.
+A single symbol has the right leaf and its name the left. Over the cloths the spell's name and the ending's word, in letters that
+become smaller and break at a space or a hyphen, and are never cut in any of the 16 languages. The symbols stand up in the order of
+the hand the first time a page is seen in a fight, 0.25 s, once the leaf is there to be seen; after that, and for who leafs on fast,
+they lie ready. Ribbons show their symbols without the ending: from that far it would only make them smaller.
 
 His open hand gives way to one that holds the book: the palm under the spine, four fingers behind the cover, the thumb on the
 page (`_hold`, drawing only; `book.grip`, `book.arm_mark`). His own hand is back the moment the book is shut.
@@ -48,17 +76,19 @@ page (`_hold`, drawing only; `book.grip`, `book.arm_mark`). His own hand is back
 * `scripts/ordan/book/off_hand_book.gd`: one on every duellist's body, the referee's. Open or not, why it was shut, and
   the arm's mark (meta `ord_book`, read by `Wizard.drive_input`). It runs only while the book is open. It holds no page.
 * `scripts/ordan/book/combat_glance.gd` ("QuickBook"): one per screen, the reader's. Keys, page, leafing. Not on a server.
-* `scripts/ordan/book/held_volume.gd`: the book itself, built when first needed. Its reader's pages face his own camera.
-  Anybody else sees covers, and over his shoulder two pages of scribble. No weight, no collision, no shadow.
+* `scripts/ordan/book/held_volume.gd`: what the hand does with the book: where it is held, unfolding, the turning leaf, clapping
+  shut, the page that flies out, the hand round it. The book in it is `book_model.gd`, as on the academy's lectern. Its reader's pages
+  face his own camera. Anybody else sees covers, over his shoulder two pages of scribble, and ribbons without a symbol. No weight,
+  no collision, no shadow.
 * `OrdanHud._not_over`: the name of a spell ("Fizzled ...") is never written over the open pages.
-* `CasterInput`: `read_book(event)` takes the keys (signals `book_key`, `book_leaf`), `book(open)` is the virtual
+* `CasterInput`: `read_book(event)` takes the keys (signals `book_key`, `book_leaf`, `book_page`), `book(open)` is the virtual
   controller's (`book_asked`), `off_hand` says the empty hand's button went down. Where no QuickBook listens (the
   academy's halls, where F is "use") the keys are left alone.
 
 Installed beside the Ward and the dash: `DuelMatch._duellists` (local, ranked, casual, friends, open arena, bots, School
 Lab rooms), `OpenArena.restore` (a new body), `CreatureDirector.open` (campaign fights and bosses), `SpellPractice`, `SpellLab`.
 
-## The wire (duel protocol 17)
+## The wire (duel protocol 18)
 
 * To the host: `DuelCommands.BOOK`, one more input op after `HAT`: `(BOOK, 1 or 0, 0)`, open or put away.
 * From the host: `"book": true` in a fighter's pose, only while it is open. Missing means shut.
@@ -67,7 +97,7 @@ Lab rooms), `OpenArena.restore` (a new body), `CreatureDirector.open` (campaign 
 
 ## Numbers
 
-`book.*` in `data/tuning.json`. Tests: `tests/test_combat_glance.gd`. Pictures and film: `tests/film_book.gd`. The recording of a match: `tests/test_duel_full_replay.gd`.
+`book.*` in `data/tuning.json`. Tests: `tests/test_combat_glance.gd`, `tests/test_book_ribbons.gd`, `tests/test_book_cloths.gd`. Pictures and film: `tests/film_book.gd`. The recording of a match: `tests/test_duel_full_replay.gd`.
 
 The same duel: `-- --probe film_book same [bare|read]` (headless, each run a process of its own) prints both bodies, the lost
 voxels and the log once a second for 12 s of a ranked duel against a bot. With shut books and with none at all the output is
