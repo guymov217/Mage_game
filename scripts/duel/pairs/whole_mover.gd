@@ -353,10 +353,18 @@ func shed(h: Held, way := UP) -> bool:
 	if not h.alive() or not h.b.has_method(&"loose_left") or not h.b.call(&"loose_left"):
 		return false
 	var hp := h.b.hp
+	var owner_ := h.by
+	h.by = null      # (its own shaking: nothing for the owner to answer)
 	h.b.hp = maxf(hp, 60.0)
 	h.b.struck(h.middle() + h.b.global_basis.y * h.tall * 0.3, 7.5, way)
+	h.by = owner_
 	if h.alive():
 		h.b.hp = hp
+		# (It leaves with the speed that place of the thing had, off its face.)
+		var mess: Node3D = h.b.call(&"fresh_mess")
+		if mess != null and not mess.bodies.is_empty() and is_instance_valid(mess.bodies.back().p):
+			var p: RigidBody3D = mess.bodies.back().p
+			p.linear_velocity += (h.v + h.w.cross(p.global_position - h.middle())).limit_length(float(cfg().shed_mps)) + h.b.global_basis.y.normalized()
 	return true
 
 

@@ -33,8 +33,8 @@ class Pen extends "res://tests/pair_kit.gd":
 ## name, arena, him who casts, the foe, the lens, what it looks at, field of view, right or left, seconds from the release, the foe
 ## steps round the thing ([x, z] one after another) and strikes the coin back
 const TAKES := [
-	["slap", "greenhouse", [-5.9, 4.1], [-0.3, 4.3], [-2.6, 1.35, 8.3], [-2.2, 0.85, 4.1], 58.0, -1, 4.6, []],
-	["back", "greenhouse", [-5.9, 4.1], [-0.3, 4.3], [-2.6, 1.35, 8.9], [-2.5, 0.85, 4.1], 63.0, 1, 6.2, [[-0.1, 2.7]]],
+	["slap", "greenhouse", [-5.3, 4.1], [-0.6, 4.3], [-3.0, 1.45, 7.5], [-2.6, 0.9, 4.1], 60.0, 1, 4.7, []],
+	["back", "greenhouse", [-5.9, 4.1], [-0.3, 4.3], [-2.5, 1.45, 7.3], [-2.6, 0.9, 4.1], 62.0, 1, 6.2, [[-0.1, 2.7]]],
 ]
 var pen: Pen
 
@@ -73,6 +73,22 @@ func _say(m: DuelMatch, what: String) -> void:
 		for i in 2:
 			var f := m.wizard(i).f
 			print("SAY ", what, " ", i, " ", f.torso.global_position.snappedf(0.001), " v ", f.torso.linear_velocity.snappedf(0.01), " asleep ", f.torso.sleeping, " lock ", f.torso.axis_lock_linear_x, " ", f.torso.lock_rotation, " mode ", PhysicsServer3D.body_get_mode(f.torso.get_rid()), " space ", PhysicsServer3D.space_is_active(f.get_world_3d().space), " ts ", Engine.time_scale, " paused ", get_tree().paused)
+
+
+## Where the lens looks: at the table on its way, then at whoever it has struck and at the table together.
+func _pan(m: DuelMatch, coin: Variant, notes: Dictionary, back: bool) -> void:
+	if not is_instance_valid(coin) or coin.h == null or not is_instance_valid(coin.h.b):
+		return
+	var thing: Vector3 = coin.h.middle()
+	var goal := Vector3(-2.6, 0.9, 4.1)
+	if notes.has("swept"):
+		var man: Vector3 = m.wizard(0 if back else 1).f.torso.global_position
+		goal = thing.lerp(man, 0.5)
+		goal.y = 0.75
+	elif notes.has("glanced") or coin.state == Coin.COIN:
+		goal = thing.lerp(m.wizard(0 if back else 1).f.torso.global_position, 0.45)
+		goal.y = 0.9
+	cam_to = cam_to.lerp(goal, 0.03)
 
 
 func _take(row: Array) -> void:
@@ -122,14 +138,11 @@ func _take(row: Array) -> void:
 		for what: String in notes:
 			if not moments.has(what):
 				moments[what] = snappedf(i / 120.0, 0.01)
+		_pan(m, coin, notes, struck_back)
 		if not (row[9] as Array).is_empty():
 			var foe := m.wizard(1)
 			var his: CasterInput = m.inputs[1]
 			pen.aim_at(m, m.wizard(0).f.torso.global_position, 1)
-			# (The lens looks a little to where it goes, and at last at both.)
-			if is_instance_valid(coin) and i > 150:
-				var mid := (coin.at.x + foe.f.torso.global_position.x) * 0.5 if not struck_back else (coin.at.x if i < int(float(moments["he strikes"]) * 120.0) + 130 else (m.wizard(0).f.torso.global_position.x + foe.f.torso.global_position.x) * 0.5)
-				cam_to.x = lerpf(cam_to.x, clampf(mid, -4.0, -1.2), 0.012)
 			his.move_axis = Vector2.ZERO
 			var dodged := step >= (row[9] as Array).size()
 			var coins := is_instance_valid(coin) and coin.state == Coin.COIN

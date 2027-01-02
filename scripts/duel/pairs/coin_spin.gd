@@ -50,6 +50,7 @@ var _bat := {}
 var _puff := 0.0
 var _trail: MeshInstance3D
 var _due := 0.0
+var _shed := INF
 
 
 ## It takes `b` for `c` (the pair's cast); null when somebody has it or there is no standing room for it. `o`: {way, side: 1 to the
@@ -99,6 +100,7 @@ func _begin(o: Dictionary) -> void:
 func _rise() -> void:
 	state = STAND
 	t = 0.0
+	_shed = h.age + float(cfg.shed_s[0])
 	for f: Variant in h.riders:
 		if is_instance_valid(f) and not cast.friend(f):
 			mover.strike(h, f, [f.torso], f.torso.global_position, UP, 2.0, {"v": UP * 2.2 + _side() * 2.0, "wound": 0.0})
@@ -151,6 +153,11 @@ func step(dt: float) -> void:
 		return
 	t += dt
 	_puff = maxf(0.0, _puff - dt * 2.0)
+	# What stands on it goes off it one by one, the pot last.
+	if state in [STAND, RUN, SLOW, HOLD] and h.age >= _shed:
+		_shed = h.age + float(cfg.shed_s[1])
+		if not mover.shed(h, (UP + way * 0.5).normalized()):
+			_shed = INF
 	match state:
 		WAIT:
 			var u := smoothstep(0.0, 1.0, t / 0.3)
@@ -179,11 +186,6 @@ func step(dt: float) -> void:
 
 func _standing(dt: float) -> void:
 	var u := clampf(t / (float(cfg.stand_s) + maxf(0.0, from.distance_to(at) - 0.9) / float(cfg.rush_mps)), 0.0, 1.0)
-	_due -= dt
-	if _due <= 0.0:
-		_due = 0.03
-		if not mover.shed(h, (UP + way * 0.5).normalized()):
-			_due = 9.0
 	_turn(dt, w * smoothstep(0.0, 0.9, u))
 	tip = PI * 0.5
 	var goal := (Basis(UP, yaw) * Basis(Vector3.RIGHT, tip) * Basis(UP, roll)).get_rotation_quaternion()
@@ -348,6 +350,7 @@ func slap(f: Fighter, parts: Array, v := -1.0) -> void:
 	var on := Whole.spot(part, side)
 	if v < 0.0:
 		v = float(cfg.slap_mps)
+	var hard := Vector2(v, float(cfg.run_mps)).length() if state == RUN else v     # (the edge comes round, and the whole of it comes on)
 	met.append(f.slot)
 	var said := ""
 	if f is Creature:
@@ -367,7 +370,7 @@ func slap(f: Fighter, parts: Array, v := -1.0) -> void:
 		f.reel_t = maxf(f.reel_t, float(cfg.stumble_s))
 		f.reel_s = maxf(f.reel_s, float(cfg.stumble_s))
 	else:
-		said = mover.strike(h, f, parts, on, side, v, {"v": side * v + UP * float(cfg.slap_up), "school": "animation", "from": way if state in [RUN, SLOW] else side})
+		said = mover.strike(h, f, parts, on, side, hard, {"v": side * v + UP * float(cfg.slap_up), "school": "animation", "from": way if state in [RUN, SLOW] else side})
 	if said == "ward":
 		cast.blocked[f.get_instance_id()] = true
 		cast.note("ward")
@@ -380,6 +383,14 @@ func slap(f: Fighter, parts: Array, v := -1.0) -> void:
 		cast.note("sideways", side * v)
 	cast.cue("log_land", on)
 	Sfx.play("thump", on, 0.4 if light else 1.0)
+	if not light and said not in ["ward", "untouched"]:
+		# A dull knock of oak on bone, and it is seen where: splinters, and his own cells.
+		Sfx.play("thud", on, 1.0)
+		Sfx.play("crunch", on, 0.55)
+		if is_instance_valid(Fx.current):
+			Fx.current.burst("debris", on, 16, (side + UP * 0.5).normalized(), 1.3, Color("b07a48"))
+			if said != "guarded" and not f is Creature:
+				Fx.current.burst("blood", on, 18, (side + UP * 0.4).normalized(), 1.0)
 	_dust(4, 0.6)
 	_crack(on, side)
 	if state == RUN:

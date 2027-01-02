@@ -130,6 +130,32 @@ func test_a_wall_and_a_man_bar_its_way_and_it_never_ends_in_either() -> void:
 	await Kit.close(self, m)
 
 
+func test_the_tea_things_come_off_one_by_one_and_break_on_the_floor() -> void:
+	var m := await _open()
+	var w: Whole = Whole.of(m.court)
+	var hand := _hand(m)
+	var b: Breakable = _find(m, "party_tea")
+	var h := w.take(b, hand, 0)
+	var x := b.global_transform
+	for i in 30:
+		w.carry(h, x.translated(Vector3.UP * 0.5 * i / 29.0))
+		await Kit.steps(self, 1)
+	var hp := b.hp
+	var n := 0
+	while w.shed(h) and n < 9:
+		n += 1
+		var mess: Node3D = b.call(&"fresh_mess")
+		t.check(mess != null and mess.bodies.size() == n, "one a call: %d" % n)
+		await Kit.steps(self, 12)
+	t.eq(n, 4, "the cup, the saucer, the candle, the pot")
+	t.check(h.alive() and is_equal_approx(b.hp, hp) and hand.blows == 0, "it costs the table nothing, and its owner is not asked")
+	await Kit.steps(self, 200)
+	var mess: Node3D = b.call(&"fresh_mess")
+	var broke: Array = (mess.cues if mess != null else []).map(func(c: Array) -> String: return c[0]).filter(func(c: String) -> bool: return c.begins_with("shatter"))
+	t.check(broke.has("shatter pot") and broke.size() >= 2, "china breaks where it falls: %s" % [broke])
+	await Kit.close(self, m)
+
+
 func test_thrown_it_fells_one_man_and_breaks_and_slow_it_comes_to_rest() -> void:
 	var m := await _open()
 	var w: Whole = Whole.of(m.court)
