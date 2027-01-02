@@ -214,6 +214,11 @@ Knockback keeps a node (one per courtyard, like HitQueue) that follows every wiz
   (CreatureReact, `beast`). Off in ranked (`ranked: false`) until its balance is decided. Guests: the voxels come with the
   host's pose and open the robe over them (DuelPose, ClothLayer.open_over); the tear, the bits and the slivers by the "crash"
   cue of DuelWorld. Measured by tests/crash_probe.gd, tested by test_crash_wounds, filmed by tests/film_crash.gd.
+- **His head is scraped, not dug into** (`HitChips.graze`, hit key `graze`; `party.smash toll.head_share`, 3 %): one layer of skin round
+  the spot, never of his eyes, nose, mouth or beard (`HitChips.face`), nothing left standing alone, and no sliver sticks in a head. So
+  for every wizard's head that CrashWounds gives a wound, thrown or only pushed, and for all else on a throw's bill.
+- **Nothing of him stays up in the wall** (`Chunk._off_ledge`): a piece that has not moved for 0.3 s, with a wall close by on one side and
+  0.45 m of air under it on another (the hole it broke, a cornice), lets go of what it lies on and slides out. Every mode, every machine.
 - **Stars** (PartyThrow.Stars): a thrown man who meets masonry with his head, or with his chest or upper arms less than
   `party.stars_reach_m` from it, sees four small yellow five-pointed stars of voxels go round his head for 0.85 s. Any other part:
   nothing. The guest is told whose head (`["stars", slot]` of DuelWorld). Tested by test_party_slam_wire, filmed by tests/film_stars.gd.
@@ -1066,7 +1071,7 @@ the old way through every line of `Knockback`.
   voxels of what was his skin (`VoxelPart.skin_at`), at most 3 hit points, and nothing of his head. Its push is the whole Bolt's. Before,
   each Bolt dug on in the hole of the last one until his bowels ran out.
 - **One throw has one bill** (`toll`, `mark(f, part, h)`, `spare`; `party.smash toll`): crash, floor, falling stone and the landing on his
-  feet together take at most 20 hit points of his trunk and 20 of his head, 13 % of the voxels of each, never his heart or brain
+  feet together take at most 20 hit points of his trunk and 20 of his head, 13 % of the voxels of his trunk and 3 % of his head, never his heart or brain
   (`Fighter._within_toll`), and start at most 3 of bleeding, over all his parts. 4 x (20 + 3) is less than 100, and 3 of bleeding is 12 of
   100 blood in 10 s: FOUR THROWS IN A ROW NEVER KILL A SOUND MAN, from the fifth on he may die. The bill is opened by `launch`; who is hit
   by a flying man has one of his own. A new blow that belongs to a throw must go through `mark` and `spare` too, else it is not on the bill.

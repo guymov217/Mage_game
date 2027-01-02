@@ -301,7 +301,10 @@ func test_the_grip_is_seen_on_his_robe_and_his_skin() -> void:
 	var was := [f.torso.hp + f.head.hp, f.parts.map(func(p: VoxelPart) -> int: return p.alive_count).reduce(func(a: int, b: int) -> int: return a + b)]
 	var before := ClothLayer.current.ops.size()
 	var at := f.torso.global_position
-	SpellPhysics.bolt({"school": "telekinesis", "caster": m.wizard(0).f, "from": at - Vector3.RIGHT * 1.5, "to": at, "size": 2, "charge": 2.5, "J": 110.4, "speed": 18.0, "cast": 863000})
+	var torn := func() -> int: return ClothLayer.surfaces_of(f).map(func(c: ClothSurface) -> int: return c.gone_count()).reduce(func(a: int, b: int) -> int: return a + b, 0)
+	var whole: int = torn.call()
+	# (Into his back: from before, it may meet the bare wrist he holds at his belt, where there is no robe to tear.)
+	SpellPhysics.bolt({"school": "telekinesis", "caster": m.wizard(0).f, "from": at + Vector3.RIGHT * 1.5, "to": at, "size": 2, "charge": 2.5, "J": 110.4, "speed": 18.0, "cast": 863000})
 	for i in 60:
 		await Kit.steps(self, 1)
 		if not knock.grips.is_empty():
@@ -311,7 +314,7 @@ func test_the_grip_is_seen_on_his_robe_and_his_skin() -> void:
 	var ops := ClothLayer.current.ops.slice(before).map(func(o: Dictionary) -> String: return o.op)
 	print("   the grip took ", skin, " voxels, ", snappedf(float(was[0]) - f.torso.hp - f.head.hp, 0.1), " hit points, cloth ", ops)
 	t.check(not knock.grips.is_empty() and knock.grips[0].has("thrower"), "gripped")
-	t.check("hole" in ops, "the robe is torn where it has him")
+	t.check(int(torn.call()) > whole, "the robe is torn where it has him: %d cells" % (int(torn.call()) - whole))
 	t.check(skin >= 4 and skin <= 40, "some skin: %d" % skin)
 	t.check(float(was[0]) - f.torso.hp - f.head.hp <= 9.01, "and next to no harm")
 	await Kit.close(self, m)

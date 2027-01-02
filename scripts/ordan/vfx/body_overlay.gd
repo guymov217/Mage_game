@@ -100,7 +100,13 @@ func _gather() -> void:
 		ax = Vector3i(0, 0, signi(int(signf(nl.z))))
 	var r := RandomNumberGenerator.new()
 	r.seed = VfxSeed.fnv("overlay|%d|%s" % [seed_, mode])
+	# (A head is drawn in fine voxels, smaller than its own box: laid over the box's voxels, a bruise stood before his face as a second,
+	# square one with its own eyes and teeth. It lies on the fine ones.)
+	var fine: Dictionary = part.get("fine") if part.get("fine") is Dictionary else {}
+	var of: Dictionary = fine.get("of", {}) if not fine.has("body") and fine.has("front") else {}
 	for i: int in idx:
+		if not of.is_empty() and not of.has(i):
+			continue
 		var x := pfx[i] + ax.x
 		var y := pfy[i] + ax.y
 		var z := pfz[i] + ax.z
@@ -108,7 +114,7 @@ func _gather() -> void:
 		if not open:
 			var j := cm[(x * g.y + y) * g.z + z] - 1
 			open = j < 0 or palive[j] == 0
-		if not open:
+		if not open and of.is_empty():
 			continue
 		var lp: Vector3 = part.call("local_of", i)
 		var c: Color = pcolors[i] if i < pcolors.size() else Color(0.5, 0.5, 0.5)
@@ -123,7 +129,13 @@ func _gather() -> void:
 			var jn := cm[(nx * g.y + ny) * g.z + nz] - 1
 			if jn >= 0 and palive[jn] != 0:
 				nb.append(jn)
-		cells.append({"i": i, "lp": lp + nl * vs * float(cfg.get("lift_vox", 0.35)), "d": lp.distance_to(cl), "c": c, "h": r.randi(), "nb": nb})
+		for n: int in of.get(i, []):
+			var x0: Transform3D = (fine.xf as Array)[n]
+			var k: float = (fine.mm as MultiMesh).mesh.get_aabb().size.x * x0.basis.x.length() / vs
+			if (x0.origin - (fine.wc as Vector3)).dot(nl) > 0.0:
+				cells.append({"i": i, "lp": x0.origin + nl * vs * k * float(cfg.get("lift_vox", 0.35)), "d": x0.origin.distance_to(cl), "s": k, "c": (fine.get("paint", {}) as Dictionary).get(n, (fine.own as PackedColorArray)[n]), "h": r.randi(), "nb": nb})
+		if of.is_empty():
+			cells.append({"i": i, "lp": lp + nl * vs * float(cfg.get("lift_vox", 0.35)), "d": lp.distance_to(cl), "s": 1.0, "c": c, "h": r.randi(), "nb": nb})
 	cells.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.d) < float(b.d) or (float(a.d) == float(b.d) and int(a.i) < int(b.i)))
 
 
@@ -212,7 +224,7 @@ func _draw_flash(a: float) -> void:
 			# (strongest at the contact, falling off to the rim: a hit, not a white sticker)
 			var fall := 1.0 - float(cfg.falloff) * d * d
 			var col := (c.c as Color).lerp(Color.WHITE, float(cfg.white_lift) * fall)
-			cubes.append(VoxelShape.cube(c.lp, sz, col, float(cfg.white_energy) * fall, 0.0))
+			cubes.append(VoxelShape.cube(c.lp, sz * float(c.s), col, float(cfg.white_energy) * fall, 0.0))
 			continue
 		var rim := school == "fire" or school == "telekinesis"
 		if rim and d < float(cfg.rim_from):
@@ -220,11 +232,11 @@ func _draw_flash(a: float) -> void:
 		var e := float(cfg.tint_energy) * (1.0 - u)
 		match school:
 			"water":
-				cubes.append(VoxelShape.cube(c.lp, sz, (c.c as Color).darkened(0.45).lerp(tint, 0.25), 0.0, 1.0, 1.0))
+				cubes.append(VoxelShape.cube(c.lp, sz * float(c.s), (c.c as Color).darkened(0.45).lerp(tint, 0.25), 0.0, 1.0, 1.0))
 			"earth":
-				cubes.append(VoxelShape.cube(c.lp, sz, VfxData.col("vfx.wound.flash_dust"), 0.0, 1.0))
+				cubes.append(VoxelShape.cube(c.lp, sz * float(c.s), VfxData.col("vfx.wound.flash_dust"), 0.0, 1.0))
 			_:
-				cubes.append(VoxelShape.cube(c.lp, sz, tint, e, 0.0))
+				cubes.append(VoxelShape.cube(c.lp, sz * float(c.s), tint, e, 0.0))
 	shape.set_cubes(cubes)
 	shape.set_fade(1.0, 1.0)
 
@@ -255,7 +267,7 @@ func _draw(a: float, step_n: int) -> void:
 				if (int(c.h) + step_n) % 3 == 0:
 					continue
 				var col := pal.color("fire", "body") if (int(c.h) + step_n) % 2 == 0 else pal.color("fire", "accent")
-				cubes.append(VoxelShape.cube(c.lp, sz * 0.7, col, float(cfg.energy), 0.0))
+				cubes.append(VoxelShape.cube(c.lp, sz * float(c.s) * 0.7, col, float(cfg.energy), 0.0))
 		"rime":
 			# white crystals from the contact outward, one ring per step; some stand out (stepped spikes); glints blink
 			for c: Dictionary in cells:
@@ -272,7 +284,7 @@ func _draw(a: float, step_n: int) -> void:
 				if h % int(cfg.glint_every) == 0 and (h / 7 + step_n) % 4 == 0:
 					col = pal.color("ice", "core")
 					e = float(cfg.glint_energy)
-				cubes.append(VoxelShape.cube(c.lp, sz, col, e, 1.0, 0.6))
+				cubes.append(VoxelShape.cube(c.lp, sz * float(c.s), col, e, 1.0, 0.6))
 				if h % int(cfg.spike_every) == 0:
 					cubes.append(VoxelShape.cube(c.lp + nl * vs, sz * 0.7, pal.color("ice", "accent"), float(cfg.spike_energy), 1.0, 0.6))
 		"wet":
@@ -280,7 +292,7 @@ func _draw(a: float, step_n: int) -> void:
 				if not _alive(c) or float(c.d) > reach or not _kept(c, float(c.d) / maxf(radius, 0.001)):
 					continue
 				var col := (c.c as Color).darkened(float(cfg.darken)).lerp(VfxData.col("vfx.wound.wet_tint"), float(cfg.tint_k))
-				cubes.append(VoxelShape.cube(c.lp, sz, col, 0.0, 0.0, 1.0))
+				cubes.append(VoxelShape.cube(c.lp, sz * float(c.s), col, 0.0, 0.0, 1.0))
 		"bruise":
 			for c: Dictionary in cells:
 				if not _alive(c) or float(c.d) > reach:
@@ -300,7 +312,7 @@ func _draw(a: float, step_n: int) -> void:
 				if school == "telekinesis" and d > float(cfg.rim_from) and t < float(cfg.rim_s):
 					col = pal.color("telekinesis", "body")
 					e = float(cfg.rim_energy)
-				cubes.append(VoxelShape.cube(c.lp, sz, col, e, 1.0))
+				cubes.append(VoxelShape.cube(c.lp, sz * float(c.s), col, e, 1.0))
 		"cut":
 			# a thin line across the surface through the contact, opening over its first frames onto red
 			var along := nl.cross(Vector3.UP)
@@ -317,7 +329,7 @@ func _draw(a: float, step_n: int) -> void:
 				if off > vs * float(cfg.width_vox) or len_ > radius * open:
 					continue
 				var col := VfxData.col("vfx.wound.cut_deep") if off < vs * 0.6 else VfxData.col("vfx.wound.cut_flesh")
-				cubes.append(VoxelShape.cube(c.lp, sz, col, 0.0, 1.0, 0.8))
+				cubes.append(VoxelShape.cube(c.lp, sz * float(c.s), col, 0.0, 1.0, 0.8))
 			# the gust's frayed edges: the cloth either side of the cut torn pale, ragged (every other cell)
 			for c: Dictionary in cells:
 				if not _alive(c):
@@ -329,5 +341,5 @@ func _draw(a: float, step_n: int) -> void:
 					continue
 				if int(c.h) % 2 == 0:
 					continue
-				cubes.append(VoxelShape.cube(c.lp, sz, (c.c as Color).lerp(VfxData.col("vfx.wound.fray"), float(cfg.fray_k)), 0.0, 1.0))
+				cubes.append(VoxelShape.cube(c.lp, sz * float(c.s), (c.c as Color).lerp(VfxData.col("vfx.wound.fray"), float(cfg.fray_k)), 0.0, 1.0))
 	shape.set_cubes(cubes)

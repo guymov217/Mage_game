@@ -3,8 +3,10 @@ extends "res://tests/film_harder.gd"
 ## Not a suite.
 ##   -- --probe film_stars film      ORDAN_FILM_ONLY=...  ORDAN_FILM_HARD=<JSON rows as film_harder's>: also headless, to learn who sees them
 ##   -- --probe film_stars ice       ORDAN_FILM_OUT=<folder>: ice_library.png
+## Only the courtyard and the library have walls of stone a man can meet, and both are dark: a lamp of the film's own hangs by the wall.
 const STARS := [
-	["wall", "courtyard", 2, [5.2, -4.4], [7.3, -4.8], "torso", [7.6, 1.35, -8.0], [8.5, 1.1, -4.9], 56.0, [9.95, 1.35, -4.9], 2.0, true],
+	["one", "courtyard", 2, [5.2, -4.4], [7.3, -4.8], "head", [7.6, 1.35, -7.6], [8.9, 1.1, -4.8], 50.0, [9.95, 1.35, -4.9], 2.0, true],
+	["two", "courtyard", 2, [5.0, 4.4], [7.6, 4.6], "head", [7.4, 1.4, 7.4], [9.0, 1.1, 4.7], 50.0, [9.95, 1.7, 4.7], 2.0, true],
 ]
 
 
@@ -30,6 +32,26 @@ func _court(arena := "courtyard", players := 2) -> DuelMatch:
 	m.court.knock.slammed.connect(func(f: Fighter, hit: Dictionary, _who: int) -> void:
 		print("FILM slam ", hit.part.part_name, " %.2f m from his head, %.1f m/s, on " % [(hit.at as Vector3).distance_to(f.head.global_position), hit.speed], hit.wall.name))
 	return m
+
+
+## The throw, and then a look at the face he has after it.
+func _smash(m: DuelMatch, row: Array) -> void:
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(1.0, 0.9, 0.76)
+	lamp.light_energy = float(OS.get_environment("LAMP")) if OS.has_environment("LAMP") else 2.2
+	lamp.omni_range = 9.0
+	m.court.add_child(lamp)
+	lamp.global_position = Vector3(7.2, 3.2, _v(row[6]).z * 0.85)
+	await super(m, row)
+	_roll(true)
+	var f := m.wizard(1).f
+	for k in 200:
+		await Kit.steps(self, 1)
+		var face := f.head.global_basis.z.slide(Vector3.UP).normalized()
+		var want := f.head.global_position + face.rotated(Vector3.UP, 0.45) * 1.15 + Vector3.UP * 0.12
+		cam_at = cam_at.lerp(want, 0.05)
+		cam_to = cam_to.lerp(f.head.global_position, 0.1)
+	_roll(false)
 
 
 ## A large Ice Bolt breaks on a bookcase's stone foot or whatever stands there, and lies in the room's own light.
