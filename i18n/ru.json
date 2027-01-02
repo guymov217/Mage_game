@@ -1193,5 +1193,9 @@
  "Take ribbon out": "Вынуть ленту",
  "Not now": "Не сейчас",
  "All four ribbons are in use. Which one comes out?": "Все четыре ленты заняты. Какую вынуть?",
- "Come near, and a molten boulder rolls at you.": "Подойди ближе, и раскалённый валун покатится на тебя."
+ "Come near, and a molten boulder rolls at you.": "Подойди ближе, и раскалённый валун покатится на тебя.",
+ "Book size": "Размер книги",
+ "Small": "Маленький",
+ "Medium": "Средний",
+ "Large": "Большой"
 }

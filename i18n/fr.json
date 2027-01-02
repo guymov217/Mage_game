@@ -1193,5 +1193,9 @@
  "Take ribbon out": "Retirer le ruban",
  "Not now": "Pas maintenant",
  "All four ribbons are in use. Which one comes out?": "Les quatre rubans sont pris. Lequel retirer ?",
- "Come near, and a molten boulder rolls at you.": "Approchez, et un rocher en fusion roule vers vous."
+ "Come near, and a molten boulder rolls at you.": "Approchez, et un rocher en fusion roule vers vous.",
+ "Book size": "Taille du grimoire",
+ "Small": "Petite",
+ "Medium": "Moyenne",
+ "Large": "Grande"
 }

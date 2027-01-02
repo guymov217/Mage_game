@@ -1193,5 +1193,9 @@
  "Take ribbon out": "Togli il nastro",
  "Not now": "Non ora",
  "All four ribbons are in use. Which one comes out?": "Tutti e quattro i nastri sono in uso. Quale togli?",
- "Come near, and a molten boulder rolls at you.": "Avvicinati, e un masso fuso rotola verso di te."
+ "Come near, and a molten boulder rolls at you.": "Avvicinati, e un masso fuso rotola verso di te.",
+ "Book size": "Dimensione del libro",
+ "Small": "Piccola",
+ "Medium": "Media",
+ "Large": "Grande"
 }

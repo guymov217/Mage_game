@@ -1193,5 +1193,9 @@
  "Take ribbon out": "Kurdeleyi çıkar",
  "Not now": "Şimdi değil",
  "All four ribbons are in use. Which one comes out?": "Dört kurdele de kullanımda. Hangisi çıksın?",
- "Come near, and a molten boulder rolls at you.": "Yaklaşırsan erimiş bir kaya sana doğru yuvarlanır."
+ "Come near, and a molten boulder rolls at you.": "Yaklaşırsan erimiş bir kaya sana doğru yuvarlanır.",
+ "Book size": "Kitap boyutu",
+ "Small": "Küçük",
+ "Medium": "Orta",
+ "Large": "Büyük"
 }

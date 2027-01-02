@@ -1520,6 +1520,7 @@ test_people_walk
 test_pairs_u_returns
 test_combat_glance
 test_book_ribbons
+test_book_size
 test_spell_line
 test_book_cloths
 test_book_names

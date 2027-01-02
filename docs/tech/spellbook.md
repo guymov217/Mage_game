@@ -16,6 +16,9 @@ puts in himself in the academy's book, say which four. It is the academy's book:
 | the empty hand's button | the Ward: the book is gone in the same step, and lowering the Ward gives the same page back |
 | Esc | lets the mouse go, and puts the book away |
 
+Its size is his choice: "Book size" in the settings, Small, Medium or Large (0.85, 1, 1.2 of `book.size`; `book_size.gd`, saved as
+`settings.book_size`). On his own screen alone, and at once; everybody else sees every book in the one size.
+
 He can walk, dash, jump, draw and fire with it open; coming down from his own leap, even when it stings his shins
 (`res.fall`), shuts nothing. **The price: no Ward while he reads.** A blow, a push, a fall, a grip,
 ice, sleep or a lost hand claps it shut; a page flies out of it and he has lost his place. One hand left: no book.

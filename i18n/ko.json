@@ -1193,5 +1193,9 @@
  "Take ribbon out": "리본 빼기",
  "Not now": "나중에",
  "All four ribbons are in use. Which one comes out?": "리본 네 개를 모두 쓰고 있어요. 어느 것을 뺄까요?",
- "Come near, and a molten boulder rolls at you.": "가까이 가면 녹아내린 바위가 굴러온다."
+ "Come near, and a molten boulder rolls at you.": "가까이 가면 녹아내린 바위가 굴러온다.",
+ "Book size": "책 크기",
+ "Small": "작게",
+ "Medium": "보통",
+ "Large": "크게"
 }

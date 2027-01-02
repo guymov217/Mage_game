@@ -2,7 +2,7 @@ extends Node
 ## Stills of the settings page alone (main.gd -- --probe settings_shot): SHOT_DIR=dir, LANGS=en,de (codes). No academy
 ## behind it, so it takes seconds. Prints where the last row ends.
 const ROWS := [["language", "Language"], ["audio", "Sound"], ["buttons", "Draw with left click"], ["motion", "Normal shake"],
-	["vision", "Color aid off"], ["names", "Spell names", "Discoveries"], ["guidance", "Guidance on"],
+	["vision", "Color aid off"], ["names", "Spell names", "Discoveries"], ["book_size", "Book size", "Medium"], ["guidance", "Guidance on"],
 	["aim", "Aim sensitivity", 100], ["draw", "Draw sensitivity", 100], ["back", "Back"]]
 
 

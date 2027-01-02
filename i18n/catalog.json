@@ -3730,5 +3730,17 @@
  ],
  "Come near, and a molten boulder rolls at you.": [
   "scripts/ordan/book/grimoire.gd"
+ ],
+ "Book size": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Small": [
+  "scripts/ordan/book/book_size.gd"
+ ],
+ "Medium": [
+  "scripts/ordan/book/book_size.gd"
+ ],
+ "Large": [
+  "scripts/ordan/book/book_size.gd"
  ]
 }

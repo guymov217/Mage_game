@@ -1193,5 +1193,9 @@
  "Take ribbon out": "Quitar cinta",
  "Not now": "Ahora no",
  "All four ribbons are in use. Which one comes out?": "Las cuatro cintas están en uso. ¿Cuál sale?",
- "Come near, and a molten boulder rolls at you.": "Acércate y una roca fundida rodará hacia ti."
+ "Come near, and a molten boulder rolls at you.": "Acércate y una roca fundida rodará hacia ti.",
+ "Book size": "Tamaño del libro",
+ "Small": "Pequeño",
+ "Medium": "Mediano",
+ "Large": "Grande"
 }

@@ -1,6 +1,7 @@
 extends "res://tests/film_book.gd"
 ## The spellbook as the game has it, in a real duel, photographed at full size.   SHOT_DIR=<folder>  LANGUAGE=<code>
 ##   -- --probe book_round battle <arena> [name]     his own view with the book held up, and from close by: <name>.png, <name>_close.png
+##   -- --probe book_round rival <arena>     what the one he fights sees of it: rival.png, rival_close.png
 ##   -- --probe book_round blind hand | market | library      the blind test: only the two leaves, no words, no ribbons: hand_01.png ..
 ##                                                            hand: in the market at 1280x720; the other two at 1920x1080
 const Blind := preload("res://tests/book_blind.gd")
@@ -17,6 +18,8 @@ func _run() -> void:
 	get_viewport().disable_3d = true
 	if has("blind"):
 		await _hand(args[args.find("blind") + 1])
+	elif has("rival"):
+		await _rival(args[args.find("rival") + 1])
 	else:
 		var at := args.find("battle")
 		await _real(args[at + 1], args[at + 2] if args.size() > at + 2 else "battle")
@@ -78,6 +81,25 @@ func _real(arena: String, name_: String) -> void:
 	await frames(20)
 	check(DuelMatch.Book.is_open(m.wizard(0)), "the book is open in his hand")
 	await still(name_)
+
+
+## From behind the other one's shoulder, as his own camera stands, and from two steps before the reader.
+func _rival(arena: String) -> void:
+	var v := await _up(arena)
+	var him := m.wizard(1).f.torso.global_position
+	var me := m.wizard(0).f.torso.global_position
+	var to := (me - him).normalized()
+	side_cam = Camera3D.new()
+	add_child(side_cam)
+	side_cam.current = true
+	side_cam.fov = m.inputs[0].cam.fov
+	side_cam.look_at_from_position(him - to * 2.6 + to.cross(UP) * 0.7 + UP * 1.0, me + UP * 0.3)
+	await frames(6)
+	await still("rival")
+	side_cam.fov = 45.0
+	side_cam.look_at_from_position(me + to * -2.6 + to.cross(UP) * 0.5 + UP * 0.9, me + UP * 0.3)
+	await frames(6)
+	await still("rival_close")
 
 
 func _hand(kind: String) -> void:

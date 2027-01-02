@@ -1193,5 +1193,9 @@
  "Take ribbon out": "リボンを外す",
  "Not now": "今はやめる",
  "All four ribbons are in use. Which one comes out?": "リボンは4本とも使用中。どれを外す？",
- "Come near, and a molten boulder rolls at you.": "近づくと、溶けた大岩が転がってくる。"
+ "Come near, and a molten boulder rolls at you.": "近づくと、溶けた大岩が転がってくる。",
+ "Book size": "本の大きさ",
+ "Small": "小",
+ "Medium": "中",
+ "Large": "大"
 }

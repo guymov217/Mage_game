@@ -13,6 +13,7 @@ const StoryGlyphs := preload("res://scripts/ordan/hub/story_glyphs.gd")
 const Mix := preload("res://scripts/ordan/sound_mix.gd")
 const MouseSensitivity := preload("res://scripts/ordan/mouse_sensitivity.gd")
 
+const BookSize := preload("res://scripts/ordan/book/book_size.gd")
 const BookStage := preload("res://scripts/ordan/book/book_stage.gd")
 var headless := true
 var scene: Node                  # AcademyHub, spell lab, embedded league client or local DuelMatch
@@ -750,6 +751,7 @@ func open_pause(which := "main", focus_id := "") -> void:
 				_: list.append(["motion","Normal shake"])
 			list.append(["vision", Vision.caption(prefs)])
 			list.append(["names", "Spell names", {"off": "Off", "discoveries": "Discoveries"}.get(OrdanHud.name_mode(), "Always")])
+			list.append(["book_size", "Book size", BookSize.label(prefs)])
 			list.append(["guidance", "Guidance on" if Path.enabled() else "Guidance off"])
 			list.append([MouseSensitivity.AIM,"Aim sensitivity",MouseSensitivity.percent(prefs,MouseSensitivity.AIM)])
 			list.append([MouseSensitivity.DRAW,"Draw sensitivity",MouseSensitivity.percent(prefs,MouseSensitivity.DRAW)])
@@ -840,7 +842,7 @@ func _on_pause(id: String) -> void:
 		set_guidance(not Path.enabled())
 		open_pause("settings", id)
 		return
-	if id in ["buttons","motion","vision","names",MouseSensitivity.AIM,MouseSensitivity.DRAW]:
+	if id in ["buttons","motion","vision","names","book_size",MouseSensitivity.AIM,MouseSensitivity.DRAW]:
 		var saved: Variant = Save.get_value("settings",{})
 		var prefs: Dictionary = saved.duplicate() if saved is Dictionary else {}
 		if id=="buttons":
@@ -852,6 +854,9 @@ func _on_pause(id: String) -> void:
 			get_tree().call_group(&"ordan_mouse_preferences","set_mouse_preferences",prefs)
 		elif id=="names":
 			prefs.spell_names = {"always": "discoveries", "discoveries": "off", "off": "always"}[OrdanHud.name_mode()]
+		elif id=="book_size":
+			prefs.book_size = BookSize.next(prefs)
+			get_tree().call_group(&"ordan_book_size","set_book_size",prefs)
 		elif id=="vision":
 			prefs.color_vision = Vision.next_mode(prefs.get("color_vision","standard"))
 		else:

@@ -1193,5 +1193,9 @@
  "Take ribbon out": "เอาริบบิ้นออก",
  "Not now": "ไว้ก่อน",
  "All four ribbons are in use. Which one comes out?": "ริบบิ้นทั้งสี่ถูกใช้อยู่ จะเอาเส้นไหนออก?",
- "Come near, and a molten boulder rolls at you.": "เข้าใกล้เมื่อไร หินหลอมเหลวจะกลิ้งเข้าใส่"
+ "Come near, and a molten boulder rolls at you.": "เข้าใกล้เมื่อไร หินหลอมเหลวจะกลิ้งเข้าใส่",
+ "Book size": "ขนาดตำรา",
+ "Small": "เล็ก",
+ "Medium": "กลาง",
+ "Large": "ใหญ่"
 }

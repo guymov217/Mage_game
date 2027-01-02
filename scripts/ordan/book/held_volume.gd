@@ -6,6 +6,7 @@ extends Node3D
 ## pages of scribble and ribbons without a sign: the recipe is never drawn on their screens, nor sent to them.
 ##   await cut(card)     its two leaves cut from cells and kept, one a frame: a page is cut before the fight, never when it is opened
 ##   set_recipe(card, ribbons, page)     shows it; ribbons: the cards of all pages, in order
+const Size := preload("res://scripts/ordan/book/book_size.gd")
 const Endings := preload("res://scripts/ordan/book/ending_help.gd")
 const Book := preload("res://scripts/ordan/book/grimoire.gd")
 const Model := preload("res://scripts/ordan/book/book_model.gd")
@@ -56,6 +57,7 @@ var _off := Vector3.INF          ## the wrist from his trunk, eased: the page mu
 var _loose_t := -1.0
 var _loose_v := Vector3.ZERO
 var _mine := false
+var _times := 1.0                ## the size he chose in the settings, for his own eye alone
 var _frame := Basis.IDENTITY     ## how the open book is turned, and how far its cover and its page are from the palm
 var _planes := Vector2.ZERO
 
@@ -66,6 +68,8 @@ func _init() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	process_priority = 20        # after the camera has its place
 	set_process(false)
+	add_to_group(&"ordan_book_size")
+	set_book_size(Save.get_value("settings", {}))
 	add_child(book)
 	_boards.assign([book.left, book.right])
 	for i in 2:
@@ -390,6 +394,11 @@ func _follow(dt: float) -> void:
 		_hold(fore, side, trunk + _off)
 
 
+## The settings page changes it under an open book too.
+func set_book_size(prefs: Variant) -> void:
+	_times = Size.times(prefs)
+
+
 ## In the recording of a finished match (ReplayStage): open in that hand, and like everybody else's.
 func replay(on: bool, wrist := Vector3.ZERO, forward := Vector3.FORWARD, side := "L") -> void:
 	visible = on
@@ -411,7 +420,7 @@ func _place(wrist: Vector3, forward: Vector3, side: String) -> void:
 	if _mine:
 		n = (cam.global_basis.z + Vector3.UP * lerpf(0.24, 0.10, rise) - out * 0.09).normalized()
 		# (an eye drawn in by a wall behind him must not find the book filling the picture)
-		zoom = lerpf(float(size[1]), float(size[2]), rise) * clampf(cam.global_position.distance_to(wrist) / float(size[3]), 0.35, 1.0)
+		zoom = lerpf(float(size[1]), float(size[2]), rise) * _times * clampf(cam.global_position.distance_to(wrist) / float(size[3]), 0.35, 1.0)
 	if open:
 		zoom *= lerpf(1.0, 0.45, _fold)
 	var edge := -1.0 if side == "L" else 1.0
