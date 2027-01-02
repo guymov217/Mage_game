@@ -256,48 +256,85 @@ static func show_slam(at: Vector3, normal: Vector3, speed: float) -> void:
 	if not is_instance_valid(fx) or fx.headless:
 		return
 	Sfx.play("thud", at, clampf(speed / 6.0, 0.5, 1.0))
-	fx.burst("dust", at, 9, normal, 0.5, Color("c5a2db"))
+	fx.burst("dust", at, 9, normal, 0.5, Color("d6cbb8"))
 	fx.burst("debris", at, 8, normal, 0.6, Color("d2b086"))
-	var sparks := Stars.new()
-	fx.add_child(sparks)
-	sparks.global_position = at
-	sparks.build(normal)
 
 
-## Three little stars spring from the stone and tumble back under gravity.
-## The meshes are cosmetic, scoped to this round, and never block the wand.
+## The stone met his head or his shoulders: that, and nothing else, makes him see stars.
+static func on_the_head(f: Fighter, hit: Dictionary) -> bool:
+	var part := hit.get("part") as VoxelPart
+	if not f.alive or not is_instance_valid(part) or not is_instance_valid(f.head) or f.head.severed or f.head.missing:
+		return false
+	return part == f.head or (String(part.part_name) in ["torso", "upperArmL", "upperArmR"] \
+		and (hit.at as Vector3).distance_to(f.head.global_position) < Tuning.f("party.stars_reach_m") * f.S)
+
+
+static func show_stars(f: Fighter) -> void:
+	var fx := Fx.current
+	if not is_instance_valid(fx) or fx.headless or not is_instance_valid(f) or not is_instance_valid(f.head):
+		return
+	for n in fx.get_children():
+		if n is Stars and n.f == f:
+			n.age = 0.0      # (struck again: they go round anew)
+			return
+	var stars := Stars.new()
+	stars.f = f
+	fx.add_child(stars)
+
+
+## Four little yellow five-pointed stars go round over his head, each a handful of voxels, turned to whoever looks, in the
+## light of the room like all else. They follow his head wherever he flies or lies, and never block the wand.
 class Stars extends Node3D:
+	const N := 4
+	const LIFE := 0.85
+	static var _mesh: ArrayMesh
+	var f: Fighter
 	var age := 0.0
-	var velocities: Array[Vector3] = []
 
-	func build(normal: Vector3) -> void:
-		var tangent := Vector3.UP.cross(normal).normalized()
+	static func mesh() -> ArrayMesh:
+		if _mesh != null:
+			return _mesh
+		var ring := PackedVector2Array()
+		for i in 10:
+			ring.append(Vector2.UP.rotated(TAU * i / 10.0) * (6.4 if i % 2 == 0 else 2.9) * Vector2(1, -1))
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var block := BoxMesh.new()
-		block.size = Vector3(0.105, 0.105, 0.105)
-		var gold := StandardMaterial3D.new()
-		gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		gold.albedo_color = Color(1.9, 1.36, 0.38)
-		var lilac := gold.duplicate() as StandardMaterial3D
-		lilac.albedo_color = Color(1.32, 0.6, 2.0)
-		for j in [-1, 0, 1]:
-			var star := Node3D.new()
+		block.size = Vector3(1.0, 1.0, 2.2) * 0.022
+		for x in range(-6, 7):
+			for y in range(-6, 7):
+				if Geometry2D.is_point_in_polygon(Vector2(x, y), ring):
+					st.append_from(block, 0, Transform3D(Basis(), Vector3(x, y, 0) * 0.022))
+		_mesh = st.commit()
+		var yellow := StandardMaterial3D.new()
+		yellow.albedo_color = Color("ffd21f")
+		yellow.roughness = 0.6
+		yellow.emission_enabled = true      # (a little of its own, or a dark library swallows it)
+		yellow.emission = Color("ffc414")
+		yellow.emission_energy_multiplier = 0.45
+		_mesh.surface_set_material(0, yellow)
+		return _mesh
+
+	func _ready() -> void:
+		for i in N:
+			var star := MeshInstance3D.new()
+			star.mesh = mesh()
+			star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(star)
-			velocities.append(normal * 1.4 + tangent * j * 1.9 + Vector3.UP * (4.6 if j == 0 else 3.7))
-			for axis in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
-				var beam := MeshInstance3D.new()
-				beam.mesh = block
-				beam.scale = Vector3.ONE * 0.68 + axis * 2.4
-				beam.material_override = lilac if j == 0 else gold
-				beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				star.add_child(beam)
+		_process(0.0)
 
 	func _process(dt: float) -> void:
 		age += dt
-		if age >= 0.7:
+		if age >= LIFE or not is_instance_valid(f) or not is_instance_valid(f.head) or not f.head.is_inside_tree():
 			queue_free()
 			return
-		for i in velocities.size():
+		var size := clampf(f.grown, 0.8, 1.6)
+		global_position = f.head.get_global_transform_interpolated().origin + Vector3.UP * 0.3 * size
+		var lens := get_viewport().get_camera_3d()
+		var out_ := smoothstep(0.0, 0.1, age) * (1.0 - smoothstep(LIFE - 0.15, LIFE, age))
+		for i in N:
+			var a := TAU * (float(i) / N + age * 1.25)
 			var star := get_child(i) as Node3D
-			star.position = velocities[i] * age + Vector3.DOWN * (5.7 * age * age)
-			star.rotation = Vector3(age * 3.2, age * 4.0, (age + i) * 7.0)
-			star.scale = Vector3.ONE * maxf(0.01, 1.0 - smoothstep(0.32, 0.7, age))
+			star.position = Vector3(cos(a), 0.12 * sin(a * 2.0), sin(a)) * 0.36 * size * lerpf(0.5, 1.0, out_)
+			var to_lens := lens.global_basis if is_instance_valid(lens) else Basis()
+			star.global_basis = (to_lens * Basis(Vector3.BACK, sin(age * 9.0 + i) * 0.35)).scaled(Vector3.ONE * maxf(0.01, out_) * size)

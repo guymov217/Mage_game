@@ -171,6 +171,7 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 		_court.knock.crash.wounded.connect(_crash.bind(_generation))
 		if _party:
 			_court.knock.wall_slam.connect(_slam.bind(_generation))
+			_court.knock.saw_stars.connect(_stars.bind(_generation))
 			_court.knock.smashed.connect(_smash.bind(_generation))
 			var slide := _court.get_node_or_null("PartySlide")
 			if slide != null:
@@ -259,6 +260,15 @@ func _slam(at: Vector3, normal: Vector3, speed: float, gen: int) -> void:
 		return
 	# No object or spell ID is needed. The host already resolved the collision.
 	var event := ["slam", 0, at, normal, speed]
+	if _slams.size() < MAX_SLAMS and _valid(event):
+		_slams.append(event)
+
+
+## It was his head: the stars go round it for the guests too.
+func _stars(slot: int, gen: int) -> void:
+	if not _host or gen != _generation or not is_instance_valid(_court) or _court.is_queued_for_deletion():
+		return
+	var event := ["stars", slot]
 	if _slams.size() < MAX_SLAMS and _valid(event):
 		_slams.append(event)
 
@@ -517,6 +527,8 @@ func _valid(a: Variant) -> bool:
 		"slam":
 			return _party and a.size() == 5 and a[1] == 0 and _vec(a[2]) and _vec(a[3]) \
 				and a[3].is_normalized() and absf(a[3].y) <= 0.5 and _scalar(a[4], 40.0) and a[4] >= 0.1
+		"stars":
+			return _party and a.size() == 2 and a[1] >= 0 and a[1] < _court.wizards.size()
 		"smash":
 			return _party and a.size() == 6 and a[1] == 0 and a[2] is String and a[2] in Smash.KINDS and _vec(a[3]) and _vec(a[4]) \
 				and a[4].is_normalized() and _scalar(a[5], 40.0) and a[5] >= 0.1
@@ -566,7 +578,7 @@ func apply(events: Array) -> bool:
 			trims += 1
 			if trims > Curl.LIMIT:
 				return false
-		if a[0] in ["slam", "slide", "crash", "smash"]:
+		if a[0] in ["slam", "slide", "crash", "smash", "stars"]:
 			slams += 1
 			if slams > MAX_SLAMS:
 				return false
@@ -591,6 +603,10 @@ func apply(events: Array) -> bool:
 				preload("res://scripts/duel/school_fx.gd").patch(_court, a[2], a[3], a[4], a[5], a[6])
 			"slam":
 				preload("res://scripts/duel/party_throw.gd").show_slam(a[2], a[3], a[4])
+			"stars":
+				var struck: Wizard = _court.wizards[a[1]]
+				if is_instance_valid(struck):
+					preload("res://scripts/duel/party_throw.gd").show_stars(struck.f)
 			"smash":
 				Smash.show(a[2], a[3], a[4], a[5])
 			"crash":

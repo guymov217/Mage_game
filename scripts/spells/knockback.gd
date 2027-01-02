@@ -45,6 +45,7 @@ const CrashWounds := preload("res://scripts/spells/crash_wounds.gd")
 const PartySmash := preload("res://scripts/duel/party_smash.gd")   # (the aimed throw of the social rooms, and nothing else)
 const MapThings := preload("res://scripts/ordan/maps/map_things.gd")
 signal wall_slam(at: Vector3, normal: Vector3, speed: float)
+signal saw_stars(slot: int)           ## and it was his head or his shoulders (PartyThrow.on_the_head)
 signal slammed(f: Fighter, hit: Dictionary, thrower: int)   ## the same slam for the referee: who met which wall (PartyThrow.contact), thrown by which seat
 signal smashed(what: String, at: Vector3, dir: Vector3, mps: float)   # an aimed throw of the social rooms: what PartySmash.show draws here and on every guest
 signal pushed(f: Fighter, info: Dictionary)       ## every push of a wizard: {P, dv, tier, dir, at, blast, tk}
@@ -1435,6 +1436,9 @@ func _flights(dt: float) -> void:
 					PartyThrow.rebound(f, hit.normal, hit.speed)
 				hits.append({"f":f,"what":hit.wall,"part":hit.part,"at":hit.body_at,"wall_at":hit.at,"speed":hit.speed,"J":body_mass(f)*float(hit.speed),"slam":true})
 				PartyThrow.show_slam(hit.at, hit.normal, hit.speed)
+				if PartyThrow.on_the_head(f, hit):
+					PartyThrow.show_stars(f)
+					saw_stars.emit(f.slot)
 				if fl.has("smash"):
 					smashed.emit("ward" if hit.wall is AcademyWard else String((hit.wall as Object).get_meta("matter", "stone")), hit.at, -(hit.normal as Vector3), hit.speed)
 				crash.crash(f, fl, hit.wall, hit.at, before.length())

@@ -4,6 +4,7 @@ extends "res://tests/duel_a_kit.gd"
 const Kit := preload("res://tests/duel_c_kit.gd")
 const World := preload("res://scripts/duel/duel_world.gd")
 const Pose := preload("res://scripts/duel/duel_pose.gd")
+const Toss := preload("res://scripts/duel/party_throw.gd")
 const POINT := Vector3(1.0, 1.2, -3.0)
 
 
@@ -82,3 +83,37 @@ func test_regular_and_ranked_courts_reject_slam_events() -> void:
 		wire.bind(m, false)
 		t.check(not wire.apply([["slam", 0, POINT, Vector3.LEFT, 5.0]]), "no replica effects outside Party")
 		await Kit.close(self, m)
+
+
+## Who meets the stone with his head or his shoulders sees stars, and nobody else; the guests are told whose head.
+func test_stars_go_round_a_struck_head_only() -> void:
+	var wire := World.new()
+	var m := Kit.start(self, {"mode": "net", "party": true})
+	wire.bind(m, true)
+	var f := m.wizard(1).f
+	var head := f.head.global_position
+	t.check(Toss.on_the_head(f, {"part": f.head, "at": head}), "his head")
+	t.check(Toss.on_the_head(f, {"part": f.by_name.upperArmL, "at": head + Vector3(0.2, -0.3, 0)}), "his shoulder")
+	t.check(not Toss.on_the_head(f, {"part": f.torso, "at": head + Vector3.DOWN * 0.7}), "not his belly")
+	t.check(not Toss.on_the_head(f, {"part": f.by_name.shinR, "at": head + Vector3.DOWN * 0.3}), "not a shin, however high")
+	m.court.knock.saw_stars.emit(1)
+	var cue := wire.drain()
+	t.eq(cue, [["stars", 1]], "told once")
+	f.alive = false
+	t.check(not Toss.on_the_head(f, {"part": f.head, "at": head}), "the dead see none")
+	f.alive = true
+	await Kit.close(self, m)
+	m = Kit.start(self, {"mode": "net", "party": true, "replica": true, "local_slot": 1})
+	wire.bind(m, false)
+	t.check(wire.apply(bytes_to_var(var_to_bytes(cue))), "a guest takes it")
+	for bad: Array in [["stars", 2], ["stars", -1], ["stars", 1, 0], ["stars", "1"]]:
+		t.check(not wire.apply([bad]), "refused: %s" % [bad])
+	var stars := Toss.Stars.new()
+	stars.f = m.wizard(1).f
+	m.court.add_child(stars)
+	t.check(stars.get_child_count() == 4 and (stars.get_child(0) as MeshInstance3D).mesh.get_aabb().size.x > 0.22, "four of them, big enough to read")
+	await Kit.steps(self, 60)
+	t.check(is_instance_valid(stars) and stars.global_position.distance_to(stars.f.head.global_position) < 0.5, "round his head")
+	await Kit.steps(self, 90)
+	t.check(not is_instance_valid(stars), "gone within the second")
+	await Kit.close(self, m)
