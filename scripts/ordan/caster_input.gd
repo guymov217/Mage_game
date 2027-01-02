@@ -50,6 +50,7 @@ var wizard: Wizard
 var cam: MagisterCam
 var trial_tremor := 0.0
 var arm_load := 0.0               # 0..1: matter caked on the wand arm: pen and eye come round this much less for the same hand
+var told_share := 1.0              # a guest's own seat: what the host says of look_share() (duel_pose.gd); his copy of the body knows no mud
 var trial_walk := 1.0
 var trial_guard := false
 var dominant_hand := Stroke.Hand.RIGHT
@@ -660,18 +661,30 @@ func unpress(h: int) -> void:
 ## The mouse moved `rel` px: the pen's motion while a stroke is drawn, else the camera turns (free aim, a charge waiting
 ## included). The bot's only pen path (pen_to stays internal).
 func look(rel: Vector2) -> void:
-	rel *= 1.0 - arm_load
+	steer(rel * (absf(look_share()) if drawing else look_share()))
+
+
+## What of the hand's motion arrives: mud on the arm and poppy slow pen and eye; below zero the eye goes the other way
+## (the pen never does).
+func look_share() -> float:
+	var k := 1.0 - arm_load
 	if is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_poppy") and not wizard.f.has_meta(&"ord_clear_mind"):
-		rel *= Tuning.f("combo.poppy.slow_mult")
+		k *= Tuning.f("combo.poppy.slow_mult")
+	if cam != null and is_instance_valid(cam.wizard) and is_instance_valid(cam.wizard.f) and cam.wizard.f.has_meta(&"psychic_step"):
+		var turn: Variant = cam.wizard.f.get_meta(&"psychic_step")
+		if is_instance_valid(turn) and turn.valid() and turn.invert and turn.pair in ["necromancy+psychic","psychic+necromancy"]:
+			k = -k
+	return k
+
+
+## The motion itself, its share already taken: a guest's camera took it on his own screen (DuelCommands.input), and where
+## he looks is where he shoots.
+func steer(rel: Vector2) -> void:
 	if fire_held and not drawing and beam_circle.is_valid() and beam_circle.call(rel):
 		return
 	if drawing:
 		pen_to(pen + rel)
 	elif cam != null:
-		if is_instance_valid(cam.wizard) and is_instance_valid(cam.wizard.f) and cam.wizard.f.has_meta(&"psychic_step"):
-			var turn: Variant = cam.wizard.f.get_meta(&"psychic_step")
-			if is_instance_valid(turn) and turn.valid() and turn.invert and turn.pair in ["necromancy+psychic","psychic+necromancy"]:
-				rel = -rel
 		cam.turn(rel)
 
 

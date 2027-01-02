@@ -141,6 +141,9 @@ func _fighter(m: DuelMatch, s: int, recipient: int, batch: BodyBatch) -> Diction
 	# recipients, and wound pages cannot reconstruct a failing heart.
 	if s == recipient:
 		data.vitality = f.vitality()
+		var share := ci.look_share()
+		if share != 1.0:
+			data.share = share   # (mud on his arm, poppy: his own camera and ink are slowed alike, DuelCommands.input)
 	if m.court.wizards.size() > 2 or m.opts.coop:
 		# Includes players who left the room with their body still intact.
 		data.out = m.court.rules.out.has(w.get_instance_id())
@@ -301,6 +304,8 @@ func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
 			f.set_meta(&"ord_remote_vitality", sample)
 		elif f.has_meta(&"ord_remote_vitality"):
 			f.remove_meta(&"ord_remote_vitality")
+		var share: Variant = data.get("share")
+		ci.told_share = clampf(share, -1.0, 1.0) if share is float and is_finite(share) else 1.0
 	f.on_ground = data.ground
 	var hurt := m.court.rules.voxels_lost(w) < int(data.lost)
 	_parts(f, data.body, data.scars)

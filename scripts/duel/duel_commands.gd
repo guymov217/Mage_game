@@ -150,7 +150,7 @@ func input(ev: InputEvent, ci: CasterInput) -> bool:
 		if _pen >= 0:
 			var ov := ci.cam.overlay
 			var previous := ov.pen_fit
-			_raw_pen += rel
+			_raw_pen += rel * absf(ci.told_share)   # (the host slows what is sent: raw)
 			ov.move_pen(_raw_pen)
 			if is_instance_valid(_ink) and _ink.get_point_count() < MAX_DRAW:
 				# Once the authoritative coloured trace arrives, let it take
@@ -163,7 +163,7 @@ func input(ev: InputEvent, ci: CasterInput) -> bool:
 					_ink.width = maxf(1.5, _canvas.y / 350.0) / ov.pen_fit
 			_draw(rel, _canvas.y)
 		else:
-			ci.cam.turn(rel)
+			ci.cam.turn(rel * ci.told_share)
 			aim(ci.cam.yaw, ci.cam.pitch)
 		return true
 	if ev is InputEventMouseButton:
@@ -322,7 +322,7 @@ func apply(m: DuelMatch, packet: Dictionary, slot: int = 1) -> bool:
 					var delta := Vector2(wrapf(value.x - ci.cam.yaw, -PI, PI), value.y - ci.cam.pitch)
 					var k := deg_to_rad(Tuning.f("camera.sensitivity_deg_per_px"))
 					if k > 0.0:
-						ci.look(-delta / k)
+						ci.steer(-delta / k)   # (his own camera was slowed already, input(): slowed again here the shot went elsewhere)
 			LOOK, PEN:
 				index += 1
 				if e.x == PEN:

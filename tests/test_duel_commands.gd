@@ -248,3 +248,56 @@ func test_large_guest_motion_scales_the_preview_and_keeps_host_samples() -> void
 	host.apply(m, guest.sample(m.round_i))
 	t.check(ov.pen == null and ov.pen_fit == 1.0, "guest fit reset on cancel")
 	await MatchKit.close(self, m)
+
+
+## Mud on the arm, poppy, a turned head: the host says how much of his hand arrives, his own camera and ink take it, and
+## his absolute aim is not slowed a second time.
+func test_what_slows_a_guest_slows_his_own_screen_and_the_host_sees_the_same() -> void:
+	var px := deg_to_rad(Tuning.f("camera.sensitivity_deg_per_px"))
+	for row: Array in [["mud", 0.42, 0.58], ["poppy", 0.0, Tuning.f("combo.poppy.slow_mult")]]:
+		var opts := NET.merged({"foe": "dummy", "headless": true, "seed": 441})
+		var m := MatchKit.start(self, opts)
+		await MatchKit.fight(self, m)
+		var slow := func(on: DuelMatch) -> void:
+			on.inputs[1].arm_load = row[1]
+			if row[0] == "poppy":
+				on.wizard(1).f.set_meta(&"ord_poppy", true)
+		var pose := preload("res://scripts/duel/duel_pose.gd").new()
+		var clean: Dictionary = bytes_to_var(var_to_bytes(pose.capture(m, 1)))
+		slow.call(m)
+		var snap: Dictionary = bytes_to_var(var_to_bytes(pose.capture(m, 1)))
+		t.check(not clean.fighters[1].has("share") and is_equal_approx(snap.fighters[1].get("share", 1.0), row[2]) and not snap.fighters[0].has("share"), "%s: told to him alone" % row[0])
+		m.inputs[1].arm_load = 0.0
+		await MatchKit.close(self, m)
+		m = MatchKit.start(self, opts.merged({"local_slot": 1, "replica": true}, true))
+		pose = preload("res://scripts/duel/duel_pose.gd").new()
+		pose.freeze(m, 1)
+		var ci: CasterInput = m.inputs[1]
+		if not t.check(pose.apply(m, snap) and is_equal_approx(ci.told_share, row[2]), "his screen knows"):
+			await MatchKit.close(self, m)
+			continue
+		ci.cam.yaw = 0.3
+		ci.cam.pitch = 0.0
+		var guest := Commands.new()
+		var turn := InputEventMouseMotion.new()
+		turn.relative = Vector2(deg_to_rad(60.0) / px, 0.0)
+		guest.input(turn, ci)
+		var his := ci.cam.yaw
+		var expected := deg_to_rad(60.0) * float(row[2])
+		t.check(absf(absf(his - 0.3) - expected) < 0.002, "%s: his own eye comes round that much less" % row[0])
+		var packet := guest.sample(snap.round)
+		for bad in [null, NAN, "0.5"]:
+			var broken := snap.duplicate(true)
+			broken.fighters[1].erase("share")
+			if bad != null:
+				broken.fighters[1].share = bad
+			t.check(pose.apply(m, broken) and ci.told_share == 1.0, "nothing said, nothing slowed")
+		await MatchKit.close(self, m)
+		m = MatchKit.start(self, opts)
+		await MatchKit.fight(self, m)
+		slow.call(m)
+		m.inputs[1].cam.yaw = 0.3
+		t.check(Commands.new().apply(m, packet) and absf(wrapf(m.inputs[1].cam.yaw - his, -PI, PI)) < 0.0001, "%s: the host's copy looks where he looks" % row[0])
+		m.inputs[1].arm_load = 0.0
+		m.wizard(1).f.remove_meta(&"ord_poppy")
+		await MatchKit.close(self, m)
