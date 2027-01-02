@@ -13,6 +13,7 @@ extends RefCounted
 ## voxel's own flesh, organ or bone. A bone broken through bends the skin with the limb.
 
 const FineSmooth := preload("res://scripts/fighter/fine_smooth.gd")
+const BlowAhead := preload("res://scripts/fighter/blow_ahead.gd")
 const FILE := "res://data/fine_body.json"
 const CELL := 9   # a cell's numbers: ix, iy, iz (from the grid's corner), its voxel's x, y, z, shade, ao, paint
 ## A sculpted beast's fine voxel (tools/gen_fine_beasts.py) carries its own colour and kind in its
@@ -424,7 +425,13 @@ static func build(f, p: VoxelPart, bn: String, on := true, staged := false) -> v
 		_expose(p, i, false)
 	_wounds(p, bare, 0)
 	if not fine.get("beast", false) and (fine.d as Dictionary).has("k"):
-		_fill_look(p)
+		_fill_rows(p)
+		var look := _fill_look(p)
+		if not look.has("at"):
+			look["at"] = 0
+			BlowAhead.want(_fill_ahead.bind(look))
+			if not (fine.get("over", PackedInt32Array()) as PackedInt32Array).is_empty():
+				BlowAhead.want(_loose_ahead.bind(weakref(p)))
 	if p.alive_count < p.fx.size():
 		_fill(p, [], true)
 	if p.dangle_mm != null:
@@ -583,6 +590,11 @@ static func _guest_set(a: VoxelPart, cells: Array, there: bool) -> void:
 	var gone: Dictionary = fine.get("gone", {})
 	var touched := false
 	var par: PackedInt32Array = fine.par
+	var drawn: bool = fine.get("mm") != null
+	var xf: Array
+	var xf0: Array
+	var swell: Dictionary
+	var away := Basis.from_scale(Vector3.ZERO)
 	for s: int in cells:
 		if there == not gone.has(s):
 			continue
@@ -600,18 +612,22 @@ static func _guest_set(a: VoxelPart, cells: Array, there: bool) -> void:
 				var hj: int = par[s]
 				hm.set_instance_transform(s, t if there and hj >= 0 and a.alive[hj] == 1 and not (fine.get("tucked", {}) as Dictionary).has(s) else Transform3D(Basis().scaled(Vector3.ZERO), t.origin))
 			continue
-		_own_places(fine)
-		gone = fine.gone
-		var x0: Transform3D = (fine.xf0 as Array)[s]
+		if not touched:
+			touched = true
+			_own_places(fine)
+			gone = fine.gone
+			xf = fine.xf
+			xf0 = fine.xf0
+			swell = fine.swell
+		var x0: Transform3D = xf0[s]
 		if there:
 			gone.erase(s)
-			(fine.swell as Dictionary).erase(s)
-			(fine.xf as Array)[s] = x0
+			swell.erase(s)
+			xf[s] = x0
 		else:
 			gone[s] = true
-			(fine.xf as Array)[s] = Transform3D(Basis.from_scale(Vector3.ZERO), x0.origin)
-		touched = true
-		if fine.get("mm") != null:
+			xf[s] = Transform3D(away, x0.origin)
+		if drawn:
 			var j: int = par[s]
 			var at := _slot(fine, s)
 			(at[0] as MultiMesh).set_instance_transform(at[1], at[2] if there and j >= 0 and a.alive[j] == 1 else Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
@@ -688,12 +704,18 @@ static func loose_cloth(c: VoxelPart, out_m := -1.0) -> Array:
 	var mx := out_m * c.part_scale if out_m >= 0.0 else float((fa.get("d", {}) as Dictionary).get("shell_max", INF)) * c.part_scale
 	if mx == INF:
 		return loose
-	var over: PackedInt32Array = fa.get("over", PackedInt32Array())
-	var x0: Array = fa.get("xf0", fa.xf)
-	for s in over:
-		if _box_away((x0[s] as Transform3D).origin, c.half_ext) > mx:
-			loose.append(s)
-	return loose
+	# (The same cells for every man of this build and size: looked for once, BlowAhead.)
+	var key := "%s|%s|%s|%s|%s" % [String(fa.get("build", "")).get_slice("~", 0), String(c.part_name), c.vf * c.part_scale, c.half_ext, mx]
+	if not _loose_maps.has(key):
+		var over: PackedInt32Array = fa.get("over", PackedInt32Array())
+		var x0: Array = fa.get("xf0", fa.xf)
+		var he := c.half_ext
+		for s in over:
+			if _box_away((x0[s] as Transform3D).origin, he) > mx:
+				loose.append(s)
+		_loose_maps[key] = loose
+	return (_loose_maps[key] as Array).duplicate()
+static var _loose_maps := {}
 
 ## (Ordan) Fine voxels `cells` of part `a` drawn (`there`) or not: the show probes' stills put a wizard's robe out of the
 ## way of a cut face for a photo, and back (the drawing only).
@@ -1796,14 +1818,22 @@ static func shown(p: VoxelPart, indices: Array, on: bool) -> void:
 			fine.band_was = INF
 		var wounds: Dictionary = fine.wound
 		var bare := PackedInt32Array()
+		var now := PackedInt32Array()
 		for q in looked.size() / 2:
 			var i := looked[q * 2]
 			if looked[q * 2 + 1] == 1:
 				if not wounds.has(i):
-					_expose(p, i, false)
-					bare.append(i)
+					now.append(i)
 			elif wounds.has(i):
+				# (In the order they were met: a cell's place left by one is the next one's.)
+				if not now.is_empty():
+					_expose_all(p, now)
+					bare.append_array(now)
+					now.clear()
 				_cover(p, i)
+		if not now.is_empty():
+			_expose_all(p, now)
+			bare.append_array(now)
 		_wounds(p, bare, 0)
 		_fill(p, indices, on)
 		_crater_glow(p)
@@ -1969,17 +1999,11 @@ static func fill_at(p: VoxelPart, i: int) -> Transform3D:
 			return Transform3D(Basis.from_scale(Vector3.ZERO), c)
 		size = hi - lo
 		c += ((lo + hi) * 0.5 - Vector3.ONE) * fsz
-	var t := mapped(p, p.fine.d, c, FILL_BIG if code == DEEP else 1.0)
+	var look := _fill_look(p)
+	var k: float = look.k[i] if look.said[i] == 1 and float(look.vox) == p.vf * p.part_scale else k_at(p, p.fine.d, c)   # (worked out when it was asked: _shut_in)
+	var t := Transform3D(Basis.from_scale(Vector3(k, 1.0, k) * (FILL_BIG if code == DEEP else 1.0)), Vector3(c.x * k, c.y, c.z * k))
 	t.basis = t.basis * Basis.from_scale(size)
 	return t
-
-## A voxel deep in him with no voxel of the part beside it: the face the next part is jointed on, no skin of this one over it.
-static func _at_joint(p: VoxelPart, i: int) -> bool:
-	for dd in VoxelPart.AO_FACES:
-		var q: Vector3i = Vector3i(p.fx[i], p.fy[i], p.fz[i]) + (dd[0] as Vector3i)
-		if p._cell(q.x, q.y, q.z) < 0:
-			return true
-	return false
 
 ## What `_may_fill` reads of a part, made once a build, a part and a size (as he is built, not in the first blow): its skin and robe as
 ## a grid of fine voxels, the rows where his skin is bare, and what was answered so far.
@@ -2007,7 +2031,11 @@ static func _fill_look(p: VoxelPart) -> Dictionary:
 		var said := PackedByteArray()
 		said.resize(p.fx.size())
 		said.fill(2)
-		_fill_looks[key] = {"skin": skin, "dim": dim, "bare_rows": bare_rows, "said": said}
+		# (All `_shut_in` reads, so that it is asked ahead of the blows with no part at hand: _fill_ahead. Shared, never changed.)
+		var ks := PackedFloat64Array()
+		ks.resize(p.fx.size())
+		_fill_looks[key] = {"skin": skin, "dim": dim, "bare_rows": bare_rows, "said": said, "k": ks, "d": fine.d, "code": fine.code, "fx": p.fx, "fy": p.fy, "fz": p.fz,
+			"lps": p.local_positions(), "cm": p.cellmap, "grid": p.grid, "fsz": float(fine.fsz), "vox": p.vf * p.part_scale}
 	fine.flook = _fill_looks[key]
 	return fine.flook
 
@@ -2018,44 +2046,150 @@ static func _may_fill(p: VoxelPart, i: int) -> bool:
 	var look := _fill_look(p)
 	var said: int = look.said[i]
 	if said == 2:
-		said = int(_shut_in(p, i, look))
+		said = int(_shut_in(i, look))
 		look.said[i] = said
 	return said == 1
 
-static func _shut_in(p: VoxelPart, i: int, look: Dictionary) -> bool:
-	var fine: Dictionary = p.fine
-	# (Where the map draws him wider than his voxels, at the shoulders, they overlap: no slit, and no room under the sleeve.)
-	if k_at(p, fine.d, p.local_positions()[i]) > 1.0:
-		return false
-	var t := fill_at(p, i)
-	if t.basis.x.x <= 0.0 or ((fine.code as PackedInt32Array)[i] == DEEP and _at_joint(p, i)):
-		return false
-	var at := t.origin / float(fine.fsz) + Vector3(p.grid)   # (in fine voxels)
+static func _loose_ahead(_end: int, of: WeakRef) -> bool:
+	var p = of.get_ref()
+	if p != null:
+		loose_cloth(p)
+	return true
+
+## All of a look's voxels asked ahead of the blows, those under his skin first (they are asked about from further off): until `end`
+## (us), on from where it stood. Whether all are.
+static func _fill_ahead(end: int, look: Dictionary) -> bool:
+	var at: int = look.get("at", 0)
+	var said: PackedByteArray = look.said   # (read only: written through `look`, so that it stays one array)
+	var code: PackedInt32Array = look.code
+	var n := code.size()
+	while at < 2 * n:
+		var i := at % n
+		if (code[i] == DEEP) == (at >= n) and said[i] == 2:
+			look.said[i] = int(_shut_in(i, look))
+			if Time.get_ticks_usec() >= end:
+				look["at"] = at + 1
+				return false
+		at += 1
+	look["at"] = at
+	return true
+
+## The box round the cells of a voxel that are not skin, by the voxel's code: [its size, its middle from the voxel's, in fine voxels]; empty for none.
+static var _flesh_boxes := {}
+static func _flesh_box(code: int) -> Array:
+	if not _flesh_boxes.has(code):
+		var lo := Vector3.ONE * 2.0
+		var hi := Vector3.ZERO
+		for k in 8:
+			if (code >> (2 * k)) & 3 >= 2:
+				var q := Vector3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1))
+				lo = lo.min(q)
+				hi = hi.max(q + Vector3.ONE)
+		_flesh_boxes[code] = [] if hi.x <= lo.x else [hi - lo, (lo + hi) * 0.5 - Vector3.ONE]
+	return _flesh_boxes[code]
+
+## k_at (the same sum) of a look.
+static func _look_k(look: Dictionary, q: Vector3) -> float:
+	var d: Dictionary = look.d
+	var kt: PackedFloat32Array = d.k
+	var rows: int = d.rows
+	var na: int = d.na
+	var vox: float = look.vox
+	var grid := dimensions()
+	var fsz := vox / float(int(grid.get("res", 2)))
+	var ylo := -float((look.grid as Vector3i).y) * vox * 0.5 - float(int(grid.get("margin", 10))) * fsz
+	var fr := clampf((q.y - ylo) / fsz - 0.5, 0.0, float(rows - 1))
+	var r0 := int(floorf(fr))
+	var r1 := mini(r0 + 1, rows - 1)
+	var wr := fr - float(r0)
+	var fa := (atan2(q.z, q.x) + PI) / TAU * float(na) - 0.5
+	var a0f := floorf(fa)
+	var wa := fa - a0f
+	var a0 := posmod(int(a0f), na)
+	var a1 := (a0 + 1) % na
+	var k0 := kt[r0 * na + a0] * (1.0 - wa) + kt[r0 * na + a1] * wa
+	var k1 := kt[r1 * na + a0] * (1.0 - wa) + kt[r1 * na + a1] * wa
+	return k0 * (1.0 - wr) + k1 * wr
+
+static func _shut_in(i: int, look: Dictionary) -> bool:
+	var code: int = (look.code as PackedInt32Array)[i]
+	# (The quick questions first: each one's no is the answer. None of its cells flesh: nothing to draw.)
+	var box := Vector3.ONE * 2.0
+	var fsz: float = look.fsz
+	var lp: Vector3 = (look.lps as PackedVector3Array)[i]
+	var c := lp
+	if code != DEEP:
+		var fb := _flesh_box(code)
+		if fb.is_empty():
+			return false
+		box = fb[0]
+		c += (fb[1] as Vector3) * fsz
+	var g: Vector3i = look.grid
 	# (Where his own skin is bare, a wrist or the neck, no robe stands off him: the wound's own cells are enough.)
-	var row := floori(at.y)
+	var row := floori((Vector3(0.0, c.y, 0.0) / fsz + Vector3(g)).y)   # (in fine voxels)
 	var bare_rows: Dictionary = look.bare_rows
 	if bare_rows.has(row) or bare_rows.has(row + 1) or bare_rows.has(row - 1):
 		return false
-	var ways := [Vector3(t.origin.x, 0.0, t.origin.z).normalized()]
+	# The ways out of him: outward from his middle (below), and where the part has no voxel beside this one.
+	var cm: PackedInt32Array = look.cm
+	var x := (look.fx as PackedInt32Array)[i]
+	var y := (look.fy as PackedInt32Array)[i]
+	var z := (look.fz as PackedInt32Array)[i]
+	var ways := [Vector3.ZERO]
 	for dd in VoxelPart.AO_FACES:
-		var q: Vector3i = Vector3i(p.fx[i], p.fy[i], p.fz[i]) + (dd[0] as Vector3i)
-		if p._cell(q.x, q.y, q.z) < 0:
-			ways.append(Vector3(dd[0] as Vector3i))
+		var q: Vector3i = dd[0]
+		var qx := x + q.x
+		var qy := y + q.y
+		var qz := z + q.z
+		if qx < 0 or qy < 0 or qz < 0 or qx >= g.x or qy >= g.y or qz >= g.z or cm[(qx * g.y + qy) * g.z + qz] <= 0:
+			if code == DEEP:
+				return false   # (the face the next part is jointed on: no skin of this one over it)
+			ways.append(Vector3(q))
+	# (Where the map draws him wider than his voxels, at the shoulders, they overlap: no slit, and no room under the sleeve.)
+	var k := _look_k(look, lp)
+	if k > 1.0:
+		return false
+	if code != DEEP:
+		k = _look_k(look, c)
+	var wide := Vector3(k, 1.0, k) * (FILL_BIG if code == DEEP else 1.0) * box
+	if wide.x <= 0.0:
+		return false
+	look.k[i] = k
+	var to := Vector3(c.x * k, c.y, c.z * k)
+	var at := to / fsz + Vector3(g)   # (in fine voxels)
+	ways[0] = Vector3(to.x, 0.0, to.z).normalized()
 	var skin: PackedByteArray = look.skin
 	var dim: Vector3i = look.dim
-	var half := maxf(t.basis.x.x, t.basis.z.z) * 0.5
+	var half := maxf(wide.x, wide.z) * 0.5
 	for w: Vector3 in ways:
 		var met := false
 		for n in 30:
-			var c := Vector3i((at + w * (n * 0.5 + half)).floor()) + Vector3i.ONE * FILL_PAD
-			if c.x < 0 or c.y < 0 or c.z < 0 or c.x >= dim.x or c.y >= dim.y or c.z >= dim.z:
+			var f := (at + w * (n * 0.5 + half)).floor()
+			var cx := int(f.x) + FILL_PAD
+			var cy := int(f.y) + FILL_PAD
+			var cz := int(f.z) + FILL_PAD
+			if cx < 0 or cy < 0 or cz < 0 or cx >= dim.x or cy >= dim.y or cz >= dim.z:
 				break
-			if skin[(c.x * dim.y + c.y) * dim.z + c.z] == 1:
+			if skin[(cx * dim.y + cy) * dim.z + cz] == 1:
 				met = true
 				break
 		if not met:
 			return false
 	return true
+
+## Where a part has a voxel that is not wholly deep in him: a number for each row along z (x, then y), a bit a place. Kept with what
+## `_may_fill` reads of the part: made once a build, a part and a size.
+static func _fill_rows(p: VoxelPart) -> PackedInt64Array:
+	var look := _fill_look(p)
+	if not look.has("rows"):
+		var code: PackedInt32Array = p.fine.code
+		var out := PackedInt64Array()
+		out.resize(p.grid.x * p.grid.y)
+		for i in p.fx.size():
+			if code[i] != DEEP:
+				out[p.fx[i] * p.grid.y + p.fy[i]] |= 1 << p.fz[i]
+		look["rows"] = out
+	return look.rows
 
 ## The flesh behind his wounds follows voxels `indices` gone (or come back, `anew`: all of it worked out again).
 static func _fill(p: VoxelPart, indices, anew: bool) -> void:
@@ -2077,27 +2211,96 @@ static func _fill(p: VoxelPart, indices, anew: bool) -> void:
 	var g := p.grid
 	var done := {}
 	var fresh := []
+	var al := p.alive
+	var n := p.fx.size()
+	var pfx := p.fx
+	var pfy := p.fy
+	var pfz := p.fz
+	# (Each place is looked at once a blow, however many of the voxels gone it lies near, in the order it was met: the rows along z
+	# are bits of one number. Looked at anew for each of them, a fist's width of voxels gone was ten milliseconds of this.)
+	var rows := g.y <= 62 and g.z <= 62
+	var shallow: PackedInt64Array = _fill_rows(p) if rows else PackedInt64Array()
+	var nbz := (g.z >> 1) + 1
+	var was := PackedInt64Array()    # row -> the places along it met so far
+	var was_mid := PackedInt64Array()
+	var did := PackedInt64Array()    # (x, the block's z) -> the rows gone over for it, a bit a y
+	var did_mid := PackedInt64Array()
+	if rows:
+		was.resize(g.x * g.y)
+		was_mid.resize(g.x * g.y)
+		did.resize(g.x * nbz)
+		did_mid.resize(g.x * nbz)
 	for i in indices:
-		if i < 0 or i >= p.fx.size() or p.alive[i] == 1:
+		if i < 0 or i >= n or al[i] == 1:
 			continue
 		# (Taken two by two: what one of the eight has near it the others have.)
-		var b := Vector3i(p.fx[i] >> 1, p.fy[i] >> 1, p.fz[i] >> 1)
+		var bx := pfx[i] >> 1
+		var by := pfy[i] >> 1
+		var bz := pfz[i] >> 1
+		var b := (bx << 40) | (by << 20) | bz
 		if done.has(b):
 			continue
 		done[b] = true
-		var from := (b * 2 - Vector3i.ONE * FILL_SKIN).max(Vector3i.ZERO)
-		var to := (b * 2 + Vector3i.ONE * (FILL_SKIN + 1)).min(g - Vector3i.ONE)
-		var near0 := b * 2 - Vector3i.ONE * FILL_NEAR
-		var near1 := b * 2 + Vector3i.ONE * (FILL_NEAR + 1)
-		for x in range(from.x, to.x + 1):
-			for y in range(from.y, to.y + 1):
-				var row := (x * g.y + y) * g.z
-				var mid: bool = x >= near0.x and x <= near1.x and y >= near0.y and y <= near1.y
-				for z in range(from.z, to.z + 1):
-					var k := cm[row + z] - 1
-					if k < 0 or p.alive[k] == 0 or fill.has(k) or wound.has(k):
+		var x0 := maxi(0, bx * 2 - FILL_SKIN)
+		var y0 := maxi(0, by * 2 - FILL_SKIN)
+		var z0 := maxi(0, bz * 2 - FILL_SKIN)
+		var x1 := mini(g.x - 1, bx * 2 + FILL_SKIN + 1)
+		var y1 := mini(g.y - 1, by * 2 + FILL_SKIN + 1)
+		var z1 := mini(g.z - 1, bz * 2 + FILL_SKIN + 1)
+		var mx0 := bx * 2 - FILL_NEAR
+		var mx1 := bx * 2 + FILL_NEAR + 1
+		var my0 := by * 2 - FILL_NEAR
+		var my1 := by * 2 + FILL_NEAR + 1
+		var mz0 := bz * 2 - FILL_NEAR
+		var mz1 := bz * 2 + FILL_NEAR + 1
+		if rows:
+			var ways := ((1 << (y1 - y0 + 1)) - 1) << y0
+			var ways_mid := ((1 << (mini(my1, y1) - maxi(my0, y0) + 1)) - 1) << maxi(my0, y0)
+			var along := ((1 << (z1 - z0 + 1)) - 1) << z0
+			var along_mid := ((1 << (mini(mz1, z1) - maxi(mz0, z0) + 1)) - 1) << maxi(mz0, z0)
+			for x in range(x0, x1 + 1):
+				var at := x * nbz + bz
+				var ys := ways & ~did[at]
+				did[at] |= ways
+				var ys_mid := 0
+				if x >= mx0 and x <= mx1:
+					ys_mid = ways_mid & ~did_mid[at]
+					did_mid[at] |= ways_mid
+				var todo := ys | ys_mid
+				if todo == 0:
+					continue
+				for y in range(y0, y1 + 1):
+					if (todo >> y) & 1 == 0:
 						continue
-					if code[k] == DEEP and not (mid and z >= near0.z and z <= near1.z) or not _may_fill(p, k):
+					var r := x * g.y + y
+					var bits := 0
+					if (ys >> y) & 1:
+						bits = along & shallow[r] & ~was[r]
+						was[r] |= along
+					if (ys_mid >> y) & 1:
+						bits |= along_mid & ~was_mid[r]
+						was_mid[r] |= along_mid
+					if bits == 0:
+						continue
+					var row := r * g.z
+					for z in range(z0, z1 + 1):
+						if (bits >> z) & 1 == 0:
+							continue
+						var k := cm[row + z] - 1
+						if k < 0 or al[k] == 0 or fill.has(k) or wound.has(k) or not _may_fill(p, k):
+							continue
+						fill[k] = -1
+						fresh.append(k)
+			continue
+		for x in range(x0, x1 + 1):
+			for y in range(y0, y1 + 1):
+				var row := (x * g.y + y) * g.z
+				var mid: bool = x >= mx0 and x <= mx1 and y >= my0 and y <= my1
+				for z in range(z0, z1 + 1):
+					var k := cm[row + z] - 1
+					if k < 0 or al[k] == 0 or fill.has(k) or wound.has(k):
+						continue
+					if code[k] == DEEP and not (mid and z >= mz0 and z <= mz1) or not _may_fill(p, k):
 						continue
 					fill[k] = -1
 					fresh.append(k)
@@ -2158,7 +2361,6 @@ static func _fill_off(p: VoxelPart, i: int) -> void:
 
 static func _fill_on(p: VoxelPart, i: int) -> void:
 	var fine: Dictionary = p.fine
-	var t := fill_at(p, i)
 	var slot: int = (fine.ffree as Array).pop_back() if not (fine.ffree as Array).is_empty() else int(fine.fn)
 	fine.fn = maxi(int(fine.fn), slot + 1)
 	fine.fill[i] = slot
@@ -2172,7 +2374,7 @@ static func _fill_on(p: VoxelPart, i: int) -> void:
 		was.resize(fm.instance_count * 20)
 		fm.buffer = was
 	fm.visible_instance_count = int(fine.fn)
-	fm.set_instance_transform(slot, t)
+	fm.set_instance_transform(slot, fill_at(p, i))
 	var h := float(absi(hash(i)) % 1000) / 1000.0
 	var bone: bool = p.kinds[i] == 6 and not bone_flesh(p, i, 0)
 	fm.set_instance_color(slot, _layer(p, i, 0, 3, h).lerp(CLOT, FILL_DARK))
@@ -2309,6 +2511,35 @@ static func _expose(p: VoxelPart, i: int, write := true) -> void:
 	# (`write` false: its cells are written with the others the blow bared, _wounds.)
 	if write:
 		_write_wound(p, i)
+
+## _expose for all a blow bared, none of them bared before, their cells not written (_wounds writes them).
+static func _expose_all(p: VoxelPart, voxels: PackedInt32Array) -> void:
+	var fine: Dictionary = p.fine
+	var wound: Dictionary = fine.wound
+	if cloth_sync.is_valid():
+		cloth_sync.call(p)
+	inner_flesh_on(p)
+	var free: Array = fine.wfree
+	var top := int(fine.wn)
+	var fill: Dictionary = fine.get("fill", {})
+	var hid: PackedByteArray = fine.hid
+	var none := Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)
+	var boxes: bool = p.mm != null and p._boxes()
+	var ns := p.shape_xf.size()
+	for i in voxels:
+		if free.is_empty():
+			wound[i] = top
+			top += 1
+		else:
+			wound[i] = free.pop_back()
+		if fill.has(i):
+			_fill_off(p, i)
+		if hid[i] == 0:
+			if ns > i:
+				p.shape_xf[i] = Transform3D(none.basis, (p.shape_xf[i] as Transform3D).origin)
+			if boxes:
+				p.mm.set_instance_transform(i, none)
+	fine.wn = top
 
 ## (Ordan) Voxels `voxels` of part `p` drawn bared, though none of them is gone (a wizard's neck's stump on his trunk,
 ## Fighter._neck_stump): their cells as deep in him as they lie, as a wound's.
@@ -3058,13 +3289,12 @@ static func _bone_flesh_cells(p: VoxelPart, voxels: PackedInt32Array, wm, paint:
 static func _bone_flesh_buf(p: VoxelPart, buf: PackedFloat32Array) -> PackedFloat32Array:
 	if buf.is_empty() or _limb_bones(p) == "":
 		return buf
+	var bone6 := 6.0 / 16.0
 	for o in range(0, buf.size() - 19, 20):
-		if absf(buf[o + 16] * 16.0 - 6.0) > 0.01:
+		if absf(buf[o + 16] - bone6) > 0.000625:
 			continue
 		var kk := buf[o]
-		if absf(kk) < 1e-4:
-			continue
-		if not _flesh_at(p, Vector3(buf[o + 3] / kk, buf[o + 7], buf[o + 11] / kk)):
+		if absf(kk) < 1e-4 or not _flesh_at(p, Vector3(buf[o + 3] / kk, buf[o + 7], buf[o + 11] / kk)):
 			continue
 		var h := float(absi(hash(Vector3i(roundi(buf[o + 3] * 1000.0), roundi(buf[o + 7] * 1000.0), roundi(buf[o + 11] * 1000.0)))) % 1000) / 1000.0
 		var c := Color(MUSCLE.r * (0.92 + 0.16 * h), MUSCLE.g * (0.9 + 0.2 * h), MUSCLE.b * (0.9 + 0.2 * h))

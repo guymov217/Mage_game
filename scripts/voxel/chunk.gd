@@ -103,6 +103,7 @@ static func spawn(part: Node3D, voxels: Array, dir: Vector3, hold: Node3D = null
 	var size: float = part.size_now() if part is VoxelPart else 1.0   # (a grown wizard's flesh comes off as large as it is: GrowingWizard)
 	var lo := Vector3.ONE * 1e9
 	var hi := -Vector3.ONE * 1e9
+	var away := Basis.from_scale(Vector3.ZERO)
 	for i in voxels.size():
 		var d: Vector3 = inv * ((voxels[i].p as Vector3) - c)
 		lo = lo.min(d)
@@ -112,9 +113,12 @@ static func spawn(part: Node3D, voxels: Array, dir: Vector3, hold: Node3D = null
 		var shown := 0.0 if voxels[i].get("veil", false) or (as_cells and (voxels[i].has("i") or voxels[i].has("cells"))) else 1.0
 		# (A cube of an open break is smaller than a voxel, and turned with the bone it came off:
 		# VoxelPart.break_bone_out.)
-		var vb: Basis = voxels[i].get("b", Basis())
-		ch.boxes += 1 if shown > 0.0 else 0
-		mm.set_instance_transform(i, Transform3D(vb.scaled(Vector3.ONE * shown * size * float(voxels[i].get("s", 1.0))), d))
+		var vb: Basis = voxels[i].get("b", Basis.IDENTITY)
+		if shown > 0.0:
+			ch.boxes += 1
+			mm.set_instance_transform(i, Transform3D(vb.scaled(Vector3.ONE * size * float(voxels[i].get("s", 1.0))), d))
+		else:
+			mm.set_instance_transform(i, Transform3D(away, d))
 		mm.set_instance_color(i, voxels[i].color)
 		if mm.use_custom_data:
 			mm.set_instance_custom_data(i, VoxelPart.kind_data(int(voxels[i].get("kind", 8))))

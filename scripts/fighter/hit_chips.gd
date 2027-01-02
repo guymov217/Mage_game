@@ -577,31 +577,42 @@ static func _mark(part: VoxelPart, gone: Array, sp: Dictionary) -> void:
 		plan.append([rim, rim_k])
 	if wall_k > 0.0 and tint.a > 0.0:
 		plan.append([tint, wall_k])
-	var seen := {}
+	var seen := PackedByteArray()
+	seen.resize(part.fx.size())
+	var front := PackedInt32Array()
 	for i in gone:
-		seen[int(i)] = true
-	var front := gone.duplicate()
+		if int(i) >= 0 and int(i) < seen.size() and seen[int(i)] == 0:
+			seen[int(i)] = 1
+			front.append(int(i))
 	var gx := part.grid.x
 	var gy := part.grid.y
 	var gz := part.grid.z
 	var cm := part.cellmap
 	var al := part.alive
-	var nf := part.fx.size()
 	var pfx := part.fx
 	var pfy := part.fy
 	var pfz := part.fz
 	var pbone := part.bone
+	var fine: bool = not part.fine.is_empty()
+	var six := PackedInt32Array()   # (the same six steps in the cell map, for a voxel with a cell all round it)
+	for o: Vector3i in SIX:
+		six.append((o.x * gy + o.y) * gz + o.z)
 	var ft: Dictionary = part.fine.get("tint", {}) if not part.fine.is_empty() else {}
 	var touched := []
 	for ring in plan.size():
-		var nxt := []
+		var nxt := PackedInt32Array()
 		for i in front:
-			var ii := int(i)
-			if ii < 0 or ii >= nf:
+			var x := pfx[i]
+			var y := pfy[i]
+			var z := pfz[i]
+			if x > 0 and y > 0 and z > 0 and x < gx - 1 and y < gy - 1 and z < gz - 1:
+				var c := (x * gy + y) * gz + z
+				for s in six:
+					var j := cm[c + s] - 1
+					if j >= 0 and seen[j] == 0 and al[j] != 0:
+						seen[j] = 1
+						nxt.append(j)
 				continue
-			var x := pfx[ii]
-			var y := pfy[ii]
-			var z := pfz[ii]
 			for o: Vector3i in SIX:
 				var qx := x + o.x
 				var qy := y + o.y
@@ -609,8 +620,8 @@ static func _mark(part: VoxelPart, gone: Array, sp: Dictionary) -> void:
 				if qx < 0 or qy < 0 or qz < 0 or qx >= gx or qy >= gy or qz >= gz:
 					continue
 				var j: int = cm[(qx * gy + qy) * gz + qz] - 1
-				if j >= 0 and al[j] != 0 and not seen.has(j):
-					seen[j] = true
+				if j >= 0 and al[j] != 0 and seen[j] == 0:
+					seen[j] = 1
 					nxt.append(j)
 		front = nxt
 		var col: Color = plan[ring][0]
@@ -621,10 +632,10 @@ static func _mark(part: VoxelPart, gone: Array, sp: Dictionary) -> void:
 			# (Bone keeps more of its own ivory: it shows in the wound.)
 			var kk := k * (0.5 if pbone[j] != 0 else 1.0)
 			part.colors[j] = _mix(part.colors[j], col, kk)
-			if not part.fine.is_empty():
+			if fine:
 				ft[j] = Color(col.r, col.g, col.b, kk)
 			touched.append(j)
-	if not part.fine.is_empty():
+	if fine:
 		part.fine["tint"] = ft
 	if not touched.is_empty():
 		part.refresh_colors(touched)
@@ -771,6 +782,7 @@ static func finish(res: Dictionary, made0: int) -> int:
 		for v: Dictionary in r.get("voxels", []):
 			if v.has("color"):
 				v.color = _mix(v.color as Color, tint, pk)
+	var cloth_k := Tuning.f("chip.cloth_tint_k")
 	var fresh := mini(Chunk.made - made0, Chunk.all.size())
 	var n := 0
 	for k in range(Chunk.all.size() - fresh, Chunk.all.size()):
@@ -786,17 +798,22 @@ static func finish(res: Dictionary, made0: int) -> int:
 			var stride := 12 + (4 if mm.use_colors else 0) + (4 if mm.use_custom_data else 0)
 			if mm.instance_count <= 0 or buf.size() < stride * mm.instance_count:
 				continue
-			for i in mm.instance_count:
-				var o := i * stride + 12
-				if pk > 0.0 and mm.use_colors:
+			var dyed: bool = pk > 0.0 and mm.use_colors
+			var told := mm.use_custom_data
+			var as_kind := kind >= 0 and told
+			if not dyed and not as_kind:
+				continue
+			var step := 4 if mm.use_colors else 0
+			for o in range(12, mm.instance_count * stride, stride):
+				if dyed:
 					# (Torn cloth keeps the robe's colour: dyed through, a sleeve torn off lay there violet like a gut.)
-					var cloth := mm.use_custom_data and buf[o + 7] > 0.5 and roundi(buf[o + 4] * 16.0) % 16 == 8
-					var col := _mix(Color(buf[o], buf[o + 1], buf[o + 2], buf[o + 3]), tint, pk * (Tuning.f("chip.cloth_tint_k") if cloth else 1.0))
+					var cloth := told and buf[o + 7] > 0.5 and roundi(buf[o + 4] * 16.0) % 16 == 8
+					var col := _mix(Color(buf[o], buf[o + 1], buf[o + 2], buf[o + 3]), tint, pk * cloth_k if cloth else pk)
 					buf[o] = col.r
 					buf[o + 1] = col.g
 					buf[o + 2] = col.b
-				if kind >= 0 and mm.use_custom_data:
-					var q := o + (4 if mm.use_colors else 0)
+				if as_kind:
+					var q := o + step
 					if buf[q + 3] > 0.5:
 						var kc := floori(buf[q] * 16.0 + 0.5)
 						buf[q] = float(kc - posmod(kc, 16) + kind) / 16.0

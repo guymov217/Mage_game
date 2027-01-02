@@ -10508,7 +10508,6 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 					reach_lo = maxf(reach_lo, slot.x + depth)
 					reach_hi = maxf(reach_hi, slot.x + depth)
 			var lps := part.local_positions()
-			var al := part.alive
 			var back := -V * Sb
 			var deep := depth + open
 			var side := _tie_side(part, n)
@@ -10532,11 +10531,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 					sawing = true
 				else:
 					deep = minf(deep, room + open)
-			for i in lps.size():
-				if sawing:
-					break
-				if al[i] == 0:
-					continue
+			for i in (PackedInt32Array() if sawing else _box_cells(part, lp, ld, la, back, deep, reach_lo, reach_hi, width)):
 				var d := lps[i] - lp
 				var a := d.dot(ld)
 				var along := d.dot(la)
@@ -10913,8 +10908,12 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				if Anatomy.artery_at(part.part_name, part.fx[i], part.fy[i], part.fz[i]) and not part.bone[i]:
 					cut_artery = true
 					break
-			if part == torso and remove.any(func(i): return part.organ[i] == Anatomy.HEART):
-				cut_artery = true
+			if part == torso and not cut_artery:
+				var org := part.organ
+				for i in remove:
+					if org[i] == Anatomy.HEART:
+						cut_artery = true
+						break
 			if cut_artery:
 				res.artery = true
 			part.open_wound(lp.clamp(-part.half_ext, part.half_ext), -ld, cut_artery, ARTERY_CORE if part == head or part == torso or part.part_name == "neck" else ARTERY_LIMB, maxf(0.0, part.bleed - bleed_before))
@@ -11022,6 +11021,22 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			seal_owner.fresh_cut(self,part,seal_injury,Vector2(bleed_before,artery_before_seal))
 	hit_taken.emit(self, res)
 	return res
+
+## The living voxels a blade's cut can reach, in index order (apply_hit measures each): those in a ball round the box from `back` to `deep`
+## along its way `ld`, `lo` and `hi` along its edge `la` either way, and `width` to each side. All of them where its edge runs nearly
+## along its way: that box has no end.
+static func _box_cells(part: VoxelPart, lp: Vector3, ld: Vector3, la: Vector3, back: float, deep: float, lo: float, hi: float, width: float) -> PackedInt32Array:
+	var c := ld.dot(la)
+	var s2 := 1.0 - c * c
+	if s2 < 0.05:
+		return part.voxels_within(Vector3.ZERO, part.half_ext.length() * 4.0)
+	var a := (back + deep) * 0.5
+	var b := (hi - lo) * 0.5
+	var ha := absf(deep - back) * 0.5
+	var hb := (lo + hi) * 0.5
+	var mid := lp + ld * ((a - b * c) / s2) + la * ((b - a * c) / s2)
+	var r2 := (ha * ha + hb * hb + 2.0 * ha * hb * absf(c)) / s2 + width * width
+	return part.voxels_within(mid, sqrt(r2) * 1.001 + part.vf * part.part_scale * 0.1)
 
 ## Which way of a cut's plane counts as near, for a voxel exactly on its edge: down the part, for the artery of an arm, a thigh and a
 ## trunk is at their top (Anatomy.artery_at); up a head, whose throat is at its foot. +1 or -1 on `n`.
@@ -11273,6 +11288,12 @@ func _slot(part: VoxelPart, lp: Vector3, ld: Vector3, n: Vector3, width: float, 
 	var left := 0.0
 	var lps := part.local_positions()
 	var al := part.alive
+	# (Flesh on its line at once, as at nearly every blow: not through, and how far it reaches along the blade is asked only where it is.)
+	for k in 4:
+		for i in part.voxels_within(lp + ld * vfs * (1.0 + 2.0 * k), vfs * 1.6):
+			var d := lps[i] - lp
+			if d.dot(ld) > 0.0 and absf(d.dot(n)) < width - ROW_TIE and absf(d.dot(la)) < vfs * 1.1:
+				return Vector2(0.0, 1.0)
 	for i in lps.size():
 		var d := lps[i] - lp
 		if d.dot(ld) <= 0.0 or absf(d.dot(n)) >= width - ROW_TIE:   # (a row on the very edge is not in the slot: the cut leaves one of the two, ROW_TIE)
@@ -11338,35 +11359,10 @@ func _make_flaps(part: VoxelPart, res: Dictionary) -> bool:
 	# a hitch under a nail pot's hail.)
 	var cellmap := part.cell_map()
 	# The lips of the cut: the flesh left within two voxels of what was just taken.
-	var lips := {}
-	var al := part.alive
-	var near := _lip_offsets()
-	var flat := PackedInt32Array()
-	for st in near:
-		flat.append((st.x * hf + st.y) * df + st.z)
-	for i in cut:
-		var x: int = part.fx[i]
-		var y: int = part.fy[i]
-		var z: int = part.fz[i]
-		if x >= 2 and y >= 2 and z >= 2 and x < wf - 2 and y < hf - 2 and z < df - 2:
-			var base := (x * hf + y) * df + z
-			for o in flat:
-				var k := cellmap[base + o]
-				if k > 0 and al[k - 1]:
-					lips[k - 1] = true
-			continue
-		for st in near:
-			var xx: int = x + st.x
-			var yy: int = y + st.y
-			var zz: int = z + st.z
-			if xx < 0 or yy < 0 or zz < 0 or xx >= wf or yy >= hf or zz >= df:
-				continue
-			var k := cellmap[(xx * hf + yy) * df + zz]
-			if k > 0 and al[k - 1]:
-				lips[k - 1] = true
-	if lips.is_empty():
+	var lip_list := _lips(part, cut)
+	if lip_list.is_empty():
 		return false
-	var lip_list := PackedInt32Array(lips.keys())
+	var told := false   # (in the order the cut has them: wanted only for a flap's strip, _lips_in_order)
 	# What would come away if the lips were gone hangs by them alone.
 	for lump in part.loose_lumps(lip_list):
 		# (Not the end of a limb: a lump that big is an amputation once the blade is through
@@ -11381,6 +11377,9 @@ func _make_flaps(part: VoxelPart, res: Dictionary) -> bool:
 		# a flap, a lion's face all but cut off fell away as a piece and the head stayed on.)
 		if comes_off_whole(part) and (lump.size() >= WHOLE_OFF * part.alive_count or _holds_organ(part, lump, Anatomy.BRAIN)):
 			continue
+		if not told:
+			told = true
+			lip_list = _lips_in_order(part, cut)
 		var inside := {}
 		for i in lump:
 			inside[i] = true
@@ -11433,6 +11432,81 @@ func _make_flaps(part: VoxelPart, res: Dictionary) -> bool:
 		if flaps.size() >= MAX_FLAPS:
 			break
 	return made
+
+## The living voxels within two of any of `cut`, all three axes told together.
+static func _lips(part: VoxelPart, cut: Array) -> PackedInt32Array:
+	# (A row along z at a time, its bits: a voxel's own row two either way, the four rows beside it one, the four next but one themselves.)
+	var hf: int = part.grid.y
+	var df: int = part.grid.z
+	if df > 58:
+		return _lips_in_order(part, cut)
+	var wf: int = part.grid.x
+	var rows := {}
+	for i in cut:
+		var r: int = part.fx[i] * hf + part.fy[i]
+		rows[r] = int(rows.get(r, 0)) | (1 << (part.fz[i] + 2))
+	var out := {}
+	for r: int in rows:
+		var b: int = rows[r]
+		var x := r / hf
+		var y := r % hf
+		var one := b | (b << 1) | (b >> 1)
+		out[r] = int(out.get(r, 0)) | one | (b << 2) | (b >> 2)
+		for s: Vector3i in _LIP_ROWS:
+			var xx := x + s.x
+			var yy := y + s.y
+			if xx < 0 or yy < 0 or xx >= wf or yy >= hf:
+				continue
+			var rr := xx * hf + yy
+			out[rr] = int(out.get(rr, 0)) | (one if s.z == 1 else b)
+	var lips := PackedInt32Array()
+	var cells := part.cell_map()
+	var al := part.alive
+	for r: int in out:
+		var b: int = out[r]
+		var at := r * df
+		for z in df:
+			if (b >> (z + 2)) & 1:
+				var k := cells[at + z] - 1
+				if k >= 0 and al[k]:
+					lips.append(k)
+	return lips
+const _LIP_ROWS := [Vector3i(1, 0, 1), Vector3i(-1, 0, 1), Vector3i(0, 1, 1), Vector3i(0, -1, 1), Vector3i(2, 0, 0), Vector3i(-2, 0, 0), Vector3i(0, 2, 0), Vector3i(0, -2, 0),
+	Vector3i(1, 1, 0), Vector3i(1, -1, 0), Vector3i(-1, 1, 0), Vector3i(-1, -1, 0)]
+
+## The same, in the order the cut's voxels have them.
+static func _lips_in_order(part: VoxelPart, cut: Array) -> PackedInt32Array:
+	var wf: int = part.grid.x
+	var hf: int = part.grid.y
+	var df: int = part.grid.z
+	var cellmap := part.cell_map()
+	var lips := {}
+	var al := part.alive
+	var near := _lip_offsets()
+	var flat := PackedInt32Array()
+	for st in near:
+		flat.append((st.x * hf + st.y) * df + st.z)
+	for i in cut:
+		var x: int = part.fx[i]
+		var y: int = part.fy[i]
+		var z: int = part.fz[i]
+		if x >= 2 and y >= 2 and z >= 2 and x < wf - 2 and y < hf - 2 and z < df - 2:
+			var base := (x * hf + y) * df + z
+			for o in flat:
+				var k := cellmap[base + o]
+				if k > 0 and al[k - 1]:
+					lips[k - 1] = true
+			continue
+		for st in near:
+			var xx: int = x + st.x
+			var yy: int = y + st.y
+			var zz: int = z + st.z
+			if xx < 0 or yy < 0 or zz < 0 or xx >= wf or yy >= hf or zz >= df:
+				continue
+			var k := cellmap[(xx * hf + yy) * df + zz]
+			if k > 0 and al[k - 1]:
+				lips[k - 1] = true
+	return PackedInt32Array(lips.keys())
 
 ## A flap whose strip has been cut through (most of the voxels it hung by gone) drops off.
 func _check_flaps(res: Dictionary) -> void:
@@ -11572,14 +11646,15 @@ func _limb_through(part: VoxelPart) -> PackedInt32Array:
 	var lps := part.local_positions()
 	var al := part.alive
 	var gone := 0
-	for i in lps.size():
+	for i in part.dead_voxels():
 		if absf((lps[i] - p0).dot(n)) < w:
-			if al[i]:
-				return out
 			gone += 1
 	var dim: int = [part.grid.x, part.grid.y, part.grid.z][ax]
 	if float(gone) < CUT_ACROSS * float(lps.size()) / maxf(1.0, float(dim)):
 		return out
+	for i in lps.size():
+		if al[i] and absf((lps[i] - p0).dot(n)) < w:
+			return out
 	var edge: int = dim - 1 if ra[1] else 0
 	var gy := part.grid.y
 	var gz := part.grid.z
@@ -11667,10 +11742,10 @@ func _stage_one(part: VoxelPart, lp: Vector3) -> bool:
 	var layers := maxf(1.0, float([part.grid.x, part.grid.y, part.grid.z][ax]))
 	var win := (float(sever_rules.get("stage_window", 2.0)) + 0.5) * part.vf * part.part_scale
 	var lps := part.local_positions()
-	var al := part.alive
+	var at := lp[ax]
 	var lost := 0
-	for i in lps.size():
-		if al[i] == 0 and absf(lps[i][ax] - lp[ax]) < win:
+	for i in part.dead_voxels():
+		if absf(lps[i][ax] - at) < win:
 			lost += 1
 	return float(lost) >= float(sever_rules.get("stage_lost_share", 0.0)) * float(part.fx.size()) / layers
 
@@ -11679,17 +11754,20 @@ func _stage_one(part: VoxelPart, lp: Vector3) -> bool:
 func _blade_to_flesh(part: VoxelPart, lp: Vector3, ld: Vector3) -> Vector3:
 	var vfs := part.vf * part.part_scale
 	var lps := part.local_positions()
-	var al := part.alive
 	var best := INF
-	for i in lps.size():
-		if al[i] == 0:
-			continue
-		var d: Vector3 = lps[i] - lp
-		var along := d.dot(ld)
-		if along < -0.5 * vfs or along >= best:
-			continue
-		if (d - ld * along).length_squared() <= 0.36 * vfs * vfs:
-			best = along
+	# (Step by step along the line, a voxel a step: every voxel within its bore lies within 0.8 of one from a step's point, and what a
+	# later step finds lies further on than half a voxel short of it.)
+	var t := 0.0
+	var far := lp.length() + part.half_ext.length() * 1.1 + vfs * 2.0
+	while t <= far and t - 0.5 * vfs <= best:
+		for i in part.voxels_within(lp + ld * t, vfs * 0.8):
+			var d: Vector3 = lps[i] - lp
+			var along := d.dot(ld)
+			if along < -0.5 * vfs or along >= best:
+				continue
+			if (d - ld * along).length_squared() <= 0.36 * vfs * vfs:
+				best = along
+		t += vfs
 	return lp + ld * (best - vfs * 0.5) if best != INF and best > vfs + ROW_TIE else lp
 
 ## Whether head-local `lp` is in his neck: the head's rows within neck_band_m of its joint.
@@ -11855,7 +11933,6 @@ func _neck_through(before: int) -> PackedInt32Array:
 	var ax: int = head._root_axis()[0]
 	var band := float(sever_rules.get("neck_band_m", 0.0))
 	var r := float(sever_rules.get("neck_r_m", 0.0))
-	var vfs := head.vf * head.part_scale
 	var plane := _neck_plane.size() == 3
 	var p0: Vector3 = _neck_plane[0] if plane else Vector3.ZERO
 	var nn: Vector3 = (_neck_plane[1] as Vector3).normalized() if plane else Vector3.ZERO
@@ -11867,52 +11944,69 @@ func _neck_through(before: int) -> PackedInt32Array:
 		his = -signf(nn[ax])
 	var al := head.alive
 	var nv := lps.size()
-	var foot := INF
-	for i in nv:
-		foot = minf(foot, lps[i][ax] - head.ca[ax])
+	var lay := _neck_layout(ax, band, r)
 	# Across the core yet? (Not: the whole foot holds, wherever the plane runs.)
 	if plane:
-		for i in nv:
-			if al[i] == 0 or absf((lps[i] - p0).dot(nn)) >= w - ROW_TIE:   # (a row on the very edge is not in the way: the cut leaves it, ROW_TIE)
-				continue
-			var q: Vector3 = lps[i] - head.ca
-			var h := q[ax]
-			q[ax] = 0.0
-			if h < band and q.length() <= r:
+		for i in (lay.core as PackedInt32Array):
+			if al[i] == 1 and absf((lps[i] - p0).dot(nn)) < w - ROW_TIE:   # (a row on the very edge is not in the way: the cut leaves it, ROW_TIE)
 				plane = false
 				break
-	var ring := PackedByteArray()
-	ring.resize(nv)
-	var seen := PackedByteArray()
-	seen.resize(nv)
+	var ring: PackedByteArray = lay.ring
+	var left := head.alive_count   # his living voxels off the ring: those the anchors do not reach come away
+	for i in (lay.ring_list as PackedInt32Array):
+		left -= al[i]
+	var todo := PackedInt32Array()
+	for i in (lay.foot as PackedInt32Array):
+		if al[i] == 1 and (not plane or his == 0.0 or signf((lps[i] - p0).dot(nn)) == his):
+			todo.append(i)
+	var least := 0.4 * float(before)
+	var gx := head.grid.x
 	var gy := head.grid.y
 	var gz := head.grid.z
-	var at := {}
-	var todo := PackedInt32Array()
-	for i in nv:
-		at[(head.fx[i] * gy + head.fy[i]) * gz + head.fz[i]] = i
-		if al[i] == 0:
-			continue
-		var q: Vector3 = lps[i] - head.ca
-		var h := q[ax]
-		q[ax] = 0.0
-		if absf(h) < band and q.length() > r:
-			ring[i] = 1
-		elif h < foot + 0.5 * vfs and (not plane or his == 0.0 or signf((lps[i] - p0).dot(nn)) == his):
-			seen[i] = 1
-			todo.append(i)
+	# (Nearly always all of him still hangs together: then the core's lumps, all but the biggest, are too few to come away, and that is all there is to know.)
+	var nc := Greedy.core()
+	if nc != null and not todo.is_empty():
+		head.dead_voxels()   # (the living cells are told)
+		var cells := head.live_cell.duplicate()
+		for i in (lay.ring_list as PackedInt32Array):
+			cells[(head.fx[i] * gy + head.fy[i]) * gz + head.fz[i]] = 0
+		var lumps: Array = nc.loose_lumps(cells, gx, gy, gz, -1, 0)
+		var small := PackedByteArray()
+		small.resize(nv)
+		var n_small := 0
+		for lump: PackedInt32Array in lumps:
+			n_small += lump.size()
+			for i in lump:
+				small[i] = 1
+		if float(n_small) < least:
+			for i in todo:
+				if small[i] == 0:
+					return out   # (the biggest is held)
 	# What the anchors reach, face to face, round the ring.
+	var seen := PackedByteArray()
+	seen.resize(nv)
+	for i in todo:
+		seen[i] = 1
+	var cm := head.cell_map()
+	var hx := head.fx
+	var hy := head.fy
+	var hz := head.fz
 	var k := 0
 	while k < todo.size():
+		if float(left - todo.size()) < least:
+			return out
 		var i := todo[k]
 		k += 1
-		for d in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
-			var x: int = head.fx[i] + d.x
-			var y: int = head.fy[i] + d.y
-			var z: int = head.fz[i] + d.z
-			if x < 0 or y < 0 or z < 0 or x >= head.grid.x or y >= gy or z >= gz:
+		var x := hx[i]
+		var y := hy[i]
+		var z := hz[i]
+		for d: Vector3i in _NB:
+			var xx := x + d.x
+			var yy := y + d.y
+			var zz := z + d.z
+			if xx < 0 or yy < 0 or zz < 0 or xx >= gx or yy >= gy or zz >= gz:
 				continue
-			var j: int = at.get((x * gy + y) * gz + z, -1)
+			var j := cm[(xx * gy + yy) * gz + zz] - 1
 			if j < 0 or al[j] == 0 or seen[j] == 1 or ring[j] == 1:
 				continue
 			seen[j] = 1
@@ -11920,16 +12014,48 @@ func _neck_through(before: int) -> PackedInt32Array:
 	for i in nv:
 		if al[i] == 1 and ring[i] == 0 and seen[i] == 0:
 			out.append(i)
-	if float(out.size()) < 0.4 * float(before):
+	if float(out.size()) < least:
 		return PackedInt32Array()
-	for i in nv:
-		if ring[i] == 0:
+	for i in (lay.ring_list as PackedInt32Array):
+		if al[i] == 0:
 			continue
 		if plane and his != 0.0 and signf((lps[i] - p0).dot(nn)) == his:
 			_neck_drop.append(i)
 		else:
 			out.append(i)
 	return out
+
+## What _neck_through reads of his head as it was built, worked out once a size: the ring round his neck (its jaw, hair and collar: `ring` a byte
+## a voxel, `ring_list` the same in index order), the neck's own core, and its foot, the lowest row of it.
+var _neck_lay := {}
+func _neck_layout(ax: int, band: float, r: float) -> Dictionary:
+	var lps := head.local_positions()
+	var vfs := head.vf * head.part_scale
+	var of := [head.get_instance_id(), lps.size(), head.ca, ax, band, r, vfs]
+	if _neck_lay.get("of") == of:
+		return _neck_lay
+	var foot := INF
+	for p in lps:
+		foot = minf(foot, p[ax] - head.ca[ax])
+	var ring := PackedByteArray()
+	ring.resize(lps.size())
+	var ring_list := PackedInt32Array()
+	var core := PackedInt32Array()
+	var low := PackedInt32Array()
+	for i in lps.size():
+		var q: Vector3 = lps[i] - head.ca
+		var h := q[ax]
+		q[ax] = 0.0
+		var off := q.length()
+		if h < band and off <= r:
+			core.append(i)
+		if absf(h) < band and off > r:
+			ring[i] = 1
+			ring_list.append(i)
+		elif h < foot + 0.5 * vfs:
+			low.append(i)
+	_neck_lay = {"of": of, "ring": ring, "ring_list": ring_list, "core": core, "foot": low}
+	return _neck_lay
 
 ## (Ordan) His head off: the trunk's voxels at the root of his neck (its top rows within neck_stump_r_m of the head's joint
 ## `at`, trunk-local) drawn bared, as deep in him as they lie (FineBody.bare: the flesh, the top of the spine - drawn up the
@@ -12607,6 +12733,25 @@ func _count_organs() -> void:
 				if o == Anatomy.GUTS and p == torso:
 					guts.append(i)
 	torso.set_meta("guts_idx", guts)
+	_mark_beside_guts(guts)
+
+## The trunk's voxels face to face with one of the guts' `guts` ("guts_beside", a byte a voxel): one of those gone is what bares them (_check_belly).
+func _mark_beside_guts(guts: PackedInt32Array) -> void:
+	var beside := PackedByteArray()
+	beside.resize(torso.fx.size())
+	var cm := torso.cell_map()
+	var g := torso.grid
+	for i in guts:
+		for d: Vector3i in _NB:
+			var x := torso.fx[i] + d.x
+			var y := torso.fy[i] + d.y
+			var z := torso.fz[i] + d.z
+			if x < 0 or y < 0 or z < 0 or x >= g.x or y >= g.y or z >= g.z:
+				continue
+			var k := cm[(x * g.y + y) * g.z + z] - 1
+			if k >= 0:
+				beside[k] = 1
+	torso.set_meta("guts_beside", beside)
 
 ## 0..1: how much of an organ is left whole (voxels and bruising both).
 ## Most of his head gone, or most of his brain: no man lives through that (he lay on the sand
@@ -12749,8 +12894,8 @@ func cord_back(mark: Vector3) -> void:
 ## weaken as well. Nicked, it only weakens what is below.
 func _read_cord() -> void:
 	var levels := {}
-	for i in torso.organ.size():
-		if torso.organ[i] == Anatomy.SPINE and not torso.alive[i] and not cord_spared.has(i):
+	for i in torso.dead_voxels():
+		if torso.organ[i] == Anatomy.SPINE and not cord_spared.has(i):
 			levels[torso.fy[i]] = int(levels.get(torso.fy[i], 0)) + 1
 	# (Ordan) A blade that meets the hole a spared blow left goes on from its floor, right through the spine beside it: there it
 	# weakens what is below, as two voxels gone do, and never takes it (cord_back).
@@ -12809,14 +12954,23 @@ func _bruise_organs(part: VoxelPart, lp: Vector3, ld: Vector3, J: float) -> void
 	var best: int = Anatomy.NONE
 	var bd := INF
 	var deep := lp + ld * part.half_ext.length() * 0.45
-	for i in part.organ.size():
-		var o: int = part.organ[i]
-		if o == Anatomy.NONE or Anatomy.is_bone(o) or not part.alive[i]:
-			continue
-		var d := part.local_of(i).distance_squared_to(deep)
-		if d < bd:
-			bd = d
-			best = o
+	# (Nearest first: a ball round the spot, wider while there is none in it, as far as one counts.)
+	var lps := part.local_positions()
+	var org := part.organ
+	var most := part.half_ext.length() * 0.6
+	var r := part.vf * part.part_scale * 3.0
+	while best == Anatomy.NONE:
+		for i in part.voxels_within(deep, minf(r, most * 1.001)):
+			var o: int = org[i]
+			if o == Anatomy.NONE or Anatomy.is_bone(o):
+				continue
+			var d := lps[i].distance_squared_to(deep)
+			if d < bd:
+				bd = d
+				best = o
+		if r > most:
+			break
+		r *= 2.0
 	if best == Anatomy.NONE or bd > pow(part.half_ext.length() * 0.6, 2.0):
 		return
 	var k := minf(0.3, (J - 12.0) * 0.008) / float(mods.toughness)
@@ -12863,6 +13017,26 @@ func _check_belly(res: Dictionary) -> void:
 			if torso.organ[i] == Anatomy.GUTS:
 				gi.append(i)
 		torso.set_meta("guts_idx", gi)
+		_mark_beside_guts(gi)
+	# (Too few of them bared, as after nearly every blow: seen from the voxels gone, and that is all.)
+	var beside: PackedByteArray = torso.get_meta("guts_beside")
+	var al := torso.alive
+	var org := torso.organ
+	var bared := {}
+	for i in torso.dead_voxels():
+		if beside[i] == 0:
+			continue
+		for d: Vector3i in _NB:
+			var x := torso.fx[i] + d.x
+			var y := torso.fy[i] + d.y
+			var z := torso.fz[i] + d.z
+			if x < 0 or y < 0 or z < 0 or x >= gx or y >= gy or z >= gz:
+				continue
+			var k := cm[(x * gy + y) * gz + z] - 1
+			if k >= 0 and al[k] and org[k] == Anatomy.GUTS:
+				bared[k] = true
+	if bared.size() < maxi(SPILL_EXPOSED, int(organ_total.get(Anatomy.GUTS, 0) * 0.07)):
+		return
 	for i in torso.get_meta("guts_idx"):
 		if not torso.alive[i]:
 			continue
@@ -13131,14 +13305,13 @@ func _edge_on_bone(part: VoxelPart, remove: Array, lp: Vector3, ld: Vector3, J: 
 		return
 	var cut := 0
 	var bn := part.bone
-	var al := part.alive
 	for i in remove:
 		if bn[i]:
 			cut += 1
-	var all := 0
-	for i in bn.size():
-		if al[i] and bn[i]:
-			all += 1
+	var all := bn.size() - bn.count(0)   # (its living bone: all it was built with, less what is gone)
+	for i in part.dead_voxels():
+		if bn[i]:
+			all -= 1
 	if all == 0:
 		return
 	var q := float(cut) / float(all)

@@ -3024,17 +3024,20 @@ func remove_voxels(indices: Array, smear := true, notify := true) -> Array:
 	var centre := Vector3.ZERO
 	var lps := local_positions()
 	var gt := global_transform
+	var n := fx.size()
+	var vs := veil.size()
 	for i in indices:
-		if i < 0 or i >= fx.size() or alive[i] == 0:
+		if i < 0 or i >= n or alive[i] == 0:
 			continue
 		alive[i] = 0
-		alive_count -= 1
 		_cell_out(i)
 		done.append(i)
-		out.append({"p": gt * lps[i], "color": colors[i], "kind": kinds[i], "veil": veiled(i), "i": i})
-		centre += lps[i]
+		var at := lps[i]
+		out.append({"p": gt * at, "color": colors[i], "kind": kinds[i], "veil": i < vs and veil[i] == 1, "i": i})
+		centre += at
 	if out.is_empty():
 		return out
+	alive_count -= out.size()
 	set_shown(done, false)
 	_reshade(done)
 	if smear:
@@ -3751,6 +3754,7 @@ func set_look(v: PackedByteArray, bevel_on: bool) -> void:
 ## live_cell, live_coarse, total_coarse and the dead from the voxels as they are.
 func _index_cells() -> void:
 	_air_n = -1
+	_lay_ax = -1
 	# (In the C++ core where there is one: every voxel of a part gone over here, as it is made,
 	# was a part of the stop a man or a beast coming into a fight was, user: the frame rate drops.)
 	var core = Greedy.core()
@@ -3784,6 +3788,24 @@ func _index_cells() -> void:
 			total_coarse[c] += 1
 			if alive[i]:
 				live_coarse[c] += 1
+
+## How many voxels each layer across axis `_lay_ax` has as the part was built, and how many of them are bone: its layout, worked out
+## once (what is left of a layer is this less the gone ones, dead_voxels: a blow need not go over the whole part for it).
+var _lay_ax := -1
+var _lay_all := PackedInt32Array()
+var _lay_bone := PackedInt32Array()
+func _count_layers(ax: int) -> void:
+	if _lay_ax == ax:
+		return
+	_lay_ax = ax
+	var at := fx if ax == 0 else (fy if ax == 1 else fz)
+	_lay_all = PackedInt32Array()
+	_lay_all.resize(grid[ax])
+	_lay_bone = _lay_all.duplicate()
+	for i in at.size():
+		_lay_all[at[i]] += 1
+		if bone[i]:
+			_lay_bone[at[i]] += 1
 
 func _cell_of(i: int) -> int:
 	return (fx[i] * grid.y + fy[i]) * grid.z + fz[i]
@@ -4275,18 +4297,13 @@ func holds_child(child: VoxelPart) -> bool:
 	return not voxels_within(pt, r, 1).is_empty()
 
 func near_child_anchor(lump: PackedInt32Array) -> bool:
-	var pts := []
-	for c in child_parts:
-		if not c.severed:
-			pts.append(anchor_point(c))
-	if pts.is_empty():
-		return false
+	# (The few living voxels round each of them, looked for in the lump: not each of the lump's, a trunk's half, measured to all.)
 	var r := vf * part_scale * 2.2
-	var lps := local_positions()
-	for i in lump:
-		var lp := lps[i]
-		for pt in pts:
-			if lp.distance_to(pt) < r:
+	for c in child_parts:
+		if c.severed:
+			continue
+		for i in voxels_within(anchor_point(c), r):
+			if lump.has(i):
 				return true
 	return false
 
@@ -4297,13 +4314,12 @@ func thin_ratio() -> float:
 	var ra := _root_axis()
 	var ax: int = ra[0]
 	var n: int = [grid.x, grid.y, grid.z][ax]
-	var full := PackedInt32Array(); full.resize(n)
-	var live := PackedInt32Array(); live.resize(n)
-	for i in fx.size():
-		var k: int = fx[i] if ax == 0 else (fy[i] if ax == 1 else fz[i])
-		full[k] += 1
-		if alive[i]:
-			live[k] += 1
+	_count_layers(ax)
+	var full := _lay_all
+	var live := full.duplicate()
+	var along := fx if ax == 0 else (fy if ax == 1 else fz)
+	for i in dead_voxels():
+		live[along[i]] -= 1
 	var order := range(n)
 	if ra[1]:
 		order.reverse()
@@ -4334,17 +4350,29 @@ func left_across(lp: Vector3, n: Vector3, width: float, gone: Array) -> float:
 	for i in gone:
 		out[i] = 1
 	var lps := local_positions()
+	var along := fx if ax == 0 else (fy if ax == 1 else fz)
 	var all := 0
 	var left := 0
-	for i in fx.size():
+	# (Round where the plane crosses the part's own middle line, as far as it runs in it: the living there, and the gone ones.)
+	var c := Vector3.ZERO
+	c[ax] = lp.dot(n) / n[ax]
+	var he := Vector3(grid) * vf * part_scale * 0.5
+	var across := Vector2(he[(ax + 1) % 3], he[(ax + 2) % 3]).length()
+	var far := Vector2(across, (width + sqrt(maxf(0.0, 1.0 - n[ax] * n[ax])) * across) / absf(n[ax])).length() * 1.01
+	for i in voxels_within(c, far):
 		if absf((lps[i] - lp).dot(n)) >= width:
 			continue
-		var k: int = fx[i] if ax == 0 else (fy[i] if ax == 1 else fz[i])
-		if k == 0 or k == last:
+		if along[i] == 0 or along[i] == last:
 			return 1.0
 		all += 1
-		if alive[i] and out[i] == 0:
+		if out[i] == 0:
 			left += 1
+	for i in dead_voxels():
+		if absf((lps[i] - lp).dot(n)) >= width:
+			continue
+		if along[i] == 0 or along[i] == last:
+			return 1.0
+		all += 1
 	return float(left) / float(all) if all > 0 else 1.0
 
 ## What a clean cut across this limb's bone takes: the voxels of bone a layer of it holds, on average
@@ -4357,13 +4385,19 @@ func bone_across(n: Vector3) -> float:
 	var ax: int = _root_axis()[0]
 	if absf(n[ax]) < 0.5:
 		return 0.0
-	var layers := {}
+	_count_layers(ax)
+	var live := _lay_bone.duplicate()
+	var along := fx if ax == 0 else (fy if ax == 1 else fz)
+	for i in dead_voxels():
+		if bone[i]:
+			live[along[i]] -= 1
+	var layers := 0
 	var count := 0
-	for i in fx.size():
-		if alive[i] and bone[i]:
-			count += 1
-			layers[fx[i] if ax == 0 else (fy[i] if ax == 1 else fz[i])] = true
-	return float(count) / float(layers.size()) if count > 0 else 0.0
+	for n_ in live:
+		if n_ > 0:
+			layers += 1
+			count += n_
+	return float(count) / float(layers) if count > 0 else 0.0
 
 ## Voxels whose centre is within `r` of a local point.
 func voxels_near(lp: Vector3, r: float) -> Array:

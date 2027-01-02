@@ -670,6 +670,9 @@ static func ring_cells(surf: ClothSurface, v: PackedInt32Array) -> PackedInt32Ar
 	var skip := PackedByteArray()
 	skip.resize(L.n)
 	var lps := p.local_positions()
+	var fx := p.fx
+	var fy := p.fy
+	var fz := p.fz
 	var at := PackedVector3Array()
 	var blocks := {}   # (blocks of two: the place of the first voxel gone in each)
 	var first := PackedVector3Array()
@@ -679,9 +682,9 @@ static func ring_cells(surf: ClothSurface, v: PackedInt32Array) -> PackedInt32Ar
 				skip[s] = 1
 				keep.append(s)
 		at.append(lps[i])
-		var key := Vector3i(p.fx[i] / 2, p.fy[i] / 2, p.fz[i] / 2)
+		var key := ((fx[i] >> 1) << 40) | ((fy[i] >> 1) << 20) | (fz[i] >> 1)
 		if not blocks.has(key):
-			blocks[key] = p.local_of(i)
+			blocks[key] = lps[i]
 		first.append(blocks[key])
 	# And the cells near one, no further from some block's first voxel than a voxel more.
 	var by := []
