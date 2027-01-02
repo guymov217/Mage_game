@@ -408,7 +408,7 @@ func test_the_waiting_room_has_the_book() -> void:
 	await _tap(KEY_B)
 	await frames(2)
 	hall.show_friends(4, 4, "lake")
-	t.check(hall.page.get_node("Waiting").text == Loc.t("Preparing the arena"), "the room fills up behind it")
+	t.check(hall.page.get_node("FriendsCount").text == "4 / 4" and is_instance_valid(hall._desk), "the room fills up behind it")
 	hall.show_status("Connecting to the duel server")
 	await frames(2)
 	t.check(not is_instance_valid(hall._desk), "and it shuts when they go")

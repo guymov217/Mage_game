@@ -14,7 +14,7 @@ const HALF := 0.40
 const RISE := 0.24
 const FOLD := Model.FOLD
 const BACK := 0.082                  # how deep the spine is, behind the pages
-const PAGE_W := 0.325                # what a line may take of a page's width
+const PAGE_W := 0.31                 # what a line may take of a page's width
 const TITLE := 0.078
 const TITLE_Y := Model.TITLE_Y
 const NOTHING := {"school_a": "", "school_b": "", "a": "", "b": "", "form": ""}
@@ -293,7 +293,7 @@ static func fit(font: Font, text: String, height: float, lines: int) -> Dictiona
 			var h := minf(height * 0.78, PAGE_W * px / maxf(1.0, maxf(wide.call(one), wide.call(two))))
 			if h > best.h:
 				best = {"text": one + "\n" + two, "h": h, "cut": false}
-	var least := height * 0.36
+	var least := height * 0.34
 	if best.h < least:
 		var t := flat
 		while t.length() > 1 and wide.call(t + "…") > room.call(least):
