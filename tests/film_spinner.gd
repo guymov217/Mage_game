@@ -91,6 +91,8 @@ func _pan(m: DuelMatch, coin: Variant, notes: Dictionary, back: bool, two: bool)
 		var man: Vector3 = m.wizard(0 if back else 1).f.torso.global_position
 		goal = thing.lerp(man, 0.55 if back else 0.62)
 		goal.y = 0.35 if back else 0.75
+		if not two:   # (and comes round to his feet: both boots and the torn hem are seen)
+			cam_at = cam_at.move_toward(Vector3(-3.7, 1.3, 6.2), 1.3 / 120.0)
 		if (not two or back) and (m.wizard(0 if back else 1).f.state == "rising" or notes.has("clapped")):
 			# (He gets up behind the lens: it has turned to the table, which rings down on its edge.)
 			close = true
@@ -176,7 +178,6 @@ func _take(row: Array) -> void:
 	var step := 0
 	var drew := -1
 	var rest := 0
-	var seen := {}
 	for i in int(float(row[8]) * 120.0):
 		await Kit.steps(self, 1)
 		if i % 12 == 0 and OS.has_environment("ORDAN_FILM_SAY"):
@@ -186,12 +187,6 @@ func _take(row: Array) -> void:
 			if not moments.has(what):
 				moments[what] = snappedf(i / 120.0, 0.01)
 		_pan(m, coin, notes, struck_back, not (row[9] as Array).is_empty())
-		if OS.has_environment("ORDAN_FILM_NEAR") and i % 2 == 0:
-			for v: Node in m.find_children("*", "GeometryInstance3D", true, false):
-				if not seen.has(v.get_instance_id()):
-					seen[v.get_instance_id()] = true
-					if i > 2 and struck_back and (v as Node3D).global_position.distance_to(m.wizard(0).f.torso.global_position) < 2.5:
-						print("NEAR ", snappedf(i / 120.0, 0.01), " ", v.get_class(), " ", v.name, " < ", v.get_parent().name, " ", v.get_parent().get_script().resource_path if v.get_parent().get_script() != null else "")
 		# (Until the table lies, and a breath more.)
 		var lain := not is_instance_valid(coin) or coin.state in [Coin.DOWN, Coin.GONE]
 		if lain and ((row[9] as Array).is_empty() or struck_back):
