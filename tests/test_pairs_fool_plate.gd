@@ -291,3 +291,21 @@ func test_the_golden_tile_puts_him_on_his_back() -> void:
 		await Kit.steps(self,HZ/4)
 		t.check(c.told.has("felled") and f.state=="down","and he is on his back")
 	await Kit.close(self,m)
+
+
+## The shower is sparks on his robe: no step on the tile kills or bleeds a healthy man, in any hall and however he stands.
+func test_the_tile_never_kills_a_healthy_man() -> void:
+	for row: Array in [["graveyard",212],["graveyard",528],["graveyard",97],["courtyard",212],["library",31],["bell_market",7]]:
+		var m := await duel({"arena":row[0],"seed":row[1],"headless":true})
+		await lane(m,6.2,0.0 if row[0]=="bell_market" else 5.0)     # (there the open paving is the middle)
+		var f := m.wizard(1).f
+		var whole := _voxels(f)
+		var c := await cast_pair(m,BOOK[ID],"rune",foot_of(f))
+		if windy_paid(c,ID,"rune"):
+			var notes: Dictionary = c.told
+			if t.check(await until(2*HZ,func():return notes.has("tile")),"%s: it goes off under him"%[row]):
+				await Kit.steps(self,5*HZ)
+				var lost := whole-_voxels(f)
+				t.check(f.alive and f.blood>90.0,"%s: he lives, and hardly bleeds: %.1f"%[row,f.blood])
+				t.check(lost>0 and lost<140,"%s: it takes of his outside, not of his middle: %d"%[row,lost])
+		await Kit.close(self,m)

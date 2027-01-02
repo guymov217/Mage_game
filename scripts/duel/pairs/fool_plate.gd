@@ -297,13 +297,16 @@ func _fan(at: Vector3, way: Vector3, reach: float, host: Breakable, whole := fal
 			continue
 		var k := 1.0 - clampf(gap / reach, 0.0, 1.0)
 		var kept := receipts.duplicate()     # (the shower leaves no second patch)
-		var h := blow(f, p, p.global_position - d * 0.2, d, lerpf(float(cfg.rim_J), float(cfg.mid_J), k), "alchemy", "cut")
+		# (Sparks and splinters meet his outside: his middle is asked for, and strike() brings it to the face they come in by. A
+		# point short of the middle lay INSIDE the chest of a man over the tile, and the shower opened his heart from within.)
+		var h := blow(f, p, p.global_position, d, lerpf(float(cfg.rim_J), float(cfg.mid_J), k), "alchemy")
 		receipts = kept
 		if h == null:
 			continue
+		h.set_meta(&"bone_safe", true)
 		eats(h, float(cfg.gouge_m) * (0.7 + 0.9 * k))
 		if not _damp(f, to):
-			Fire.add_spot(p, "fire", float(cfg.cloth_s), p.global_position)
+			_singe(f, p, h.point)
 		note("showered", f.get_instance_id())
 		if f == source:
 			note("own_shower")
@@ -316,6 +319,13 @@ func _fan(at: Vector3, way: Vector3, reach: float, host: Breakable, whole := fal
 		if flies:
 			note("thrown", f.get_instance_id())
 		pay_off(f, flat, (0.2 if flies else float(cfg.fan_mps) * (0.45 + 0.55 * k)) / maxf(0.1, Tuning.f("knockback.gain_hit")), Art.pay(false), "alchemy")
+
+
+## The robe catches where the sparks came down; where no cloth is left they burn the skin there, never what lies under it.
+func _singe(f: Fighter, p: VoxelPart, at: Vector3) -> void:
+	if not f is Creature and ClothLayer.ignite(f, p, at, float(cfg.cloth_s) / maxf(0.1, Tuning.f("cloth.burn_s"))):
+		return
+	Fire.add_spot(p, "fire", float(cfg.cloth_s), at)
 
 
 func _damp(f: Fighter, at: Vector3) -> bool:
