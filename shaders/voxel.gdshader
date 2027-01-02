@@ -14,6 +14,9 @@ uniform float flicker = 0.0;
 
 varying vec3 local_pos;
 varying vec3 local_nrm;
+// A face seen from its very edge is shaded at a point beside it, where its colour runs on past black or white: single dark specks.
+// A face has one colour, darkened in its corners to no less than .42 of it, so it is kept within that of one of its own corners.
+varying flat vec3 corner_colour;
 
 float hash(vec3 p) {
 	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -24,13 +27,14 @@ float hash(vec3 p) {
 void vertex() {
 	local_pos = VERTEX;
 	local_nrm = NORMAL;
+	corner_colour = COLOR.rgb;
 }
 
 void fragment() {
 	vec3 cell = floor(local_pos / voxel_size - local_nrm * 0.5 + 0.0001);
 	float n = hash(cell);
 	float n2 = hash(cell + 17.0);
-	vec3 c = COLOR.rgb * (1.0 + grain * (n - 0.5) * 2.0);
+	vec3 c = clamp(COLOR.rgb, corner_colour * 0.4, corner_colour * 2.5) * (1.0 + grain * (n - 0.5) * 2.0);
 	ALBEDO = c;
 	ROUGHNESS = clamp(roughness * (0.88 + 0.24 * n2), 0.0, 1.0);
 	METALLIC = metallic;
