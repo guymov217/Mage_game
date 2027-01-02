@@ -3710,12 +3710,15 @@ func _land_hard(speed: float) -> void:
 	if J < 3.0:
 		return
 	var targets := []
+	var shared := 0   # (each leg takes its own half, whether or not the other can take the rest)
+	var thrown := Knockback.thrown_hard(self)
 	if state == "stand" or state == "rising":
 		for n in ["shinL", "shinR"]:
 			var sh: VoxelPart = by_name[n]
 			if not sh.severed:
 				targets.append(sh)
-		if Knockback.thrown_hard(self):   # (a telekinetic throw takes no leg that is bad already, and coming down from it is the throw's: PartySmash.spent)
+		shared = targets.size()
+		if thrown:   # (a telekinetic throw takes no leg that is bad already, and coming down from it is the throw's: PartySmash.spent)
 			var sound := targets.filter(func(q: VoxelPart) -> bool: return not Knockback.PartySmash.spent(self, q))
 			if sound.size() < targets.size() and sound.is_empty():
 				return
@@ -3735,9 +3738,14 @@ func _land_hard(speed: float) -> void:
 			at = own[0]
 			way = own[1]
 		# (The blow is driven down into the sand, which holds him: the hurt without a bounce.)
-		var res: Dictionary = apply_hit(q, {"impulse": J / targets.size(), "type": "blunt", "hardness": 0.8, "sharpness": 0.0, "point": at, "dir": way, "heavy": 0.2, "crush": minf(0.08, 0.002 * J), "fall": true})
+		var share := J / maxi(shared, targets.size())
+		var blow := {"impulse": share, "type": "blunt", "hardness": 0.8, "sharpness": 0.0, "point": at, "dir": way, "heavy": 0.2, "crush": minf(0.08, 0.002 * J), "fall": true}
+		var kept: Array = Knockback.PartySmash.mark(self, q, blow) if thrown else []
+		var res: Dictionary = apply_hit(q, blow)
+		if thrown:
+			Knockback.PartySmash.spare(self, kept)
 		if Combat.current:
-			Combat.current.hit.emit({"kind": "hit", "p": at, "dir": Vector3.DOWN, "J": J / targets.size(), "type": "blunt", "char": self, "part": q, "attacker": null, "res": res, "killed": not alive, "fall": true})
+			Combat.current.hit.emit({"kind": "hit", "p": at, "dir": Vector3.DOWN, "J": share, "type": "blunt", "char": self, "part": q, "attacker": null, "res": res, "killed": not alive, "fall": true})
 	if J > 14.0 and state == "stand":
 		fall(1.2, true)
 
@@ -10825,6 +10833,9 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	# (What the same lunge has already done to this part is not done twice: Combat "prior".)
 	if not detached and float(hit.get("prior", 0.0)) > 0.0:
 		dmg = maxf(0.0, dmg - float(hit.prior))
+	if hit.has("toll") and not detached:   # (Ordan: what is left of what one throw may cost him: PartySmash.toll)
+		dmg = minf(dmg, float(hit.toll.hp))
+		remove = _within_toll(part, remove, lp, int(hit.toll.vox))
 	# (Ordan: a cut across his neck bleeds; it does not ring his head out: the cut that goes through ends him by the head
 	# coming off, not by a knock-out first.)
 	if neck_cut:
@@ -12659,6 +12670,18 @@ func _organ_bleed(lost: Dictionary) -> float:
 		out += float(lost.get(o, 0)) * float(pair[1]) * minf(1.0, float(MAN_ORGAN_VOXELS[o]) / maxf(1.0, float(organ_total.get(o, 1))))
 	var lungs_total: int = int(organ_total.get(Anatomy.LUNG_R, 0)) + int(organ_total.get(Anatomy.LUNG_L, 0))
 	out += float(lost.get(Anatomy.LUNG_R, 0) + lost.get(Anatomy.LUNG_L, 0)) * 0.2 * minf(1.0, float(MAN_LUNG_VOXELS) / maxf(1.0, float(lungs_total)))
+	return out
+
+## (Ordan) Of the voxels a throw's blow would take, those it may: the nearest to where it struck, so many, and none of his heart or brain.
+func _within_toll(part: VoxelPart, remove: Array, lp: Vector3, most: int) -> Array:
+	var may := {}
+	for i: int in remove:
+		if part.organ.size() <= i or part.organ[i] != Anatomy.BRAIN and part.organ[i] != Anatomy.HEART:
+			may[i] = true
+	var out := may.keys()
+	if out.size() > most:
+		out.sort_custom(func(a: int, b: int) -> bool: return part.local_of(a).distance_squared_to(lp) < part.local_of(b).distance_squared_to(lp))
+		out.resize(most)
 	return out
 
 func _organ_lost(part: VoxelPart, indices: Array) -> void:

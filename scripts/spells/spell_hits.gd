@@ -310,6 +310,7 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	var gripping := PartySmash.grips(ev, f)
 	if gripping:
 		h["nosever"] = true
+		PartySmash.light(f, part, h)
 		if PartySmash.spent(f, part, true):
 			h.impulse = 0.0
 	# This edge forms inside the cloth. Keep the normal hit, team scale, bleed,
@@ -337,6 +338,8 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	if ev.kind == "cut" and (ev.has_meta(&"edge_stamp") or ev.has_meta(&"sew_owner") or part.has_meta(&"edge_flow")):
 		ev.set_meta(&"edge_before", part.bleed)
 		ev.set_meta(&"edge_order", int(part.get_meta(&"life_cut_order", 0)))
+	var falls := false
+	var kept := []
 	var robed: bool = not lining and ClothLayer.whole_at(part, h)   # (his cloth whole where it lands, asked before the blow: ClothLayer.took_whole)
 	if float(h.impulse) > 0.0:
 		# (how the voxels it takes fall: in pieces of at most piece_max, tinted by what did it, flung out: RuneTrap._vox_style)
@@ -349,9 +352,10 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		Chunk.style = style.duplicate()
 		if ev.get_meta(&"pair","")=="metal+arcane" and ev.has_meta(&"ord_plate_bore"):
 			h[&"ord_plate_ticket"] = ev
-		var kept := PartySmash.mark(f)
+		falls = ev.get_meta(&"wreck", false) and not gripping and PartySmash.thrown(f)   # (what he brought down comes down on him: on the throw's bill)
+		kept = PartySmash.mark(f, part, h) if falls else PartySmash.mark(f)
 		res = f.apply_hit(part, h)
-		if gripping or ev.get_meta(&"wreck", false):
+		if gripping or ev.get_meta(&"wreck", false) and not falls:
 			PartySmash.spare(f, kept)
 		if h.has(&"ord_plate_ticket"):
 			h.erase(&"ord_plate_ticket")
@@ -382,6 +386,8 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	if robed and h.has("chip") and ClothLayer.took_whole(part, h, res):
 		(h.chip as Dictionary)["through"] = 0.0   # (the robe took it whole: no voxels under whole cloth, CLAUDE.md voxel loss)
 	HitChips.after(f, part, h, res)   # (every hit takes voxels at the point of impact, the element's way: HitChips)
+	if falls:
+		PartySmash.spare(f, kept)
 	if cautery and not part.severed and not part.missing:
 		part.bleed = minf(part.bleed, previous.x)
 		part.artery = minf(part.artery, previous.y)

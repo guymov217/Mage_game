@@ -74,6 +74,7 @@ func _go(arena: String, sd: int, mode: String) -> void:
 	await Kit.steps(self, 50)
 	var s00 := _count(f)
 	row.sound = snappedf(s00.vital, 0.1)
+	f.died.connect(func(_f: Fighter, c: String) -> void: print("   CAUSE ", c))
 	for go in (3 if mode == "again" else int(_env("THROWS", "10")) if mode == "series" else 1):
 		await _hurl(m, f, knock, way, row.duplicate(), sd, go, rng)
 		if not is_instance_valid(f) or not f.alive: break
@@ -83,7 +84,10 @@ func _go(arena: String, sd: int, mode: String) -> void:
 			if mode != "series" or float(knock.grip_guard.get(f.get_instance_id(), -1.0)) <= knock.clock and not Knockback.guarded(f): break
 			await Kit.steps(self, 1)
 		if not is_instance_valid(f) or not f.alive:
-			print("   DIED after throw ", go)
+			if is_instance_valid(f):
+				print("   DIED after throw ", go, " blood ", snappedf(f.blood, 0.1), " trunk ", snappedf(f.torso.hp, 0.1), " head ", snappedf(f.head.hp, 0.1), " heart ", snappedf(f.heart_t, 0.1))
+			else:
+				print("   DIED after throw ", go)
 			break
 		way = -way if go == 0 else way.rotated(Vector3.UP, 1.3)
 		if mode == "series":   # (not at a wall he stands against: where he has room to fly)
@@ -207,6 +211,12 @@ func _hurl(m: DuelMatch, f: Fighter, knock: Knockback, way: Vector3, row: Dictio
 	row.rung = snappedf(f.concussion, 0.01)
 	row.cord = [snappedf(f.cord_legs, 0.01), snappedf(f.cord_arms, 0.01)]
 	row.spine = range(f.torso.alive.size()).filter(func(i): return f.torso.organ[i] == Anatomy.SPINE and not f.torso.alive[i]).size()
+	row.hp2 = [snappedf(f.torso.hp, 0.1), snappedf(f.head.hp, 0.1)]
+	row.bleed = f.parts.map(func(p): return snappedf(p.bleed, 0.01)).reduce(func(a, b): return a + b, 0.0)
+	row.artery = f.parts.map(func(p): return p.artery).reduce(func(a, b): return a + b, 0.0)
+	row.heart = [snappedf(f.heart_t, 0.1), snappedf(f.organ_health(Anatomy.HEART), 0.01)]
+	row.head_left = [snappedf(f.head.integrity, 0.01), snappedf(f.brain_lost(), 0.01)]
+	row.trunk_left = snappedf(f.torso.integrity, 0.01)
 	row.exc = f.parts.map(func(p): return p.get_collision_exceptions().size() if is_instance_valid(p) else 0).reduce(func(a, b): return a + b, 0)
 	row.wounds = knock.crash.log.map(func(w): return [w.part, w.kind, snappedf(w.speed, 0.1), snappedf(w.J, 0.1), w.took])
 	row.merge({"mps": snappedf(fast, 0.01), "n": hh.size(), "helpless": row.first_stand, "falls": falls, "cross": cr, "parted": parted, "deep": deep, "out": out, "low": snappedf(low, 0.01),

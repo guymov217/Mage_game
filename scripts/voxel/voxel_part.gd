@@ -3799,6 +3799,17 @@ func cell_map() -> PackedInt32Array:
 			_cell_map[_cell_of(i)] = i + 1
 	return _cell_map
 
+## (Ordan) Whether voxel `i` was on the outside of the part while it was whole.
+func skin_at(i: int) -> bool:
+	var cm := cell_map()
+	for d: Vector3i in [Vector3i.RIGHT, Vector3i.LEFT, Vector3i.UP, Vector3i.DOWN, Vector3i.BACK, Vector3i.FORWARD]:
+		var x: int = fx[i] + d.x
+		var y: int = fy[i] + d.y
+		var z: int = fz[i] + d.z
+		if x < 0 or y < 0 or z < 0 or x >= grid.x or y >= grid.y or z >= grid.z or cm[(x * grid.y + y) * grid.z + z] == 0:
+			return true
+	return false
+
 func _coarse_of(i: int) -> int:
 	var res := Data.body_res
 	return int(fx[i] / res) + dims.x * (int(fy[i] / res) + dims.y * int(fz[i] / res))

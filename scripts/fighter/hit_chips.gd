@@ -175,6 +175,8 @@ static func _take(f: Fighter, part: VoxelPart, h: Dictionary, res: Dictionary, d
 		want = mini(want, Tuning.i("chip.vox_min"))
 	if h.has("drop_room"):
 		want = mini(want, maxi(0, int(h.drop_room) - own.size()))
+	if h.has("toll"):   # (what one throw may take of his trunk and his head: PartySmash.toll)
+		want = mini(want, maxi(0, int(h.toll.vox) - own.size()))
 	var took := []
 	if entry != null and want > 0:
 		took = _chips(f, part, h, at, exit, ld, want, dmg, shape, sp, rng, own, dir_w, res, room)
@@ -194,6 +196,9 @@ static func _chips(f: Fighter, part: VoxelPart, h: Dictionary, at: Vector3, exit
 	var skip := {}
 	for i in own:
 		skip[int(i)] = true
+	if h.has("toll") and h.toll.has("skin"):   # (the Bolt that only takes hold: what never was his skin stays, in the floor of an old wound too)
+		sp = sp.duplicate()
+		sp.skin = true
 	var layers := 1 + int(floor(dmg * Tuning.f("chip.depth_vox_per_dmg")))
 	if h.chip.get("emerald_plug",false):
 		# Keep the existing target count and limb floor. Only the sample changes.
@@ -353,6 +358,7 @@ static func _pick(part: VoxelPart, at: Vector3, ld: Vector3, la: Vector3, want: 
 	var front := float(sp.get("front", 6.0))   # (how far out of the entry a surface voxel may lie: round a limb's curve)
 	var porg := part.organ
 	var pbone := part.bone
+	var skin_only: bool = sp.get("skin", false)
 	var out := []
 	for attempt in 3:
 		var r := minf(cap_r, vfs * (maxf(ku, kw) * (r0 + 1.0) + float(layers) + 1.5))
@@ -367,6 +373,8 @@ static func _pick(part: VoxelPart, at: Vector3, ld: Vector3, la: Vector3, want: 
 			if porg.size() > i and porg[i] != 0:
 				continue
 			if pbone[i] != 0 and not bone_ok:
+				continue
+			if skin_only and not part.skin_at(i):
 				continue
 			var d := lps[i] - at
 			var a := d.dot(ld)

@@ -60,14 +60,71 @@ static func grips(ev: HitEvent, f: Fighter) -> bool:
 ## Before a blow of a throw (the Bolt that grips, the crash, the floor, what falls on him) and after it: it hurts as ever, but his spine
 ## carries what it did (Fighter.cord_mark, cord_back: for good, not only until the next scratch there), and his pelvis breaks only
 ## while his legs are good enough to carry him with it broken.
-static func mark(f: Fighter) -> Array:
-	return [f.cord_mark(), f.pelvis_f]
+## `h`, the blow on `part`, goes on the throw's bill as well (`toll`).
+static func mark(f: Fighter, part: VoxelPart = null, h := {}) -> Array:
+	var kept := [f.cord_mark(), f.pelvis_f]
+	if part != null:
+		kept.append(_state(f))
+		if part == f.torso or part == f.head:
+			h["toll"] = {"hp": maxf(0.0, float(cfg().toll.hp) - float(toll(f).hp[part == f.head])),
+				"vox": maxi(0, roundi(float(cfg().toll.share) * part.fx.size()) - int(toll(f).vox[part == f.head]))}
+	return kept
 
 
 static func spare(f: Fighter, kept: Array) -> void:
 	f.cord_back(kept[0])
 	if f.pelvis_f < float(kept[1]) and (f.leg_func("L") + f.leg_func("R")) * 0.5 < float(cfg().pelvis_least):
 		f.pelvis_f = kept[1]
+	if kept.size() > 2:
+		_pay(f, kept[2])
+
+
+## WHAT ONE THROW MAY COST HIM, all its blows together, however torn he is already: so many hit points and such a share of the voxels of
+## his trunk and as much of his head, never his heart nor his brain (Fighter._within_toll), and so much bleeding for all of him. By
+## these numbers (party.smash toll) four throws in a row never kill a sound man; the fifth may. Kept on him, for what falls on him
+## after his flight is over belongs to the throw too; the next throw opens a new one.
+static func toll(f: Fighter) -> Dictionary:
+	if not f.has_meta(&"smash_toll"):
+		new_toll(f)
+	return f.get_meta(&"smash_toll")
+
+
+static func new_toll(f: Fighter) -> void:
+	f.set_meta(&"smash_toll", {"hp": {false: 0.0, true: 0.0}, "vox": {false: 0, true: 0}, "bleed": 0.0})
+
+
+static func _state(f: Fighter) -> Dictionary:
+	return {"hp": [f.torso.hp, f.head.hp], "vox": [f.torso.alive_count, f.head.alive_count], "bleed": f.parts.map(func(q: VoxelPart) -> float: return q.bleed)}
+
+
+static func _pay(f: Fighter, was: Dictionary) -> void:
+	var due_ := toll(f)
+	for head: bool in [false, true]:
+		var q: VoxelPart = f.head if head else f.torso
+		due_.hp[head] = float(due_.hp[head]) + maxf(0.0, float(was.hp[int(head)]) - q.hp)
+		due_.vox[head] = int(due_.vox[head]) + maxi(0, int(was.vox[int(head)]) - q.alive_count)
+	var more := 0.0
+	for i in f.parts.size():
+		more += maxf(0.0, (f.parts[i] as VoxelPart).bleed - float(was.bleed[i]))
+	var left := maxf(0.0, float(cfg().toll.bleed) - float(due_.bleed))
+	if more > left:   # (a wound in a belly laid open before ran out of him at once: the torn organs' own bleeding has no cap of its own)
+		for i in f.parts.size():
+			var q: VoxelPart = f.parts[i]
+			if q.bleed > float(was.bleed[i]):
+				q.bleed = lerpf(float(was.bleed[i]), q.bleed, left / more)
+	due_.bleed = float(due_.bleed) + minf(more, left)
+
+
+## The gripping Bolt takes hold, it does not dig: it tears the cloth where it has him and takes the skin that is still there, never what
+## lies under it and nothing of his head, whatever state they are in (the push of it is the whole Bolt's: Knockback.on_hit).
+static func light(f: Fighter, part: VoxelPart, h: Dictionary) -> void:
+	var g: Dictionary = cfg().grip
+	h.impulse = minf(float(h.impulse), float(g.J))
+	h["bone_safe"] = true
+	h["tear"] = float(g.tear_cells)
+	h["toll"] = {"hp": 0.0 if part == f.head else float(g.hp), "vox": 0 if part == f.head else int(g.vox), "skin": true}
+	if h.has("chip"):
+		h.chip["vox"] = int(g.vox)
 
 
 ## A leg (either part of it) that is bad already, a broken pelvis counted in, takes no more from a throw: no number of them leaves him
@@ -193,6 +250,7 @@ static func _ahead(f: Fighter, v: Vector3) -> Array:
 
 ## Away: the part he was held by goes first and the rest of him is pulled after it (his middle goes at the throw's speed).
 static func launch(f: Fighter, v: Vector3, held: Variant) -> void:
+	new_toll(f)
 	var lead := float(cfg().lead_mps) * hard(v.length())
 	if lead > 0.0 and is_instance_valid(held) and held is VoxelPart and not (held as VoxelPart).severed:
 		_shift(f, [held], v.normalized() * lead)

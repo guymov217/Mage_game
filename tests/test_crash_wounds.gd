@@ -219,6 +219,7 @@ func test_the_floor_after_many_throws_leaves_him_his_legs() -> void:
 	knock.flights[f.get_instance_id()] = {"f": f, "smash": {}}   # (an aimed throw's: every other landing is as it was)
 	for i in 12:
 		var back := f.torso.global_basis.z * (1.0 if i % 2 == 0 else -1.0)
+		PartySmash.new_toll(f)   # (each a throw of its own, with its own bill)
 		knock._land(f, 9.0, (back + f.torso.global_basis.y * (0.2 * (i % 5) - 0.4)) * 9.0)
 		f.torso.hp = hp.x
 		f.head.hp = hp.y

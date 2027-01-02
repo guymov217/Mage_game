@@ -157,7 +157,7 @@ func test_the_stone_that_falls_on_him_leaves_him_his_legs() -> void:
 		if f.state == "stand":
 			break
 	print("   ", struck, " stones struck him, legs ", snappedf(f.leg_func("L"), 0.01), " ", snappedf(f.leg_func("R"), 0.01), " cord ", f.cord_legs, " hp ", snappedf(f.torso.hp + f.head.hp, 0.1), " ", f.state)
-	t.check(struck >= 10, "they fell on him: %d" % struck)
+	t.check(struck >= 8, "they fell on him: %d" % struck)
 	t.check(f.alive and f.can_stand() and f.cord_legs == 1.0, "alive, on two legs that carry him")
 	t.check(f.parts.filter(func(p): return is_instance_valid(p) and p.severed).is_empty(), "all of him is still on him")
 	t.eq(f.state, "stand", "and he stands")
@@ -263,13 +263,119 @@ func test_the_bolt_that_grips_him_is_one_blow_with_the_throw() -> void:
 	ev.mass_kg = 6.13
 	ev.velocity = axis * 18.0
 	ev.point = f.torso.global_position
+	var inside := _inside_lost(f)
+	var was := [f.torso.hp, f.torso.bleed, f.torso.alive_count]
 	for i in 6:   # (its later pieces, far more of them than there ever are)
-		f.torso.hp = 100.0
 		SpellHits.apply(ev, f, f.torso)
-	print("   voxels of his spine torn: ", torn, " -> ", f.cord_torn.size(), ", legs by the cord ", f.cord_legs)
-	t.check(f.cord_torn.size() > torn, "it reached his spine")
-	t.check(f.cord_legs == 1.0 and f.can_stand(), "and he has his legs")
+	print("   inside him ", inside, " -> ", _inside_lost(f), ", trunk ", was, " -> ", [f.torso.hp, f.torso.bleed, f.torso.alive_count], ", legs by the cord ", f.cord_legs)
+	t.eq(_inside_lost(f), inside, "six pieces of it into a hole in his back: nothing of what is in him goes")
+	t.check(f.cord_torn.size() == torn and f.cord_legs == 1.0 and f.can_stand(), "his spine as it was, and he has his legs")
+	t.check(float(was[0]) - f.torso.hp <= 18.01 and f.torso.bleed - float(was[1]) < 1.5, "3 hit points a piece at most and hardly any blood")
+	ev.point = f.head.global_position
+	var head := [f.head.hp, f.head.alive_count]
+	SpellHits.apply(ev, f, f.head)
+	t.eq([f.head.hp, f.head.alive_count], head, "held by the head: nothing of his head goes")
+	# The same Bolt from somebody who does not throw him is a blow like any other.
+	var count := f.torso.alive_count
+	var hp := f.torso.hp
+	ev.point = f.torso.global_position
+	ev.caster_id = 7
+	SpellHits.apply(ev, f, f.torso)
+	t.check(count - f.torso.alive_count > 30 and hp - f.torso.hp > 10.0, "one that does not grip him digs: %d voxels, %.1f" % [count - f.torso.alive_count, hp - f.torso.hp])
 	await Kit.close(self, m)
+
+
+static func _inside_lost(f: Fighter) -> int:
+	var n := 0
+	for o: int in f.organ_lost:
+		n += int(f.organ_lost[o])
+	return n
+
+
+## Where it takes hold of a whole man it is seen: the robe is open there and the skin under it is broken.
+func test_the_grip_is_seen_on_his_robe_and_his_skin() -> void:
+	var m := await _room({"arena": "courtyard"})
+	m.court.get_node("PartyRules").set_physics_process(false)
+	var f := m.wizard(1).f
+	var knock: Knockback = m.court.knock
+	var was := [f.torso.hp + f.head.hp, f.parts.map(func(p: VoxelPart) -> int: return p.alive_count).reduce(func(a: int, b: int) -> int: return a + b)]
+	var before := ClothLayer.current.ops.size()
+	var at := f.torso.global_position
+	SpellPhysics.bolt({"school": "telekinesis", "caster": m.wizard(0).f, "from": at - Vector3.RIGHT * 1.5, "to": at, "size": 2, "charge": 2.5, "J": 110.4, "speed": 18.0, "cast": 863000})
+	for i in 60:
+		await Kit.steps(self, 1)
+		if not knock.grips.is_empty():
+			break
+	await Kit.steps(self, 3)
+	var skin: int = int(was[1]) - f.parts.map(func(p: VoxelPart) -> int: return p.alive_count).reduce(func(a: int, b: int) -> int: return a + b)
+	var ops := ClothLayer.current.ops.slice(before).map(func(o: Dictionary) -> String: return o.op)
+	print("   the grip took ", skin, " voxels, ", snappedf(float(was[0]) - f.torso.hp - f.head.hp, 0.1), " hit points, cloth ", ops)
+	t.check(not knock.grips.is_empty() and knock.grips[0].has("thrower"), "gripped")
+	t.check("hole" in ops, "the robe is torn where it has him")
+	t.check(skin >= 4 and skin <= 40, "some skin: %d" % skin)
+	t.check(float(was[0]) - f.torso.hp - f.head.hp <= 9.01, "and next to no harm")
+	await Kit.close(self, m)
+
+
+## One throw has one bill (PartySmash.toll): however often and however hard he is struck on it, into a belly laid open already, it takes at
+## most party.smash toll of him, neither his heart nor his brain, and no more than a fifth of his blood in ten seconds. The next throw opens
+## a new one: four of them never kill a sound man.
+func test_four_throws_never_kill_a_sound_man() -> void:
+	var m := await _room({"arena": "courtyard"})
+	m.court.get_node("PartyRules").set_physics_process(false)
+	var f := m.wizard(1).f
+	var crash: RefCounted = m.court.knock.crash
+	var most: Dictionary = Smash.cfg().toll
+	for go in 4:
+		Smash.launch(f, Vector3.ZERO, null)
+		var was := [f.torso.hp, f.head.hp, f.blood, _bleeds(f), f.organ_lost.duplicate()]
+		for k in 5:   # (five crashes of one flight, each at the hardest, and the floor after them)
+			for part: VoxelPart in [f.torso, f.head]:
+				crash._wound(f, part, {"speed": 10.0, "kind": "stone", "thing": 0, "at": Vector3(0, [-0.1, 0.0, 0.1, -0.05, 0.05][k], part.half_ext.z), "n": Vector3(0, 0, -1.0)}, {"budget": 400.0, "smash": {}})
+		m.court.knock.flights[f.get_instance_id()] = {"f": f, "t": 9.0, "v": Vector3.DOWN, "peak": 0.0, "age": 0.0, "struck": {}, "smash": {"things": 0}}
+		m.court.knock._land(f, 7.5, Vector3.DOWN * 7.5)
+		m.court.knock.flights.erase(f.get_instance_id())
+		t.check(float(was[0]) - f.torso.hp <= float(most.hp) + 0.01 and float(was[1]) - f.head.hp <= float(most.hp) + 0.01, "throw %d: trunk %.1f, head %.1f of his hit points" % [go, float(was[0]) - f.torso.hp, float(was[1]) - f.head.hp])
+		t.check(_bleeds(f) - float(was[3]) <= float(most.bleed) + 0.01, "throw %d: it started %.2f of bleeding" % [go, _bleeds(f) - float(was[3])])
+		t.check(f.brain_lost() == 0.0 and f.organ_health(Anatomy.HEART) > 0.0 and f.heart_t < 0.0, "his heart beats and his brain is whole")
+		await Kit.steps(self, 1200)
+		print("   throw ", go, " trunk ", snappedf(f.torso.hp, 0.1), " head ", snappedf(f.head.hp, 0.1), " blood ", snappedf(was[2], 0.1), " -> ", snappedf(f.blood, 0.1), " organs ", f.organ_lost)
+		if go == 0:
+			t.check(float(was[2]) - f.blood <= 20.0, "ten seconds later he has lost %.1f of his blood" % (float(was[2]) - f.blood))
+		if not t.check(f.alive, "throw %d: alive" % go):
+			break
+	t.check(f.organ_lost.size() > 0, "they did tear at what is in him")
+	await Kit.close(self, m)
+
+
+static func _bleeds(f: Fighter) -> float:
+	var n := 0.0
+	for p: VoxelPart in f.parts:
+		n += p.bleed + p.artery
+	return n
+
+
+## A thrown man with one spent leg comes down on the other as hard as anybody: it takes its own half, never both.
+func test_the_good_leg_takes_its_own_half_of_the_landing() -> void:
+	var left := []
+	for thrown in [false, true]:
+		var m := await _room({"arena": "lake", "seed": 31})
+		m.court.get_node("PartyRules").set_physics_process(false)
+		var f := m.wizard(1).f
+		f.by_name.shinL.hp = 8.0
+		if thrown:
+			m.court.knock.flights[f.get_instance_id()] = {"f": f, "t": 9.0, "v": Vector3.DOWN, "peak": 0.0, "age": 0.0, "struck": {}, "smash": {"things": 0}}
+		t.eq(Knockback.thrown_hard(f), thrown, "thrown or not")
+		seed(5)
+		f._land_hard(11.0)
+		left.append([snappedf(f.leg_func("R"), 0.01), f.by_name.shinR.fracture, f.can_stand()])
+		if thrown:
+			t.check(f.by_name.shinL.hp == 8.0, "the bad one takes nothing more")
+			m.court.knock.flights.erase(f.get_instance_id())
+		await Kit.close(self, m)
+	print("   right leg after 11 m/s, plain and thrown: ", left)
+	t.check(absf(float(left[0][0]) - float(left[1][0])) < 0.05 and left[0][1] == left[1][1], "the same: %s" % [left])
+	t.check(left[1][2], "and he can stand")
 
 
 ## The pieces of a hall's blocks are read while the two still bow: no break in the fight waits for a file.

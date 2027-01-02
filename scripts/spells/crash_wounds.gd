@@ -103,7 +103,8 @@ func crash(f: Fighter, fl: Dictionary, thing: Object, at: Vector3, came: float) 
 	var kind := matter_of(thing, fl.has("smash"))
 	if kind == "" or not live() or not f.alive or f.untouchable:
 		return
-	if at.y - f.ground_level < Tuning.value("knockback.crash").floor_m * f.S:   # (a tile he comes down on: the landing's)
+	# (A tile he comes down on is the landing's. Not a table: over its edge the ground under him is its own top.)
+	if at.y - f.ground_level < Tuning.value("knockback.crash").floor_m * f.S and not (thing as Node).is_in_group(&"party_furniture"):
 		return
 	var known: Dictionary = fl.get_or_add("crashed", {})
 	if known.has(thing.get_instance_id()):
@@ -182,7 +183,7 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 	var h := {"impulse": J, "type": "blunt", "hardness": float(m.hardness), "sharpness": 0.0, "point": at, "dir": dir, "axis": dir,
 		"nosever": true, "bone_safe": true, "tear": minf(20.0, (float(m.tear_cells[0]) + float(m.tear_cells[1]) * maxf(0.0, float(e.speed) - float(cfg.tear_mps)) * paid) * bigger.y),
 		"chip": {"school": "", "kind": "crash", "shape": m.shape, "vox": mini(roundi(float(m.vox_per_mps) * over * maxf(k, float(cfg.limb_vox_least)) * paid * bigger.x), roundi(float(cfg.part_share) * bigger.z * part.fx.size()))}}
-	var kept := PartySmash.mark(f)
+	var kept := PartySmash.mark(f, part, h) if fl.has("smash") else PartySmash.mark(f)
 	HitChips.before(f, part, h)
 	var robed := ClothLayer.whole_at(part, h)
 	var res := f.apply_hit(part, h)

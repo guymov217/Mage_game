@@ -1692,8 +1692,11 @@ func _strike_wizards(f: Fighter, fl: Dictionary, vel: Vector3) -> void:
 				c.chip(at, dir, hurt, "", "", Vector3.ZERO, false, false, false)
 			CreatureKnock.receive(self, null, c, receiver, momentum, dir, at, false, at)
 		else:
-			var kept := PartySmash.mark(of)
-			of.apply_hit(receiver, {"impulse": hurt, "type": "blunt", "hardness": 0.5, "sharpness": 0.0, "point": at, "dir": dir, "nosever": true})
+			var blow := {"impulse": hurt, "type": "blunt", "hardness": 0.5, "sharpness": 0.0, "point": at, "dir": dir, "nosever": true}
+			if fl.has("smash") and not PartySmash.thrown(of):
+				PartySmash.new_toll(of)
+			var kept := PartySmash.mark(of, receiver, blow) if fl.has("smash") else []
+			of.apply_hit(receiver, blow)
 			if fl.has("smash"):
 				PartySmash.spare(of, kept)   # (whoever he is thrown against gets up again too)
 			# A man flying into another takes him off his feet (Wrecksmith's flying_hits).
@@ -1765,15 +1768,17 @@ func _land(f: Fighter, drop: float, pv: Vector3) -> void:
 		if is_instance_valid(ballast):
 			J *= float(ballast.landing_factor(f,drop))
 	var dir: Vector3 = -pv.normalized() if pv.length_squared() > 1e-4 else Vector3.DOWN
-	var kept := PartySmash.mark(f)
+	var smash: bool = flights.get(f.get_instance_id(), {}).has("smash")
 	for pk in [[f.torso, 1.0], [f.head, HEAD_SHARE]]:
 		var part: VoxelPart = pk[0]
 		if part == null or not is_instance_valid(part) or part.severed or not f.alive:
 			continue
 		var point := Social.landing_point(part, dir)
-		f.apply_hit(part, {"impulse": J * float(pk[1]), "type": "blunt", "hardness": 0.6, "sharpness": 0.0, "point": point, "dir": dir, "nosever": true})
-	if flights.get(f.get_instance_id(), {}).has("smash"):
-		PartySmash.spare(f, kept)   # (on a back hollowed by earlier throws the floor cut his spine, and he lay there for good)
+		var blow := {"impulse": J * float(pk[1]), "type": "blunt", "hardness": 0.6, "sharpness": 0.0, "point": point, "dir": dir, "nosever": true}
+		var kept := PartySmash.mark(f, part, blow) if smash else []
+		f.apply_hit(part, blow)
+		if smash:
+			PartySmash.spare(f, kept)   # (on a back hollowed by earlier throws the floor cut his spine, and he lay there for good)
 	hits.append({"f": f, "what": null, "J": J})
 	Sfx.play("thud", f.torso.global_position, clampf(J / 40.0, 0.3, 1.0))   # (the landing)
 	impact.emit(f, null, J)
