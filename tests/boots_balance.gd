@@ -2,7 +2,7 @@ extends Node
 ## Are the boots of glass fair (scripts/duel/glass_boots.gd)? Bot duels for two in a friends' room, both of one rank, where only one
 ## seat ever thinks of the rune of glass and neither of any other trick of the academy; the same seeds again with nobody thinking
 ## of it. A probe, not a suite: one line a round, `BOOTS {...}`, and the sums at the end.
-##   -- --probe boots_balance    ROUNDS=20 (a map)  MAPS=library,courtyard,graveyard  FROM=0  P=0.5 (how often he draws it when his moment is there)
+##   -- --probe boots_balance    ROUNDS=20 (a map)  MAPS=library,courtyard,graveyard  FROM=0  ONLY=with  P=0.5 (how often he draws it when his moment is there)
 
 
 class Boots extends "res://scripts/duel/bot/academy_tricks.gd":
@@ -24,7 +24,7 @@ func _run() -> void:
 	var did := [0, 0, 0]
 	for map: String in _env("MAPS", "library,courtyard,graveyard").split(","):
 		for i in range(int(_env("FROM", "0")), int(_env("FROM", "0")) + int(_env("ROUNDS", "20"))):
-			for with: bool in [true, false]:
+			for with: bool in ([true] if _env("ONLY", "") == "with" else [true, false]):
 				var r := await _round(map, 2 + i % 3, 7100 + i, i % 2, with)
 				sums[with][0 if r.won == 1 else (1 if r.won == -1 else 2)] += 1
 				for k in 3:

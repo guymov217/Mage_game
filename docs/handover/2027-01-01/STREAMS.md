@@ -12,6 +12,7 @@ Paths such as `out/...`, "the scratchpad" and "the old machine" are on the cloud
 - **map-graveyard (stone angel and breakable tombs)**: `game/map-graveyard-2026-12-31`
 - **heart-proof (tree boss beatable by its hints; wounds never hollow)**: `game/heart-proof-2026-12-30`
 - **join2**: `integration/2026-12-30-cc`
+- **join3, first half (seven branches joined, and the lead's list after them)**: `integration/2026-12-30-cc`
 - **cactus (the old cactus of the greenhouse)**: `game/map-cactus-2027-01-01 (local branch; not pushed under its own name. Its head is an ancestor of origin/wip/all-streams, a safety copy that must never be merged)`
 - **ice (the lake's hanging block of ice)**: `game/map-ice-2027-01-01 (local branch; not pushed under its own name. Both of its last commits are ancestors of origin/wip/all-streams, a safety copy that must never be merged)`
 - **heave: lift and throw furniture with a Telekinesis Bolt (stage 1)**: `game/heave-2027-01-01 (also contained in origin/wip/all-streams)`
@@ -330,6 +331,57 @@ Branch `integration/2026-12-30-cc`. Head of the game code: 89ce8304 (a0c30f27 ch
 ### Temporary files
 
 - Untracked docs/handover/ordered_pairs.* in several worktrees: import litter, do not commit.
+
+## join3, first half (seven branches joined, and the lead's list after them)
+
+Branch `integration/2026-12-30-cc`, from 76a46cf0. Seven real merges, then repairs. Wave 2 of the spells branched from d8e59035: from there on only new commits, no amend and no rebase.
+
+**Goal.** Bring the growing wizard, the whole mover, the School Lab's spells for friends, spell wave 1 a/b/c and the bots that throw into one tree that compiles and passes its suites, then the lead's list a to g.
+
+### Done and measured
+
+- The merges, in order: f4cb2905 growing wizard, a6f51b83 whole mover, d789445c lab to friends, 510e735f wave 1a, ab4bd06b wave 1b, 20751d60 wave 1c, febe23e4 bots that throw. Later repairs on 1a, 1b, 1c are NOT in.
+- DuelArenas.VERSION is 21, above every parent's.
+- a. The sundial grows its giant with the true GrowingWizard; grown_body.gd is gone.
+- b. test_glass_cut is green: 7e440121 came in with the growing wizard's branch, no cherry-pick.
+- c. Stars for a man whose head, chest or upper arm meets masonry (PartyThrow.Stars): four, yellow, 0.85 s. 4 of 15 scouted throws into masonry gave them. Film: out/join3/stars.mp4, two throws, his face shown after each.
+- d. The broken Ice Bolt seen in the dark library: out/join3/ice_library.png. Pale blue-white, lit by the room, reads as a broken block; its large pieces are round heaps of cubes more than splinters.
+- e. test_duel_bot 6 of 6 on the joined tree; nothing to mend.
+- f. Boots of glass, bot duels for two, the seat that draws the rune against the same seeds without it (tests/boots_balance.gd): 54 of 96 with it (56 %), 42 of 96 without (44 %). Counted in the second half only (48 duels): 64 runes drawn in all, somebody wore the boots in 28 duels, 6 times somebody sat down. Over 55 %, so the sit is weaker: 0.7 s, was 0.9 (`lab.glass_slip.sit_s`). NOT measured again after that. With 96 duels one point over the limit is no more than luck, and the boots themselves did not carry it: that seat won 13 of the 28 duels in which they were worn and 15 of the 20 in which they were not.
+- g. Face prints in the market bell: 10 of 16 throws (6 before), voxels lost 311.0 in all (318.3 before), nobody dead. His head and both upper arms go first by 5 m/s when a bell stands in his way.
+- From the lead's look at the first film: a head that meets a wall is scraped (one layer, at most 3 % of it, was up to 13 %), never on eyes, nose, mouth or beard, and no sliver sticks in a head (HitChips.graze). Shreds of him no longer stay up in the hole he made in the wall: they lay on the broken bricks inside it, now they slide out (Chunk._off_ledge; three throws tested, none left over 0.9 m).
+- The "dark brown splinters" over the lower half of his face were no wound: the bruise of a hit (BodyOverlay) was drawn on the head's own large voxels, which the fine head hides, so a second, square jaw stood in front of his. It lies on the fine voxels now. True of every flash, rime and wet on a wizard's head.
+
+### What was decided where two branches met
+
+- `duel.landing_up_s` added; `duel.replay_s` stays removed; `lab.springboard.coil_m` / `coil_s` are dropped (nothing reads them).
+- The lake keeps the ice cutters' sled and the benches of the bots' branch. The heave branch's two tea tables on the lake are dropped.
+- A public match has no standing furniture and no PartyHeave. The School Lab keeps its lane clear: none of heave's pieces stand in it.
+- iris_art.gd is deleted, as wave 1b did.
+- GATE.min is 12783.
+
+### Failing, or never run
+
+- Merges 5, 6 and 7 got no suites of their own: they were run on the joined top. Merge 5 was imported, 6 and 7 only as the top.
+- No suite is red at the end among those run on the last tree: test_compile, party_slam_wire, party_throw, party_smash, party_heave, duel_world, body_bell, crash_wounds, landing_beat, bots_throw, friends_boots, pairs_sundial_read, duel_pose, and the pure suites (537 tests).
+- The other suites of the seven branches were green on d8e59035 and the test mends after it, not run again after the last changes (HitChips.graze, Chunk._off_ledge, BodyOverlay): duel_bot, growing_wizard, grip_part, party_furniture, party_rooms, glass_cut, whole_mover, friends_march / doors / bots, pair_bot, and the pairs of wave 1.
+- Tests changed because their place changed, not their claim: bots_throw looks at 8 throws instead of 3; landing_beat starts without heave's pieces; party_heave counts the duel's sled as both seats'; party_smash grips him from behind, where there is robe.
+- Old and not from here: test_party_shaving (2 tests), test_lifeline.test_a_hauled_foe_stops_at_a_flower_bed, and the one Lambda line test_passage prints.
+- No full gate was run on this tree.
+
+### Traps
+
+- Heave's pieces stand by both seats in the courtyard. A suite that throws a man along z = 4.6 or -4.8 may meet a cabinet: `Tuning.entry("party.fun").value.heave = false` before the match starts (test_party_throw, test_landing_beat).
+- Only the courtyard and the library have walls of stone a man can meet. In the greenhouse, the market, the graveyard and the laboratory the ward stops him, so nobody sees stars there.
+- A piece of MASONRY may still lie in the hole it came from, two metres up, and is frozen there. Only what comes off a man slides out.
+- Once in this work the engine aborted with "realloc(): invalid old size" in a probe of throws; the same probe ran clean several times after it. A branch of its own works on such a crash (engine-crash, e1a518dc); whether it is this one was not checked.
+
+### Next steps, in order
+
+- The second half: heave 8034ada0, cactus eeb08ae5, ice e9e1979b, engine-crash e1a518dc, get-up, the book, and the repairs of wave 1 (1a 676ecf20, 1b 43cfe0fd, 1c 3f226d9f).
+- Then the full gate.
+
+**Key files.** `scripts/duel/party_smash.gd`, `scripts/duel/party_throw.gd`, `scripts/spells/crash_wounds.gd`, `scripts/fighter/hit_chips.gd`, `scripts/voxel/chunk.gd`, `scripts/ordan/vfx/body_overlay.gd`, `scripts/duel/glass_boots.gd`, `scripts/duel/party_furniture.gd`, `tests/film_stars.gd`, `tests/boots_balance.gd`, `tests/bell_faces.gd`
 
 ## cactus (the old cactus of the greenhouse)
 
