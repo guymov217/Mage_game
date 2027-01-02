@@ -835,6 +835,20 @@ func book(open: bool) -> void:
 	book_asked.emit(open)
 
 
+## (A guest's screen, DuelCommands: press() is the host's.) The empty hand's button went down for a Ward, or came up.
+func off_hand_down(h: int, down: bool) -> void:
+	if down:
+		_ward_down[h] = true
+	else:
+		_ward_down.erase(h)
+	off_hand.emit(down)
+
+
+## (A guest's.) The mouse was lost: its release will never come.
+func off_hand_gone() -> void:
+	_ward_down.clear()
+
+
 ## Whether the empty hand's button is down now (a Ward raised, broken or sealed: the hand is taken all the same).
 func guarding() -> bool:
 	return not _ward_down.is_empty()

@@ -20,7 +20,11 @@ He can walk, dash, jump, draw and fire with it open; coming down from his own le
 (`res.fall`), shuts nothing. **The price: no Ward while he reads.** A blow, a push, a fall, a grip,
 ice, sleep or a lost hand claps it shut; a page flies out of it and he has lost his place. One hand left: no book.
 
-It is told once, in the first story chapter, after two drawings in a row came to nothing (`book_after` in
+After a fall it opens again the moment he stands with both hands whole and his flight is over (`Knockback.flights`; never
+`Fighter.thrown_t`, which nothing in a duel counts down).
+
+It is told once, in the first story chapter, after two drawings in a row came to nothing (a blurred spell that still worked is
+none; `book_after` in
 `data/creatures/trial_guidance.json`), and never if he has opened it himself. F stands in the practice court's line of keys
 and on the page behind Tab in the campaign. Nothing about it is ever on the battle screen.
 
@@ -88,12 +92,16 @@ page (`_hold`, drawing only; `book.grip`, `book.arm_mark`). His own hand is back
 Installed beside the Ward and the dash: `DuelMatch._duellists` (local, ranked, casual, friends, open arena, bots, School
 Lab rooms), `OpenArena.restore` (a new body), `CreatureDirector.open` (campaign fights and bosses), `SpellPractice`, `SpellLab`.
 
-## The wire (duel protocol 18)
+## The wire (duel protocol 19)
 
 * To the host: `DuelCommands.BOOK`, one more input op after `HAT`: `(BOOK, 1 or 0, 0)`, open or put away.
 * From the host: `"book": true` in a fighter's pose, only while it is open. Missing means shut.
 * Which page is on nobody's wire. A guest's own screen shows the book at once; the host's word settles it after at most
-  `book.confirm_s`.
+  `book.confirm_s`. That holds for every change he makes himself, the Ward's button too: a pose sent before the host heard of it
+  changes nothing (`OffHandBook._mine`, `told`). Two changes within one answer's time: the first word that agrees may still be an
+  old one, so the whole `confirm_s` is waited out.
+* A guest's empty hand counts as taken from the button on (`CasterInput.off_hand_down`, `guarding`), as on the host. Whatever
+  clears his input (Esc, the window left, a new life) always sends "put away".
 
 ## Numbers
 

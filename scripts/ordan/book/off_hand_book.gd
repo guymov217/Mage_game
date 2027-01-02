@@ -23,6 +23,7 @@ var stowed := false              ## the Ward has the hand, the book comes back a
 var last := ""                   ## why it was shut last (tests)
 var volume: Node3D               ## the book itself, built when it is first needed
 var _asked_at := -1              ## (guest) when his key asked for what is shown, msec; < 0: the host has answered
+var _again := false              ## (guest) and it was asked before the last answer had come: a word that agrees may still be an old one
 
 
 static func attach(w: Wizard, ci: CasterInput, replica_ := false) -> Node:
@@ -65,7 +66,8 @@ func refusal() -> String:
 	var f := wizard.f
 	if not f.alive:
 		return "dead"
-	if f.state != "stand" or f.thrown_t > 0.0:
+	# (Not f.thrown_t: only the old arena match counts that down.)
+	if f.state != "stand" or (is_instance_valid(Knockback.current) and Knockback.current.flights.has(f.get_instance_id())):
 		return "fell"
 	var s := side()
 	if not CastBody.hand_there(wizard, s) or (not replica and (f.arm_broken(s) or f.weapons.get(s) != null)):
@@ -81,9 +83,15 @@ func refusal() -> String:
 	return ""
 
 
-func _asked(on: bool) -> void:
+## (Guest) what is shown from here on is his own doing, and the host has not heard of it yet.
+func _mine() -> void:
 	if replica:
+		_again = _asked_at >= 0
 		_asked_at = Time.get_ticks_msec()
+
+
+func _asked(on: bool) -> void:
+	_mine()
 	if on:
 		if not open and not input.guarding() and refusal() == "":
 			_raise()
@@ -123,12 +131,14 @@ func _lower() -> void:
 func _off_hand(down: bool) -> void:
 	if down:
 		if open:
+			_mine()
 			open = false
 			stowed = true
 			_lower()
 			_body().vanish()
 			stowed_away.emit()
 	elif stowed:
+		_mine()
 		if refusal() == "":
 			_raise()
 		else:
@@ -157,10 +167,12 @@ func _physics_process(_dt: float) -> void:
 
 ## (Guest) what the host says of this hand, every pose. His own key is believed until the answer can have come back.
 func told(on: bool, struck := false) -> void:
+	var fresh := _asked_at >= 0 and Time.get_ticks_msec() - _asked_at < 1000.0 * Tuning.f("book.confirm_s")
 	if on == open:
-		_asked_at = -1
+		if not (fresh and _again):
+			_asked_at = -1
 		return
-	if _asked_at >= 0 and Time.get_ticks_msec() - _asked_at < 1000.0 * Tuning.f("book.confirm_s"):
+	if fresh:
 		return
 	_asked_at = -1
 	if on:

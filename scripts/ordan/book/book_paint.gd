@@ -128,6 +128,8 @@ static func cut(all: Array, size: String, which := -1, dims := Vector2i.ZERO, op
 	_frame(r, rooms, spec.frame)
 	if size == "ribbon":
 		_hem(r, rooms, not plain)
+		if plain:
+			_edge(r)
 	for l: Dictionary in laid_:
 		_sign(r, l, spec, not plain)
 	for piece: int in r.over:          # (a dark seat under every board)
@@ -174,6 +176,19 @@ static func _hem(r: Relief, rooms: Array[Rect2i], sewn := true) -> void:
 			r.put(rooms[1].position.x, y, CLOTH + 1, TRIM.darkened(0.25), 0.04)
 		for x in maxi(TAIL - absi(y * 2 - (r.h - 1)) * TAIL / r.h, 0):
 			r.high[x + r.w * y] = 0
+
+
+## A dark edge of one cell all round, as the signs have: it parts a ribbon from any ground, brown from wood too.
+static func _edge(r: Relief) -> void:
+	var out := PackedInt32Array()
+	for y in r.h:
+		for x in r.w:
+			if r.high[x + r.w * y] == 0:
+				continue
+			if x == 0 or y == 0 or x == r.w - 1 or y == r.h - 1 or r.high[x - 1 + r.w * y] == 0 or r.high[x + r.w * (y - 1)] == 0 or r.high[x + r.w * (y + 1)] == 0:
+				out.append(x + r.w * y)
+	for i in out:
+		r.put(i % r.w, i / r.w, CLOTH + 1, EDGE, 0.03)
 
 
 # ------------------------------------------------------------------------------------------------ where everything lies

@@ -117,6 +117,7 @@ func suspend(value: bool) -> void:
 		for key in ci.keys:
 			ci.keys[key] = false
 		ci.wizard.move_world = Vector3.ZERO
+		ci.book_key.emit(false)   # (F let go under the academy's book is not heard here)
 	process_mode = Node.PROCESS_MODE_DISABLED if value else _resume_mode
 	if ci.capture_mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if value else Input.MOUSE_MODE_CAPTURED

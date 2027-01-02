@@ -22,7 +22,6 @@ var _axis := Vector2.ZERO
 var _batch := PackedVector3Array()
 var _seq := 0
 var _pen := -1
-var _reading := false      # the last thing asked of his book
 var _raw_pen := Vector2.ZERO
 var _canvas := Vector2.ZERO
 var _ink: Line2D
@@ -102,7 +101,6 @@ func hat() -> void:
 
 ## His book opened or was put away. Never which page: that stays on his own screen.
 func book(open: bool) -> void:
-	_reading = open
 	_push(BOOK, Vector2(float(open), 0.0))
 
 
@@ -128,8 +126,9 @@ func clear_input(ci: CasterInput) -> void:
 	cancel()
 	unpress(Stroke.Hand.LEFT)
 	unpress(Stroke.Hand.RIGHT)
-	if _reading and is_instance_valid(ci):
-		ci.book(false)
+	if is_instance_valid(ci):
+		ci.off_hand_gone()
+		ci.book(false)   # (always: a "put away" may have been in the batch that is thrown away here)
 	_pen_up(ci)
 
 
@@ -183,11 +182,12 @@ func input(ev: InputEvent, ci: CasterInput) -> bool:
 			return playing and ci.read_book(ev)
 		var hand := ci.mouse_hand(ev, wand)
 		if hand != wand and _pen < 0:
-			ci.off_hand.emit(ev.pressed)
+			ci.off_hand_down(hand, ev.pressed and playing)
 		if ev.pressed:
 			press(hand)
 			if playing and hand == wand and not charged and not ci.charged() and not ci.ward_held() and _pen < 0:
 				_pen = hand
+				ci.book_key.emit(false)   # (the book held up close comes down, as at stroke_started on his own machine)
 				_canvas = ci.get_viewport().get_visible_rect().size
 				_raw_pen = _canvas * 0.5
 				ci.cam.overlay.begin_pen(_canvas)

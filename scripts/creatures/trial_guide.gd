@@ -326,10 +326,11 @@ static func label_of(p: Dictionary) -> String:
 
 func _used(ev: CastEvent) -> void:
 	var s := ev.spec
-	if s == null or s.backfire or s.quality != RecognitionResult.Quality.CLEAN:
+	if s == null or s.backfire or s.quality not in [RecognitionResult.Quality.CLEAN, RecognitionResult.Quality.MIXTURE]:
 		_missed += 1
-	else:
-		_missed = 0
+		return
+	_missed = 0
+	if s.quality == RecognitionResult.Quality.CLEAN:
 		_learn("cast %s>%s/%s" % [s.subject,s.payload,s.form])
 
 
