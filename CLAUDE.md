@@ -108,6 +108,8 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   damage. An impressive spell stays impressive; there the crash is great, not silly.
   "And physical hits, of course" (Guy, the same day): crash, blow and injury come out of the real physics, mass, speed and the true point
   of contact, never an animation laid on him; another throw gives another injury.
+  THE EIGHT INJURIES ARE APPROVED (Guy, 2 Jan, on the drawing: "all of them are funny, I loved them, continue"): wears the table, pumpkin
+  head, hat over the eyes, swollen hand, scarecrow, the bump, himself in the wall, sat in the embers. Keep them as drawn; they cost no life.
 - EVERY KIND OF BLOW LEAVES ITS OWN MARK (Guy, 2 Jan 2027: "and improve the damage, the hit and the tearing of the clothes from different
   blows"): blade, pierce, blunt, crash, gravel, scrape, gust, fire, lightning, frost, water and acid each tear the cloth, open the body, burst
   and move the man in a way of their own, told apart from 10 m by shape first and colour second. Cloth gives first and wider than the wound;
