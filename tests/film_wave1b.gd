@@ -11,7 +11,7 @@ const TAKES := {
 	"dark_adapt": {"form": "bolt", "arena": "library", "z": -1.6, "gap": 6.4, "eye": Vector3(0.2, 1.5, 7.3), "mark": Vector3(0.2, 2.0, 0.0), "fov": 58.0, "secs": 4.4, "foe": "pace"},
 	"smoke_lid": {"form": "bolt", "arena": "library", "z": -1.6, "gap": 3.6, "eye": Vector3(1.9, 2.15, 5.3), "mark": Vector3(1.9, 1.25, 0.0), "fov": 50.0, "secs": 4.7, "foe": "pace"},
 	"fool_plate": {"form": "bolt", "arena": "library", "z": -1.6, "gap": 6.0, "eye": Vector3(1.9, 1.6, 5.6), "mark": Vector3(2.3, 0.95, 0.0), "fov": 50.0, "secs": 3.9, "foe": "still"},
-	"lens_parade": {"form": "bolt", "arena": "library", "x": -2.5, "z": -1.6, "gap": 6.0, "eye": Vector3(3.7, 1.7, 7.6), "mark": Vector3(3.9, 1.5, 0.0), "fov": 54.0, "secs": 5.6, "foe": "still"},
+	"lens_parade": {"form": "bolt", "arena": "library", "x": -2.5, "z": -1.6, "gap": 6.0, "eye": Vector3(3.0, 1.7, 7.7), "mark": Vector3(3.1, 1.5, 0.0), "fov": 54.0, "secs": 4.1, "foe": "still"},
 	"stale_light": {"form": "bolt", "arena": "library", "x": -2.0, "z": -1.6, "gap": 5.0, "eye": Vector3(3.9, 1.6, 6.2), "mark": Vector3(3.9, 1.1, 0.0), "fov": 52.0, "secs": 3.3, "foe": "flee"},
 	"sundial": {"form": "bolt", "arena": "library", "x": -1.0, "z": -1.6, "gap": 3.6, "eye": Vector3(1.6, 1.7, 7.4), "mark": Vector3(1.9, 1.7, 0.0), "fov": 50.0, "secs": 5.9, "foe": "still"},
 }

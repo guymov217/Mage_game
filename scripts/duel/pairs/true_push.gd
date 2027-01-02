@@ -60,8 +60,14 @@ static func launch(c: Node, f: Fighter, v: Vector3, down_s := -1.0) -> bool:
 	fl.approach = float(fl.age)
 	# (The stone he stands on he leaves: pushed up off it, he does not break it with his soles. What he comes down on he does.)
 	if v.y > 0.5:
-		for r: Dictionary in k._flight_contacts(f, Vector3.ZERO, VoxelPart.LAYER_WORLD):
-			if r.collider is Breakable and (r.at as Vector3).y < f.ground_level + 0.12:
+		var q := PhysicsShapeQueryParameters3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(1.0, 0.16, 1.0)
+		q.shape = box
+		q.transform.origin = Vector3(f.torso.global_position.x, f.ground_level, f.torso.global_position.z)
+		q.collision_mask = VoxelPart.LAYER_WORLD
+		for r: Dictionary in f.torso.get_world_3d().direct_space_state.intersect_shape(q, 12):
+			if r.collider is Breakable:
 				(fl.struck as Dictionary)[(r.collider as Breakable).get_instance_id()] = true
 	return true
 
