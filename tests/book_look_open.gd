@@ -1,8 +1,10 @@
 extends "res://tests/book_look.gd"
-## The open spellbook on the academy's lectern (book_stage.gd): pictures.   -- --probe book_look_open [open] [twelve] [words] [fifth] [hall] [session] [standing] [press]
+## The open spellbook on the academy's lectern (book_stage.gd): pictures.   -- --probe book_look_open [open] [twelve] [words] [fifth] [hall] [session] [standing] [press] [blind]
 ## twelve: the twelve hard pairs, each photographed on its own page; standing: four moments of the signs standing up.
 const Stage := preload("res://scripts/ordan/book/book_stage.gd")
 const Pages := preload("res://scripts/ordan/book/page_view.gd")
+const Blind := preload("res://tests/book_blind.gd")
+var covered := false
 var hub: AcademyHub
 var stage: Stage
 
@@ -31,6 +33,9 @@ func _run() -> void:
 		Loc.apply("en")
 	if a.has("twelve"):
 		await _twelve()
+		_fill()
+	if a.has("blind"):
+		await _blind()
 		_fill()
 	if a.has("fifth"):
 		await show_book(keys, View.SAYS)
@@ -106,7 +111,7 @@ func show_book(four: Array, says: Dictionary) -> void:
 	stage = Stage.new()
 	hub.add_child(stage)
 	stage.global_transform = hub.lectern_rest()
-	var pages := Pages.new()
+	var pages := Covered.new() if covered else Pages.new()
 	pages.favourites = four.duplicate()
 	pages.says = says
 	stage.open(pages)
@@ -128,11 +133,13 @@ func _leaf(margin := Vector2(30, 52), to := Vector2i(960, 540)) -> Image:
 	await RenderingServer.frame_post_draw
 	var im := get_viewport().get_texture().get_image()
 	im.convert(Image.FORMAT_RGB8)
-	var f := Pages.BIG.grow_individual(margin.x, margin.y, margin.x, 20)
+	var f := Pages.BIG.grow_individual(margin.x, margin.y, margin.x, minf(margin.y, 20))
 	var box := Rect2()
 	for p: Vector2 in [f.position, Vector2(f.end.x, f.position.y), f.end, Vector2(f.position.x, f.end.y)]:
 		var q := stage.eye.unproject_position(stage.book.right.to_global(Stage.spot(p, 1))) * (float(im.get_height()) / stage.eye.get_viewport().get_visible_rect().size.y)
 		box = Rect2(q, Vector2.ZERO) if box == Rect2() else box.expand(q)
+	if to == Vector2i.ZERO:          # (as large as it is)
+		return im.get_region(Rect2i(box))
 	var high := maxf(box.size.y, box.size.x * to.y / to.x)
 	box = Rect2(box.get_center() - Vector2(high * to.x / to.y, high) * 0.5, Vector2(high * to.x / to.y, high))
 	var part := im.get_region(Rect2i(box))
@@ -153,6 +160,35 @@ func _twelve() -> void:
 		stage._big.lie()
 		out.blit_rect(await _leaf(Vector2(6, 118), Vector2i(480, 360)), Rect2i(0, 0, 480, 360), Vector2i(480 * (i % 4), 360 * (i / 4)))
 	out.save_png(OS.get_environment("SHOT_DIR").path_join("twelve.png"))
+
+
+## The open page with nothing on it that could be read.
+class Covered extends Pages:
+	func _told_apart(_row: Dictionary, _where: Rect2, _px: int) -> void:
+		pass
+
+	func _heading(_row: Dictionary) -> void:
+		pass
+
+	func _details(_row: Dictionary) -> void:
+		pass
+
+
+## The blind test's pages (book_blind.gd), as large as they stand on the screen.
+func _blind() -> void:
+	Save.set_value(Book.SAVE_KEY, [])
+	for r: Array in Blind.PAIRS:
+		Book.record({"subject": r[0], "payload": r[1], "form": r[2], "outcome": "known", "trace": trace("fire", "", "bolt", 1), "surface": "stone", "effect": ""})
+	covered = true
+	await show_book([], View.SAYS)
+	for n in Blind.PAIRS.size():
+		var r := Blind.of("page", n)
+		page_of(Book.key_for(r[0], r[1], r[2]))
+		await get_tree().process_frame
+		await get_tree().process_frame
+		stage._big.lie()
+		(await _leaf(Vector2(8, 8), Vector2i.ZERO)).save_png(OS.get_environment("SHOT_DIR").path_join(Blind.name_of("page", n) + ".png"))
+	covered = false
 
 
 func _click(at: Vector2) -> void:
