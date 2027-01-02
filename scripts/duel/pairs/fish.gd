@@ -17,6 +17,7 @@ var snag: Breakable
 var wands: RefCounted
 var tripped := {}
 var slide := {}
+var _trying := false
 
 
 func start() -> void:
@@ -40,6 +41,27 @@ func _wand_arm(f: Fighter,jaw: Vector3,reach: float) -> Dictionary:
 		return {}
 	var at := p.to_global(p.to_local(jaw).clamp(-p.half_ext,p.half_ext))
 	return {"p":p,"f":f,"at":at,"gap":at.distance_to(jaw)} if at.distance_to(jaw)<=reach else {}
+
+
+## Somebody or something stands where it should come up: then a step beside, behind or beyond; and where there is no floor for it at
+## all, one sees a tail flap and nothing more.
+func introduce(a: Vector3,d: Vector3,life: float,small := false) -> Pet:
+	if not a.is_finite() or _trying:
+		return super(a,d,life,small)
+	_trying = true
+	var pet: Pet
+	var side := d.slide(UP).normalized().cross(UP)
+	var on := d.slide(UP).normalized()
+	for off: Vector3 in [Vector3.ZERO,side*0.7,-side*0.7,-on*0.7,on*0.7,side*1.2,-side*1.2]:
+		pet = super(a+off,d,life,small)
+		if pet!=null:
+			break
+	_trying = false
+	if pet==null:
+		note("no_floor",a)
+		splash(a,UP,14,2.0,0.06,[Color("9fd3dd"),Color("5f9fb0"),Color("e8f4f2")],0.2)
+		cue("mud_splat",a)
+	return pet
 
 
 func burst() -> void:

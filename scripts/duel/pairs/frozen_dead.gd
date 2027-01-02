@@ -366,6 +366,10 @@ func _fall_on(e: Dictionary, hit: Dictionary) -> void:
 	var body: Walker = e.body
 	var p: VoxelPart = hit.part
 	var f: Fighter = p.fighter
+	# (His Ward is between them whichever way it leans: it is asked from where the statue stands, and it does not go down with him.)
+	var from := (f.torso.global_position - body.global_position).slide(UP).normalized()
+	if DuelWard.covers(f, from) and warded(f, from, hit.at, spec.subject):
+		return
 	if not prick(f, p, hit.at, e.way, true, true):
 		return
 	var span := _pin_s * float(home.room.dazes(f))

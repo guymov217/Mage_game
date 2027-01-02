@@ -221,3 +221,29 @@ func test_his_own_likeness_guards_the_back() -> void:
 		var marks: Dictionary = c.told
 		t.check(await until(2 * HZ, func(): return marks.has("called") and marks.has("tipping")), "it answers who struck him")
 	await Kit.close(self, m)
+
+
+## The rune's statue rises before him and falls on him; a raised Ward holds it.
+func test_his_ward_holds_the_statue_of_the_rune() -> void:
+	for up: bool in [true, false]:
+		var m := await duel()
+		await lane(m, 5.0, 5.0)
+		var f := m.wizard(1).f
+		var ci: CasterInput = m.inputs[1]
+		aim_at(m, m.wizard(0).f.torso.global_position, 1)
+		if up:
+			ci.press(1 - ci.wand_hand())
+			await Kit.steps(self, 22)
+		var c := await cast_pair(m, BOOK.frozen_dead, "rune", foot_of(f))
+		if c != null:
+			var notes: Dictionary = c.told
+			var felled := false
+			for i in 3 * HZ:
+				await get_tree().physics_frame
+				aim_at(m, m.wizard(0).f.torso.global_position, 1)
+				felled = felled or f.state != "stand"
+			print("   FROZEN DEAD rune, Ward %s: %s, felled %s" % [up, notes.keys(), felled])
+			t.check(notes.has("frozen") and felled != up, "Ward %s: felled %s" % [up, felled])
+		if up:
+			ci.unpress(1 - ci.wand_hand())
+		await Kit.close(self, m)
