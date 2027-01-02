@@ -687,7 +687,9 @@ class Man extends RefCounted:
 		var turn := fo.global_basis.orthonormalized()
 		var at := fo.global_transform * (hand_xf(side) * Vector3(b.get_center().x, b.position.y, b.get_center().z))
 		q.transform = Transform3D(turn, at)
-		_hits(h, q, -turn.y * float(c.flick_mps), at)
+		# (He flies where he who flicks looks, more than where the finger happens to point.)
+		var ahead := Vector3(sin(f.yaw), 0.0, cos(f.yaw))
+		_hits(h, q, (-turn.y).lerp(ahead, float(c.flick_ahead)).normalized() * float(c.flick_mps), at)
 		Sfx.play("whoosh", at, 1.0)
 
 

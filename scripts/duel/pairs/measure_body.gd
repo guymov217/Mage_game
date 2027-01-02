@@ -1,10 +1,9 @@
 extends RefCounted
-## One live volume and mass adjustment per body. A wizard's whole body truly grows (GrowingWizard); of a boot, a single limb and a beast only the
-## volume and the mass change: the joint anchors, existing prosthetics, wand, locomotion and player camera stay in their own frames.
+## One live volume and mass adjustment per body. Leave the joint anchors,
+## existing prosthetics, wand, locomotion and player camera in their own frames.
 const BUSY := &"measure_owner"
 const BULK := &"measure_bulk"
 const PART_OWNER := &"measure_limb_owner"
-const Growing := preload("res://scripts/ordan/growing_wizard.gd")
 
 
 # A sweep can reserve a hit which never reaches the intended living part.
@@ -78,19 +77,12 @@ static func begin(c: Node, f: Fighter, p: VoxelPart, k: float, span: float, whol
 	var lease := {"p":p, "f":f, "k":k, "end":c.age + duration, "id":f.get_instance_id(),
 		"parts":[], "feet":c.spec.form == "rune" and not whole, "vel":Vector3.ZERO, "at":p.global_position}
 	var beast := f is Creature
-	# The whole of a living wizard truly grows (GrowingWizard): bones, joints, robe, weight and reach. A boot or a beast is done as before.
-	var him := f.get_parent() as Wizard
-	var true_size: bool = not lease.feet and not beast and Growing.grow_by(him, k, {"by": c}) != null
 	var boots := RuneTrap.shins_of(f) if lease.feet and not beast else []
 	for limb: VoxelPart in f.parts:
 		if not is_instance_valid(limb) or limb.severed or limb.missing or limb.freeze or limb.has_meta(PART_OWNER) or (lease.feet and limb != p and limb not in boots):
 			continue
 		# A bounded additive contribution coexists with an iron cuff. Never
 		# put a saved snapshot of the entire mass back over a newer injury.
-		if true_size:
-			limb.set_meta(PART_OWNER, c.get_instance_id())
-			lease.parts.append([limb, 0.0])
-			continue
 		var delta := limb.mass * clampf((k - 1.0) * 0.46, -0.14, 0.19)
 		if delta < 0.0:
 			delta = maxf(delta, -0.14 * minf(limb.mass, limb.nominal_mass))
@@ -99,11 +91,7 @@ static func begin(c: Node, f: Fighter, p: VoxelPart, k: float, span: float, whol
 		limb.set_meta(PART_OWNER, c.get_instance_id())
 		lease.parts.append([limb, delta])
 	if lease.parts.is_empty():
-		if true_size:
-			Growing.let_go(him, c)
 		return {}
-	if true_size:
-		lease["him"] = him
 	f.set_meta(BUSY, c.get_instance_id())
 	if beast and not lease.feet and is_instance_valid((f as Creature).visual):
 		var v := (f as Creature).visual
@@ -126,8 +114,6 @@ static func finish(c: Node, q: Dictionary) -> void:
 	q["finished"] = true
 	if is_instance_valid(q.f) and q.f.get_meta(BUSY, 0) == c.get_instance_id():
 		q.f.remove_meta(BUSY)
-	if is_instance_valid(q.get("him")):
-		Growing.let_go(q.him, c)
 	for row: Array in q.parts:
 		var p: VoxelPart = row[0] if is_instance_valid(row[0]) else null
 		if p != null and p.get_meta(PART_OWNER, 0) == c.get_instance_id():

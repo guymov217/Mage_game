@@ -11,6 +11,7 @@ func _ready() -> void:
 	process_priority = 1000
 	if OS.has_environment("ORDAN_FILM_OUT"):
 		out = OS.get_environment("ORDAN_FILM_OUT")
+	only = OS.get_environment("ORDAN_FILM_ONLY")
 	var args := OS.get_cmdline_user_args()
 	stills = args.has("drawing")
 	get_viewport().scaling_3d_scale = float(OS.get_environment("SCALE3D")) if OS.get_environment("SCALE3D") != "" else 1.0
@@ -177,25 +178,29 @@ func _grow_film() -> void:
 		await _throw(m, Vector3(3.4, 0, -2.9), Vector3(5.6, 0, -2.6), atan2(7.75 - 5.6, -1.95 + 2.6), 3.0, {}, "giant over the table")
 		_say("thrown", m)
 		await Kit.close(self, m)
-	if _scene("hand"):
+	if _scene("hand"):      # (the palm toward us: the finger is seen drawn back behind the thumb; the tea is laid behind the other)
 		var m := await _court()
 		var a := m.wizard(0)
-		_shot(Vector3(5.0, 1.55, 2.3), Vector3(5.0, 1.2, -2.6), 46.0)
-		_stand(m, 0, Vector3(6.2, 0, -2.3), Vector3(4.0, 0, -2.3))
-		_stand(m, 1, Vector3(4.72, 0, -2.3), Vector3(6.1, 0, -2.3))
+		var at := Vector3(5.9, 0, -2.4)
+		_shot(Vector3(4.9, 1.75, 2.3), Vector3(3.6, 1.4, -2.4), 46.0)
+		follow = m.wizard(1).f
+		follow_k = 0.5
+		_stand(m, 0, at - Vector3(2.35, 0, 0), at)
+		_stand(m, 1, at, at - Vector3(2.35, 0, 0))
 		await _tick(90)
 		_roll(true)
-		await _tick(30)
+		await _tick(20)
 		Growing.hand(a, "L", 5.5, {"by": self})
-		await _tick(85)
-		Growing.flick(a, "L")
+		await _tick(60)
+		for i in 110:       # (he comes to see what it is)
+			m.inputs[1].move_axis = Vector2(0, 0.8) if absf(m.wizard(1).f.torso.global_position.x - a.f.torso.global_position.x) > 1.4 else Vector2.ZERO
+			if i == 50:
+				Growing.flick(a, "L")
+			await _tick(1)
+		m.inputs[1].move_axis = Vector2.ZERO
 		await _tick(190)
 		_say("flick", m)
-		_look_at(m, 0, Vector3(7.75, 0, -1.95))
-		await _tick(45)
-		Growing.swat(a, "L", -1.0)
-		await _tick(140)
-		_say("tea", m)
 		_roll(false)
+		print("FILM tea ", Breakable.all.filter(func(b): return is_instance_valid(b) and m.court.is_ancestor_of(b) and b.is_in_group("party_furniture") and b.broken).map(func(b): return b.name), " of ", Breakable.all.filter(func(b): return is_instance_valid(b) and m.court.is_ancestor_of(b) and b.is_in_group("party_furniture")).map(func(b): return [b.name, b.global_position.snappedf(0.1)]))
 		await Kit.close(self, m)
 	get_tree().quit()
