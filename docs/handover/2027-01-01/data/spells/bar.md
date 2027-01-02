@@ -54,3 +54,12 @@ Then name its kind. Impressive: the thing itself is the event, no gag added. Fun
 
 ## Cheap tricks that looked poor
 Dashed outlines and rings of dots at the feet. Rings seen edge-on. Flat pastel balls with no light or shade. A tiny shot as the star. Three things at once. Confetti as the only result. Floor slabs jumping up by themselves. A small change held for a long time. Two seconds of a man getting up. A cause outside the picture or moved by nobody. A moment that works only with a prop or lamp the film brought.
+
+## What the independent mute judge taught us (wave 1, 24 pairs)
+- The man struck must REACT (hands, head, feet, stagger) in the second after the blow; a fine picture over a man who stands still is half a spell.
+- Every film ends on a consequence, not on empty rings or a man lying still; no second with nothing in it.
+- Copies of one idea beside each other (see-through figures: Amber Statue, Late Light, Frozen Dead) weaken all of them.
+- A spell that cannot find its place says so (small fizzle) and first tries the other side and a higher place.
+- A raised Ward holds everything, pushes and Runes included, unless the spell's own text says otherwise.
+- From one cast nobody is out of the fight longer than 3.4 s, and no single cast kills a healthy man: try 17 casts, not two.
+- The best of the 24, as the bar: Time Crown, Wall Wrestler, Effigy, Frozen Dead, Pure Edge, the fish in Carousel.
