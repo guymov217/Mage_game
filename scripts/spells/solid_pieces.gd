@@ -585,6 +585,40 @@ static func contact_host(body: Object, shape_index: int) -> Object:
 ## A sphere of the piece's own radius (sweep.radius_*) cast along the motion; the caster's own body is not met while
 ## sweep.caster_grace_s (the wand is in his hand).
 func sweep(space: PhysicsDirectSpaceState3D, p: Piece, motion: Vector3) -> Dictionary:
+	var met := _sweep_bodies(space, p, motion)
+	if GrownBody.live == 0:
+		return met
+	for f: Fighter in fighters():
+		if f.draw_grow > 1.01 and not _dodge_passes(p, f) and not (f == p.caster and p.age < rf("sweep.caster_grace_s")):
+			var high := _sweep_grown(space, p, motion, f)
+			if not high.is_empty() and (met.is_empty() or float(high.safe) < float(met.safe)):
+				met = high
+	return met
+
+
+## A grown man (GrownBody) is met where he is drawn: the same way is asked of his own body, brought down to its size.
+func _sweep_grown(space: PhysicsDirectSpaceState3D, p: Piece, motion: Vector3, f: Fighter) -> Dictionary:
+	var small := f.draw_frame.affine_inverse()
+	var r := reach(p, motion.normalized()) / f.draw_grow
+	_ray.from = small * p.pos
+	var step := small.basis * motion
+	_ray.to = _ray.from + step + step.normalized() * r
+	_ray.collision_mask = VoxelPart.LAYER_BODY
+	var ex: Array[RID] = []
+	for other: Fighter in fighters():
+		if other != f:
+			for q: VoxelPart in other.parts:
+				if is_instance_valid(q):
+					ex.append(q.get_rid())
+	_ray.exclude = ex
+	var hit := space.intersect_ray(_ray)
+	if hit.is_empty() or not (hit.collider is VoxelPart) or (hit.collider as VoxelPart).fighter != f or step.length() < 1e-5:
+		return {}
+	return {"safe": clampf((_ray.from.distance_to(hit.position) - r) / step.length(), 0.0, 1.0), "collider": contact_host(hit.collider, int(hit.shape)),
+		"normal": hit.normal, "point": hit.position}
+
+
+func _sweep_bodies(space: PhysicsDirectSpaceState3D, p: Piece, motion: Vector3) -> Dictionary:
 	var b := _shape(p)
 	_q.transform = Transform3D(b, p.pos)
 	_q.motion = motion

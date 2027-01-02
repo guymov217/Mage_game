@@ -61,17 +61,17 @@ func test_duel_endings_and_sustained_ray() -> void:
 			f.teleport(spot, true)
 		var speed := 0.0
 		var lost := 0
-		for i in HZ * 2:
+		for i in HZ * 3:
 			await get_tree().physics_frame
+			if form == "beam" and i == HZ:
+				ok = t.check(is_instance_valid(c) and c.held > 0.45 and not notes.has("measured"), "the ray holds his shadow, and the body waits") and ok
+				m.court.caster.unpress(m.court.caster.wand_hand())
 			if not f.alive:
 				break
 			speed = maxf(speed, f.torso.linear_velocity.length())
 			lost = maxi(lost, int(w.before) - _voxels(f))
 			if notes.has("measured") and i > HZ / 2:
 				break
-		if form == "beam":
-			ok = t.check(is_instance_valid(c) and c.held > 0.45, "still streaming after the body follows") and ok
-			m.court.caster.unpress(m.court.caster.wand_hand())
 		print("SUNDIAL duel ", form, " ", events, " speed ", speed)
 		ok = t.check(wearer.get_meta(&"measure_owner", 0) == w.release and events.count("measured") == 1,
 			form + " one active body change from this cast") and ok
@@ -140,8 +140,8 @@ func test_moving_trial_endings() -> void:
 		await shut(d)
 
 
-func test_low_and_high_snapshot_and_restoration() -> void:
-	var lengths := []
+## The lamp decides, up to the last moment: it is moved during the tell and the answer turns over.
+func test_whoever_moves_the_lamp_decides() -> void:
 	for grow: bool in [true, false]:
 		var m := await duel()
 		await lane(m, 5.0, 5.0)
@@ -151,18 +151,57 @@ func test_low_and_high_snapshot_and_restoration() -> void:
 		var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
 		if windy_paid(c, ID, "bolt"):
 			var notes: Dictionary = c.told
-			lamp.global_position = f.torso.global_position + (LOW if grow else HIGH)
 			if t.check(await until(HZ, func(): return notes.has("projected")), "a visible fixture at contact"):
-				lengths.append(float(notes.projected))
 				t.check(not f.has_meta(&"measure_owner") and not notes.has("measured"), "the silhouette precedes the body")
-				lamp.global_position = f.torso.global_position + (HIGH if grow else LOW)
+				await Kit.steps(self, HZ / 3)
+				lamp.global_position = f.torso.global_position + (LOW if grow else HIGH)
+				await Kit.steps(self, HZ / 3)
+				t.check(not notes.has("measured"), "most of a second to act in")
 				if t.check(await until(HZ, func(): return notes.has("measured")), "body follows"):
-					t.eq(notes.measured, Tuning.f("size.payload_step_up" if grow else "size.payload_step_down"), "snapshot survives moving the lamp")
+					var since: float = c.age
+					t.eq(notes.measured, Tuning.f("size.payload_step_up" if grow else "size.payload_step_down"), "the last reading counts")
 					t.check(Knockback.body_mass(f) > before if grow else Knockback.body_mass(f) < before, "physical mass follows")
-					t.check(await until(5 * HZ, func(): return notes.has("restored")), "expires")
+					t.check(await until(6 * HZ, func(): return notes.has("restored")), "expires")
+					t.check(not is_instance_valid(c) or absf(c.age - since - 4.0) < 0.3, "after four seconds")
 					t.check(not f.has_meta(&"measure_owner") and is_equal_approx(Knockback.body_mass(f), before), "mass restored")
 		await Kit.close(self, m)
-	t.check(lengths.size() == 2 and lengths[0] > lengths[1] + 0.7, "long vs short projected length " + str(lengths))
+
+
+func test_a_step_into_the_dark_saves_him() -> void:
+	var m := await duel()
+	await lane(m, 5.0, 5.0)
+	var f := m.wizard(1).f
+	var lamp := _lamp(m.court, f.torso.global_position + LOW)
+	var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if windy_paid(c, ID, "bolt"):
+		var notes: Dictionary = c.told
+		if t.check(await until(HZ, func(): return notes.has("projected")), "his shadow lies there"):
+			lamp.light_energy = 0.0
+			lamp.visible = false
+			await Kit.steps(self, HZ + HZ / 4)
+			t.check(notes.has("lost") and not notes.has("measured") and not f.has_meta(&"measure_owner"), "no light, no shadow, no size")
+	await Kit.close(self, m)
+
+
+## The dark block is cover as tall as its shadow is long.
+func test_the_block_grows_and_sinks_with_the_lamp() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m, 8.0, 5.0)
+	var at := m.wizard(0).f.torso.global_position.slide(Vector3.UP) + Vector3.RIGHT * 2.6
+	var lamp := _lamp(m.court, at + Vector3(3.2, 1.3, 0.4))
+	var c := await cast_pair(m, BOOK[ID], "raise", at)
+	if windy_paid(c, ID, "raise"):
+		await Kit.steps(self, HZ + HZ / 2)
+		var tall: float = c.told.get("block", 0.0)
+		t.check(tall > 1.9 and is_instance_valid(c.slab), "a low lamp makes it tall: %.2f" % tall)
+		if is_instance_valid(c.slab):
+			lamp.global_position = c.post + Vector3(0.1, 4.0, 0.1)
+			await Kit.steps(self, HZ + HZ / 2)
+			t.check(float(c.told.block) < tall - 0.6, "a high one lets it sink: %.2f" % float(c.told.block))
+			var from: Vector3 = c.post + Vector3(-1.5, 0.5, 0)
+			var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.RIGHT * 3.0, VoxelPart.LAYER_WORLD)
+			t.check(not m.court.get_world_3d().direct_space_state.intersect_ray(q).is_empty(), "it stops a shot")
+	await Kit.close(self, m)
 
 
 func test_blocked_or_extinguished_fixture() -> void:
@@ -247,3 +286,33 @@ func test_opposing_light_and_size_break_the_imbue() -> void:
 				t.check(await until(HZ, func(): return notes.has("cancelled")), "actual opposing contact " + other)
 				t.check(not f.has_meta(&"measure_owner") and notes.has("restored"), "counter cleans up")
 		await Kit.close(self, m)
+
+
+## Whom his long shadow makes big is drawn a giant as one piece, standing on the same floor; a shot at his high head meets him.
+func test_a_giant_is_drawn_whole_and_met_where_he_is_drawn() -> void:
+	var m := await duel()
+	await lane(m, 5.0, 5.0)
+	var f := m.wizard(1).f
+	_lamp(m.court, f.torso.global_position + LOW)
+	var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if windy_paid(c, ID, "bolt"):
+		var notes: Dictionary = c.told
+		if t.check(await until(2 * HZ, func(): return notes.has("measured")), "he takes his shadow's size"):
+			await Kit.steps(self, HZ)
+			t.check(f.draw_grow > 1.65 and f.draw_grow < 1.85, "drawn %.2f times his size" % f.draw_grow)
+			var sole := Vector3(f.torso.global_position.x, f.ground_level, f.torso.global_position.z)
+			var crown := f.head.to_global(Vector3(0.0, f.head.half_ext.y * 0.3, 0.0))
+			var high := f.draw_frame * crown
+			t.check((f.draw_frame * sole).distance_to(sole) < 0.02 and high.y - sole.y > 2.5, "on his own feet, his head %.2f m up" % (high.y - sole.y))
+			var p := SolidPieces.Piece.new()
+			p.radius = 0.06
+			p.caster = m.wizard(0).f
+			p.pos = high - Vector3.RIGHT * 2.0
+			p.age = 1.0
+			var space := m.court.get_world_3d().direct_space_state
+			var met := SolidPieces.current.sweep(space, p, Vector3.RIGHT * 4.0)
+			t.check(not met.is_empty() and met.collider is VoxelPart and (met.collider as VoxelPart).fighter == f, "a shot at his high head meets him")
+			p.pos = high + Vector3.UP * 1.2 - Vector3.RIGHT * 2.0
+			t.check(SolidPieces.current.sweep(space, p, Vector3.RIGHT * 3.0).is_empty(), "one above it does not")
+			t.check(await until(6 * HZ, func(): return f.draw_grow == 1.0 and not f.has_node("GrownBody")), "and he is himself again")
+	await Kit.close(self, m)

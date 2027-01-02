@@ -87,7 +87,8 @@ static func begin(c: Node, f: Fighter, p: VoxelPart, k: float, span: float, whol
 		if delta < 0.0:
 			delta = maxf(delta, -0.14 * minf(limb.mass, limb.nominal_mass))
 		limb.mass += delta
-		limb.set_meta(BULK, k)
+		if not whole or beast:          # (a whole man is drawn larger as one: grown_body.gd)
+			limb.set_meta(BULK, k)
 		limb.set_meta(PART_OWNER, c.get_instance_id())
 		lease.parts.append([limb, delta])
 	if lease.parts.is_empty():
@@ -119,7 +120,8 @@ static func finish(c: Node, q: Dictionary) -> void:
 		if p != null and p.get_meta(PART_OWNER, 0) == c.get_instance_id():
 			p.remove_meta(PART_OWNER)
 			p.mass = maxf(0.001, p.mass - float(row[1]))
-			p.remove_meta(BULK)
+			if p.has_meta(BULK):
+				p.remove_meta(BULK)
 	if is_instance_valid(q.get("skin")):
 		if q.skin.has_meta(&"measure_pose_scale"):
 			q.skin.remove_meta(&"measure_pose_scale")

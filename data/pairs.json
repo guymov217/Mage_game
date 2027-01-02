@@ -5,10 +5,10 @@
     "bot": [{"form": "bolt", "when": ["he_draws", "near", "no_ward"], "why": "an exposed sleeve while he draws", "arm": true}]},
   "shadow+size": {"script": "res://scripts/duel/pairs/sundial.gd", "tuning": "lab.sundial",
     "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
-    "bot": [{"form": "burst", "when": ["close", "no_ward"], "why": "Catch nearby silhouettes in one puff."},
-      {"form": "wall", "when": ["near", "runs", "on_floor", "no_ward"], "why": "Lay smoke across his path."},
-      {"form": "beam", "when": ["near", "still", "no_ward"], "why": "Trace the stationary silhouette."},
-      {"form": "bolt", "when": ["far", "no_ward"], "why": "Send the wisp down the open lane."}]},
+    "bot": [{"form": "burst", "when": ["close", "no_ward"], "why": "Give everybody near the size of his shadow."},
+      {"form": "wall", "when": ["near", "runs", "on_floor", "no_ward"], "why": "Let him come out of the smoke as big as his shadow."},
+      {"form": "beam", "when": ["near", "still", "no_ward"], "why": "Draw his shadow out by hand."},
+      {"form": "bolt", "when": ["far", "no_ward"], "why": "Let the lamp behind him decide his size."}]},
   "telekinesis+life": {"script": "res://scripts/duel/pairs/bonesetter.gd", "tuning": "lab.bonesetter",
     "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
     "bot": [{"form": "nova", "when": ["own_break"], "why": "own broken limb"},
@@ -5197,7 +5197,7 @@
           "faces_me",
           "no_ward"
         ],
-        "why": "Dazzle a watcher inside the spray."
+        "why": "Lift everyone near you over a ring of light."
       },
       {
         "form": "wall",
@@ -5206,7 +5206,7 @@
           "runs",
           "no_ward"
         ],
-        "why": "Hang revealing mist across the crossing."
+        "why": "Stand a bright hump across the crossing, and send the runner over it."
       },
       {
         "form": "bolt",
@@ -5214,7 +5214,7 @@
           "he_draws",
           "no_ward"
         ],
-        "why": "Splash the caster and mark the mist around the impact."
+        "why": "Raise a bridge under him while his hands are busy."
       }
     ]
   },
@@ -11888,7 +11888,7 @@
     ]
   },
   "illusion+size": {
-    "script": "res://scripts/duel/pairs/lens_parade.gd",
+    "script": "res://scripts/duel/pairs/pea_parade.gd",
     "tuning": "lab.lens_parade",
     "forms": [
       "bolt",
@@ -11907,7 +11907,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Hide the true impact among four apparent speeds."
+        "why": "One pea among three boulders at arm's length."
       },
       {
         "form": "rune",
@@ -11916,7 +11916,7 @@
           "runs",
           "no_ward"
         ],
-        "why": "Make the next crossing harder to read."
+        "why": "Four marks on his way, and the smallest is the real one."
       },
       {
         "form": "beam",
@@ -11925,7 +11925,7 @@
           "still",
           "no_ward"
         ],
-        "why": "Use three false widths to hide the active line."
+        "why": "A soft column with one hard hair in it."
       },
       {
         "form": "bolt",
@@ -11933,7 +11933,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Blur the timing of a distant Ward."
+        "why": "Make him ward the wrong thing."
       }
     ]
   },
@@ -12567,7 +12567,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Veil head-high aim in a broken circle."
+        "why": "Hide every head round you and keep your own clear."
       },
       {
         "form": "rune",
@@ -12577,7 +12577,7 @@
           "on_floor",
           "no_ward"
         ],
-        "why": "Turn a footfall into a rising veil."
+        "why": "Take his hat up with the smoke on his way."
       },
       {
         "form": "beam",
@@ -12586,7 +12586,7 @@
           "still",
           "no_ward"
         ],
-        "why": "Leave a lid where that stroke begins."
+        "why": "Lay a shelf of smoke at his eyes."
       },
       {
         "form": "bolt",
@@ -12594,7 +12594,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Hide the next high mark."
+        "why": "Hide his aim from far, and leave his legs in sight."
       }
     ]
   },
@@ -13958,7 +13958,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Widen pupils before a close fire cast."
+        "why": "Take the light of the hall when he is close."
       },
       {
         "form": "wall",
@@ -13968,7 +13968,7 @@
           "on_floor",
           "no_ward"
         ],
-        "why": "Prime a runner as they cross into lamplight."
+        "why": "Hang a burning band across his way."
       },
       {
         "form": "beam",
@@ -13977,7 +13977,7 @@
           "still",
           "no_ward"
         ],
-        "why": "Keep the eyes open for a second light."
+        "why": "Hold a black sun before his eyes."
       },
       {
         "form": "bolt",
@@ -13985,7 +13985,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Reach a distant target before their next flash.",
+        "why": "Put the lamps out over a man who aims from far.",
         "instant": true
       }
     ]
@@ -23255,7 +23255,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Disguise the real gilding among nearby glints."
+        "why": "Load one of the things round you."
       },
       {
         "form": "rune",
@@ -23265,7 +23265,7 @@
           "on_floor",
           "no_ward"
         ],
-        "why": "Hide one active seam among false traps."
+        "why": "Set a gold tile where he will step."
       },
       {
         "form": "beam",
@@ -23274,7 +23274,7 @@
           "still",
           "no_ward"
         ],
-        "why": "Gild the body at the end of the lane."
+        "why": "Turn what stands along his lane to gold."
       },
       {
         "form": "bolt",
@@ -23282,7 +23282,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Hide a brittle patch behind three shine lines."
+        "why": "Load the thing he stands behind."
       }
     ]
   },
@@ -24911,7 +24911,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Give a rush a false read."
+        "why": "Count the way a rusher has come."
       },
       {
         "form": "wall",
@@ -24921,7 +24921,7 @@
           "on_floor",
           "no_ward"
         ],
-        "why": "Catch a runner in stale light."
+        "why": "Make the runner drag his own way behind him."
       },
       {
         "form": "beam",
@@ -24930,7 +24930,7 @@
           "still",
           "no_ward"
         ],
-        "why": "Delay a stationary rival’s read."
+        "why": "He stands: all his figures fall on him together."
       },
       {
         "form": "bolt",
@@ -24938,7 +24938,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Put a distant shooter behind the beat."
+        "why": "Make the ground he has left count for two seconds."
       }
     ]
   },
@@ -24962,7 +24962,7 @@
           "close",
           "no_ward"
         ],
-        "why": "Print the crowd near you."
+        "why": "Fill the space round you with standing figures of light."
       },
       {
         "form": "rune",
@@ -24972,7 +24972,7 @@
           "on_floor",
           "no_ward"
         ],
-        "why": "Stamp the runner where the rune fires."
+        "why": "Leave the runner's figure on the mark and push him on."
       },
       {
         "form": "beam",
@@ -24981,7 +24981,7 @@
           "still",
           "no_ward"
         ],
-        "why": "Reveal a rival on the straight lane."
+        "why": "Stand his own figures along his lane as cover."
       },
       {
         "form": "bolt",
@@ -24989,7 +24989,7 @@
           "far",
           "no_ward"
         ],
-        "why": "Catch the hidden outline at range."
+        "why": "Set a lamp and cover where he stands."
       }
     ]
   },

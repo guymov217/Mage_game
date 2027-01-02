@@ -407,6 +407,8 @@ func _form(id: String, form: String) -> void:
 	# These runes still require a free line to the ground and a later crossing.
 	# The three added here cast low light or open a low mouth at the trap: a bell beside it is real cover.
 	var clear_rune := form=="rune" and id in ["afterglow_decoy","sniper_shatter","plate_pass","chime_lane","bell_shirt","rebel_plate","tidal_joint","falling_star","glance","silvering","light_puppet","soil_lot","fault_bell","freefall","shell_game"]
+	# A narrow trap (0.85 m) beside the bell: whoever is set down there is pushed off it before it wakes.
+	clear_rune = clear_rune or (form=="rune" and id in ["lens_parade","pyrite_floor"])
 	var guard_wall := form=="wall" and id in ["prop_blast","ash_newt","hearth_hound","iron_guard","lamp_guard","hedge_charge"]
 	# Left Behind raises a stone slab almost four metres wide. The fountain, the bell and the column leave no room for it at z=2.6.
 	var wide_exit := (id in ["firewild","left_behind"] and form=="wall") or clear_rune or guard_wall or (id=="patchwork" and form in ["bolt","rune"]) or (id=="ceiling_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="prop_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
@@ -1244,6 +1246,10 @@ func distinct_walls(batch: Array) -> void:
 			for torn: Node3D in c.holes:
 				for upper in 2:
 					cubes.append_array(preload("res://scripts/duel/passage_art.gd").blocks(torn._slot, torn.r, upper == 1, torn.far() if upper == 1 else torn.at))
+		if id=="dark_adapt":
+			# Its band is drawn by the sun itself, which has no picture in the headless engine.
+			for sun: Node3D in c.suns:
+				sun._edge(cubes,sun.across,0.0,1.0,0.0)
 		if id in ["left_behind", "false_cover"]:
 			# The real stone face is a separate Breakable mesh. Reuse its
 			# exact local cubes and pose alongside the cast's painted copies.
