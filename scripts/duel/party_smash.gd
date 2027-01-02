@@ -254,6 +254,22 @@ static func launch(f: Fighter, v: Vector3, held: Variant) -> void:
 	var lead := float(cfg().lead_mps) * hard(v.length())
 	if lead > 0.0 and is_instance_valid(held) and held is VoxelPart and not (held as VoxelPart).severed:
 		_shift(f, [held], v.normalized() * lead)
+	if _bell_ahead(f, v):
+		_shift(f, [f.head], v.normalized() * float(cfg().bell_head_mps))
+
+
+## A market bell stands in the way he goes: then his head goes first, for its print in the bronze (ArenaRelics._face_first). His middle
+## goes as it would.
+static func _bell_ahead(f: Fighter, v: Vector3) -> bool:
+	var m := DuelMatch.current
+	var relics: Variant = m.court.get("relics") if is_instance_valid(m) and is_instance_valid(m.court) else null
+	if not is_instance_valid(relics) or not is_instance_valid(f.head) or f.head.severed:
+		return false
+	for p: Dictionary in relics.props:
+		var to := ((p.foot as Vector3) - f.torso.global_position).slide(Vector3.UP)
+		if p.kind == "bell" and to.length() < 6.0 and to.normalized().dot(v.slide(Vector3.UP).normalized()) > 0.97:
+			return true
+	return false
 
 
 ## `dv` more for these parts and none for him as a whole.

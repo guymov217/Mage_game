@@ -22,6 +22,7 @@ var _after := 0.0             # seconds since the round was decided: the match's
 const BLOW_MAX := 12.0
 const BELL_ROW := 3           # a bell's own numbers in the packet: the blow (x, z) and the height of the face that met it
 const FACE_LEADS_M := 0.12    # his head is this much nearer to the bell than his trunk: it is the head that hits
+const FACE_LOOKS := 0.6      # or it looks at the bronze so squarely (1: straight at it)
 const FACE_MAX := 3.0
 const FACE_WAIT_S := 0.16     # a hand or a shoulder may ring it first: this long after, his head may still meet the bronze
 
@@ -307,6 +308,9 @@ static func _face_first(f: Fighter, p: Dictionary) -> float:
 	if not is_instance_valid(f) or f.head == null or not is_instance_valid(f.head) or f.head.severed or not _head_on(f, p.body):
 		return 0.0
 	var head: Vector3 = f.head.global_position - (p.foot as Vector3)
+	# (Flat against it he leads with nothing: then it is his face if that is what looks at the bronze.)
+	if (PD.quat_of(f.head) * Vector3.BACK).dot(-head.slide(Vector3.UP).normalized()) > FACE_LOOKS:
+		return clampf(head.y, 0.01, FACE_MAX)
 	if head.slide(Vector3.UP).length() > (f.torso.global_position - (p.foot as Vector3)).slide(Vector3.UP).length() - FACE_LEADS_M:
 		return 0.0
 	return clampf(head.y, 0.01, FACE_MAX)
