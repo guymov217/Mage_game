@@ -67,3 +67,13 @@ harder crash and with `game/base-red-2026-12-31` joined, has 9 of 12 (1 January 
 `-- --probe bots_census` (MAPS, ROUNDS, SEED, SEATS, BOTS=0 for how it was); `-- --probe film_bots film` (ORDAN_FILM_BOTS).
 The film of 1 January (1600x900, `--fixed-fps 24`): `["greenhouse",4,4,642,1,5.2,2.4]` through a screen, `["bell_market",3,5,645,1,7.5,2.4]`
 against a bell, `["lake",4,4,503,3,7.0,2.6]` through the sled; cut short at both ends, and 0.7 s of the hanging in the second.
+Drawn again on 2 January, since broken ice looks different (`SolidDraw.cooled`, `lying`: lit by the room, lying down; drawing only,
+the fights stay the same). In the lake take a bystander now walks through the lens at the grip: seven frames are cut there.
+Whose throw = -2 looks for a throw with nobody within 1.5 m of its line. Seeds 504 to 511 on the lake gave none that reached a crash:
+each time the thrower let it be or lost his man.
+
+## Open, for the join
+
+- The violet light at the grip: one value in `game/heave-2027-01-01`; take that one.
+- Seed 8208 (greenhouse, 4 seats, rank 4): seat 0, who only walks about, was without control for 8.78 s and never thrown. The mend is in
+  `game/get-up-2027-01-02`; run it with the census after the join.
