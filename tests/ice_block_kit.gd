@@ -43,8 +43,16 @@ static func clear_of(m: DuelMatch, who: Array, r := 5.4, turn := 0.0) -> void:
 	# (Everybody else down a lane of his own, where nothing rises, those next to `turn` last: two wands in one lane wound each
 	# other. The lake ends 5.8 m south of it with two seats.)
 	var b := of(m)
-	var lanes: Array = b.cracks.map(func(a: float) -> float: return a + b.lane)
+	var lanes: Array = b.lanes.duplicate()
 	lanes.sort_custom(func(p: float, q: float) -> bool: return absf(angle_difference(p, turn)) > absf(angle_difference(q, turn)))
+	# (Where nothing of the room stands, first of all.)
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = Ice.box(Vector3(0.8, 1.2, 0.8))
+	ask.collision_mask = VoxelPart.LAYER_WORLD
+	var shut := lanes.filter(func(a: float) -> bool:
+		ask.transform = Transform3D(Basis.IDENTITY, b.position + Ice.dir(a) * r + Vector3.UP * 0.9)
+		return not m.court.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty())
+	lanes = lanes.filter(func(a: float) -> bool: return not a in shut) + shut
 	for w: Wizard in m.court.wizards:
 		if not w.slot in who:
 			w.f.teleport(b.position + Ice.dir(lanes.pop_front()) * r, true)

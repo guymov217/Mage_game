@@ -67,6 +67,11 @@ func aftermath(_age: float, _last: float, _dt: float) -> void:
 	pass
 
 
+## The host only, every step of the fight for its tail after it is over: what still lies there and settles.
+func settle(_age: float, _dt: float) -> void:
+	pass
+
+
 ## The host only, once, as it is over.
 func ended() -> void:
 	pass

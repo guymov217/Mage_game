@@ -26,14 +26,18 @@ const CRACKS := {2: 6, 3: 6, 4: 8, 5: 5, 6: 6, 7: 7, 8: 8}
 ## The rings: [middle from the centre, length along the crack, width of the slab: so high it stands].
 const THREE := [[1.74, 0.92, 0.92], [3.02, 1.30, 1.18], [4.34, 1.02, 0.98]]
 const TWO := [[2.06, 0.88, 0.90], [3.30, 1.24, 1.14]]
+## Where it stands off the middle of the hall (map_things.gd): its legs' bearings from that way, degrees, so that neither they nor
+## the block hide anybody from anybody (found by trying them all; test_thing_ice_block_people measures it).
+const LEGS := {4: [-46.6, 101.2, -177.1], 6: [-163.5, -47.7, 45.3], 8: [162.1, -69.6, 34.3]}
 const PIECE := 0.56
+const HEAP := 1.1                                 # so high what is left of it in the middle stops people
 const FOLDS := 1.0                                # the tripod has come to rest so long after it began to fall
 const STOPS := [2.5, 3.3, 4.2, 5.2]
 
 var view: Node3D
 var slabs: Array = []                             # {ring, crack, at (its hinge's frame, flat), long, wide, tilt, order}
 var cracks: Array = []                            # each one's bearing, radians
-var lane := 0.0                                   # from a crack to the middle of the free lane after it
+var lanes: Array = []                             # the bearing of the middle of the free lane after each crack
 var feet: Array = []                              # the legs' bearings
 var yaw := 0.0                                    # the block's own
 var _first := 1                                   # shells: the block, the heap, six halves of legs, the slabs, the last piece
@@ -43,10 +47,12 @@ var _thrower := -1                                # (host)
 var _out := Vector3.BACK                          # (host) the face he is on
 var _read := 0.0
 var _last := -1.0
-var _under: Array = []                            # (host) whoever is being moved clear of it: {f, out, until, spot, thru}
+var _under: Array = []                            # (host) whoever is sliding out of it: {f, out, from, goal, in_s, clear}
+var _half: Array = []                             # of each solid: half its box; the heap: its radius, half its height, -1
+var _drip: Array = []                             # (host) what the black water has still to soak: [f, part, its cloth]
 var _looking := {}
-var _found := {}                                  # (host) slot -> so many times running he was found in it
 var _picked := false
+var _lay := {}                                    # (host) slot -> he has been down, and is looked at for so long after he stands
 
 
 static func num(key: String) -> float:
@@ -64,7 +70,7 @@ func build() -> void:
 	marks = false                                 # (nobody is hurt by its fall; the slabs draw their own outlines)
 	_lay_out()
 	add_shell(box(HALF * 2.0), Transform3D.IDENTITY, "ice")
-	add_shell(drum(0.95, 0.8), Transform3D(Basis.IDENTITY, Vector3.UP * 0.4), "ice")
+	add_shell(drum(0.95, HEAP), Transform3D(Basis.IDENTITY, Vector3.UP * HEAP * 0.5), "ice")
 	for k in 3:
 		for h in 2:
 			add_shell(box(Vector3(0.2, leg_long(h), 0.2)), Transform3D.IDENTITY, "wood")
@@ -74,6 +80,12 @@ func build() -> void:
 	add_shell(box(Vector3.ONE * PIECE), Transform3D.IDENTITY, "ice")
 	for i in range(_first, shells.size()):
 		shells[i].stand(false)
+	_half = [HALF, Vector3(0.95, HEAP * 0.5, -1.0)]
+	for i in range(2, _first):
+		_half.append(Vector3(0.1, leg_long(i % 2) * 0.5, 0.1))
+	for s: Dictionary in slabs:
+		_half.append(Vector3(s.wide, THICK, s.long) * 0.5)
+	_half.append(Vector3.ONE * PIECE * 0.5)
 	if board.court.get("ice") != null:
 		board.court.ice.changed.connect(_thawed)
 	if drawn:
@@ -90,23 +102,37 @@ func _lay_out() -> void:
 	var step := TAU / n
 	var rings: Array = THREE if n <= 6 else TWO
 	var inner := float(rings[0][2]) / float(rings[0][0])
-	lane = (inner + step) * 0.5
-	var toward: Vector3 = (seats[seats.size() - 1] as Marker3D).position - position
+	var lane := (inner + step) * 0.5
+	var toward: Vector3 = (seats[seats.size() - 1] as Marker3D).position
 	var from := atan2(toward.x, toward.z) - lane
 	if seats.size() == 2:
 		# (Off the middle the two seats are no whole number of cracks apart: between them, and clear of the two beacons.)
-		from = -atan2(absf(toward.x), toward.z) - lane + 0.03
+		from = -atan2(absf(toward.x), toward.z - position.z) - lane + 0.03
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1931
-	yaw = from + lane + 0.62
-	var solid := _standing()
+	# (Off the middle of a hall with more seats, map_things.gd: the lanes still lead to the seats, those to the near ones further apart.)
+	var far: float = (seats[0] as Marker3D).position.length()
 	for k in n:
-		cracks.append(fposmod(from + step * k, TAU))
+		lanes.append(fposmod(from + step * k + lane, TAU))
+		if seats.size() > 2:
+			var to := dir(lanes[k]) * far - position
+			lanes[k] = fposmod(atan2(to.x, to.z), TAU)
+	var aside := atan2(position.x, position.z)        # (in a hall where it stands off the middle)
+	yaw = aside + PI * 0.25 if LEGS.has(seats.size()) else float(lanes[0]) + 0.62
+	var solid := _standing()
+	var gaps := []                                    # from each lane to the next, and how much narrower the slab between them is for it
+	for k in n:
+		gaps.append(fposmod(float(lanes[(k + 1) % n]) - float(lanes[k]), TAU))
+	var narrow := []
+	for k in n:
+		var gap: float = gaps[(k + n - 1) % n]
+		narrow.append(minf(1.0, gap / step))
+		cracks.append(fposmod(float(lanes[k]) - (inner * float(narrow[k]) + gap) * 0.5, TAU))
 	for r in rings.size():
 		for k in n:
 			var ring: Array = rings[r]
 			var a: float = cracks[k]
-			var wide := float(ring[2]) * rng.randf_range(0.95, 1.03)
+			var wide := float(ring[2]) * float(narrow[k]) * rng.randf_range(0.95, 1.03)
 			var long := float(ring[1]) * rng.randf_range(0.93, 1.03)
 			var turn := rng.randf_range(-0.07, 0.07)
 			var tilt := deg_to_rad(rng.randf_range(58.0, 69.0))
@@ -116,20 +142,23 @@ func _lay_out() -> void:
 			if solid.any(func(p: PackedVector2Array) -> bool: return not Geometry2D.intersect_polygons(own, p).is_empty()):
 				continue
 			slabs.append({"ring": r, "crack": k, "at": at, "long": long, "wide": wide, "tilt": tilt})
+	if LEGS.has(seats.size()):
+		feet = (LEGS[seats.size()] as Array).map(func(a: float) -> float: return aside + deg_to_rad(a))
+		return
 	# The tripod stands beside three of the cracks, as evenly as it can, and out of the seats' own lanes as far as that goes.
 	var theirs := {}
 	for s: Marker3D in seats:
 		var d: Vector3 = s.position - position
 		for k in n:
-			if absf(angle_difference(atan2(d.x, d.z), float(cracks[k]) + lane)) < 0.25:
+			if absf(angle_difference(atan2(d.x, d.z), lanes[k])) < 0.25:
 				theirs[k] = true
 	var best := INF
 	var of := []
 	for a in n:
 		for b in range(a + 1, n):
 			for c in range(b + 1, n):
-				var gaps := [b - a, c - b, n + a - c]
-				var bad := 1.0 * (int(theirs.has(a)) + int(theirs.has(b)) + int(theirs.has(c))) + 9.0 * maxf(0.0, step * float(gaps.max()) - 2.63) + 0.2 * (float(gaps.max()) - float(gaps.min()))
+				var apart := [fposmod(float(cracks[b]) - float(cracks[a]), TAU), fposmod(float(cracks[c]) - float(cracks[b]), TAU), fposmod(float(cracks[a]) - float(cracks[c]), TAU)]
+				var bad := 1.0 * (int(theirs.has(a)) + int(theirs.has(b)) + int(theirs.has(c))) + 9.0 * maxf(0.0, float(apart.max()) - 2.63) + 0.2 * (float(apart.max()) - float(apart.min())) / step
 				if bad < best - 0.001:
 					best = bad
 					of = [a, b, c]
@@ -329,7 +358,7 @@ func piece(age: float) -> Transform3D:
 	if t <= 0.0:
 		return top
 	var goal := int(extra) % STAR
-	var a: float = cracks[mini(goal / 4, cracks.size() - 1)] + lane
+	var a: float = lanes[mini(goal / 4, lanes.size() - 1)]
 	var out := dir(a)
 	var stop: float = STOPS[goal % 4]
 	const HOP := 0.34
@@ -348,7 +377,7 @@ func pose(age: float) -> void:
 	var on := state in [ACTIVE, SPENT]
 	var down := on and not held_up() and age >= num("land_s")
 	_put(0, block(age), not down)
-	_put(1, Transform3D(Basis.IDENTITY, Vector3.UP * 0.4), down)
+	_put(1, Transform3D(Basis.IDENTITY, Vector3.UP * HEAP * 0.5), down)
 	for k in 3:
 		for h in 2:
 			# (Nobody is struck by what falls in: it is solid again when it lies.)
@@ -444,17 +473,13 @@ func step(age: float, dt: float) -> void:
 				var off: Vector3 = global_transform * (h.rel[q] as Transform3D).origin - (q as VoxelPart).global_position
 				q.linear_velocity = q.linear_velocity.lerp((off * 18.0).limit_length(num("slam_mps")), minf(1.0, dt * 50.0))
 	if not held_up():
-		for at: float in [num("slip_s"), num("fall_s"), num("land_s")]:
-			if _past(at, age):
-				_clear_middle(at >= num("land_s"), false)
 		for i in slabs.size():
 			if _past(rears(i), age) and not broken(i):
 				_tip(i, false)
 		if not _picked and age >= num("pick_s"):
 			_picked = true
 			extra += _where_to() - int(extra) % STAR
-		_free_people(age)
-	_clear_under(dt)
+	_lead_out(age, dt)
 	_eyes(age)
 	_last = age
 
@@ -474,33 +499,15 @@ func _way_off(f: Fighter) -> Vector3:
 	var best := INF
 	var to := Vector3.ZERO
 	for k in cracks.size():
-		var far := absf(angle_difference(a, float(cracks[k]) + lane))
+		var far := absf(angle_difference(a, lanes[k]))
 		if far < best:
 			best = far
-			to = dir(float(cracks[k]) + lane + 0.03) * num("lie_m")
+			to = dir(float(lanes[k]) + 0.03) * num("lie_m")
 	return ((to - c).slide(Vector3.UP) / 0.55).limit_length(num("off_mps"))
 
 
-## Nobody is under it as it comes down. The boom itself moves nobody.
-func _clear_middle(down: bool, over: bool) -> void:
-	for w: Wizard in board.court.wizards:
-		var f := w.f
-		if not f.alive or f.torso == null or board.held(f):
-			continue
-		var away := (f.torso.global_position - global_position).slide(Vector3.UP)
-		if away.length() > (1.05 if down else 1.2):
-			continue
-		var out := away.normalized() if away.length() > 0.05 else -way()
-		if over:
-			board.shove(f, out * 2.4)
-		else:
-			board.push(f, out * 2.6, global_position + Vector3.UP)
-		if down:
-			_let_through(f, out, shells[1])
-
-
-## The slab `i` goes up: who stands on it is tipped off it over its foot, and soaked. One push, and it says so a good half second
-## before (the white outline). The Ward takes the blow of it; out of its way he is moved all the same.
+## The slab `i` goes up: who stands on it is thrown off it over its foot, as far as it is to there, and soaked. It says so a good
+## half second before (the white outline). The Ward takes the blow of it; out of its way he slides all the same.
 func _tip(i: int, over: bool) -> void:
 	var s: Dictionary = slabs[i]
 	var here := (global_transform * (s.at as Transform3D)).affine_inverse()
@@ -516,46 +523,308 @@ func _tip(i: int, over: bool) -> void:
 				on = p.y < 1.25 and p.x > -0.12 and p.x < float(s.wide) + 0.16 and absf(p.z) < float(s.long) * 0.5 + 0.12
 		if not on:
 			continue
-		if over:
-			board.shove(f, off * 2.4)
-		else:
+		var thrown := false
+		if not over:
 			var mps: Array = Tuning.value("party.ice_block").tip_mps
-			var how: String = board.push(f, off * float(mps[0]) + Vector3.UP * float(mps[1]), f.torso.global_position - off + Vector3.DOWN * 0.6, true)
-			if how == "ward":
-				board.shove(f, off * 2.0)
+			var far := ((here * Knockback.com(f)).x + 0.5) / 0.36
+			var how: String = board.push(f, off * clampf(far, float(mps[0]), float(mps[2])) + Vector3.UP * float(mps[1]), f.torso.global_position - off + Vector3.DOWN * 0.6, true)
+			thrown = how == "fell"
 			board.log_.append({"what": "slab", "slot": f.slot, "t": board._match.clock, "how": how, "slab": i})
 			_soak(f)
-		_let_through(f, off, shells[_first + i])
+		_slides(f, off, rears(i) + (num("rise_s") if thrown else 0.0))
+		board._through(f, shells[_first + i], true)
 
 
+## The black water runs over him: one part of him in a step, from his boots up (all of them at once took as long as a whole frame has).
 func _soak(f: Fighter) -> void:
-	for q: VoxelPart in f.parts:
-		if not is_instance_valid(q) or q.severed:
+	var parts: Array = f.parts.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not q.severed)
+	parts.sort_custom(func(a: VoxelPart, b: VoxelPart) -> bool: return a.global_position.y < b.global_position.y)
+	for q: VoxelPart in parts:
+		if _drip.any(func(d: Array) -> bool: return is_same(d[1], q)):
 			continue
 		if board.court.matter != null:
-			board.court.matter.wet_part(q, 1.0)
+			_drip.append([f, q, false])
 		if board.court.cloth != null:
-			ClothLayer.soak(f, q, q.global_position, 1.0)
+			_drip.append([f, q, true])
 
 
-## Whoever is caught in something of it that has just become solid is moved clear of it. One of them every 0.05 s. In its ruin too,
-## as long as it stands; there he must be found in it three times running (who is thrown against a slab is for a moment).
-func _free_people(age: float) -> void:
-	if age < num("land_s") or Engine.get_physics_frames() % 6 != 0:
+func _run_off() -> void:
+	while not _drip.is_empty():
+		var d: Array = _drip.pop_front()
+		if not is_instance_valid(d[0]) or not is_instance_valid(d[1]) or d[1].severed:
+			continue
+		if d[2]:
+			ClothLayer.soak(d[0], d[1], d[1].global_position, 1.0)
+		else:
+			board.court.matter.wet_part(d[1], 1.0)
 		return
-	var all: Array = board.court.wizards
-	var f: Fighter = all[Engine.get_physics_frames() / 6 % all.size()].f
-	if not f.alive or f.torso == null or _under.any(func(u: Dictionary) -> bool: return is_same(u.f, f)):
-		return
-	var i := _caught(f)
-	_found[f.slot] = int(_found.get(f.slot, 0)) + 1 if i >= 0 else 0
-	if i >= 0 and (age < num("end_s") + 1.5 or int(_found[f.slot]) >= 3):
-		_found[f.slot] = 0
-		_let_through(f, Vector3.ZERO, shells[i], 0.0)
 
 
-## Which solid of it he is in, or -1: it reaches into the inner half (`share`) of a part of him. Who leans on a slab, or has a
-## foot on its edge, is not in it.
+# ------------------------------------------------------------------------------------- ice pushes, it never puts anybody anywhere
+# While something of it comes down, comes up or slides, whoever is where it will lie slides out of there over the ice, as fast as a
+# hard shove and no faster, the shortest way to where he touches none of it. He passes through it meanwhile, and it is solid to him
+# again as soon as he is clear. A slab that still has him in it after a moment goes to pieces round him. What lies still is ordinary
+# ice: who walks or flies against it stops at it.
+
+## From when on a solid of it makes people go, and until when; [INF, INF]: never (the block as it hangs).
+func _comes(i: int) -> Array:
+	if i == 1:
+		return [num("land_s") - 0.5, num("land_s") + 0.15]
+	if i > 1 and i < _first:
+		return [num("fold_s") + 0.3, num("fold_s") + FOLDS + 0.15]
+	if i >= _first and i < shells.size() - 1:
+		return [INF, INF] if broken(i - _first) else [rears(i - _first), rears(i - _first) + num("rise_s") + 0.15]
+	if i == shells.size() - 1:
+		return [num("slide_s") + 0.34, num("slide_s") + 0.34 + num("glide_s") + 0.15]
+	return [INF, INF]
+
+
+## Where it will lie then (in this thing's frame); what slides: a moment ahead of it.
+func _lies(i: int, age: float) -> Transform3D:
+	if i == 1:
+		return Transform3D(Basis.IDENTITY, Vector3.UP * HEAP * 0.5)
+	if i < _first:
+		return leg((i - 2) / 2, i % 2, num("fold_s") + FOLDS)
+	if i < shells.size() - 1:
+		var k := i - _first
+		return slab(k, rears(k) + num("rise_s") + 1.0) * Transform3D(Basis.IDENTITY, Vector3(float(slabs[k].wide) * 0.5, -THICK * 0.5, 0))
+	return piece(age + 0.25)
+
+
+## What of it he has to keep clear of now, near him: [which, the way into its own frame, its half size]. `coming`: only what makes people go.
+func _near(f: Fighter, age: float, coming: bool, far := 2.2) -> Array:
+	var out := []
+	var at := to_local(f.torso.global_position)
+	for i in range(1, shells.size()):
+		var c := _comes(i)
+		var to: Transform3D
+		if age >= float(c[0]) and age <= float(c[1]):
+			to = _lies(i, age)
+		elif not coming and (shells[i] as Breakable).standing():
+			to = global_transform.affine_inverse() * (shells[i] as Node3D).global_transform
+		else:
+			continue
+		if Vector2(to.origin.x - at.x, to.origin.z - at.z).length() < far:
+			out.append([i, (global_transform * to).affine_inverse(), _half[i]])
+	return out
+
+
+## Him, as balls: [middle, radius], `share` of what he measures. `slim`: a few of them, as he goes through a gap.
+static func _balls(f: Fighter, share: float, slim := false) -> Array:
+	var out := []
+	if slim and f.state == "stand":
+		for up: float in [0.25, 0.75, 1.25, 1.6]:
+			out.append([Vector3(f.torso.global_position.x, f.ground_level + up, f.torso.global_position.z), 0.27])
+		return out
+	for q: VoxelPart in f.parts:
+		if not is_instance_valid(q) or q.severed or (slim and String(q.part_name).begins_with("hand")):
+			continue
+		var h := q.half_ext
+		var long := h.max_axis_index()
+		var r: float = [maxf(h.y, h.z), maxf(h.x, h.z), maxf(h.x, h.y)][long] * share
+		var along := q.global_basis.orthonormalized()[long] * maxf(0.0, h[long] * share - r)
+		out.append([q.global_position, r])
+		if not slim and along.length() > 0.02:
+			out.append([q.global_position + along, r])
+			out.append([q.global_position - along, r])
+	return out
+
+
+## Which of `solids` a ball of his is in, `by` further on, or -1.
+static func _touches(balls: Array, solids: Array, by := Vector3.ZERO, room_ := 0.0) -> int:
+	for s: Array in solids:
+		var to: Transform3D = s[1]
+		var h: Vector3 = s[2]
+		for b: Array in balls:
+			var p := to * ((b[0] as Vector3) + by)
+			var d := Vector3(maxf(Vector2(p.x, p.z).length() - h.x, 0.0), maxf(absf(p.y) - h.y, 0.0), 0.0) if h.z < 0.0 else (p.abs() - h).max(Vector3.ZERO)
+			var r: float = float(b[1]) + room_
+			if d.length_squared() < r * r:
+				return s[0]
+	return -1
+
+
+func _sliding(f: Fighter) -> bool:
+	return _under.any(func(u: Dictionary) -> bool: return is_same(u.f, f))
+
+
+## He has to go: from the age `from` on (who is thrown off a slab flies first).
+func _slides(f: Fighter, out: Vector3, from: float) -> void:
+	for u: Dictionary in _under:
+		if is_same(u.f, f):
+			u.out = out
+			u.from = minf(u.from, from) if u.goal != null else maxf(u.from, from)
+			return
+	board.log_.append({"what": "in_ice", "slot": f.slot, "t": board._match.clock, "how": f.state})
+	_under.append({"f": f, "out": out, "from": from, "goal": null, "in_s": 0.0, "clear": 0, "stop_s": 0.0, "shut": []})
+
+
+func _lead_out(age: float, dt: float) -> void:
+	_run_off()
+	var tick := Engine.get_physics_frames()
+	# (A man's legs meet nothing as he rises and stands: who lay against a piece of it and gets up with them in it slides clear too.)
+	if not held_up() and age >= num("land_s"):
+		for w: Wizard in board.court.wizards:
+			if not w.f.alive or w.f.torso == null or w.f.state != "stand":
+				_lay[w.slot] = num("upright_s")
+			elif _lay.has(w.slot):
+				_lay[w.slot] -= dt                       # (his legs come under him only after he counts as standing)
+				if float(_lay[w.slot]) < 0.0:
+					_lay.erase(w.slot)
+				if (tick + w.slot) % 3 == 0 and not board.held(w.f) and not _sliding(w.f) and _touches(_balls(w.f, 0.9), _near(w.f, age, false)) >= 0:
+					_slides(w.f, Vector3.ZERO, age)
+	if not held_up() and age >= num("land_s") - 0.5 and age < num("end_s"):
+		for w: Wizard in board.court.wizards:
+			var f := w.f
+			if (tick + w.slot) % 3 != 0 or not f.alive or f.torso == null or board.held(f) or _sliding(f):
+				continue
+			var solids := _near(f, age, true)
+			var i := _touches(_balls(f, 0.8), solids) if not solids.is_empty() else -1
+			if i >= 0:
+				var out := (f.torso.global_position - global_position).slide(Vector3.UP).normalized() if i == 1 else Vector3.ZERO
+				if i >= _first and i < shells.size() - 1:
+					out = -(global_basis * (slabs[i - _first].at as Transform3D).basis.x)
+				_slides(f, out, age)
+	for k in range(_under.size() - 1, -1, -1):
+		var u: Dictionary = _under[k]
+		if not is_instance_valid(u.f) or (u.f as Fighter).torso == null or not (u.f as Fighter).alive:
+			_solid_again(u)
+			_under.remove_at(k)
+		elif age >= float(u.from) and not board.held(u.f) and _lead(u, age, dt, (tick + k) % 3 == 0):
+			board.log_.append({"what": "out_of_ice", "slot": u.f.slot, "t": board._match.clock, "late": age - float(u.from), "how": u.f.state})
+			_solid_again(u)
+			_under.remove_at(k)
+
+
+## One step of his way out. True: he is clear of all of it, and has been for a moment.
+func _lead(u: Dictionary, age: float, dt: float, look_now: bool) -> bool:
+	var f: Fighter = u.f
+	u.in_s += dt
+	if look_now:
+		var solids := _near(f, age, false)
+		if _touches(_balls(f, 1.0), solids, Vector3.ZERO, 0.05) < 0:
+			u.clear += 1
+			u.goal = null
+			if int(u.clear) >= 5:
+				return true
+		else:
+			u.clear = 0
+			if u.goal == null or ((u.goal as Vector3) - f.torso.global_position).slide(Vector3.UP).length() < 0.06:
+				u.goal = _way_clear(f, u.out, _near(f, age, false, 4.6), age, u.shut)
+				board._apart = board._apart.filter(func(a: Array) -> bool: return not (is_same(a[0], f) and a[1] in shells))   # (from here on it is this that lets him through)
+				for b: Breakable in shells:
+					board._through(f, b, true)
+			if float(u.in_s) > num("crumble_s"):
+				var i := _touches(_balls(f, 0.5), solids)
+				if i >= _first and i < shells.size() - 1 and age > float(_comes(i)[1]) - 0.15:
+					_break(i - _first)
+	var v := Vector3.ZERO
+	var k := minf(1.0, dt * 12.0)
+	if u.goal != null:
+		var to := ((u.goal as Vector3) - f.torso.global_position).slide(Vector3.UP)
+		v = to.normalized() * minf(num("slide_mps"), 0.8 + sqrt(40.0 * to.length()))
+		k = minf(1.0, dt * 40.0)
+		# (Something else is in his way after all: not there, then.)
+		u.stop_s = float(u.stop_s) + dt if f.torso.linear_velocity.dot(to.normalized()) < 0.5 else 0.0
+		if float(u.stop_s) > 0.2:
+			u.stop_s = 0.0
+			u.shut.append(u.goal)
+			u.goal = null
+	elif f.state != "stand" or int(u.clear) == 0:
+		return false
+	if f.state == "stand":
+		f.reel(v, 0.1)
+	# (Out of a hole first: its edge holds his boots.)
+	var low := u.goal != null and ["shinL", "shinR"].any(func(n: String) -> bool:
+		var shin: VoxelPart = f.by_name[n]
+		return is_instance_valid(shin) and not shin.severed and shin.to_global(Vector3.DOWN * shin.half_ext.y).y < global_position.y - 0.02)
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q) and not q.severed and not q.freeze:
+			var fix := (v - q.linear_velocity).slide(Vector3.UP) * k
+			if low:
+				fix.y = maxf(0.0, 1.5 - q.linear_velocity.y) * minf(1.0, dt * 50.0)
+			q.apply_central_impulse(fix * q.mass)
+	return false
+
+
+## The nearest place where he touches none of it, as he stands or lies: not in a hole, not where a slab has yet to rise, nobody
+## there, nothing else of the room, and rather not through another piece of it. Of two as near, that on the side `toward`.
+func _way_clear(f: Fighter, toward: Vector3, solids: Array, age: float, shut: Array) -> Vector3:
+	var at := f.torso.global_position
+	var balls := _balls(f, 0.9, true)
+	var stuck := solids.filter(func(s: Array) -> bool: return _touches(balls, [s]) < 0)   # (what he is not in now)
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = box(Vector3(0.5, 1.1, 0.5))
+	ask.collision_mask = VoxelPart.LAYER_WORLD
+	var own: Array[RID] = []
+	for b: Breakable in shells:
+		own.append(b.get_rid())
+	ask.exclude = own
+	var best := INF
+	var to := Vector3.INF
+	var see := PhysicsRayQueryParameters3D.new()
+	see.collision_mask = VoxelPart.LAYER_WORLD
+	see.exclude = own
+	see.from = Vector3(at.x, global_position.y + 0.5, at.z)
+	var turn := atan2(toward.x, toward.z)
+	for ring in range(1, 24):
+		var r := 0.16 * ring
+		if r > best:
+			break
+		var close := solids.filter(func(s: Array) -> bool: return ((s[1] as Transform3D) * at).length() < r + 1.9)
+		for j in 16:
+			var by := dir(turn + TAU * j / 16.0) * r
+			var cost := r - 0.12 * by.normalized().dot(toward)
+			if cost >= best or _touches(balls, close, by, 0.08) >= 0:
+				continue
+			var q := at + by
+			if shut.any(func(p: Vector3) -> bool: return (p - q).slide(Vector3.UP).length() < 0.4):
+				continue
+			if board.court.has_method("in_hole") and board.court.in_hole(q):
+				cost += 0.7
+			if _touches(balls, stuck, by * 0.5) >= 0:
+				cost += 0.5
+			for i in slabs.size():
+				if age < rears(i) and not broken(i):
+					var p := (global_transform * (slabs[i].at as Transform3D)).affine_inverse() * q
+					if p.x > -0.2 and p.x < float(slabs[i].wide) + 0.2 and absf(p.z) < float(slabs[i].long) * 0.5 + 0.2:
+						cost += 0.5
+			for w: Wizard in board.court.wizards:
+				if not is_same(w.f, f) and w.f.torso != null and (w.f.torso.global_position - q).slide(Vector3.UP).length() < 0.5:
+					cost += 0.5
+			if cost >= best:
+				continue
+			ask.transform = Transform3D(Basis.IDENTITY, Vector3(q.x, global_position.y + 0.75, q.z))
+			see.to = Vector3(q.x, see.from.y, q.z)
+			var space := get_world_3d().direct_space_state
+			if space.intersect_shape(ask, 1).is_empty() and space.intersect_ray(see).is_empty():
+				best = cost
+				to = q
+	if to == Vector3.INF:                            # (nowhere: out along the nearest lane, and what stands there goes to pieces)
+		shut.clear()
+		var c := (at - global_position).slide(Vector3.UP)
+		var lane := dir(lanes[range(lanes.size()).reduce(func(a: int, b: int) -> int: return a if absf(angle_difference(atan2(c.x, c.z), lanes[a])) < absf(angle_difference(atan2(c.x, c.z), lanes[b])) else b)])
+		to = global_position + lane * (c.length() + 0.8)
+	return to
+
+
+func _solid_again(u: Dictionary) -> void:
+	if is_instance_valid(u.f):
+		for b: Variant in shells:
+			if is_instance_valid(b):
+				board._through(u.f, b, false)
+
+
+func _forget_people() -> void:
+	for u: Dictionary in _under:
+		_solid_again(u)
+	_under.clear()
+	_drip.clear()
+	_lay.clear()
+
+
+## (tests) Which solid of it he is in, or -1: it reaches into the inner half of a part of him. Who leans on a slab, or has a foot on
+## its edge, is not in it.
 func _caught(f: Fighter, share := 0.5) -> int:
 	var space := get_world_3d().direct_space_state
 	var ask := PhysicsShapeQueryParameters3D.new()
@@ -570,133 +839,6 @@ func _caught(f: Fighter, share := 0.5) -> int:
 			if i >= 0:
 				return i
 	return -1
-
-
-## Nothing of it stands within half a metre of his middle.
-func _room_about(f: Fighter) -> bool:
-	var ask := PhysicsShapeQueryParameters3D.new()
-	ask.shape = drum(0.5, 1.0)
-	ask.transform = Transform3D(Basis.IDENTITY, Vector3(f.torso.global_position.x, global_position.y + 0.6, f.torso.global_position.z))
-	ask.collision_mask = VoxelPart.LAYER_WORLD
-	return get_world_3d().direct_space_state.intersect_shape(ask, 16).all(func(h: Dictionary) -> bool: return not h.collider in shells)
-
-
-## He passes through `b`, and is moved along `out` (`least` s long, while it is still rising), then to the nearest free place in a
-## lane, until he is clear of all of it.
-func _let_through(f: Fighter, out: Vector3, b: Breakable, least := 0.5) -> void:
-	for u: Dictionary in _under:
-		if is_same(u.f, f):
-			if not b in u.thru:
-				u.thru.append(b)
-				board._through(f, b, true)
-			u.out = out
-			u.until = maxf(u.until, board.age_of(self) + least)
-			return
-	board.log_.append({"what": "in_ice", "slot": f.slot, "t": board._match.clock, "shell": shells.find(b), "how": f.state})
-	_under.append({"f": f, "out": out, "until": board.age_of(self) + least, "spot": null, "late": 0.0, "set": false, "out_of_it": false, "clear": 0, "tried": [], "thru": [b]})
-	board._through(f, b, true)
-
-
-func _clear_under(dt: float) -> void:
-	var ask := Engine.get_physics_frames() % 4 == 0
-	for k in range(_under.size() - 1, -1, -1):
-		var u: Dictionary = _under[k]
-		var f: Fighter = u.f if is_instance_valid(u.f) else null
-		if f == null or f.torso == null:
-			_under.remove_at(k)
-			continue
-		var out: Vector3 = u.out
-		if board.age_of(self) >= float(u.until) or not state == ACTIVE:
-			# (Free is he whom nothing of it touches any more, or who has come to rest on the free spot and only brushes it: let go
-			# half in the ice, or with an arm still on its way, he would be pushed back into it.)
-			var there: bool = float(u.late) > num("free_s") * 0.5 and (u.set or u.spot != null and ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).length() < 0.3)
-			# (And for a while on end, and who is on his feet with room for a step: a foot he still has in the air comes down in it again.)
-			if ask:
-				u.out_of_it = _caught(f, 0.6 if there else 0.95) < 0
-				u.clear = int(u.clear) + 1 if u.out_of_it and (there or f.state == "down" or _room_about(f)) else 0
-			if int(u.clear) >= 5 and (not u.set or float(u.late) > 0.2):
-				board.log_.append({"what": "out_of_ice", "slot": f.slot, "t": board._match.clock, "late": u.late, "how": f.state})
-				_solid_again(u)
-				_under.remove_at(k)
-				continue
-			if u.spot == null:
-				u.spot = _spot_for(f, out, u.tried)
-				board._apart = board._apart.filter(func(a: Array) -> bool: return not is_same(a[0], f))   # (from here on it is this that lets him through)
-				for b: Breakable in shells:
-					if b.standing() and not b in u.thru:
-						u.thru.append(b)
-						board._through(f, b, true)
-			out = ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).limit_length(0.3) / 0.3
-			# (Who stands braces himself against any push: he is moved as firmly as that needs; and wedged fast, he is set there.)
-			u.late += dt
-			if float(u.late) > num("free_s") * (1.5 if u.out_of_it else 1.0) and int(u.clear) == 0:
-				board.log_.append({"what": "set_free", "slot": f.slot, "t": board._match.clock, "far": ((u.spot as Vector3) - f.torso.global_position).slide(Vector3.UP).length(), "again": u.set})
-				f.teleport((u.spot as Vector3) * Vector3(1, 0, 1) + Vector3.UP * global_position.y, f.state == "stand")
-				# (Wedged there too: the next nearest.)
-				if u.set:
-					u.tried.append(u.spot)
-					u.spot = null
-				u.set = not u.set
-				u.late = 0.0
-				u.clear = 0
-				continue
-		# (Out of a hole first: its edge holds his boots.)
-		var low := u.spot != null and ["shinL", "shinR"].any(func(n: String) -> bool:
-			var shin: VoxelPart = f.by_name[n]
-			return is_instance_valid(shin) and not shin.severed and shin.to_global(Vector3.DOWN * shin.half_ext.y).y < global_position.y - 0.02)
-		var firm := 50.0 if f.state == "stand" and float(u.late) > 0.0 else 14.0
-		for q: VoxelPart in f.parts:
-			if is_instance_valid(q) and not q.severed:
-				q.apply_central_impulse(out * maxf(0.0, 2.4 - q.linear_velocity.dot(out)) * minf(1.0, dt * firm) * q.mass)
-				if low:
-					q.apply_central_impulse(Vector3.UP * maxf(0.0, 1.5 - q.linear_velocity.y) * minf(1.0, dt * 50.0) * q.mass)
-
-
-func _solid_again(u: Dictionary) -> void:
-	if is_instance_valid(u.f):
-		for b: Variant in shells:
-			if is_instance_valid(b):
-				board._through(u.f, b, false)
-
-
-func _forget_people() -> void:
-	for u: Dictionary in _under:
-		_solid_again(u)
-	_under.clear()
-	_found.clear()
-
-
-## The nearest place in a lane where nothing of it stands, head high, and nothing and nobody else does; of two as near, that on
-## the side `toward`.
-func _spot_for(f: Fighter, toward: Vector3, tried: Array) -> Vector3:
-	var at := f.torso.global_position
-	var last := piece(INF).origin if state in [ACTIVE, SPENT] and board.age_of(self) > num("pick_s") else Vector3.INF
-	var ask := PhysicsShapeQueryParameters3D.new()
-	ask.shape = box(Vector3(1.1, 1.6, 1.1))
-	ask.collision_mask = VoxelPart.LAYER_WORLD
-	var taken := tried.duplicate()
-	for w: Wizard in board.court.wizards:
-		if not is_same(w.f, f) and w.f.torso != null:
-			taken.append(w.f.torso.global_position)
-	for u: Dictionary in _under:
-		if u.spot != null and not is_same(u.f, f):
-			taken.append(u.spot)
-	var best := INF
-	var to := at
-	for k in cracks.size():
-		for far: float in [2.3, 2.9, 3.5, 4.2, 5.0]:
-			var p := dir(float(cracks[k]) + lane + 0.04) * far
-			if last != Vector3.INF and p.distance_to(last * Vector3(1, 0, 1)) < 1.3:
-				continue
-			var q := to_global(p)
-			var cost := (q - at).slide(Vector3.UP).length() - 0.25 * (q - at).slide(Vector3.UP).normalized().dot(toward)
-			if cost >= best or taken.any(func(p_: Vector3) -> bool: return (q - p_).slide(Vector3.UP).length() < 0.75):
-				continue
-			ask.transform = Transform3D(Basis(Vector3.UP, float(cracks[k]) + lane), q + Vector3.UP * 1.05)
-			if get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty():
-				best = cost
-				to = q
-	return to
 
 
 ## The last piece takes loose things in its way (hats, chips) before it, on every machine.
@@ -718,13 +860,14 @@ func _sweep(age: float) -> void:
 		b.linear_velocity = (out + side * 0.7) * (0.6 + 2.2 * (1.0 - (t - 0.34) / num("glide_s"))) + Vector3.UP * 0.2
 
 
-## (What is left of it once it is over: somebody it still has to let out.)
-func _physics_process(dt: float) -> void:
+func _physics_process(_dt: float) -> void:
 	if state in [ACTIVE, SPENT] and not held_up():
 		_sweep(board.age_of(self))
-	if state == SPENT and not board._replica:
-		_free_people(board.age_of(self))
-		_clear_under(dt)
+
+
+## (Once it is over: whoever is still on his way out of it.)
+func settle(age: float, dt: float) -> void:
+	_lead_out(age, dt)
 
 
 ## The last piece: down the lane that leads to who threw him (or else to whoever is nearest), and a step short of them.
@@ -741,10 +884,10 @@ func _where_to() -> int:
 	var to := (who.f.torso.global_position - global_position).slide(Vector3.UP) if who != null else -way() * 4.0
 	var best := 0
 	for k in cracks.size():
-		if absf(angle_difference(atan2(to.x, to.z), float(cracks[k]) + lane)) < absf(angle_difference(atan2(to.x, to.z), float(cracks[best]) + lane)):
+		if absf(angle_difference(atan2(to.x, to.z), lanes[k])) < absf(angle_difference(atan2(to.x, to.z), lanes[best])):
 			best = k
 	var far := 0
-	var out := dir(float(cracks[best]) + lane)
+	var out := dir(lanes[best])
 	for j in STOPS.size():
 		if float(STOPS[j]) < to.length() - 1.0 and _free(out, STOPS[j]):
 			far = j
@@ -789,13 +932,10 @@ func _eyes(age: float) -> void:
 func aftermath(age: float, last: float, dt: float) -> void:
 	_eyes(INF)
 	if not held_up():
-		if last < num("land_s") and age >= num("land_s"):
-			_clear_middle(true, true)
 		for i in slabs.size():
 			if last < rears(i) and age >= rears(i) and not broken(i):
 				_tip(i, true)
-		_free_people(age)
-	_clear_under(dt)
+	_lead_out(age, dt)
 
 
 func let_go(f: Fighter) -> void:

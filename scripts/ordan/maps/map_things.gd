@@ -14,13 +14,14 @@ const Rise := preload("res://scripts/duel/party_rise.gd")
 const DIR := "res://scripts/ordan/maps/things/"
 ## The kinds: the file in things/, the switch in party.fun and, by its place here, the number on the wire. Add at the end only.
 const KINDS := ["fountain", "open_book", "ice_block", "boiler", "cactus", "tomb_angel"]
-## arena -> [kind, where it stands with two seats, where with more]. Every seat is as far from it as any other.
+## arena -> [kind, where it stands with two seats, where with more, {seats: so many metres off that} (`spot`)]. With two seats, and
+## wherever it stands in the middle, every seat is as far from it as any other.
 const SPOTS := {
 	"courtyard": ["fountain", Vector3.ZERO, Vector3.ZERO],
 	"library": ["open_book", Vector3.ZERO, Vector3.ZERO],
-	"lake": ["ice_block", Vector3(0, 0, 3.2), Vector3.ZERO],
+	"lake": ["ice_block", Vector3(0, 0, 3.2), Vector3.ZERO, {4: 2.1, 6: 2.5, 8: 3.4}],
 	"alchemy_lab": ["boiler", Vector3(0, 0, 3.9), Vector3.ZERO],
-	"greenhouse": ["cactus", Vector3(0, 0, 3.9), Vector3.ZERO],
+	"greenhouse": ["cactus", Vector3(0, 0, 3.9), Vector3.ZERO, {4: 1.0, 6: 1.6, 8: 2.0}],
 	"graveyard": ["tomb_angel", Vector3(0, 0, 3.9), Vector3.ZERO],
 }
 const STRIDE := 7             # kind, state, due, bearing, strength, seat, extra
@@ -31,7 +32,8 @@ static var trial := []        # tests: [[kind, script, foot], ...], placed inste
 
 var things: Array = []
 var court: Courtyard
-var lost := {}                # fighter id -> {f, t0, by}: who has been without control since when, by a thing's doing
+var lost := {}                # fighter id -> {f, t0, by}: who has been without control since when, by a thing's doing ("else": by something else while one plays)
+var _down := {}               # fighter id -> since when he is not on his feet, whatever it was
 var holds := {}               # fighter id -> {f, thing, rel, was, stiff, loose}
 var spans: Array = []         # (tests) {slot, by, s}: each finished loss of control
 var log_: Array = []          # (tests) {what, slot, t}
@@ -39,10 +41,11 @@ var _match: DuelMatch
 var _replica := false
 var _jumps := {}              # slot -> true: Space since the last step
 var _apart: Array = []        # men let go inside the solid that held them: [f, shell], till they are clear of it
+var _passing := {}            # [fighter id, solid id] -> {f, b, parts}: whom which solid lets through now
 var _after := 0.0             # seconds since the round was decided (the match's own count starts again between "over" and "match_over")
 var _let_go := false          # whoever a thing still held then has been let go
 var _over_age := {}           # thing -> its age at the last step after the round's end
-var _righting := {}           # fighter id -> {f, s}: on his feet at the last moment, his back still coming up
+var _righting := {}           # fighter id -> {f, s, most}: on his feet at the last moment, his back still coming up
 var _marks := {}              # thing -> danger_mark.gd
 var _dashed := {}             # wizard id -> the dash that already struck
 
@@ -62,7 +65,7 @@ static func place(c: Courtyard, opts: Dictionary) -> Node3D:
 		var spot: Array = SPOTS[opts.arena]
 		var path := DIR + String(spot[0]) + ".gd"
 		if Rules.gag(spot[0]) and ResourceLoader.exists(path):
-			list.append([spot[0], load(path), spot[1] if c.spawns.size() == 2 else spot[2], KINDS.find(spot[0])])
+			list.append([spot[0], load(path), foot_of(spot, c.spawns), KINDS.find(spot[0])])
 	if list.is_empty():
 		return null
 	var board: Node3D = new()
@@ -73,6 +76,22 @@ static func place(c: Courtyard, opts: Dictionary) -> Node3D:
 		board.call(&"_put", row[0], row[1], row[2], row[3])
 	c.things = board
 	return board
+
+
+## Where a thing stands. In a hall with an even number of seats everybody looks at the one across right through the middle, and a thing
+## there hides him: it stands off the middle, halfway between two seats (the two nearest straight ahead, +Z, or right of that), so
+## that none of those lines meets it. tests/thing_kit.gd measures what each seat then sees of the others.
+static func foot_of(spot: Array, spawns: Array) -> Vector3:
+	var seats := spawns.size()
+	var off: float = (spot[3] as Dictionary).get(seats, 0.0) if spot.size() > 3 else 0.0
+	if seats == 2 or off == 0.0:
+		return spot[1] if seats == 2 else spot[2]
+	var best := INF
+	for s: Marker3D in spawns:
+		var turn := wrapf(atan2(s.position.x, s.position.z) + PI / seats, -PI, PI)
+		if absf(turn) < absf(best) - 0.01 or (absf(turn) < absf(best) + 0.01 and turn > best):
+			best = turn
+	return (spot[2] as Vector3) + Vector3(sin(best), 0, cos(best)) * off
 
 
 func _put(kind: String, script: Script, foot: Vector3, number: int) -> void:
@@ -291,6 +310,7 @@ func _stage(t: Thing, state: int, due: float) -> void:
 		t.first_t = -INF
 		t.mend()
 		t.stand(true)
+		_all_solid(t)
 	t.pose(age_of(t))
 	t.look(state, old)
 	if t.drawn and state in [ACTIVE, SPENT]:
@@ -316,8 +336,7 @@ func advance(dt: float) -> void:
 					t.ended()
 					_stage(t, SPENT, t.due + float(cfg().rearm_s))
 			SPENT:
-				if _plays(t):
-					t.pose(age_of(t))
+				_tail(t, dt)
 				if _match.opts.open_arena and _match.clock >= maxf(t.due, t.retry_t):
 					if _empty(t):
 						_stage(t, READY, 0.0)
@@ -342,7 +361,11 @@ func _physics_process(dt: float) -> void:
 		for h: Dictionary in holds.values():
 			(h.thing as Thing).let_go(h.f)
 	for t: Thing in things:
-		if t.state != ACTIVE or not _plays(t):
+		if t.state == SPENT:                            # (the bell rang after its play was over: its tail goes on as in the fight)
+			_tail(t, dt)
+			continue
+		if not _plays(t):
+			_all_solid(t)
 			continue
 		var age := age_of(t)
 		t.pose(age)
@@ -350,6 +373,15 @@ func _physics_process(dt: float) -> void:
 		_over_age[t] = age
 	_watch(dt)
 	_rightings(dt)
+
+
+## The host, a thing that is over: what still lies there and settles; then it is solid to everybody again.
+func _tail(t: Thing, dt: float) -> void:
+	if _plays(t):
+		t.pose(age_of(t))
+		t.settle(age_of(t), dt)
+	else:
+		_all_solid(t)
 
 
 ## Something of it still moves: while it plays, and for its tail after.
@@ -436,7 +468,7 @@ func _lose(f: Fighter, by: String) -> void:
 ## He came down from a thing's throw, on the floor, on a prop or on somebody: it hurts him as ever, and never cuts his spine
 ## (he would lie there for the rest of the round), nor does it at the next scratch. What a rival's spell did to it meanwhile stays.
 func _struck_down(f: Fighter, _what: Object, _J: float) -> void:
-	if lost.has(f.get_instance_id()):
+	if lost.has(f.get_instance_id()) and lost[f.get_instance_id()].by != "else":
 		f.cord_back(lost[f.get_instance_id()].cord)
 		f.pelvis_f = maxf(f.pelvis_f, float(lost[f.get_instance_id()].pelvis))      # (nor breaks his pelvis: half his legs for the round)
 
@@ -452,7 +484,28 @@ func may_take(f: Fighter) -> bool:
 		and not _match.is_out(f.slot) and not Rules.shielded(_match, f.slot)
 
 
+## Whoever goes down while a thing plays, by a body that flew into him or a rival's spell, is counted too, from his own fall on:
+## he is up again inside the same limit. (Not he who cannot stand: his legs are gone, or he is dying.)
+func _felled_besides() -> void:
+	var plays := things.any(func(t: Thing) -> bool: return t.state == ACTIVE and (not over() or _plays(t)))
+	for w: Wizard in court.wizards:
+		var f := w.f
+		var id := f.get_instance_id()
+		if not f.alive or f.state == "stand" or f.kneeling or f.torso == null:
+			_down.erase(id)
+			continue
+		_down.get_or_add(id, now())
+		if not plays or lost.has(id):
+			continue
+		var rung := f.concussion
+		f.concussion = minf(rung, 0.8)
+		if f.can_stand():
+			lost[id] = {"f": f, "t0": _down[id], "by": "else", "cord": f.cord_mark(), "pelvis": f.pelvis_f}
+		f.concussion = rung
+
+
 func _watch(dt: float) -> void:
+	_felled_besides()
 	for id: int in lost.keys():
 		var row: Dictionary = lost[id]
 		var f: Fighter = row.f if is_instance_valid(row.f) else null
@@ -502,7 +555,7 @@ func _in_time(f: Fighter, gone: float, dt: float) -> void:
 			if left < 2.0 * dt or (f.rise_t >= 1.0 and f.torso.global_basis.y.angle_to(Vector3.UP) < 0.6):
 				f.rise_stall = 0.0
 				f.set_standing(true)
-				_righting[id] = {"f": f, "s": float(c.rise_right_s)}
+				_righting[id] = {"f": f, "s": float(c.rise_right_s), "most": float(c.rise_right_s) * 3.0}
 
 
 func _right(f: Fighter, hard: float, dt: float) -> void:
@@ -512,14 +565,19 @@ func _right(f: Fighter, hard: float, dt: float) -> void:
 	f.torso.apply_torque_impulse((turn * 64.0 - f.torso.angular_velocity.slide(Vector3.UP) * 16.0) * 4.0 * f.S * f.S * hard * dt)
 
 
-## Set on his feet while he still leant: his back is brought up all the way, so that he does not tip over again.
+## Set on his feet while he still leant, or lay across something: his back is brought up all the way, and while it comes up he
+## does not tip over for the time he has lain (only a new blow fells him).
 func _rightings(dt: float) -> void:
 	for id: int in _righting.keys():
 		var r: Dictionary = _righting[id]
 		r.s -= dt
+		r.most -= dt
+		if is_instance_valid(r.f) and (r.f as Fighter).torso != null and float(r.most) > 0.0 and (r.f as Fighter).torso.global_basis.y.angle_to(Vector3.UP) > 0.6:
+			r.s = maxf(float(r.s), float(cfg().rise_right_s))
 		if not is_instance_valid(r.f) or not (r.f as Fighter).alive or (r.f as Fighter).state != "stand" or float(r.s) <= 0.0:
 			_righting.erase(id)
 		else:
+			(r.f as Fighter).tilt_t = 0.0
 			_right(r.f, clampf(float(r.s) / float(cfg().rise_right_s), 0.0, 1.0), dt)
 
 
@@ -539,13 +597,37 @@ static func _inside(f: Fighter, b: Breakable) -> bool:
 	return false
 
 
-static func _through(f: Fighter, b: Breakable, on: bool) -> void:
-	for q: VoxelPart in f.parts:
+## The solid `b` lets him through, or is solid to him again. Written down here and asked first: the engine keeps a list, and who is
+## in it twice stays in it when he is taken out once (he walked and flew through the whole cactus for the rest of his life).
+func _through(f: Fighter, b: Breakable, on: bool) -> void:
+	var key := [f.get_instance_id(), b.get_instance_id()]
+	if on == _passing.has(key):
+		return
+	if on:
+		_passing[key] = {"f": f, "b": b, "parts": f.parts.filter(func(q: Variant) -> bool: return is_instance_valid(q))}
+		for q: VoxelPart in _passing[key].parts:
+			q.add_collision_exception_with(b)
+		return
+	for q: Variant in _passing[key].parts:
 		if is_instance_valid(q):
-			if on:
-				q.add_collision_exception_with(b)
-			else:
-				q.remove_collision_exception_with(b)
+			(q as VoxelPart).remove_collision_exception_with(b)
+	_passing.erase(key)
+
+
+## Solid to him again as soon as he is clear of it (`_watch`).
+func part(f: Fighter, b: Breakable) -> void:
+	if not _apart.any(func(a: Array) -> bool: return is_same(a[0], f) and is_same(a[1], b)):
+		_apart.append([f, b])
+
+
+## The thing is done with everybody: whomever a solid of it still lets through it does not any more once he is clear of it.
+func _all_solid(t: Thing) -> void:
+	for key: Array in _passing.keys():
+		var row: Dictionary = _passing[key]
+		if not is_instance_valid(row.f) or not is_instance_valid(row.b):
+			_passing.erase(key)
+		elif row.b in t.shells:
+			part(row.f, row.b)
 
 
 # ------------------------------------------------------------------------------------------------------- the hold
@@ -572,7 +654,7 @@ func hold(t: Thing, f: Fighter, loose := 0.35) -> bool:
 			q.continuous_cd = true
 	for b: Breakable in t.shells:
 		_through(f, b, true)
-		_apart.append([f, b])
+		part(f, b)
 	var w := _match.wizard(f.slot)
 	holds[id] = {"f": f, "thing": t, "rel": rel, "loose": loose, "was": w.move_world.length() > 0.3, "t": _match.clock}
 	_jumps.erase(f.slot)

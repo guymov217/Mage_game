@@ -33,7 +33,7 @@ One ordinary physical thing stands in each social map (Guy, 31 Dec 2026). The sh
 - **The limit.** From the first touch to standing 3.4 s at most. It is enforced, not only planned (`_in_time`): a rise that begins late or is knocked down again is
   hurried (`rise_least_s`), in the last 0.4 s his back is straightened, and at the limit he is on his feet. Coming down from a thing's throw never cuts his spine, nor does the next scratch there (`_struck_down`, `Fighter.cord_mark` and `cord_back`: what was torn then never counts, and a blade into that hole
   weakens his legs to 0.6 at worst; a cut anywhere else takes them as ever), so only a lost leg or lost blood keeps him down. A hold ends by itself in time; jump or a fresh direction key ends it sooner (a key he was
-  already holding does not count). `board.lost` is who is without control now: one loss at a time.
+  already holding does not count). `board.lost` is who is without control now: one loss at a time. Who is felled by something else while a thing plays (a throw, a bolt) is on that list too, from his own fall on (`_felled_besides`), so the limit is his as well; not who cannot stand.
 - **The wire.** Seven numbers for each thing in every pose: kind, state, due, bearing, strength, seat, extra (0 to `extra_most`).
 - **The round's end, and the match's.** The thing plays on to its end in "over" and in "match_over", on a guest too: the board counts on by itself (`_after`). Whoever is
   still held is let go once (`let_go(f)`); `aftermath(age, last, dt)` moves people out of the way of what comes down: no blow, no fall.
@@ -106,11 +106,13 @@ sounds `world.iceblock_*` (`tools/build_ice_block_sounds.py`). The lake's side o
 - **`extra`**: where the star is (24 places), +32 ice holds it, +64 x a bit for each broken slab; once the block is down the first five bits say where the last piece goes (lane x 4 + how far).
 - **Holes.** They are cut in the floor's plates as solids (strips of a quarter of a plate) on every machine at the same age, and drawn by `lake_sheet.gdshader` from one picture of
   1/32 m, laid once. `LakeIce` soaks boots in them as in its own. A late guest needs nothing but the row.
-- **Who is caught** in something of it that has just become solid (reaching into the inner half of a part of him) passes through it and is led to the nearest free place in a
-  lane (nothing of it there up to a man's height, and nobody else), out of a hole first; after 0.8 s he is set down there. He is let go only when nothing of it has touched him
-  for 0.17 s on end (and, on his feet, nothing of it stands within half a metre of him), or when he stands on that place: let go half in the ice, or with a foot still in the air over it, he would be pushed back into it. So it stays for as long as the ruin stands. No fall it causes breaks a spine or a pelvis (`MapThings._struck_down`; the throw's own blow against the
-  block is the throw's).
-- **The middle.** With three seats and more it stands between the seats, so the straight shot across the middle meets it (and sets it off); every seat's own lane beside it is free.
+- **Ice pushes, it never puts.** Nobody is set down anywhere. While a piece of it comes down, comes up or slides (`_comes`), whoever is where it will lie (`_lies`) slides out of there over
+  the ice by the shortest way (`_way_clear`: no hole, no slab yet to rise, nobody else, nothing of the room), at `slide_mps` 5.5 m/s at most; he passes through it meanwhile and it is solid to him again as soon as he is clear.
+  Who stands on a slab is thrown off it as far as it is to its foot (`tip_mps`). A slab that still has somebody in it after `crumble_s` goes to pieces round him. **The ruin is ordinary ice**: it
+  moves nobody, who walks against it stops (a standing man's thighs and shins meet nothing, here as at any table: so who got up with his legs in a piece of it, looked at for `upright_s`, slides clear of it once). No fall it causes breaks a spine or a pelvis (`MapThings._struck_down`; the throw's own blow against the block is the throw's).
+- **Soaking** is spread: one part of one man in a step (`_run_off`); a whole man at once took 8 to 25 ms.
+- **The middle.** With four, six and eight seats it stands 2.1, 2.5 and 3.4 m off the middle, halfway between two seats (`MapThings.SPOTS`, `foot_of`): in the middle it hid everybody's opposite number. Its legs stand there by a table (`LEGS`), found by trying every place beside the slabs: a leg near the line of sight hides a man far behind it. Each seat
+  sees at least half of every other (`tests/thing_kit.gd`, the clear ice counted as a wall). The lanes still lead to the seats, so the slabs on the far side are a little narrower. With three, five and seven it stands in the middle.
 - **The lantern** stands on the ice UNDER the block, not behind it as in the design: so its light goes up through the ice for every seat, and the fall puts it out.
 
-Checks: `test_thing_ice_block`, `test_thing_ice_block_many` (`THROWS=n LANDINGS=n SEATS=n`). Film: `-- --probe film_ice_block` (`STILLS=folder AT=ages`, `VIEWS`, `HALL`).
+Checks: `test_thing_ice_block`, `test_thing_ice_block_many` (`THROWS=n LANDINGS=n SEATS=n`), `test_thing_ice_block_people` (bystanders, the bell in the middle, the ruin, who sees whom: `PLAYS=n SEATS=n`). Film: `-- --probe film_ice_block` (`STILLS=folder AT=ages`, `VIEWS`, `HALL`).
