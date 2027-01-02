@@ -51,6 +51,55 @@ func test_the_struck_part_leads_and_the_throw_is_the_same() -> void:
 	t.check(hurt[1] <= hurt[0] + 1, "and no bone is the worse for it")
 
 
+## By the wand arm: straight up before his own face it was a long neck with a small head. His hands are beside his head, the elbows bent.
+func test_by_an_arm_his_hands_stay_beside_his_head() -> void:
+	for part: String in ["forearmR", "forearmL"]:
+		var side := part.right(1)
+		var m := await Grip.open(self)
+		var seen := {"n": 0, "near": INF, "bend": INF, "other": INF, "drop": INF, "high": -INF}
+		await Grip.toss(self, m, part, ME, HIM, 0.0, func(f: Fighter, i: int, k: Knockback) -> void:
+			if k.grips.is_empty() or i < 42:
+				return
+			seen.n += 1
+			for s: String in [side, CastBody.other(side)]:
+				var w := (f.hand_world(s) - f.head.global_position)
+				var key := "near" if s == side else "other"
+				seen[key] = minf(seen[key], w.slide(Vector3.UP).length())
+				if s == side:
+					seen.drop = minf(seen.drop, w.y)
+					seen.high = maxf(seen.high, w.y)
+			seen.bend = minf(seen.bend, rad_to_deg(f.elbow_bend(side)) if f.has_method("elbow_bend") else rad_to_deg((PD.quat_of(f.arm[side].upper) * Vector3.DOWN).angle_to(PD.quat_of(f.arm[side].fore) * Vector3.DOWN))))
+		print("   ", part, " ", seen)
+		t.check(seen.n > 30, part + ": held")
+		t.check(seen.near > 0.2 and seen.other > 0.2, "%s: neither hand over his head: %.2f and %.2f m beside it" % [part, seen.near, seen.other])
+		t.check(seen.bend > 20.0, "%s: the elbow bent, %.0f degrees at least" % [part, seen.bend])
+		t.check(seen.drop > -0.35 and seen.high < 0.5, "%s: and it is up, no neck over his head: %.2f to %.2f m from its middle" % [part, seen.drop, seen.high])
+		await Kit.close(self, m)
+
+
+## A bruise is in the flesh: the robe over it keeps its own colour, and only blood darkens it.
+func test_a_bruise_does_not_dye_his_sleeve() -> void:
+	var skin := Color(0.54, 0.35, 0.24)
+	var bruised := skin.lerp(VoxelPart.BRUISE, 0.4)
+	t.check(absf(FineBody._bruised(skin, bruised)) < 0.001, "a bruise: no blood in it")
+	var both := FineBody._bruised(skin, bruised.lerp(VoxelPart.SMEAR, 0.5))
+	t.check(absf(both - 0.5) < 0.01, "bruise and blood: that much blood, %.2f" % both)
+	t.eq(FineBody._bruised(skin, Color(0.1, 0.8, 0.9)), -1.0, "another paint stays what it is")
+	var m := await Grip.open(self)
+	var fo: VoxelPart = m.wizard(1).f.by_name.forearmR
+	var n := 0
+	var dyed := 0
+	for j in fo.colors.size():
+		fo.colors[j] = fo.colors[j].lerp(VoxelPart.BRUISE, 0.5)
+		for c in FineBody.hanging(fo, j):
+			n += 1
+			if not FineBody._near(FineBody._color(fo, c, j), fo.fine.own[c]):
+				dyed += 1
+	t.check(n > 500, "his sleeve hangs about him: %d cells" % n)
+	t.eq(dyed, 0, "none of it takes the bruise")
+	await Kit.close(self, m)
+
+
 func test_only_the_aimed_throw_of_a_social_room() -> void:
 	for o: Dictionary in [{"party": false}, {"ranked": true, "party": false}, {"cup": true}]:
 		var m := await Grip.open(self, o)
@@ -65,7 +114,10 @@ func test_only_the_aimed_throw_of_a_social_room() -> void:
 
 
 ## He lies in what he broke for a moment before he climbs out, counted from where he came down, and the whole of it is capped.
+## (The throw that smashes has its own, shorter time on the floor, party.smash lie_s: test_party_smash. This is the plain throw's.)
 func test_he_lies_there_a_moment() -> void:
+	var smash: Dictionary = Tuning.value("party.smash")
+	smash.on = false
 	var lie := Tuning.arr("party.lie_there")
 	var lay := []
 	for on: bool in [true, false]:
@@ -77,6 +129,7 @@ func test_he_lies_there_a_moment() -> void:
 			lay.append((int(r.rise) - int(r.hold) - int(r.down)) / 120.0)
 			print("   switch %s: down for %.2f s, %.2f s from the grip to the rise" % [on, lay[-1], r.rise / 120.0])
 			t.check(r.rise / 120.0 <= float(lie[1]) + 0.1, "never helpless for longer than the cap")
+	smash.on = true
 	Grip.gag("lie_there", true)
 	if lay.size() == 2:
 		t.check(lay[0] > 1.0 and lay[0] <= float(lie[0]) + 0.5 and lay[1] < lay[0] - 0.4, "he lies there with the switch only")

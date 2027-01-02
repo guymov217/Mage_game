@@ -591,5 +591,6 @@ func _square_feet() -> void:
 
 func _process(_dt: float) -> void:
 	WizardLook.hands_live(self)
+	WizardLook.sleeves_fall(self, _dt)
 	_update_wand()
 	_update_glow()

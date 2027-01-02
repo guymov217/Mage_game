@@ -1670,9 +1670,73 @@ static func _color(p: VoxelPart, s: int, j: int) -> Color:
 				# (Its own hue kept, only darker: lerped toward the blood, a blue sleeve soaked read as a brown leather cuff.)
 				return own.darkened(0.5 * t).lerp(Color(bl.r * k, bl.g * k, bl.b * k).linear_to_srgb(), 0.04 * t)
 			return own.lerp(Color(bl.r * k, bl.g * k, bl.b * k).linear_to_srgb(), t)
+		# (Ordan: a bruise is in the flesh. The robe over it kept the bruised skin's brown, and a struck sleeve was a brown bulb.)
+		if p.cloth_soak_reach > 0.0 and _cloth_cell(p, s):
+			var soaked := _bruised(b0, p.colors[j])
+			if soaked >= 0.0 or _hangs(p, s) and (fine.get("tint", {}) as Dictionary).has(j):   # (nor does a sleeve that hangs free take the rim of the wound under it: HitChips._mark)
+				return ((fine.own as PackedColorArray)[s]).darkened(0.5 * maxf(0.0, soaked))
 		var c := p.colors[j].srgb_to_linear()
 		return Color(c.r * k, c.g * k, c.b * k).linear_to_srgb()
 	return (fine.own as PackedColorArray)[s]
+
+## (Ordan) The fine voxels of the hanging cloth over `p`'s voxel `i`, a forearm's (found once for a build: fine.d is shared).
+static func hanging(p: VoxelPart, i: int) -> PackedInt32Array:
+	var d: Dictionary = p.fine.get("d", {})
+	var known: Dictionary = d.get_or_add("hung", {})
+	if not known.has(i):
+		var out := PackedInt32Array()
+		for s: int in (p.fine.of as Dictionary).get(i, []):
+			if _hangs(p, s):
+				out.append(s)
+		known[i] = out
+	return known[i]
+
+## (Ordan) A forearm's hanging sleeve over the painted ones of `list` in its own colour, darkened by the blood in the paint.
+static func _sleeve_own(p: VoxelPart, list: PackedInt32Array) -> void:
+	if p.cloth_soak_reach <= 0.0 or not p.part_name.begins_with("forearm"):
+		return
+	var fine: Dictionary = p.fine
+	var base: Dictionary = fine.base
+	var tint: Dictionary = fine.get("tint", {})
+	var own: PackedColorArray = fine.own
+	var facing: PackedFloat32Array = fine.get("na", PackedFloat32Array())
+	var far: PackedInt32Array = fine.get("far_slot", PackedInt32Array())
+	for i in list:
+		if not base.has(i) or p.colors[i] == base[i]:
+			continue
+		var cells := hanging(p, i)
+		if cells.is_empty():
+			continue
+		var soaked := _bruised(base[i], p.colors[i])
+		if soaked < 0.0 and not tint.has(i):
+			continue
+		for s in cells:
+			var c := own[s].darkened(0.5 * maxf(0.0, soaked))
+			if s < facing.size():
+				c.a = facing[s]
+			if s < far.size() and far[s] >= 0:
+				(fine.far_mm as MultiMesh).set_instance_color(far[s], c)
+			else:
+				(fine.mm as MultiMesh).set_instance_color(s, c)
+
+## (Ordan) Whether fine voxel `s` is cloth that hangs off him, the skirt or a wide sleeve.
+static func _hangs(p: VoxelPart, s: int) -> bool:
+	var cl: PackedInt32Array = (p.fine.get("d", {}) as Dictionary).get("cl", PackedInt32Array())
+	return s < cl.size() and (ClothLayout.cls(cl[s]) == ClothLayout.LOOSE or ClothLayout.region(cl[s]) in [ClothLayout.R_BELL_R, ClothLayout.R_BELL_L])   # (the bell whole: its cuff and what of it lies close)
+
+## (Ordan) How much blood is in paint `c` laid over `b0` when it is nothing but bruise and blood in any order (-1: something else is).
+static func _bruised(b0: Color, c: Color) -> float:
+	var at := func(q: Color) -> Vector3: return Vector3(q.r - b0.r, q.g - b0.g, q.b - b0.b)
+	var bruise: Vector3 = at.call(VoxelPart.BRUISE)
+	var blood: Vector3 = at.call(VoxelPart.SMEAR)
+	var d: Vector3 = at.call(c)
+	var n := bruise.cross(blood)
+	var nn := n.length_squared()
+	if nn < 1e-6 or absf(d.dot(n)) / sqrt(nn) > 0.02:
+		return -1.0
+	var u := d.cross(blood).dot(n) / nn
+	var t := bruise.cross(d).dot(n) / nn
+	return clampf(t, 0.0, 1.0) if u > -0.02 and t > -0.02 and u + t < 1.02 else -1.0
 
 ## (Ordan) Whether part `p` is a wizard's limb, whose loose robe (sleeve, skirt) shows its lining from inside.
 static func lined(p: VoxelPart) -> bool:
@@ -2253,6 +2317,8 @@ static func colored(p: VoxelPart, indices: Array) -> void:
 		var tp := dimensions()
 		var list := PackedInt32Array(indices)
 		nc.fine_colored(p, list, true, int(tp.get("res", 2)), int(tp.get("margin", 10)), true)
+		# (The core knows no cloth: it gives a sleeve that hangs free the bruised skin's brown. Those cells in their own colour again.)
+		_sleeve_own(p, list)
 		var wounds: Dictionary = fine.wound
 		if not wounds.is_empty():
 			var bared := PackedInt32Array()

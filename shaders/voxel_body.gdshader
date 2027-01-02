@@ -347,7 +347,21 @@ void vertex() {
 			NORMAL = normalize(vec3(dot(m3[0], nw), dot(m3[1], nw), dot(m3[2], nw)));
 		}
 	}
-	if (joint_at.w != 0.0) {
+	if (joint_at.w < 0.0) {
+		// (Ordan: a wizard's wide sleeve fallen back from a raised hand, WizardLook.sleeves_back: the loose cloth slid down along
+		// the arm toward the elbow - joint_at.xyz, world, the way to the wrist joint_dir.xyz - by this share of where it lay.
+		// What is not cloth and lay hidden under it, farther than joint_dir.w from the arm's line, is drawn in into the arm.)
+		mat3 m3 = mat3(MODEL_MATRIX);
+		vec3 rel = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - joint_at.xyz;
+		float h = dot(rel, joint_dir.xyz);
+		vec3 off = rel - joint_dir.xyz * h;
+		bool cloth = kind_f > 7.5 && kind_f < 8.5;
+		if (h > 0.0 && (cloth || length(off) > joint_dir.w)) {
+			vec3 d = cloth ? joint_dir.xyz * h * joint_at.w : -off - joint_dir.xyz * h * 0.5;
+			VERTEX += vec3(dot(m3[0], d) / dot(m3[0], m3[0]), dot(m3[1], d) / dot(m3[1], m3[1]), dot(m3[2], d) / dot(m3[2], m3[2]));
+		}
+	}
+	if (joint_at.w > 0.0) {
 		mat3 m3 = mat3(MODEL_MATRIX);
 		vec3 rel = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - joint_at.xyz;
 		float t = clamp((dot(rel, joint_dir.xyz) - joint_dir.w) / joint_at.w, 0.0, 1.0);

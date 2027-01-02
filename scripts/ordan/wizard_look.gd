@@ -258,6 +258,7 @@ static func put_hands(w: Node) -> Dictionary:
 		fo.add_child(mi)
 		fo.draw_with.append(mi)
 		mi.global_transform = fo.global_transform
+		mi.set_meta("wrist", Vector3(0.0, Tuning.f("wizard.wrist_y_m"), 0.0) * fo.part_scale)
 		mi.set_meta("hand_at", ((Vector3(hd[side][0][0], hd[side][0][1], hd[side][0][2]) + Vector3(hd[side][0][3], hd[side][0][4], hd[side][0][5])) * 0.5) * fo.part_scale)
 		out[side] = mi
 	return out
@@ -288,6 +289,111 @@ static func _capsule(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: flo
 		sp.radial_segments = sides
 		sp.rings = maxi(4, sides / 2)
 		st.append_from(sp, 0, Transform3D(Basis(), e[0]))
+
+
+## A raised hand's wide sleeve slides down to the elbow (HatGesture; drawing only): `k` 0..1 how far, under 0 the left arm, over 0
+## the right one, 0 both as they hang; `left`: the left one as well. The arm that comes bare is drawn as his hand is, over the flesh that is there.
+static func sleeves_back(w: Node, k: float, left := 0.0) -> void:
+	var fi: Fighter = w.get("f")
+	var hs: Dictionary = w.get("hands")
+	if fi == null or hs.is_empty():
+		return
+	for side: String in hs:
+		var on := k if side == "R" else maxf(-k, left)
+		var hand: MeshInstance3D = hs[side]
+		var fo: VoxelPart = fi.arm[side].fore
+		if not is_instance_valid(hand) or fo == null or not is_instance_valid(fo) or not (fo.fine.get("mi") is GeometryInstance3D):
+			continue
+		var bare := hand.get_node_or_null("Bare") as MeshInstance3D
+		if on <= 0.001 or fo.severed or fo.missing:
+			if bare != null and bare.visible:
+				bare.visible = false
+				bare.transform = Transform3D.IDENTITY
+				_slide(fo, Vector4.ZERO, Vector4.ZERO)
+			continue
+		var wrist: Vector3 = hand.get_meta("wrist")
+		if bare == null:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			_capsule(st, wrist, fo.ca, float(Tuning.arr("wizard.bare_arm_m")[0]) * fo.part_scale, float(Tuning.arr("wizard.bare_arm_m")[1]) * fo.part_scale, Tuning.i("wizard.hand_sides"))
+			st.generate_normals()
+			bare = MeshInstance3D.new()
+			bare.name = "Bare"
+			bare.mesh = st.commit()
+			bare.material_override = hand.material_override
+			hand.add_child(bare)
+		bare.visible = true
+		if bare.has_meta("bent"):   # (as the forearm is drawn, before it is bent over again)
+			bare.remove_meta("bent")
+			bare.transform = Transform3D.IDENTITY
+			hand.global_transform = fo.mmi.global_transform if is_instance_valid(fo.mmi) else fo.global_transform
+		var elbow := hand.global_transform * fo.ca
+		var out := (hand.global_transform * wrist - elbow).normalized()
+		_slide(fo, Vector4(elbow.x, elbow.y, elbow.z, -on * Tuning.f("wizard.sleeve_back")),
+			Vector4(out.x, out.y, out.z, float(Tuning.arr("wizard.bare_arm_m")[2]) * fo.part_scale))
+		if w.get("hat") != null and is_instance_valid(w.hat) and w.hat.flown:
+			palm_down(fi, side, hand, bare, on)
+
+
+## Off his feet (held, thrown, falling) his wide sleeves hang as he does: of a hand that is over its elbow the sleeve falls back to the
+## elbow, and hand and arm are seen; standing up round the hand it was a bulb on a stalk, a second head. Read off the pose alone,
+## so a guest sees the same. Each frame; drawing only.
+static func sleeves_fall(w: Node, dt: float) -> void:
+	var fi: Fighter = w.get("f")
+	if fi == null or (w.get("hands") as Dictionary).is_empty():
+		return
+	var was: Vector2 = w.get_meta(&"sleeves_fall", Vector2.ZERO)   # (right, left)
+	var to := Vector2.ZERO
+	if fi.state != "stand":
+		var from := Tuning.arr("wizard.sleeve_fall")
+		for i in 2:
+			var fo: VoxelPart = fi.arm["RL"[i]].fore
+			if fo != null and is_instance_valid(fo) and not fo.severed and not fo.missing:
+				to[i] = smoothstep(float(from[0]), float(from[1]), -fo.global_basis.y.normalized().y)
+	if was == Vector2.ZERO and to == Vector2.ZERO:
+		return   # (the sleeves are somebody else's: HatGesture)
+	var now := was.move_toward(to, dt / Tuning.f("wizard.sleeve_fall_s"))
+	w.set_meta(&"sleeves_fall", now)
+	sleeves_back(w, now.x, now.y)
+
+
+## The forearm's drawing told of it, and past a break the far half's own (FineBody.dangle_on): that half of the sleeve stayed up alone.
+static func _slide(fo: VoxelPart, at: Vector4, dir: Vector4) -> void:
+	for key: String in ["mi", "far_mi"]:
+		var skin: Variant = fo.fine.get(key)
+		if is_instance_valid(skin):
+			(skin as GeometryInstance3D).set_instance_shader_parameter(&"joint_at", at)
+			(skin as GeometryInstance3D).set_instance_shader_parameter(&"joint_dir", dir)
+
+
+static func wrist_world(fi: Fighter, side: String) -> Vector3:
+	var fo: VoxelPart = fi.arm[side].fore
+	return fo.global_transform * (Vector3(0.0, Tuning.f("wizard.wrist_y_m"), 0.0) * fo.part_scale)
+
+
+## A bare hand by the crown of his bare head lies down flat on it, bent at the wrist (drawing only; the forearm stays where it
+## is): the fingers over the crown, the palm to it, the more the nearer the wrist is. wizard.palm_down_m: [all the way, not yet].
+static func palm_down(fi: Fighter, side: String, hand: MeshInstance3D, bare: MeshInstance3D, k: float) -> void:
+	if fi.head == null or not is_instance_valid(fi.head) or fi.head.severed or fi.head.missing:
+		return
+	var as_is := hand.global_transform
+	var wrist := as_is * (hand.get_meta("wrist") as Vector3)
+	var on: Transform3D = fi.head.mmi.global_transform if is_instance_valid(fi.head.mmi) else fi.head.global_transform
+	var top := on * Vector3(0.0, fi.head.half_ext.y, 0.0)
+	var near := Tuning.arr("wizard.palm_down_m")
+	k *= 1.0 - smoothstep(float(near[0]) * fi.S, float(near[1]) * fi.S, wrist.distance_to(top))
+	var up := on.basis.y.normalized()
+	var over := (top - wrist).slide(up)
+	if k <= 0.001 or over.length() < 0.01:
+		return
+	over = over.normalized()
+	var x := -up if side == "R" else up   # (the palm looks along the forearm's +x on the right, -x on the left)
+	var want := Basis(x, -over, x.cross(-over))
+	var turn := (want * as_is.basis.orthonormalized().inverse()).get_rotation_quaternion()
+	turn = Quaternion.IDENTITY.slerp(turn, k)
+	hand.global_transform = Transform3D(Basis(turn), wrist - turn * wrist) * as_is
+	bare.global_transform = as_is
+	bare.set_meta("bent", true)
 
 
 ## Each frame: a hand drawn only while its forearm is there and the flesh under the hand is (a hand burnt or cut away
