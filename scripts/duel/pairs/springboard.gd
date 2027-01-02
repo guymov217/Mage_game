@@ -299,6 +299,8 @@ func _throw(f: Fighter,q: Dictionary,willing: bool) -> void:
 		# (measured from where he stands: a jump of his own does not stack on it)
 		if f.stance_h>f.ground_level+0.4:
 			rise = maxf(rise*0.5,rise-maxf(0.0,a.y-f.stance_h-0.05))
+			# (and one whose knees still give under a landing is thrown as high as one who stood)
+			rise += clampf(f.stance_h-0.05-a.y,0.0,0.6)
 		speed = sqrt(2.0*f.gravity*rise)
 		if speed<0.04:
 			return

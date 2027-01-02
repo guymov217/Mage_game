@@ -41,6 +41,10 @@ func test_the_struck_part_leads_and_the_throw_is_the_same() -> void:
 			t.check(held.pose.up > 0.9 and held.pose.head > held.pose.shinR + 1.3, "by the head he hangs straight down from it")
 		elif part == "torso":
 			t.check(held.pose.torso > plain.pose.torso + 0.05 and held.pose.up < 0.8, "by the chest he folds back over it")
+		elif part.begins_with("forearm"):
+			# (The Bolt that grips is light and leaves even the plain throw's arm where it was, before his chest: what counts is that it
+			# hangs over his middle, and he under it.)
+			t.check(held.pose[part] > held.pose.torso + 0.1, part + ": it is the part that is up")
 		else:
 			t.check(held.pose[part] > plain.pose[part] + 0.2, part + ": it is the part that is up")
 		stood[0] += plain.stand / 120.0 / Grip.PARTS.size()

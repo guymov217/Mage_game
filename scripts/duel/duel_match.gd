@@ -350,7 +350,7 @@ func _next_round() -> void:
 		c.spawns[partner] = spot
 	if opts.party:
 		# Before the wizards and the wire's list of props, the same on every peer.
-		preload("res://scripts/ordan/maps/party_furnish.gd").populate(c, opts.arena, opts.get("public", false))
+		preload("res://scripts/ordan/maps/party_furnish.gd").populate(c, opts.arena, opts.get("public", false) or opts.school_lab)   # (the lab keeps its lane clear)
 		preload("res://scripts/ordan/maps/map_things.gd").place(c, opts)
 	c.rules.teams = opts.teams
 	c.rules.open_arena = opts.open_arena or opts.coop

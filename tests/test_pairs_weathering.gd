@@ -114,6 +114,7 @@ func test_old_wood_stands_and_runs_down_at_a_touch() -> void:
 		t.check(await until(HZ, func(): return marks.has("old")), "the gust ages the table")
 		await Kit.steps(self, HZ)
 		t.check(is_instance_valid(table) and not table.broken and table.collision_layer != 0, "it is still a solid that stands")
+		await until(HZ * 4, func(): return f.state == "stand")
 		m.inputs[1].move_axis = Vector2(0.0, 1.0)        # (he walks up to his cover and leans on it)
 		var leaned := await until(HZ * 3, func():
 			aim_at(m, m.wizard(0).f.torso.global_position, 1)
@@ -136,6 +137,7 @@ func test_leaning_without_speed_brings_it_down_too() -> void:
 		var marks: Dictionary = c.told
 		await until(HZ, func(): return marks.has("old"))
 		await Kit.steps(self, HZ)
+		await until(HZ * 4, func(): return f.state == "stand")
 		# (no part of him ever counts as fast here: only his standing against it and wanting on is left)
 		c.cfg = (c.cfg as Dictionary).duplicate()
 		c.cfg.lean_mps = 99.0

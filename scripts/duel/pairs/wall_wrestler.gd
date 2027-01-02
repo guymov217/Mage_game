@@ -264,7 +264,7 @@ func _crash(c: Dictionary, f: Fighter, part: VoxelPart, at: Vector3, stone: Vect
 	if is_instance_valid(shelf) and not shelf.broken and speed >= float(cfg.through_mps):
 		shelf.struck(stone, maxf(float(cfg.stone_J) * share, sqrt(shelf.hp / Breakable.DAMAGE_K) + 1.0), (c.way as Vector3).normalized())
 		if shelf.broken:
-			Furniture.carry_on(f, (c.way as Vector3).normalized() * speed, normal)      # (and on through it, with what he had left)
+			Furniture.carry_on(f, (c.way as Vector3).normalized() * speed, normal, Tuning.f("party.furniture_carry"))      # (and on through it, with what he had left)
 	# The wall is broken where he struck it, not beside it.
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(stone + normal * 0.25, stone - normal * 0.25, VoxelPart.LAYER_WORLD))
 	if not hit.is_empty():

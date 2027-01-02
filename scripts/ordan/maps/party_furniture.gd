@@ -11,7 +11,7 @@ extends Breakable
 const GROUP := &"party_furniture"
 const Mess := preload("res://scripts/ordan/maps/furniture_mess.gd")
 const MODELS := {"tea": "party_tea", "study": "party_study", "catch": "party_catch", "casket": "party_casket",
-	"stall": "party_stall", "still": "party_still", "pots": "party_pots", "round": "party_round", "sled": "party_sled", "bench": "party_bench",
+	"stall": "party_stall", "still": "party_still", "pots": "party_pots", "sled": "party_sled", "bench": "party_bench",
 	"round": "party_round", "stool": "party_stool", "bucket": "party_bucket"}
 ## The solid while it stands, in its own frame: [size, middle]; the first is what others read as its one shape. (The table is
 ## open between its legs: a bolt goes through there.) The pot and the cups are their pieces' own hulls.

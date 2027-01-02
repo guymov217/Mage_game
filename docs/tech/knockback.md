@@ -214,6 +214,11 @@ Knockback keeps a node (one per courtyard, like HitQueue) that follows every wiz
   (CreatureReact, `beast`). Off in ranked (`ranked: false`) until its balance is decided. Guests: the voxels come with the
   host's pose and open the robe over them (DuelPose, ClothLayer.open_over); the tear, the bits and the slivers by the "crash"
   cue of DuelWorld. Measured by tests/crash_probe.gd, tested by test_crash_wounds, filmed by tests/film_crash.gd.
+- **Stars** (PartyThrow.Stars): a thrown man who meets masonry with his head, or with his chest or upper arms less than
+  `party.stars_reach_m` from it, sees four small yellow five-pointed stars of voxels go round his head for 0.85 s. Any other part:
+  nothing. The guest is told whose head (`["stars", slot]` of DuelWorld). Tested by test_party_slam_wire, filmed by tests/film_stars.gd.
+- **The bell takes his face** (`party.smash.bell_head_mps`): thrown at a market bell, his head is given this much more toward it
+  as he goes, so the face print comes often enough to be known. Counted by tests/bell_faces.gd.
 - **The arena bound**: the academy's ward stops him (his trunk has continuous collision while he flies, so he never tunnels);
   the 8 m/s cap keeps any flight under ~7 m.
 

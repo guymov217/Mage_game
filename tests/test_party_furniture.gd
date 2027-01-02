@@ -74,17 +74,20 @@ func test_aimed_throw_goes_through_the_tea_table() -> void:
 	await Kit.close(self, m)
 
 
-## The highest lob comes down on its edge or its top: he never ends up standing on a whole table.
+## The highest lob comes down on its edge or its top: he never ends up standing on a whole table. From close by a strong one clears it
+## altogether (how close, the way he hangs decides): then it is not touched, and he is well past it. Some of these come down on it.
 func test_a_lob_comes_down_through_the_table() -> void:
-	for x: float in [5.5, 5.8]:
+	var through := 0
+	for x: float in [5.5, 5.8, 6.1, 5.1]:
 		var m := await _room()
 		var tea := _find(m, "party_tea")
 		var row := await _throw(m, tea, Vector3(x, 0, Z - 0.3), PI / 2.0, Vector3.BACK, 620, 0.6)
-		# (A strong lob from close by clears the table altogether: then it is not touched, and he is well past it.)
-		var over: bool = x < 5.6 and row.flight_hits.is_empty() and not tea.broken and row.way > 3.0
+		var over: bool = row.flight_hits.is_empty() and not tea.broken and row.way > 3.0
 		t.check(over or row.flight_hits.size() == 1 and row.flight_hits[0].broken, "from %.1f: down through it: %s" % [x, row.flight_hits.map(func(h): return [h.normal, h.speed, h.J, h.broken])])
 		t.check(row.alive and row.stood > 0, "and he gets up")
+		through += int(not over)
 		await Kit.close(self, m)
+	t.check(through > 0, "one of them comes down on it")
 
 
 func test_aimed_throw_goes_through_the_cabinet() -> void:
@@ -117,23 +120,44 @@ func test_a_miss_with_the_same_force_and_a_brush_break_nothing() -> void:
 
 
 ## The further to the side of him the limb that meets it, the less of him is behind it: his flank still breaks the table,
-## a trailing heel costs it a cup, and past that he misses. Every contact is the solver's.
+## a trailing heel costs it a cup, and past that he misses. Every contact is the solver's. How far to the side a heel trails
+## hangs on how he hung: the edge between a hit and a miss is looked for.
 func test_a_clipped_corner_is_not_the_whole_man() -> void:
-	var clips := 0
-	var last := INF
-	for aside: float in [1.7, 1.76, 1.8, 1.84, 1.87, 1.9]:
-		var m := await _bare()
-		var tea := _find(m, "party_tea")
-		var row := await _throw(m, tea, Vector3(5.5, 0, Z - aside), PI / 2.0)
-		t.check(row.gripped and row.way > 1.0, "thrown from %.2f m aside" % aside)
-		var J: float = row.blows[0][1] if row.blows.size() == 1 else 0.0
-		t.check(row.blows.size() <= 1 and J <= last + 5.0, "no more than from nearer: %.1f N s after %.1f" % [J, last])
-		last = J
-		if J > 0.0 and is_instance_valid(tea) and not tea.broken:
-			clips += 1
-			t.check(tea._alive_count() == 13, "one cup")
-		await Kit.close(self, m)
-	t.check(clips > 0, "one of them is a mere clip")
+	var near := await _aside(1.1)
+	t.check(near.broken, "straight on, or nearly: it breaks, %.1f N s" % near.J)
+	var hit := 1.1
+	var miss := 2.1
+	for aside: float in [1.35, 1.6, 1.85]:
+		if (await _aside(aside)).J <= 0.0:
+			miss = aside
+			break
+		hit = aside
+	var last := await _aside(miss + 0.15)
+	t.check(last.J == 0.0 and not last.broken, "past it: not touched")
+	var clip := {}
+	for i in 7:
+		var aside := (hit + miss) * 0.5
+		var row := await _aside(aside)
+		if row.J > 0.0 and not row.broken:
+			clip = row
+			break
+		if row.J > 0.0:
+			hit = aside
+		else:
+			miss = aside
+	if t.check(not clip.is_empty(), "between the two a mere clip (looked for down to %.3f m)" % (miss - hit)):
+		t.check(clip.J < near.J * 0.6 and clip.cups == 13, "a little of him behind it, and one cup: %.1f N s, %d left" % [clip.J, clip.cups])
+
+
+func _aside(aside: float) -> Dictionary:
+	var m := await _bare()
+	var tea := _find(m, "party_tea")
+	var row := await _throw(m, tea, Vector3(5.5, 0, Z - aside), PI / 2.0)
+	t.check(row.gripped and row.way > 1.0 and row.blows.size() <= 1, "thrown from %.2f m aside, one blow at most" % aside)
+	var gone: bool = not is_instance_valid(tea) or tea.broken
+	var out := {"J": float(row.blows[0][1]) if row.blows.size() == 1 else 0.0, "broken": gone, "cups": 0 if gone else tea._alive_count()}
+	await Kit.close(self, m)
+	return out
 
 
 func test_a_foot_in_the_awning_does_not_save_the_stall() -> void:

@@ -2,7 +2,7 @@
 
 Based on public interactions.json at bb862dfdab5f855daec8ce7d7c561b6632a037fb. A visible source must reach the torso through cover and smoke. The dominant light projects the live pose onto nearby ground, capped at 4.6 m. At 1.15 body heights the step switches from 0.7 to 1.4. Moving the lamp after contact leaves the stored pose and direction intact. Without a projection only the physical blow remains.
 
-A confirmed hit starts a 190 ms tell, then a single shared Size adjustment for up to 1.92 s. Imbue measures the caster directly. Ray takes one contact per target. Raise samples its own light as a smoke block with a scaled contact volume. Light can bend the wisp. Nearby Light or Size contact can undo a step regardless of glyph polarity. The shared body helper adjusts voxel presentation and mass while preserving joint anchors. Creatures use partial visual scaling. Bosses take 38% of the scale delta and room-adjusted duration. Shortened ordinary creatures also have a stride limit.
+A confirmed hit starts a 190 ms tell, then a single shared Size adjustment for up to 1.92 s. Imbue measures the caster directly. Ray takes one contact per target. Raise samples its own light as a smoke block with a scaled contact volume. Light can bend the wisp. Nearby Light or Size contact can undo a step regardless of glyph polarity. A wizard truly grows or shrinks (scripts/ordan/growing_wizard.gd, docs/tech/growing_wizard.md): bodies, reach, weight and hit surface. One who is another spell's giant already is left alone. Creatures use partial visual scaling. Bosses take 38% of the scale delta and room-adjusted duration. Shortened ordinary creatures also have a stride limit.
 
 ## Cloud Linux · Godot 4.7.2 ed1daf0bf
 
