@@ -2,7 +2,7 @@ extends SceneTree
 ## What the game's recognizer reads in lines somebody drew after the spellbook's covered pages (tests/book_blind.gd).
 ##   godot --headless --path . -s tools/read_blind.gd -- <lines.json> <folder of the pictures> [answers.json]
 ##   godot --headless --path . -s tools/read_blind.gd -- answers <out.json>          which spells the pictures show
-##   godot --headless --path . -s tools/read_blind.gd -- self <out.json>             the shown lines themselves, as lines.json: all must be read right
+##   godot --headless --path . -s tools/read_blind.gd -- self <out.json> <folder>    the shown lines themselves, as lines.json for these pictures: all must be read right
 ## lines.json: {"page_01": [[x, y], [x, y], "rest", [x, y], ..], ..}     x, y from 0 to 1 of the picture's width and height, y down; "rest": here
 ## the wand stands still a moment (between two signs; at the very end: it is held there). Everything between is one unbroken line.
 ## "arrow" (may be left out): here the brass ending begins; it is drawn faster, as a hand flicks it out.
@@ -29,7 +29,7 @@ func _run() -> void:
 	if a[0] == "answers":
 		_write(a[1], _answers())
 	elif a[0] == "self":
-		_write(a[1], _self(a.size() < 3))
+		_write(a[1], _self(a[2], a.size() < 4))
 	else:
 		if OS.get_environment("SLOW") != "":
 			SLOW = float(OS.get_environment("SLOW"))
@@ -56,19 +56,24 @@ static func _sign(school: String) -> String:
 	return String(Grammar.school(school).symbol)
 
 
-func _self(a_mark: bool) -> Dictionary:
+static func _size(path: String) -> Vector2:
+	return Vector2(Image.load_from_file(path).get_size()) if FileAccess.file_exists(path) else Vector2.ONE
+
+
+func _self(folder: String, a_mark: bool) -> Dictionary:
 	var out := {}
 	for kind: String in Blind.ORDER:
 		for n in Blind.PAIRS.size():
 			var r: Array = Blind.of(kind, n)
 			var some: Array = Line.parts(r[0], r[1], r[2])
 			var row := []
+			var size := _size(folder.path_join(Blind.name_of(kind, n) + ".png"))
 			for i in some.size():
 				var points: PackedVector2Array = some[i].points
 				if some[i].role == "ending" and a_mark:
 					row.append("arrow")
 				for p in points:
-					row.append([p.x * 0.3 + 0.35, p.y * 0.3 + 0.35])
+					row.append([p.x * 0.3 + 0.35, (p.y * 0.3 + 0.35) * size.x / size.y])
 				if Line.rest_s(some, i) > 0.0:
 					row.append("rest")
 			out[Blind.name_of(kind, n)] = row
@@ -144,9 +149,7 @@ func _read(a: PackedStringArray) -> void:
 	var reader := Recognizer.new(GlyphShapes.all_symbols())
 	var right := {}
 	for key: String in lines:
-		var path := a[1].path_join(key + ".png")
-		var im := Image.load_from_file(path) if FileAccess.file_exists(path) else null
-		var size := Vector2(im.get_size()) if im != null else Vector2.ONE
+		var size := _size(a[1].path_join(key + ".png"))
 		var r := reader.recognize(_stroke(lines[key], size / size.x), {"symbols": GlyphShapes.all_symbols()})
 		var signs := r.glyphs.map(func(g: RecognitionResult.Glyph) -> String: return g.symbol)
 		var said := "%s: %s / %s  (next best ending: %s)" % [key, " + ".join(signs.map(func(s: String) -> String: return "%s [%s]" % [Grammar.school_for_symbol(s), s])), r.ending, r.ending_runner_up]
