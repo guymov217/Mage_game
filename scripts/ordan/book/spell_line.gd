@@ -12,7 +12,7 @@ const HAND_HEAD := 1.52
 const WALL_WIDE := 0.70
 ## The widest stroke a sign bears, as a share of its diagonal: the cloth between two turns is never narrower than the stroke.
 const PEN_OF := {"air": 0.072, "psychic": 0.062, "sound": 0.072, "chaos": 0.058, "necromancy": 0.066, "light": 0.085, "nature": 0.08,
-	"gravity": 0.072, "beasts": 0.08, "size": 0.085, "arcane": 0.085, "time": 0.085, "shadow": 0.085, "blades": 0.085}
+	"gravity": 0.072, "beasts": 0.08, "size": 0.085, "arcane": 0.085, "time": 0.085, "shadow": 0.085, "blades": 0.062}
 static var _known := {}
 static var _chosen := {}
 static var _lock := Mutex.new()                    # (cloths are also cut on other threads: spell_cloth.gd)
@@ -103,7 +103,8 @@ static func _parts(subject: String, payload: String, form: String, backwards: bo
 
 ## How this ending leaves this sign, from the sign's last point to the arrow's tip: of all that the recognizer reads as this very spell, the
 ## way that lies clearest of the sign (data/book_endings.json, chosen by tools/pick_book_endings.gd; a number: that one of ways_of). Some signs
-## before it make the reader take it for something else: for those pairs another way is kept (tools/pick_pair_endings.gd).
+## before it make the reader take it for something else: for those pairs another way is kept (tools/pick_pair_endings.gd),
+## or {"of": a way, "by": [x, y]}, the same one a little longer, shorter or flatter (tools/steady_endings.gd: read at any size of hand).
 static func ending_of(school: String, form: String, before := "") -> PackedVector2Array:
 	_lock.lock()
 	if _chosen.is_empty():
@@ -113,8 +114,12 @@ static func ending_of(school: String, form: String, before := "") -> PackedVecto
 	var way: Variant = _chosen.get(school + " " + form)
 	if before != "" and _chosen.has("%s+%s %s" % [before, school, form]):
 		way = _chosen["%s+%s %s" % [before, school, form]]
-		if way is String:
-			way = _chosen[way]
+	var by := Vector2.ONE
+	if way is Dictionary:
+		by = Vector2(way.by[0], way.by[1])
+		way = way.of
+	if way is String:
+		way = _chosen[way]
 	if way is float or way is int:
 		var sign := sign_of(school)
 		var some := ways_of(form, sign)
@@ -125,6 +130,8 @@ static func ending_of(school: String, form: String, before := "") -> PackedVecto
 			out.append(Vector2(p[0], p[1]))
 		if out.size() < 5:
 			out = _straight(out)
+	for i in out.size() if by != Vector2.ONE else 0:
+		out[i] *= by
 	return out
 
 

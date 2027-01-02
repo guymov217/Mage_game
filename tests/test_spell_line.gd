@@ -88,9 +88,9 @@ func test_every_school_with_every_ending() -> void:
 	_check(cases)
 
 
-## ORDAN_EVERY_PAIR=1: each of the 756 pairs with each ending (some minutes), else a good sample.
+## ORDAN_EVERY_PAIR=1: each of the 756 pairs with each ending (some minutes), else a good sample. =blades,nova: those with one of these.
 func test_many_pairs() -> void:
-	if OS.get_environment("ORDAN_EVERY_PAIR") == "1":
+	if OS.get_environment("ORDAN_EVERY_PAIR") != "":
 		await _every_pair()
 		return
 	var rng := RandomNumberGenerator.new()
@@ -110,9 +110,12 @@ func _every_pair() -> void:
 	var wrong := 0
 	var read := 0
 	var ids := GlyphShapes.all_symbols().map(Grammar.school_for_symbol)
+	var only := OS.get_environment("ORDAN_EVERY_PAIR").split(",")
 	for a: String in ids:
 		for b: String in ids:
 			for form: String in (_forms() if a != b else []):
+				if only[0] != "1" and a not in only and b not in only and form not in only:
+					continue
 				read += 1
 				var said := _read(a, b, form)
 				if said != "":

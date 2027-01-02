@@ -70,7 +70,20 @@ What `book_paint.gd` cuts (`size "hand"`): one cloth a leaf, the first symbol le
 A single symbol has the right leaf and its name the left. Over the cloths the spell's name and the ending's word, in letters that
 become smaller and break at a space or a hyphen, and are never cut in any of the 16 languages. The symbols stand up in the order of
 the hand the first time a page is seen in a fight, 0.25 s, once the leaf is there to be seen; after that, and for who leafs on fast,
-they lie ready. Ribbons show their symbols without the ending: from that far it would only make them smaller.
+they lie ready. A ribbon in the hand has the signs and
+beside them the ending as a sign of its own (`Paint._badge`): on the last sign it would be too small to tell one ending from another. Its edge
+is dark, on brown and black cloth cream.
+
+A sign whose line comes back to its start (square, triangle, drop ..) has its nail on that point, and the ending's arrow begins a gap further
+on: else the nail looks like the arrow's tail and nobody sees which way is first.
+
+**Read at any size of hand.** The shown line of every pair with every ending is read as that spell at the usual size
+(`ORDAN_EVERY_PAIR=1`, `test_spell_line`, 8316 lines). `tools/steady_endings.gd` draws it smaller and larger too: 623 of 7560 (without Burst) were then something
+else at one size or more, among them Air + Shadow / Wall (a Bolt); now 99. Their endings are a little longer, shorter or flatter than after another sign.
+
+**One name, one drawing.** The grammar gives both orders of 28 pairs one name. `Grimoire.OWN_NAMES` has the words for those that go by what
+they do ("Steam Cloud · Bolt", "Steam Lane · Bolt"), everywhere a book writes a name; the other 27 still share theirs and stand in
+`tests/test_book_names.gd`, WAITING.
 
 His open hand gives way to one that holds the book: the palm under the spine, four fingers behind the cover, the thumb on the
 page (`_hold`, drawing only; `book.grip`, `book.arm_mark`). His own hand is back the moment the book is shut.
@@ -105,7 +118,7 @@ Lab rooms), `OpenArena.restore` (a new body), `CreatureDirector.open` (campaign 
 
 ## Numbers
 
-`book.*` in `data/tuning.json`. Tests: `tests/test_combat_glance.gd`, `tests/test_book_ribbons.gd`, `tests/test_book_cloths.gd`. Pictures and film: `tests/film_book.gd`. The recording of a match: `tests/test_duel_full_replay.gd`.
+`book.*` in `data/tuning.json`. Tests: `tests/test_combat_glance.gd`, `tests/test_book_ribbons.gd`, `tests/test_book_cloths.gd`, `tests/test_book_names.gd`. Pictures and film: `tests/film_book.gd`, `tests/book_round.gd`, `tests/book_look_open.gd`. The blind test (covered pages, and what the recognizer reads in the lines somebody drew after them): `tests/book_blind.gd`, `tools/read_blind.gd`. The recording of a match: `tests/test_duel_full_replay.gd`.
 
 The same duel: `-- --probe film_book same [bare|read]` (headless, each run a process of its own) prints both bodies, the lost
 voxels and the log once a second for 12 s of a ranked duel against a bot. With shut books and with none at all the output is
