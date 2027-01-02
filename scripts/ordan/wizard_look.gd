@@ -22,6 +22,7 @@ extends RefCounted
 ##   hands_live(w)      each frame: a hand drawn only while the flesh it is drawn over is there
 
 const FILE := "res://data/wizard_identities.json"
+const LargeHand := preload("res://scripts/ordan/large_hand.gd")
 ## Palette slots of the wizard builds (tools/gen_wizard_body.py P_*: a cell's paint - 1) that take his robe's colour.
 const SLOT_ROBE := 1
 const SLOT_LINING := 2
@@ -240,18 +241,9 @@ static func put_hands(w: Node) -> Dictionary:
 		var fo: VoxelPart = fi.arm[side].fore
 		if fo == null or not hd.has(side):
 			continue
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for c: Array in hd[side]:
-			var a := Vector3(c[0], c[1], c[2]) * fo.part_scale
-			var e := Vector3(c[3], c[4], c[5]) * fo.part_scale
-			var ra := float(c[6]) * fo.part_scale
-			var rb := float(c[7]) * fo.part_scale
-			_capsule(st, a, e, ra, rb, sides)
-		st.generate_normals()
 		var mi := MeshInstance3D.new()
 		mi.name = "Hand" + side
-		mi.mesh = st.commit()
+		mi.mesh = _hand_mesh(hd[side], fo.part_scale, sides)
 		mi.material_override = mat
 		mi.top_level = true
 		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -262,6 +254,15 @@ static func put_hands(w: Node) -> Dictionary:
 		mi.set_meta("hand_at", ((Vector3(hd[side][0][0], hd[side][0][1], hd[side][0][2]) + Vector3(hd[side][0][3], hd[side][0][4], hd[side][0][5])) * 0.5) * fo.part_scale)
 		out[side] = mi
 	return out
+
+
+static func _hand_mesh(rows: Array, size: float, sides: int) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for c: Array in rows:
+		_capsule(st, Vector3(c[0], c[1], c[2]) * size, Vector3(c[3], c[4], c[5]) * size, float(c[6]) * size, float(c[7]) * size, sides)
+	st.generate_normals()
+	return st.commit()
 
 
 ## A tapered capsule from `a` (radius ra) to `b` (radius rb) into `st`: a cone's side and a ball at each end.
@@ -292,26 +293,24 @@ static func _capsule(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: flo
 
 
 ## A raised hand's wide sleeve slides down to the elbow (HatGesture; drawing only): `k` 0..1 how far, under 0 the left arm, over 0
-## the right one, 0 both as they hang. The arm that comes bare is drawn as his hand is, over the flesh that is there.
-static func sleeves_back(w: Node, k: float) -> void:
+## the right one, 0 both as they hang; `left`: the left one as well. The arm that comes bare is drawn as his hand is, over the flesh that is there.
+static func sleeves_back(w: Node, k: float, left := 0.0) -> void:
 	var fi: Fighter = w.get("f")
 	var hs: Dictionary = w.get("hands")
 	if fi == null or hs.is_empty():
 		return
 	for side: String in hs:
-		var on := k if side == "R" else -k
+		var on := k if side == "R" else maxf(-k, left)
 		var hand: MeshInstance3D = hs[side]
 		var fo: VoxelPart = fi.arm[side].fore
 		if not is_instance_valid(hand) or fo == null or not is_instance_valid(fo) or not (fo.fine.get("mi") is GeometryInstance3D):
 			continue
-		var skin: GeometryInstance3D = fo.fine.mi
 		var bare := hand.get_node_or_null("Bare") as MeshInstance3D
 		if on <= 0.001 or fo.severed or fo.missing:
 			if bare != null and bare.visible:
 				bare.visible = false
 				bare.transform = Transform3D.IDENTITY
-				skin.set_instance_shader_parameter(&"joint_at", Vector4.ZERO)
-				skin.set_instance_shader_parameter(&"joint_dir", Vector4.ZERO)
+				_slide(fo, Vector4.ZERO, Vector4.ZERO)
 			continue
 		var wrist: Vector3 = hand.get_meta("wrist")
 		if bare == null:
@@ -331,10 +330,41 @@ static func sleeves_back(w: Node, k: float) -> void:
 			hand.global_transform = fo.mmi.global_transform if is_instance_valid(fo.mmi) else fo.global_transform
 		var elbow := hand.global_transform * fo.ca
 		var out := (hand.global_transform * wrist - elbow).normalized()
-		skin.set_instance_shader_parameter(&"joint_at", Vector4(elbow.x, elbow.y, elbow.z, -on * Tuning.f("wizard.sleeve_back")))
-		skin.set_instance_shader_parameter(&"joint_dir", Vector4(out.x, out.y, out.z, float(Tuning.arr("wizard.bare_arm_m")[2]) * fo.part_scale))
+		_slide(fo, Vector4(elbow.x, elbow.y, elbow.z, -on * Tuning.f("wizard.sleeve_back")),
+			Vector4(out.x, out.y, out.z, float(Tuning.arr("wizard.bare_arm_m")[2]) * fo.part_scale * fi.grown))
 		if w.get("hat") != null and is_instance_valid(w.hat) and w.hat.flown:
 			palm_down(fi, side, hand, bare, on)
+
+
+## Off his feet (held, thrown, falling) his wide sleeves hang as he does: of a hand that is over its elbow the sleeve falls back to the
+## elbow, and hand and arm are seen; standing up round the hand it was a bulb on a stalk, a second head. Read off the pose alone,
+## so a guest sees the same. Each frame; drawing only.
+static func sleeves_fall(w: Node, dt: float) -> void:
+	var fi: Fighter = w.get("f")
+	if fi == null or (w.get("hands") as Dictionary).is_empty():
+		return
+	var was: Vector2 = w.get_meta(&"sleeves_fall", Vector2.ZERO)   # (right, left)
+	var to := Vector2.ZERO
+	if fi.state != "stand":
+		var from := Tuning.arr("wizard.sleeve_fall")
+		for i in 2:
+			var fo: VoxelPart = fi.arm["RL"[i]].fore
+			if fo != null and is_instance_valid(fo) and not fo.severed and not fo.missing:
+				to[i] = smoothstep(float(from[0]), float(from[1]), -fo.global_basis.y.normalized().y)
+	if was == Vector2.ZERO and to == Vector2.ZERO:
+		return   # (the sleeves are somebody else's: HatGesture)
+	var now := was.move_toward(to, dt / Tuning.f("wizard.sleeve_fall_s"))
+	w.set_meta(&"sleeves_fall", now)
+	sleeves_back(w, now.x, now.y)
+
+
+## The forearm's drawing told of it, and past a break the far half's own (FineBody.dangle_on): that half of the sleeve stayed up alone.
+static func _slide(fo: VoxelPart, at: Vector4, dir: Vector4) -> void:
+	for key: String in ["mi", "far_mi"]:
+		var skin: Variant = fo.fine.get(key)
+		if is_instance_valid(skin):
+			(skin as GeometryInstance3D).set_instance_shader_parameter(&"joint_at", at)
+			(skin as GeometryInstance3D).set_instance_shader_parameter(&"joint_dir", dir)
 
 
 static func wrist_world(fi: Fighter, side: String) -> Vector3:
@@ -386,3 +416,68 @@ static func hands_live(w: Node) -> void:
 			var j := fo._cell(floori(at.x / vox + float(fo.grid.x) * 0.5), floori(at.y / vox + float(fo.grid.y) * 0.5), floori(at.z / vox + float(fo.grid.z) * 0.5))
 			on = j < 0 or fo.alive[j] != 0
 		mi.visible = on
+		_large(w, fi, side, mi)
+
+
+## A hand made larger than his own (GrowingWizard.hand): a finer model of it (LargeHand) about its wrist; the one his size is not drawn under it.
+static func _large(w: Node, fi: Fighter, side: String, mi: MeshInstance3D) -> void:
+	var big := mi.get_node_or_null("Large") as Node3D
+	var now: bool = fi.growing != null and fi.growing.hands.has(side)
+	if not now and not mi.has_meta("large_k"):
+		if big != null:
+			mi.mesh = big.get_meta("own")
+			big.free()
+		return
+	if big == null:
+		big = _large_model(w, side, mi)
+	if big == null:
+		return      # (a few frames, and he is hardly larger yet: his own hand is drawn)
+	var curl: PackedFloat32Array = big.get_meta("curl")
+	if now:
+		curl = fi.growing.hands[side].curl
+	else:       # (a guest's, or one that lies cut off)
+		LargeHand.bend(curl, String(mi.get_meta("large_pose", "rest")), mi.get_process_delta_time())
+		big.set_meta("curl", curl)
+	LargeHand.put(big, curl)
+	var k := float(mi.get_meta("large_k")) if not now else float(fi.growing.hands[side].k)
+	_lay_large(big, fi, side, mi, k)
+
+
+## The model in the place of his own hand, or null while it is not made yet.
+static func _large_model(w: Node, side: String, mi: MeshInstance3D) -> Node3D:
+	var skin := skin_color(w)
+	var deep: Array = Tuning.value("growing.hand").skin_k
+	skin = Color(skin.r * float(deep[0]), skin.g * float(deep[1]), skin.b * float(deep[2]))
+	if not LargeHand.ready(skin):
+		return null
+	var big := LargeHand.make(skin, side)
+	big.set_meta("own", mi.mesh)
+	big.set_meta("curl", LargeHand.curl("rest"))
+	mi.add_child(big)
+	mi.mesh = null
+	return big
+
+
+## (It comes out of his own, which is slimmer: no step in the first moment.)
+static func _lay_large(big: Node3D, fi: Fighter, side: String, mi: MeshInstance3D, k: float) -> void:
+	var size := k * (fi.arm[side].fore as VoxelPart).part_scale * lerpf(0.86, 1.0, clampf(k - 1.0, 0.0, 1.0))
+	big.transform = Transform3D(Basis() * size, mi.get_meta("wrist"))
+
+
+## His hand as it was at some moment of the match that is looked at again (ReplayStage), whatever it is now: `k` times its size, its fingers so.
+static func hand_was(w: Node, side: String, k: float, pose: String) -> void:
+	var fi: Fighter = w.get("f")
+	var mi := (w.get("hands") as Dictionary).get(side) as MeshInstance3D
+	if fi == null or not is_instance_valid(mi):
+		return
+	var big := mi.get_node_or_null("Large") as Node3D
+	if k <= 1.01:
+		if big != null:
+			mi.mesh = big.get_meta("own")
+			big.free()
+		return
+	if big == null:
+		big = _large_model(w, side, mi)
+	if big != null:
+		LargeHand.put(big, LargeHand.curl(pose))
+		_lay_large(big, fi, side, mi, k)

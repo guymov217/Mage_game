@@ -133,7 +133,13 @@ var face_ids: Array = []          # his eyes, mouth, face paint, hair and eye co
 var kind := "fighter"
 var mods := {"bodyScale": 1.0, "strength": 1.0, "speed": 1.0, "toughness": 1.0, "bleed": 1.0, "accel": 1.0, "unstoppable": false, "drunk": 0.0}
 var foe_dmg := 1.0   # his blows land this much harder (a foe of a party's bout: Data.duel's party_dmg, read in Combat._blow)
-var S := 1.0
+var S := 1.0                      # his size in the world: what every length, mass and force of his body goes by
+## (ORDAN, scripts/ordan/growing_wizard.gd) What a living wizard has grown by since he was built (1: as he was born). His bodies themselves are scaled by it, so
+## a length in a part's own frame (pa, ca, half_ext, hand_point, a voxel, a wound) never changes and goes with Sb; the same length told in the world goes with S or is
+## multiplied by `grown`.
+var grown := 1.0
+var Sb := 1.0                     # the size his parts were built at (S / grown)
+var growing: RefCounted = null    # what makes him grow (GrowingWizard.Man), null while he is as he was born
 var MS := 1.0
 var build_pref := ""   # the build he chose to be drawn in (Your gladiator; Physique.build_of)
 var main_id := ""      # the weapon he came in with (Physique.build_of: a heavy one, a heavy man)
@@ -261,7 +267,7 @@ func _kick_leg() -> String:
 			air[sd] = false
 			continue
 		air[sd] = bool(ft.swing)
-		var at: Vector3 = (ft.anchor as Vector3) if not ft.swing else (sh.global_transform * Vector3(0, -4 * V * S, 0))
+		var at: Vector3 = (ft.anchor as Vector3) if not ft.swing else (sh.global_transform * Vector3(0, -4 * V * Sb, 0))
 		ahead[sd] = (at - torso.global_position).dot(d)
 	return kick_leg_of(float(ahead["R"]), float(ahead["L"]), bool(air["R"]), bool(air["L"]))
 ## The rule alone: each foot's place ahead of his trunk (m, along the way he goes; INF for a leg that cannot kick) and whether it is in the air (a step: it will come down ahead of where it is, and
@@ -285,7 +291,7 @@ func _kick_end() -> void:
 	var sh: VoxelPart = _legs[kick_side][1]
 	if ft == null or sh.severed or _legs[kick_side][0].severed:
 		return
-	ft.from = sh.global_transform * Vector3(0, -4 * V * S, 0)
+	ft.from = sh.global_transform * Vector3(0, -4 * V * Sb, 0)
 	ft.s = 0.0
 	ft.swing = true
 ## How far a push kick's knee is drawn up to the height of his waist, `w` (0..1) of the way to the held pose: all the way by two fifths of it.
@@ -522,7 +528,7 @@ func _stance_feet(t_pos: Vector3, yaw_q: Quaternion, standing: bool, grounded: b
 			if ftp == null or fo == null or ftp.swing or fo.swing or _legs[sd][1].severed or _legs[os2][1].severed or int(stance_tries[sd]) >= STANCE_TRIES:
 				continue
 			var th0: VoxelPart = _legs[sd][0]
-			var nb := t_pos + yaw_q * Vector3(th0.pa.x * 1.15 + signf(th0.pa.x) * (stance[sd] as Vector2).y * S, 0, (stance[sd] as Vector2).x * S)
+			var nb := t_pos + yaw_q * Vector3(th0.pa.x * grown * 1.15 + signf(th0.pa.x) * (stance[sd] as Vector2).y * S, 0, (stance[sd] as Vector2).x * S)
 			if Vector2(ftp.anchor.x - nb.x, ftp.anchor.z - nb.z).length() > 0.09 * S:
 				stance_tries[sd] = int(stance_tries[sd]) + 1
 				ftp.swing = true
@@ -702,6 +708,8 @@ func build(spawn: Vector3, yaw_: float, loadout: Dictionary, opts := {}) -> void
 	for k in opts.get("mods", {}):
 		mods[k] = opts.mods[k]
 	S = float(mods.bodyScale)
+	Sb = S
+	grown = 1.0
 	MS = pow(S, 2.5)
 	hand_point = HAND_POINT * S
 	shoulder = {"R": SHOULDER_R * S, "L": SHOULDER_L * S}
@@ -1470,7 +1478,7 @@ func _add_armor(p: VoxelPart, id: String) -> void:
 	if cells.is_empty():
 		return
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3.ONE * V * S * 0.98
+	mesh.size = Vector3.ONE * V * Sb * 0.98
 	# Each cell its own colour and stuff (ArmorStyle): strands of hair, woven straw, plates
 	# with a rim and rivets, a crown's stones, a cape's folds. Only the look.
 	mesh.material = VoxelPart.cape_material() if id.begins_with("cape") else VoxelPart.body_material()
@@ -1488,13 +1496,13 @@ func _add_armor(p: VoxelPart, id: String) -> void:
 	mmesh.instance_count = cells.size()
 	for i in cells.size():
 		var c: Array = cells[i]
-		mmesh.set_instance_transform(i, Physique.plate_xf(p, c, Vector3(c[0] - (p.dims.x - 1) * 0.5, c[1] - (p.dims.y - 1) * 0.5, c[2] - (p.dims.z - 1) * 0.5) * V * S, id))
+		mmesh.set_instance_transform(i, Physique.plate_xf(p, c, Vector3(c[0] - (p.dims.x - 1) * 0.5, c[1] - (p.dims.y - 1) * 0.5, c[2] - (p.dims.z - 1) * 0.5) * V * Sb, id))
 		mmesh.set_instance_color(i, looks[i][0])
 		mmesh.set_instance_custom_data(i, VoxelPart.kind_data(int(looks[i][1])))
 	var inst := MultiMeshInstance3D.new()
 	inst.multimesh = mmesh
 	# A fixed box: plates knocked off one by one must not shrink it and cull the rest.
-	var ext := (Vector3(p.dims.x, p.dims.y, p.dims.z) + Vector3.ONE * 2.0 * (Armory.DESIGN_OUT + 1)) * V * S * 0.5
+	var ext := (Vector3(p.dims.x, p.dims.y, p.dims.z) + Vector3.ONE * 2.0 * (Armory.DESIGN_OUT + 1)) * V * Sb * 0.5
 	inst.custom_aabb = AABB(-ext, ext * 2.0)
 	mmesh.custom_aabb = inst.custom_aabb
 	inst.name = "Armor_" + id
@@ -1506,7 +1514,7 @@ func _add_armor(p: VoxelPart, id: String) -> void:
 	p.draw_with.append(inst)
 	var pts := []
 	for c in cells:
-		pts.append(Vector3(c[0] - (p.dims.x - 1) * 0.5, c[1] - (p.dims.y - 1) * 0.5, c[2] - (p.dims.z - 1) * 0.5) * V * S)
+		pts.append(Vector3(c[0] - (p.dims.x - 1) * 0.5, c[1] - (p.dims.y - 1) * 0.5, c[2] - (p.dims.z - 1) * 0.5) * V * Sb)
 	var on := PackedByteArray()
 	on.resize(cells.size())
 	on.fill(1)
@@ -1587,7 +1595,7 @@ func _knock_plate(part: VoxelPart, ad: Dictionary, ci: int, dir: Vector3, force:
 	# The plate as voxels of the body's own size, two to a side, in its colour and stuff.
 	var c: Color = ad.cols[ci] if ad.has("cols") else Color(0.5, 0.5, 0.5)
 	var kind: int = ad.kinds[ci] if ad.has("kinds") else 3
-	var q := V * S * 0.25
+	var q := V * Sb * 0.25
 	var voxels := []
 	for dx in [-q, q]:
 		for dy in [-q, q]:
@@ -1634,7 +1642,7 @@ func _shed_plates(part: VoxelPart, dir: Vector3, unsupported_only: bool) -> void
 	var armor: Array = part.get_meta("armor", [])
 	if armor.is_empty():
 		return
-	var held := V * S * HELD_BY
+	var held := V * Sb * HELD_BY
 	var voxels := []
 	var gone := 0
 	_tuck_hold += 1
@@ -2253,7 +2261,7 @@ func equip(side: String, design: Dictionary) -> void:
 	else:
 		rot = PD.quat_of(fore) * grip_q(w)
 	var hand := hand_world(side)
-	w.global_transform = Transform3D(Basis(rot), hand - rot * w.grip_main)
+	w.global_transform = Transform3D(Basis(rot) * grown, hand - rot * w.grip_main * grown)
 	if not w.is_shield and _lift_off_sand(side, w):
 		hand = hand_world(side)
 	w.build_chain()
@@ -2464,7 +2472,7 @@ func _guard_two_hander(w: Weapon) -> void:
 	if ahead.length_squared() < 1e-6:
 		return
 	var el: Vector3 = upper.global_transform * fore.pa
-	var l2 := (hand_point - fore.ca).length()
+	var l2 := (hand_point - fore.ca).length() * grown
 	_point_part(fore, fore.ca, hand_point, el, el + ahead.normalized() * l2)
 	var moved: Transform3D = fore.global_transform * was.affine_inverse()
 	for b in w.bodies():
@@ -2509,8 +2517,8 @@ func _reach_arm(side: String, target: Vector3) -> void:
 		return
 	var sh: Vector3 = up.parent_part.global_transform * up.pa
 	var el: Vector3 = up.global_transform * fore.pa
-	var l1 := (fore.pa - up.ca).length()
-	var l2 := (hand_point - fore.ca).length()
+	var l1 := (fore.pa - up.ca).length() * grown
+	var l2 := (hand_point - fore.ca).length() * grown
 	if l1 < 1e-4 or l2 < 1e-4:
 		return
 	for i in 8:
@@ -2611,7 +2619,7 @@ func unstow(side: String) -> void:
 	var hand := hand_world(side)
 	var back: bool = weapons[side] == null and not fore.severed and not fore.missing and state != "dead"
 	var rot: Quaternion = Quaternion(UP, yaw) if w.is_shield else PD.quat_of(fore) * grip_q(w)
-	var to := Transform3D(Basis(rot), hand - rot * w.grip_main)
+	var to := Transform3D(Basis(rot) * grown, hand - rot * w.grip_main * grown)
 	var shift: Transform3D = to * w.global_transform.affine_inverse()
 	for b in w.bodies():
 		if not is_instance_valid(b):
@@ -2896,7 +2904,7 @@ func set_net(on: bool, seconds := 4.0, box := true) -> void:
 	if on and box and net_mesh == null and DisplayServer.get_name() != "headless":
 		net_mesh = MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(12, 14, 8) * V * S
+		bm.size = Vector3(12, 14, 8) * V * Sb
 		var m := StandardMaterial3D.new()
 		m.albedo_color = Color(0.54, 0.42, 0.23, 0.6)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -3248,7 +3256,7 @@ func _take_tick(side: String, r: Dictionary, w: Weapon, fore: VoxelPart, palm: V
 	var want: Quaternion = (fq.inverse() * Quaternion(UP, yaw)) if w.is_shield else grip_q(w)
 	var q: Quaternion = fq * (r.q0 as Quaternion).slerp(want, k)
 	var gp: Vector3 = palm + fq * ((r.off0 as Vector3) * (1.0 - k))
-	w.global_transform = Transform3D(Basis(q), gp - q * w.grip_main)
+	w.global_transform = Transform3D(Basis(q) * grown, gp - q * w.grip_main * grown)
 	w.linear_velocity = fore.velocity_at(palm)
 	w.angular_velocity = fore.angular_velocity
 	if r.take >= 1.0:
@@ -3306,7 +3314,7 @@ func pick_up(side: String, w: Weapon, by_hand := false) -> bool:
 		var crown: Variant = w.get_meta(&"ord_thorn_crown")
 		if is_instance_valid(crown):
 			crown.reached(self,side,w,hand)
-	w.global_transform = Transform3D(Basis(rot), hand - rot * w.grip_main)
+	w.global_transform = Transform3D(Basis(rot) * grown, hand - rot * w.grip_main * grown)
 	w.linear_velocity = fore.linear_velocity
 	w.angular_velocity = Vector3.ZERO
 	_exempt(w)
@@ -3494,12 +3502,12 @@ func throw_weapon(side: String, target = null, power := 0.8, dir = null) -> Weap
 		sd0 = Vector3(1, 0, 0) if sd0.length_squared() < 1e-6 else sd0.normalized()
 		var fw0 := Vector3(vel.x, 0, vel.z).normalized() if Vector2(vel.x, vel.z).length() > 0.01 else Vector3(0, 0, 1)
 		var qs := PD.quat_from_axes(sd0, fw0, sd0.cross(fw0).normalized())
-		w.global_transform = Transform3D(Basis(qs), from - qs * w.center_of_mass)
+		w.global_transform = Transform3D(Basis(qs) * grown, from - qs * w.center_of_mass * grown)
 		w.angular_damp = 0.05
 		w.angular_velocity = (qs * Vector3(0, 0, 1)) * 16.0
 	elif point_first:
 		var q := Quaternion(UP, vel.normalized())
-		w.global_transform = Transform3D(Basis(q), from - q * w.center_of_mass)
+		w.global_transform = Transform3D(Basis(q) * grown, from - q * w.center_of_mass * grown)
 		w.angular_velocity = Vector3.ZERO
 	else:
 		# A spear flies straight; anything else (an axe, a sword, a chair) turns end over end in
@@ -3510,7 +3518,7 @@ func throw_weapon(side: String, target = null, power := 0.8, dir = null) -> Weap
 		var q := PD.quat_from_axes(UP.cross(sd).normalized(), UP, sd)
 		if (q * Vector3(1, 0, 0)).dot(fw) < 0.0:
 			q = q * Quaternion(UP, PI)
-		w.global_transform = Transform3D(Basis(q), from - q * w.center_of_mass)
+		w.global_transform = Transform3D(Basis(q) * grown, from - q * w.center_of_mass * grown)
 		w.angular_damp = 0.03
 		var spin := 15.5 if Weapon.spins_in_flight(w.design) else clampf(5.0 + 9.0 / sqrt(maxf(0.3, w.mass)), 6.0, 15.5)
 		# A thrower times the turns to the distance (axe throwing): whole turns over the flight,
@@ -3731,7 +3739,7 @@ func _land_hard(speed: float) -> void:
 		if low:
 			targets.append(low)
 	for q in targets:
-		var at: Vector3 = q.global_position - Vector3(0, q.half_ext.y * 0.9, 0)
+		var at: Vector3 = q.global_position - Vector3(0, q.half_ext.y * grown * 0.9, 0)
 		var way := Vector3.DOWN
 		var own: Array = air.sole(q) if air != null else []
 		if not own.is_empty():
@@ -4336,7 +4344,7 @@ func _ground_ride(hit: Dictionary, t_pos: Vector3, t_rot: Quaternion, rising: bo
 			var ftp = feet[sd]
 			if ftp == null or ftp.swing or _legs[sd][1].severed or _legs[sd][0].severed:
 				continue
-			var sp: Vector3 = _legs[sd][1].global_transform * Vector3(0, -4 * V * S, 0)
+			var sp: Vector3 = _legs[sd][1].global_transform * Vector3(0, -4 * V * Sb, 0)
 			if sp.y - float((ftp.anchor as Vector3).y) < 0.06 * S and float((ftp.anchor as Vector3).y) > ground_y + 0.1 * S:
 				ledge_held = true
 	ground_level = ground_y
@@ -4357,7 +4365,7 @@ func _ground_ride(hit: Dictionary, t_pos: Vector3, t_rot: Quaternion, rising: bo
 			var ftp = feet[sd]
 			if ftp == null or ftp.swing or _legs[sd][1].severed:
 				continue
-			var hip_w: Vector3 = t_pos + t_rot * _legs[sd][0].pa
+			var hip_w: Vector3 = t_pos + t_rot * _legs[sd][0].pa * grown
 			var dxz := Vector2(hip_w.x - ftp.anchor.x, hip_w.z - ftp.anchor.z).length()
 			var hh := sqrt(maxf(0.0, reach_l * reach_l - dxz * dxz))
 			pend = minf(pend, float((ftp.anchor as Vector3).y) + hh + (t_pos.y - hip_w.y))
@@ -4399,7 +4407,7 @@ func _ground_ride(hit: Dictionary, t_pos: Vector3, t_rot: Quaternion, rising: bo
 			# down while the other swung over the sand below, and he rose off both climbing it. (A
 			# planted foot's plant is on what is under it already.)
 			var ftp = feet[sd]
-			var sp := sh.global_transform * Vector3(0, -4 * V * S, 0)
+			var sp := sh.global_transform * Vector3(0, -4 * V * Sb, 0)
 			var planted: bool = ftp != null and not ftp.swing
 			sole_lo = minf(sole_lo, sp.y - (float((ftp.anchor as Vector3).y) if planted else _ground_under(sp, ground_y)))
 			# Sunk in: under the sand under the trunk and under its plant both (a plant left high,
@@ -4428,7 +4436,7 @@ func _ground_ride(hit: Dictionary, t_pos: Vector3, t_rot: Quaternion, rising: bo
 		for sd in ["L", "R"]:
 			var sh: VoxelPart = _legs[sd][1]
 			if not sh.severed and not _legs[sd][0].severed:
-				sole_lo = minf(sole_lo, (sh.global_transform * Vector3(0, -4 * V * S, 0)).y - ground_y)
+				sole_lo = minf(sole_lo, (sh.global_transform * Vector3(0, -4 * V * Sb, 0)).y - ground_y)
 		if sole_lo < -0.03 * S:
 			desired = maxf(desired, dist - sole_lo - 0.01 * S)
 	var grounded: bool = dist < desired + 0.25 or ledge_held
@@ -4495,7 +4503,7 @@ func _ground_ride_native(hit: Dictionary, t_pos: Vector3, t_rot: Quaternion, ris
 ## held to these lines, to the bit (tests/test_native.gd).
 func _leg_plant(side: String, thigh: VoxelPart, shin: VoxelPart, leg_f: float, leg_now: Dictionary, hip: Vector3, t_pos: Vector3, yaw_q: Quaternion, t_inv: Quaternion, ground_y: float, h_speed: float,
 		step_len: float, move_dir: Vector3, hop_k: float, sprint: bool, wants_move: bool, move_amt: float, leg_avg: float, l1: float, l2: float, dt: float) -> Array:
-	var neutral := t_pos + yaw_q * Vector3(thigh.pa.x * 1.15 + signf(thigh.pa.x) * stance[side].y * S, 0, stance[side].x * S)
+	var neutral := t_pos + yaw_q * Vector3(thigh.pa.x * grown * 1.15 + signf(thigh.pa.x) * stance[side].y * S, 0, stance[side].x * S)
 	# (_ground_under(neutral, ground_y), its own two lines with the space this step's control already holds: asked for each leg every step.)
 	var gh_n := _ground_ray(space, Vector3(neutral.x, torso.global_position.y, neutral.z))
 	neutral.y = float(gh_n.position.y) if gh_n else ground_y
@@ -4513,11 +4521,11 @@ func _leg_plant(side: String, thigh: VoxelPart, shin: VoxelPart, leg_f: float, l
 	if feet[os] != null and not _legs[os][1].severed and not _legs[os][0].severed and float(leg_now[os]) >= 0.1:
 		# Stepping, or set down but not yet on the sand (a step ends a little above it and
 		# the foot is brought down after): either way not yet a foot to stand on.
-		var o_sole: Vector3 = _legs[os][1].global_transform * Vector3(0, -4 * V * S, 0)
+		var o_sole: Vector3 = _legs[os][1].global_transform * Vector3(0, -4 * V * Sb, 0)
 		# (Both up off their plants, the one on something lying there, a sword, the other
 		# rolled onto its toe: each waited on the other, neither stepped, and he stood stuck
 		# leaning over them. Then either may.)
-		var my_sole: Vector3 = shin.global_transform * Vector3(0, -4 * V * S, 0)
+		var my_sole: Vector3 = shin.global_transform * Vector3(0, -4 * V * Sb, 0)
 		var me_up: bool = not ft.swing and my_sole.y - float((ft.anchor as Vector3).y) > float(GAIT.down) * S
 		other_up = feet[os].swing or (o_sole.y - float((feet[os].anchor as Vector3).y) > float(GAIT.down) * S and not me_up)
 	if hop_phase > 0.0:
@@ -4559,7 +4567,7 @@ func _leg_plant(side: String, thigh: VoxelPart, shin: VoxelPart, leg_f: float, l
 		# On the sand again is down: past the top of its step, a foot that touches it is
 		# planted there and then (it was held "stepping" on the sand till its half stride
 		# ran out, and the other foot hung behind, not let go).
-		var sole_td := shin.global_transform * Vector3(0, -4 * V * S, 0)
+		var sole_td := shin.global_transform * Vector3(0, -4 * V * Sb, 0)
 		var touched: bool = ft.s > 0.55 and not shin.severed and sole_td.y - float((ft.land as Vector3).y) < float(GAIT.touch) * S
 		# Its time up but still over the sand (stepping down off a ledge, the step ended a hand
 		# above the sand below, the other foot already off it): it goes on down a moment more.
@@ -4575,7 +4583,7 @@ func _leg_plant(side: String, thigh: VoxelPart, shin: VoxelPart, leg_f: float, l
 			# Walking, it stays where it actually came down (short of the mark, it used to be
 			# drawn on along the sand to it, and the planted foot skated). A step taken to
 			# catch his balance still goes to its mark.
-			var sole_at := shin.global_transform * Vector3(0, -4 * V * S, 0)
+			var sole_at := shin.global_transform * Vector3(0, -4 * V * Sb, 0)
 			var floor_at := _ground_under(sole_at, (ft.land as Vector3).y)
 			ft.anchor = Vector3(sole_at.x, floor_at, sole_at.z) if moving and wants_move and not shin.severed and sole_at.distance_to(ft.land) < 0.35 * S else ft.land
 			# Kept off its mark (a heap under him it came down on, a body in the way), it
@@ -4662,7 +4670,7 @@ func _leg_plant_native(side: String, thigh: VoxelPart, shin: VoxelPart, f: float
 var _leg_k := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])   # the step's scalars for VoxelCore.leg_tail, in the order it reads them
 func _leg_end(side: String, thigh: VoxelPart, shin: VoxelPart, thigh_q: Quaternion, bend: float, f: float, leg_f: float, kicking: bool, standing: bool, grounded: bool, rising: bool, on_hit: bool, ground_y: float, dt: float) -> void:
 	var ft = feet[side]
-	var nc := Greedy.nc if Greedy.leg_ok else null
+	var nc := Greedy.nc if Greedy.leg_ok and grown == 1.0 else null
 	if nc != null:
 		var whole: bool = not shin.severed and not shin.hanging
 		var foot_down: bool = standing and grounded and not kicking and ft and whole and not rising
@@ -4695,7 +4703,7 @@ func _leg_end(side: String, thigh: VoxelPart, shin: VoxelPart, thigh_q: Quaterni
 		var shin_q := Quaternion(Vector3(1, 0, 0), bend)
 		if nc.leg_tail(thigh, shin, torso, thigh_q, shin_q, goal_n, _leg_k):
 			# Planted on something higher than its plant (a body lying there, a dropped shield): it stands on that.
-			var sole_n := shin.global_transform * Vector3(0, -4 * V * S, 0)
+			var sole_n := shin.global_transform * Vector3(0, -4 * V * Sb, 0)
 			var under_n := _ground_under(sole_n, goal_n.y)
 			if under_n > goal_n.y + 0.01 * S:
 				goal_n.y = minf(under_n, sole_n.y)
@@ -4707,7 +4715,7 @@ func _leg_end(side: String, thigh: VoxelPart, shin: VoxelPart, thigh_q: Quaterni
 	# A foot down holds the sand (friction): it stays where it was put while the body goes
 	# over it, instead of skating along under it.
 	if standing and grounded and not kicking and ft and not ft.swing and not shin.severed and not shin.hanging and not rising:
-		var sole := shin.global_transform * Vector3(0, -4 * V * S, 0)
+		var sole := shin.global_transform * Vector3(0, -4 * V * Sb, 0)
 		var goal: Vector3 = ft.anchor
 		# Planted on something higher than its plant (a body lying there, a dropped shield): it
 		# stands on that. (Held to the sand under it, it read as never down, the other foot
@@ -4738,7 +4746,7 @@ func _leg_end(side: String, thigh: VoxelPart, shin: VoxelPart, thigh_q: Quaterni
 	elif standing and grounded and not kicking and ft and ft.swing and ft.has("target_y") and not shin.severed and not shin.hanging and not rising and jump_t <= 0.0:
 		# A stepping foot no higher than its step: the shin swung back on its own and kicked
 		# the heel up a hand and a half, a step meant to clear the sand by a few fingers.
-		var sole2 := shin.global_transform * Vector3(0, -4 * V * S, 0)
+		var sole2 := shin.global_transform * Vector3(0, -4 * V * Sb, 0)
 		var over := sole2.y - float(ft.target_y) - 0.02 * S
 		if over > 0.0:
 			var sv2 := shin.velocity_at(sole2)
@@ -4757,7 +4765,7 @@ func _leg_end(side: String, thigh: VoxelPart, shin: VoxelPart, thigh_q: Quaterni
 	# the sand by its spring, the trunk read as not on the ground, and the foot swung along
 	# under the sand half a leg deep, nothing stopping it.
 	if standing and (grounded or (rising and on_hit) or (on_hit and leg_f < 0.6)) and not shin.severed:
-		var sole_f := shin.global_transform * Vector3(0, -4 * V * S, 0)
+		var sole_f := shin.global_transform * Vector3(0, -4 * V * Sb, 0)
 		var pen := ground_y - sole_f.y
 		if pen > 0.005 * S:
 			var r_f: Vector3 = sole_f - shin.global_position
@@ -5097,7 +5105,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		if lame != "" and t_pos.y - ground_y < torso_y * 0.836 * (0.7 + 0.3 * support) + maxf(bob, 0.0):
 			hop_phase = 1e-6
 		# (In one call of the C++ core where that is there: VoxelCore.ground_ride, held to _ground_ride's lines by tests/test_native.gd.)
-		if Greedy.ride_ok and Greedy.nc != null:
+		if Greedy.ride_ok and grown == 1.0 and Greedy.nc != null:
 			grounded = _ground_ride_native(hit, t_pos, t_rot, rising, e2, walk_amt, crouch_h, one_leg, support, bob, lv0, standing, total_mass, dt)
 		else:
 			grounded = _ground_ride(hit, t_pos, t_rot, rising, e2, walk_amt, crouch_h, one_leg, support, bob, lv0, standing, total_mass, dt)
@@ -5217,7 +5225,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			var shin: VoxelPart = _legs[side][1]
 			if ft == null or ft.swing or shin.severed:
 				continue
-			var foot := shin.global_transform * Vector3(0, -4 * V * S, 0)
+			var foot := shin.global_transform * Vector3(0, -4 * V * Sb, 0)
 			ft.slip = Vector2(ft.anchor.x - foot.x, ft.anchor.z - foot.z).length()
 			anchor_v.x += (ft.anchor.x - foot.x) * ANCHOR_K
 			anchor_v.z += (ft.anchor.z - foot.z) * ANCHOR_K
@@ -5271,7 +5279,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		for sd in ["L", "R"]:
 			var shf: VoxelPart = _legs[sd][1]
 			if not shf.severed:
-				front = maxf(front, (shf.global_transform * Vector3(0, -4 * V * S, 0) - t_pos).dot(mdir))
+				front = maxf(front, (shf.global_transform * Vector3(0, -4 * V * Sb, 0) - t_pos).dot(mdir))
 		if front > -INF and front < -0.45 * S:
 			var hold := clampf((-front - 0.45 * S) / (0.25 * S), 0.0, 1.0)
 			move_world -= mdir * move_world.dot(mdir) * hold
@@ -5515,7 +5523,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		var kicking = side == kick_side and kick_timer > 0.0
 		var l1 := 8 * V * S
 		var l2 := 8 * V * S
-		var hip := t_pos + t_rot * (thigh.pa)
+		var hip := t_pos + t_rot * (thigh.pa * grown)
 		var thigh_q := Quaternion.IDENTITY
 		var bend := 0.2
 		var mine: Array = air.leg(side, hip, t_rot, l1, l2) if air != null and not kicking and not rising and live else []
@@ -5585,7 +5593,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			var stride := step_len * float(shin.get_meta(&"ar_bigfoot_stride", thigh.get_meta(&"ar_bigfoot_stride", 1.0)))
 			# (The whole of it, and the leg's end after it, in one call of the C++ core where that is there: VoxelCore.leg_plant, held to these lines by tests/test_native.gd.
 			# Not a man getting up, nor a foot with no record yet: those are the script's.)
-			if Greedy.plant_ok and not rising and feet[side] != null and Greedy.nc != null:
+			if Greedy.plant_ok and grown == 1.0 and not rising and feet[side] != null and Greedy.nc != null:
 				_leg_plant_native(side, thigh, shin, f, leg_f, leg_now, t_pos, t_rot, yaw_q, ground_y, plant_speed, stride, move_dir, hop_k, sprint, wants_move, move_amt, leg_avg, dt)
 				continue
 			var pose := _leg_plant(side, thigh, shin, leg_f, leg_now, hip, t_pos, yaw_q, t_inv, ground_y, plant_speed, stride, move_dir, hop_k, sprint, wants_move, move_amt, leg_avg, l1, l2, dt)
@@ -6550,7 +6558,7 @@ func _off_clear_drawing(interp: bool, dt: float) -> void:
 	tt.origin += torso.draw_shift
 	# (The search in one call of the C++ core, to the bit what follows here: VoxelCore.off_clear, docs/PERF_RESEARCH.md section 31.)
 	var nc_d := Greedy.nc
-	if nc_d != null and Greedy.draw_ok:
+	if nc_d != null and Greedy.draw_ok and grown == 1.0:
 		var hd_ok: bool = head and not head.severed and not head.missing
 		_draw_k[0] = S
 		_draw_k[1] = off_turn_a
@@ -6709,7 +6717,7 @@ func _swivel_drawing(interp: bool, dt: float) -> void:
 	tf.origin += fo.draw_shift
 	# (The search in one call of the C++ core, to the bit what follows here: VoxelCore.swivel, docs/PERF_RESEARCH.md section 31.)
 	var nc_d := Greedy.nc
-	if nc_d != null and Greedy.draw_ok:
+	if nc_d != null and Greedy.draw_ok and grown == 1.0:
 		var tw_n := Transform3D.IDENTITY
 		var other_n := PackedVector3Array()
 		var head_n := Vector3.ZERO
@@ -7145,7 +7153,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 	if side == two_off() and two_handed and not (off_goal != null and is_bow(weapons[two_side])):
 		# (The hand on the haft below the guard hand, in one call of the C++ core, to the bit what follows here: VoxelCore.arm_off_two, docs/PERF_RESEARCH.md section 29.)
 		var nc_off := Greedy.nc
-		if nc_off != null and Greedy.arm_drive_ok and Greedy.two_ok:
+		if nc_off != null and Greedy.arm_drive_ok and grown == 1.0 and Greedy.two_ok:
 			var w_o: Weapon = weapons[two_side]
 			_off_k[0] = S
 			_off_k[1] = MS
@@ -7206,7 +7214,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 				elbow_dir_l = _elbow_dir(side, t_rot.inverse() * (line * cos_a + perp * sin_a), lu_l, t_rot)
 				elbow_l = sh_l + elbow_dir_l * lu_l
 				var in_chest: Vector3 = t_rot.inverse() * (elbow_l - t_pos)
-				var th_l: Vector3 = torso.half_ext
+				var th_l: Vector3 = torso.half_ext * grown
 				if not (absf(in_chest.x) < th_l.x + 0.06 * S and absf(in_chest.y) < th_l.y + 0.02 * S and in_chest.z < th_l.z + 0.06 * S):
 					break
 			# Driven as hard as the main arm's (at a fifth of it the pull on the haft folded the
@@ -7269,7 +7277,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 	# goes on from here. With `keep_dt` given (control: the time since the arm was last kept out of his body) the core keeps it out as well, after the
 	# drive, and says so in _arm_kept.)
 	var weighted: bool = has_meta(&"ar_bigfoot_arm") and side == get_meta(&"ar_bigfoot_arm").side
-	if Greedy.arm_drive_ok and not weighted and not cold_arm and not crawling and held_item == null and throw_anim == null and shove_t <= 0.0 \
+	if Greedy.arm_drive_ok and grown == 1.0 and not weighted and not cold_arm and not crawling and held_item == null and throw_anim == null and shove_t <= 0.0 \
 			and reach[side] == null and off_goal == null and grip_wait <= 0.0:
 		if w != null and not w.is_shield:
 			if (not two_handed or (side == two_side and Greedy.two_ok)) and _drive_blade_plain(side, inp, w, upper, fore, e_was, af, af_now, power, stam_f, blood_f, t_pos, t_rot, yaw_q, dt, keep_dt):
@@ -7689,7 +7697,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 		# (The elbow's way and the upper arm's two drives in one call of the C++ core where the arm is a plain blade's and the trunk's sculpt is
 		# there, to the bit what follows here: VoxelCore.arm_elbow.)
 		var nc_el := Greedy.core()
-		var sc_el = _trunk_sculpt(side) if nc_el != null and Greedy.arm_drive_ok and not cold_arm and not two_handed and not throw_pose[side] and over <= 0.0 and not loose and not (weapon_joints[side] as Node).has_meta("grip_now") else null
+		var sc_el = _trunk_sculpt(side) if nc_el != null and Greedy.arm_drive_ok and grown == 1.0 and not cold_arm and not two_handed and not throw_pose[side] and over <= 0.0 and not loose and not (weapon_joints[side] as Node).has_meta("grip_now") else null
 		var elbow_n: bool = sc_el != null
 		if elbow_n:
 			var rec_e: Array = _arm_rec(side)
@@ -7801,7 +7809,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 		# (From here on in one call of the C++ core where the arm is a plain blade's: one hand on it, no thrust line, the fist firm, no throw.
 		# To the bit what follows here and below, VoxelCore.arm_blade; _free_wedged, which gives no push, is still this script's.)
 		var nc_arm := Greedy.core()
-		if nc_arm != null and Greedy.arm_drive_ok and not cold_arm and not two_handed and thrust_line[side] == null and not loose and not throwing[side] and not throw_pose[side] and throw_anim == null and has_wrist(w):
+		if nc_arm != null and Greedy.arm_drive_ok and grown == 1.0 and not cold_arm and not two_handed and thrust_line[side] == null and not loose and not throwing[side] and not throw_pose[side] and throw_anim == null and has_wrist(w):
 			if side == two_side:
 				haft_i = Vector3.ZERO
 				haft_lp = Vector3.ZERO
@@ -7882,7 +7890,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 		# (Its bones and the hand's pull in one call of the C++ core, to the bit what follows here and below: VoxelCore.arm_plain,
 		# docs/PERF_RESEARCH.md section 20.)
 		var nc_arm := Greedy.core()
-		if nc_arm != null and Greedy.arm_drive_ok and thrust_line[side] == null and on_head.is_empty():
+		if nc_arm != null and Greedy.arm_drive_ok and grown == 1.0 and thrust_line[side] == null and on_head.is_empty():
 			var sc_n = _trunk_sculpt(side)
 			var on_n: bool = sc_n != null
 			var rec_n: Array = _arm_rec(side) if on_n else _NO_REC
@@ -7987,7 +7995,7 @@ func _keep_arm_out(side: String, dt: float) -> void:
 	if hand_on_head[side]:
 		return
 	var nc := Greedy.core()
-	if nc != null and Greedy.arm_ok:
+	if nc != null and Greedy.arm_ok and grown == 1.0:
 		_keep_arm_out_nc(nc, side, dt)
 		return
 	var up: VoxelPart = arm[side].upper
@@ -8021,7 +8029,7 @@ func _keep_arm_out(side: String, dt: float) -> void:
 		var bt: Transform3D = body.global_transform
 		var bi := bt.affine_inverse()
 		var bq = null   # (its turn: asked only where a point is in it)
-		var e: Vector3 = body.half_ext + Vector3(0.02, 0.0, 0.02) * S
+		var e: Vector3 = body.half_ext + Vector3(0.02, 0.0, 0.02) * Sb
 		var drawn: bool = body == torso and sculpt != null
 		for pp in pts:
 			var l: Vector3 = bi * (pp[1] as Vector3)
@@ -8137,7 +8145,7 @@ func _outline(p: VoxelPart):
 ## Down, flung or limp, his arms go where they fall; while a beast has him (a crocodile's jaws in
 ## its roll, an ape's grip) or a man holds that arm, the grip has the say over where the arm goes.
 func _trunk_sculpt(side: String):
-	if state != "stand" or (pinned_arm == side and is_instance_valid(grabbed_by)):
+	if state != "stand" or grown != 1.0 or (pinned_arm == side and is_instance_valid(grabbed_by)):
 		return null
 	if _arm_phase:
 		if not _sculpt_memo.has(side):
@@ -8353,7 +8361,7 @@ func _unwedge(side: String, dt: float, yaw_q: Quaternion, t_pos: Vector3) -> voi
 	if fo.severed:
 		return
 	var hl: Vector3 = yaw_q.inverse() * (hand_world(side) - t_pos)
-	var te: Vector3 = torso.half_ext
+	var te: Vector3 = torso.half_ext * grown
 	var behind: bool = hl.z < -0.7 * te.z and absf(hl.x) < te.x + 0.15 * S and hl.y > -te.y - 0.12 * S and hl.y < te.y + 0.2 * S   # (from the hips up: a hand down at the thigh is no matter)
 	var free_hand: bool = state == "stand" and not weapons[side] and not (side == two_off() and two_handed) and not throwing[side] and held_item == null
 	if wedged[side] < 0.0:
@@ -8381,7 +8389,7 @@ func _out_front(p: Vector3) -> Vector3:
 	var bt: Transform3D = torso.global_transform
 	var l: Vector3 = bt.affine_inverse() * p
 	var e: Vector3 = torso.half_ext
-	if l.y < -e.y - 0.25 * S or l.y > e.y + 0.35 * S:
+	if l.y < -e.y - 0.25 * Sb or l.y > e.y + 0.35 * Sb:
 		return Vector3.ZERO
 	var ax := absf(l.x)
 	# In front of the chest across its width; beside it, no further back than its middle; out past
@@ -8389,11 +8397,11 @@ func _out_front(p: Vector3) -> Vector3:
 	# the chest's front to behind its middle at the flank's edge, and to nothing a hand further
 	# out: a two-handed stroke across from the far side shook there, its off hand let go and took
 	# hold again and again, and it fell short, user).
-	var zmin := lerpf(e.z + 0.06 * S, -0.2 * e.z, smoothstep(e.x - 0.02 * S, e.x + 0.12 * S, ax))
-	zmin = lerpf(zmin, -e.z - 0.6 * S, smoothstep(e.x + 0.14 * S, e.x + 0.3 * S, ax))
+	var zmin := lerpf(e.z + 0.06 * Sb, -0.2 * e.z, smoothstep(e.x - 0.02 * Sb, e.x + 0.12 * Sb, ax))
+	zmin = lerpf(zmin, -e.z - 0.6 * Sb, smoothstep(e.x + 0.14 * Sb, e.x + 0.3 * Sb, ax))
 	if l.z >= zmin:
 		return Vector3.ZERO
-	return bt.basis.orthonormalized() * Vector3(0, 0, zmin - l.z)
+	return bt.basis.orthonormalized() * Vector3(0, 0, (zmin - l.z) * grown)
 
 ## Nor does a hand ever go round behind his back: an empty hand knocked or dragged there stayed
 ## at the small of the back as if tied (user, more than once), a hand from the hips to the
@@ -8416,7 +8424,7 @@ func _keep_hand_front(side: String, dt: float) -> void:
 	if _beast_has_me():
 		return
 	var nc := Greedy.core()
-	if nc != null and Greedy.arm_ok:
+	if nc != null and Greedy.arm_ok and grown == 1.0:
 		var haft: bool = side == two_off() and two_handed and weapon_joints[side] != null
 		nc.keep_hand_front(up, fo, torso, up.half_ext, torso.half_ext, hand_point, -1.0 if side == "R" else 1.0, S, dt, fo.severed, up.nominal_mass, fo.nominal_mass, weapons[side].mass if weapons[side] else 0.0, weapons[two_side].mass * 0.5 if haft and weapons[two_side] else 0.0, ARM_OUT_K)
 		return
@@ -8434,21 +8442,21 @@ func _keep_hand_front(side: String, dt: float) -> void:
 	var on_haft: bool = side == two_off() and two_handed and weapon_joints[side] != null
 	for pp in pts:
 		var l: Vector3 = inv * (pp[1] as Vector3)
-		if l.z > -e.z or absf(l.x) > e.x + 0.12 * S or l.y < -e.y - 0.1 * S or l.y > e.y + 0.25 * S:
+		if l.z > -e.z or absf(l.x) > e.x + 0.12 * Sb or l.y < -e.y - 0.1 * Sb or l.y > e.y + 0.25 * Sb:
 			continue
 		# Out past the hip or the flank on the side it is on, and on forward: a hand gone round
 		# behind the other hip is not dragged back across the small of the back (nor pushed
 		# straight on into the buttock and thigh, which it knocks against), it comes out round
 		# that side.
 		var sx: float = signf(l.x) if absf(l.x) > 0.3 * e.x else out_x
-		var push := Vector3(sx * maxf(0.0, e.x + 0.16 * S - l.x * sx), 0.0, maxf(0.0, -0.3 * e.z - l.z))
+		var push := Vector3(sx * maxf(0.0, e.x + 0.16 * Sb - l.x * sx), 0.0, maxf(0.0, -0.3 * e.z - l.z))
 		if push.length_squared() < 1e-8:
 			continue
 		var part: VoxelPart = pp[0]
 		var dir: Vector3 = bq * push.normalized()
 		var v_out := dir.dot(part.velocity_at(pp[1]) - torso.velocity_at(pp[1]))
 		var m_eff: float = (0.0 if fo.severed else fo.nominal_mass) + up.nominal_mass * 0.5 + (weapons[side].mass if weapons[side] else 0.0) + (weapons[two_side].mass * 0.5 if on_haft and weapons[two_side] else 0.0)
-		var acc: float = minf(push.length(), 0.3 * S) * ARM_OUT_K - minf(0.0, v_out) * 2.0 * sqrt(ARM_OUT_K)
+		var acc: float = minf(push.length(), 0.3 * Sb) * ARM_OUT_K - minf(0.0, v_out) * 2.0 * sqrt(ARM_OUT_K)
 		var jo: Vector3 = dir * acc * m_eff * dt
 		part.apply_impulse(jo, (pp[1] as Vector3) - part.global_position)
 		torso.apply_central_impulse(-jo)
@@ -8479,7 +8487,7 @@ func _keep_elbow_low(side: String, dt: float) -> void:
 	if torso.severed or not alive or limp or not (state == "stand" or state == "rising") or (state == "stand" and stagger > 0.35) or torso.linear_velocity.length() > 3.0 or throwing[side] or (pinned_arm == side and is_instance_valid(grabbed_by)) or _beast_has_me():
 		return
 	var nc := Greedy.core()
-	if nc != null and Greedy.arm_ok:
+	if nc != null and Greedy.arm_ok and grown == 1.0:
 		nc.keep_elbow_low(up, fo, torso, up.pa, fo.pa, hand_point, side == "R", S, dt, up.nominal_mass, fo.nominal_mass, ELBOW_OVER, ELBOW_OVER_HAND, ELBOW_SOFT, ELBOW_LOW_K)
 		return
 	var bt: Transform3D = torso.global_transform
@@ -8590,7 +8598,7 @@ func _elbow_clear(side: String, shoulder_w: Vector3, e_dir: Vector3, lu: float) 
 		return _elbow_off_trunk(side, sculpt, shoulder_w, e_dir, lu)
 	var bt: Transform3D = torso.global_transform
 	var bi := bt.affine_inverse()
-	var e: Vector3 = torso.half_ext + Vector3(0.05, 0.0, 0.05) * S
+	var e: Vector3 = torso.half_ext + Vector3(0.05, 0.0, 0.05) * Sb
 	var out_x := -1.0 if side == "R" else 1.0
 	var d := e_dir
 	for i in 2:
@@ -8604,7 +8612,7 @@ func _elbow_clear(side: String, shoulder_w: Vector3, e_dir: Vector3, lu: float) 
 		# Kept to the face it was put out by till the other is clearly nearer: flipped between
 		# them step to step where both were near, the arm was thrown from one to the other.
 		var face: String = elbow_face[side]
-		if face == "" or (face == "front" and aside < front - 0.06 * S) or (face == "aside" and front < aside - 0.06 * S):
+		if face == "" or (face == "front" and aside < front - 0.06 * Sb) or (face == "aside" and front < aside - 0.06 * Sb):
 			face = "front" if front < aside else "aside"
 		elbow_face[side] = face
 		if face == "front":
@@ -8624,7 +8632,7 @@ func _elbow_clear(side: String, shoulder_w: Vector3, e_dir: Vector3, lu: float) 
 ## the arm's middle went a hand's breadth into the chest drawn round it.
 func _elbow_off_trunk(side: String, sculpt: Dictionary, shoulder_w: Vector3, e_dir: Vector3, lu: float) -> Vector3:
 	var nc0 := Greedy.core()
-	if nc0 != null and Greedy.arm_ok:
+	if nc0 != null and Greedy.arm_ok and grown == 1.0:
 		var rec0: Array = _arm_rec(side)
 		var b0: Array = _plate_band_now()
 		return nc0.elbow_off(torso, sculpt, rec0[0], rec0[1], shoulder_w, e_dir, lu, b0[0], b0[1], b0[2], LIMB_PLATE)
@@ -8657,7 +8665,7 @@ func _elbow_off_trunk(side: String, sculpt: Dictionary, shoulder_w: Vector3, e_d
 ## the line from the elbow.
 func _hand_off_trunk(side: String, sculpt: Dictionary, shoulder_w: Vector3, elbow_w: Vector3, goal: Vector3, lu: float, lf: float, straight: bool) -> Vector3:
 	var nc0 := Greedy.core()
-	if nc0 != null and Greedy.arm_ok:
+	if nc0 != null and Greedy.arm_ok and grown == 1.0:
 		var rec0: Array = _arm_rec(side)
 		var fo0: VoxelPart = arm[side].fore
 		var b0: Array = _plate_band_now()
@@ -8726,14 +8734,14 @@ func _elbow_dir(side: String, e_local: Vector3, lu: float, t_rot: Quaternion, dr
 ## front of them: neither hand is ever pulled in through its own body.
 func _clear_body(target: Vector3, yaw_q: Quaternion, t_pos: Vector3, side := "R") -> Vector3:
 	var nc := Greedy.core()
-	if nc != null and Greedy.arm_ok:
+	if nc != null and Greedy.arm_ok and grown == 1.0:
 		var fo: VoxelPart = arm[side].fore
 		var sculpt = _trunk_sculpt(side)
 		var on: bool = sculpt != null and not torso.severed and not fo.severed
 		var b: Array = _plate_band_now() if on else _NO_BAND
 		var rec: Array = _arm_rec(side) if on else _NO_REC
 		return nc.clear_body(target, yaw_q, t_pos, torso, head, torso.half_ext, head.half_ext, S, torso.severed, head.severed, fo.severed, on, sculpt if on else _NO_SCULPT, b[0], b[1], b[2], rec[2], rec[3], LIMB_PLATE, hand_point.y)
-	var th: Vector3 = torso.half_ext
+	var th: Vector3 = torso.half_ext * grown
 	var tz := th.z + 0.09 * S
 	if target.y < th.y and target.y > -th.y * 1.1 and absf(target.x) < th.x + 0.05 * S and target.z < tz:
 		target.z = tz
@@ -8747,7 +8755,7 @@ func _clear_body(target: Vector3, yaw_q: Quaternion, t_pos: Vector3, side := "R"
 		if push != Vector3.ZERO:
 			target += yaw_q.inverse() * (bt.basis * push)
 	if not head.severed:
-		var hh: Vector3 = head.half_ext
+		var hh: Vector3 = head.half_ext * grown
 		var hl := yaw_q.inverse() * (head.global_position - t_pos)
 		var hz := hl.z + hh.z + 0.09 * S
 		if absf(target.x - hl.x) < hh.x + 0.05 * S and absf(target.y - hl.y) < hh.y + 0.05 * S and target.z < hz:
@@ -8969,7 +8977,7 @@ func _stomp_spot(yaw_q: Quaternion):
 	if thigh.severed:
 		return null
 	var space := Match.dss(torso)
-	var hip: Vector3 = torso.global_position + PD.quat_of(torso) * (thigh.pa as Vector3)
+	var hip: Vector3 = torso.global_position + PD.quat_of(torso) * (thigh.pa as Vector3) * grown
 	var fwd: Vector3 = yaw_q * Vector3(0, 0, 1)
 	var colossus: bool = bool(mods.get("colossus", false))
 	var q := PhysicsRayQueryParameters3D.create(hip, hip, VoxelPart.LAYER_BODY, _own_rids())
@@ -9782,13 +9790,13 @@ func keep_above_ground() -> void:
 			# that on its own was torn from its joint (a rhino's leg a hand's width off its
 			# hip). A standing leg passes through the sand, held up by the support spring.
 			# (_lift_out's own first look, here: a part well above the sand, which is nearly all of them, is not called for.)
-			if p.global_position.y - p.half_ext.length() > -0.25 * S:
+			if p.global_position.y - p.half_ext.length() * grown > -0.25 * S:
 				continue
 			_lift_out(p, 0.25 * S)
 
 func _lift_out(p: VoxelPart, allow: float) -> void:
 	var c := p.global_position
-	var h: Vector3 = p.half_ext
+	var h: Vector3 = p.half_ext * grown
 	if c.y - h.length() > -allow:
 		return
 	var b := p.global_transform.basis.orthonormalized()
@@ -9908,9 +9916,9 @@ func teleport(p: Vector3, feet_at_y := false) -> void:
 		for n in ["shinL", "shinR"]:
 			var sh: VoxelPart = by_name[n]
 			if not sh.severed:
-				lo = minf(lo, (sh.global_transform * Vector3(0, -4 * V * S, 0)).y)
+				lo = minf(lo, (sh.global_transform * Vector3(0, -4 * V * Sb, 0)).y)
 		if lo == INF:
-			lo = torso.global_position.y - torso.half_ext.y
+			lo = torso.global_position.y - torso.half_ext.y * grown
 		off.y = p.y - lo
 	var bodies: Array = parts.duplicate()
 	for side in weapons:
@@ -10136,7 +10144,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	# all stopped in the air (user: the boar hardly lost a voxel to a blow). It goes on to the flesh.
 	# (A weapon's: the teeth of a bite are where they close, already in the limb.)
 	if not detached and hit.get("weapon", false):
-		lp = _to_flesh(part, lp, ld, V * S * 1.2, V * S * 3.0)
+		lp = _to_flesh(part, lp, ld, V * Sb * 1.2, V * Sb * 3.0)
 	# (Ordan) A spell's blade that comes down the gash an earlier one opened goes on from its floor, as a sword's edge does in a
 	# cut already made: met where it stopped last time, a steep cut through the side of the head stopped in the air, short of
 	# the neck, the blades after it cutting nothing (_blade_to_flesh).
@@ -10217,7 +10225,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		var quilt: Variant = get_meta(&"ord_quilt")
 		if is_instance_valid(quilt):
 			J *= float(quilt.response(self,part,lp,type,J,res))
-	var near := [] if detached else _armor_near(part, lp, V * S * 1.7)
+	var near := [] if detached else _armor_near(part, lp, V * Sb * 1.7)
 	if not near.is_empty() and type in ["edge","point"] and has_meta(&"ord_mercury_cuff"):
 		var mercury_cuff: Variant = get_meta(&"ord_mercury_cuff")
 		if is_instance_valid(mercury_cuff):
@@ -10313,7 +10321,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				res.glance_n = (part.global_transform.basis * _surface_normal(part, on_plate)).normalized()
 		var force := J * (1.0 + 0.6 * heavy)   # a dent knocks a plate as a cut does; the blow's bite is another matter (armor_f)
 		var gone := 0
-		var reach := V * S * 1.7
+		var reach := V * Sb * 1.7
 		_tuck_hold += 1
 		for k in near.size():
 			var ad: Dictionary = near[k][0]
@@ -10342,13 +10350,13 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		# blow's path the armour over the spot reaches is how many layers it went through.)
 		var in_most := INF
 		var out_most := -INF
-		for n2 in _armor_near(part, lp, V * S * 3.4):
+		for n2 in _armor_near(part, lp, V * Sb * 3.4):
 			var off: Vector3 = (n2[0].pts[n2[1]] as Vector3) - lp
 			var along := off.dot(ld)
-			if (off - ld * along).length() < V * S * 1.2:   # under the blow's line
+			if (off - ld * along).length() < V * Sb * 1.2:   # under the blow's line
 				in_most = minf(in_most, along)
 				out_most = maxf(out_most, along)
-		var layers := 1 + (int(round((out_most - in_most) / (V * S))) if out_most > in_most else 0)
+		var layers := 1 + (int(round((out_most - in_most) / (V * Sb))) if out_most > in_most else 0)
 		var piercing := type == "point" and bool(hit.get("pierce_armor", false)) and layers <= PIERCE_LAYERS
 		# Flat force lets a cut run through ordinary armour for this blow.
 		# Keep real wear, shield interception and both sever gates.
@@ -10363,14 +10371,14 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		# when worn through): what goes on into the man is a blunt blow, the plate driven into him,
 		# and it opens nothing. Where it has gone, the gap it left lets the next blade in (the
 		# plates round the gap still take some of its weight, as before).
-		if type != "blunt" and not folded and not pure and facing not in ["clay","charcoal","bone","fish"] and float(near[0][2]) < V * S * PLATE_OVER:
+		if type != "blunt" and not folded and not pure and facing not in ["clay","charcoal","bone","fish"] and float(near[0][2]) < V * Sb * PLATE_OVER:
 			if piercing:
 				# An armour-piercing point is not taken: it goes through the plates over its spot, leaving each a hole
 				# (a plate gone, as a blow's, flying off), and into the man as the point it is.
 				var holes := 0
 				_tuck_hold += 1
 				for k in near.size():
-					if holes >= mini(PIERCE_HOLES, layers) or float(near[k][2]) >= V * S * PLATE_OVER:
+					if holes >= mini(PIERCE_HOLES, layers) or float(near[k][2]) >= V * Sb * PLATE_OVER:
 						break
 					var pad: Dictionary = near[k][0]
 					if pad.on[near[k][1]] == 1:
@@ -10407,7 +10415,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	# A wound is the size of what made it: a gladius opens the same cut in a giant as in a man
 	# (sized to the man it was in, every blow took a slab out of a giant).
 	var wsz := clampf(float(hit.get("wsz", S)), 0.5, 4.0)
-	var hollow := 0.0 if detached else _hollow(part, lp, ld, V * S * 1.6)
+	var hollow := 0.0 if detached else _hollow(part, lp, ld, V * Sb * 1.6)
 	if type == "edge":
 		var edge_v: Vector3 = hit.get("edge", Vector3.ZERO)
 		var align := abs(ld.dot((basis_inv * edge_v).normalized())) if edge_v != Vector3.ZERO else 0.5
@@ -10424,7 +10432,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		# A light cut only opens the skin; the depth climbs faster than the blow (a full swing
 		# of a keen blade still goes through a limb in one).
 		var bite := J * eff * (1.0 + 0.8 * heavy)
-		var depth: float = minf(0.3 + 0.2 * heavy, 0.011 * bite * clampf(bite / 30.0, 0.3, 1.0)) * S / pow(big_c, 1.5) * chunk_k
+		var depth: float = minf(0.3 + 0.2 * heavy, 0.011 * bite * clampf(bite / 30.0, 0.3, 1.0)) * Sb / pow(big_c, 1.5) * chunk_k
 		# No one blow goes through: at most a share of how thick the part is there (a light cut
 		# a sixth, the hardest a little over half). Through comes from blows into the same wound,
 		# each one carrying on from where the last one stopped (_wound below).
@@ -10501,7 +10509,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 					reach_hi = maxf(reach_hi, slot.x + depth)
 			var lps := part.local_positions()
 			var al := part.alive
-			var back := -V * S
+			var back := -V * Sb
 			var deep := depth + open
 			var side := _tie_side(part, n)
 			if not detached and part != torso:
@@ -10558,7 +10566,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		var th := clampf(float(hit.get("thrust", 0.0)), 0.0, 1.0)
 		dmg = J * 2.8 * eff * (1.0 + 0.7 * th)
 		part.bleed += dmg * 0.07
-		var depth: float = minf(0.3 + 0.2 * heavy + 0.25 * th, 0.02 * J * eff * (1.0 + 0.8 * heavy) * (1.0 + 0.6 * th)) * S * chunk_k
+		var depth: float = minf(0.3 + 0.2 * heavy + 0.25 * th, 0.02 * J * eff * (1.0 + 0.8 * heavy) * (1.0 + 0.6 * th)) * Sb * chunk_k
 		# A stab or a thrown point goes in, it rarely comes out the far side: at most a share of
 		# the thickness along its line (a thrown one less, the shaft takes the blow's way off;
 		# a thrust more, the whole man leaning on it). The share is of a body the blade's size, as a
@@ -10579,18 +10587,18 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		var far := INF
 		if hit.get("through", false) and not detached and part.chord(lp, la) <= VoxelPart.THROUGH_MAX:
 			far = part.leave_box(lp, la)
-			depth = far + V * S * 0.5
+			depth = far + V * Sb * 0.5
 		if J * eff > 2.5:
 			var r := (vfs * 1.1 * wsz) if far < INF else V * wsz * lerpf(1.2 + 0.5 * heavy, 0.7 + 0.3 * heavy, th)
 			var open := 0.0 if detached else _wound(part, lp, la, Vector3.ZERO, r, Vector3.ZERO, 0.0, depth)
 			# (Only the live voxels round the channel: the whole part voxel by voxel, for each nail
 			# of a pot's hail, was a hitch.)
-			var half := (depth + open + V * S) * 0.5
+			var half := (depth + open + V * Sb) * 0.5
 			var lps := part.local_positions()
-			for i in part.voxels_within(lp + la * (half - V * S), sqrt(half * half + r * r) + vfs * 0.01):
+			for i in part.voxels_within(lp + la * (half - V * Sb), sqrt(half * half + r * r) + vfs * 0.01):
 				var d := lps[i] - lp
 				var along := d.dot(la)
-				if along > -V * S and along < depth + open and (d - la * along).length() < r:
+				if along > -V * Sb and along < depth + open and (d - la * along).length() < r:
 					remove.append(i)
 			# A point goes between the ribs more often than not (a chop meets them flat): the bones
 			# turn it only when it comes in weakly, a thrust hardly at all.
@@ -10607,7 +10615,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 					# (An armour-piercing point comes out through the plate over its way out as it went in through the one it met:
 					# a hole there too.)
 					if hit.get("pierce_armor", false):
-						var out_pl := _armor_near(part, lp + la * far, V * S * PLATE_OVER)
+						var out_pl := _armor_near(part, lp + la * far, V * Sb * PLATE_OVER)
 						if not out_pl.is_empty():
 							_tuck_hold += 1
 							_knock_plate(part, out_pl[0][0], int(out_pl[0][1]), hit.dir, J)
@@ -10692,7 +10700,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				# wsz 1.15 on the crater grows to what it was, at 1.4 and over. A kick's crater is as it was: it has its own tests, and the owner spoke of the fists.)
 				r *= lerpf(FIST_CRATER, 1.0, clampf((wsz - 1.15) / 0.25, 0.0, 1.0))
 			if ck > 0.0 and not detached:
-				part.wound(lp, minf(0.14, 0.05 + J * 0.002) * S, "bruise")
+				part.wound(lp, minf(0.14, 0.05 + J * 0.002) * Sb, "bruise")
 			var at := lp + ld * hollow
 			var crater := _ragged(part, at, r, is_hard(part))
 			# A beast's or a giant's limb is not hollowed through by blows (the owner's third video: "the gorilla is completely hollow": four blows of a heavy hammer into one place of a thigh dug a window right through it,
@@ -10770,7 +10778,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		stagger = minf(1.0, stagger + J / float(mods.get("footing", 1.0)) * 0.004)
 	# A blow across the face near the eyes: the view closes in from the edges (players), the
 	# aim wanders (everyone). It heals a little over the fight.
-	if part == head and not detached and lp.z > V * S * 0.5 and absf(lp.y - V * S * 0.6) < V * S * 1.6 and J > 5.0:
+	if part == head and not detached and lp.z > V * Sb * 0.5 and absf(lp.y - V * Sb * 0.6) < V * Sb * 1.6 and J > 5.0:
 		eye_hurt = minf(1.0, eye_hurt + J * (0.012 if type == "blunt" else 0.025))
 	# An arm flinches from a weapon's blow only if it has weight behind it: a slow touch of a blade,
 	# a stroke spent, is felt but the arm swinging on goes on with its stroke (user: a weak blow
@@ -10864,7 +10872,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	var clothed: bool = cloth_hook.is_valid() and type != "blunt" and part.fine.has("d") and not ((part.fine.d as Dictionary).get("cl", PackedInt32Array()) as PackedInt32Array).is_empty()
 	if remove.is_empty() and not detached and J > 3.0 and not clothed and not hit.get("necrotic_cut", false):
 		var bruise := type == "blunt"
-		part.wound(lp, (minf(0.13, 0.05 + J * 0.003) if bruise else V * 1.6) * S, "bruise" if bruise else "blood")
+		part.wound(lp, (minf(0.13, 0.05 + J * 0.003) if bruise else V * 1.6) * Sb, "bruise" if bruise else "blood")
 	if not remove.is_empty():
 		cut_force = J * hardness * sharpness * (1.0 + heavy)
 		# (A falling anvil is let by both limits below: thirty kilos of iron pulps what it lands on, a head too: `mangle`.)
@@ -10926,7 +10934,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		# A crushing blow bruises the flesh round the hole it made (only its colour: swollen skin
 		# drawn over the hole hid it).
 		if type == "blunt" and not detached and J > 6.0:
-			part.wound(lp, minf(0.16, 0.06 + J * 0.002) * S, "bruise", false)
+			part.wound(lp, minf(0.16, 0.06 + J * 0.002) * Sb, "bruise", false)
 		# What is gone from the head takes sight with it, and stays gone: the view closes in
 		# (players) and the aim wanders (everyone), more the more of the head is lost.
 		if part == head and not detached:
@@ -11289,7 +11297,7 @@ func _hollow(part: VoxelPart, lp: Vector3, ld: Vector3, width: float) -> float:
 		seen.append(along)
 	seen.sort()
 	var deepest := 0.0
-	var step: float = maxf(V * S * 2.0, part.vf * part.part_scale * 2.0)
+	var step: float = maxf(V * Sb * 2.0, part.vf * part.part_scale * 2.0)
 	for a in seen:
 		if a > deepest + step:
 			break
@@ -12494,7 +12502,7 @@ func detach_limb(part: VoxelPart, res: Dictionary, bloodless := false) -> void:
 		part.parent_part.stump_t = 0.0
 		# (A head that left with all it had, or pulped, leaves his neck an empty tube of clean skin; the blood from it soaks the flesh and the skin round the base of it: NECK_SOAK.)
 		if part == head and get("kind") != "beast":
-			part.parent_part.wound(at, NECK_SOAK * V * S, "blood", false)
+			part.parent_part.wound(at, NECK_SOAK * V * Sb, "blood", false)
 		# (Ordan) His neck's stump on the trunk opens onto the flesh round the top of his spine, never a lid: _neck_stump.
 		if part == head and not sever_rules.is_empty():
 			_neck_stump(part.parent_part, part.pa)
@@ -13077,12 +13085,12 @@ func _fracture(part: VoxelPart, lp: Vector3, J: float, res: Dictionary, level :=
 	if level == 1:
 		res.cracked = part
 		part.set_meta("crack_f", Engine.get_physics_frames())
-		part.wound(lp, minf(0.1, 0.05 + J * 0.0015) * S, "bruise")
+		part.wound(lp, minf(0.1, 0.05 + J * 0.0015) * Sb, "bruise")
 		return
 	res.fractured = part
 	part.fractured = true
 	part.bleed += 0.5
-	part.wound(lp, minf(0.16, 0.08 + J * 0.002) * S, "bruise")
+	part.wound(lp, minf(0.16, 0.08 + J * 0.002) * Sb, "bruise")
 	if was < 2:
 		_set_broken(part, lp, level, ld, J)
 	elif level == 3 and not part.kink.is_empty():

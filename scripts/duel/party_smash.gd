@@ -470,7 +470,7 @@ static func fence(f: Fighter, fl: Dictionary, dt: float) -> void:
 			continue
 		var at := q.global_position
 		var v := q.linear_velocity
-		var r := 0.3 * minf(q.half_ext.x, q.half_ext.z)
+		var r := 0.3 * minf(q.half_ext.x, q.half_ext.z) * f.grown
 		var least := INF
 		for plane: Array in [[Vector3.RIGHT, at.x - w.x0], [Vector3.LEFT, w.x1 - at.x], [Vector3.BACK, at.z - w.z0], [Vector3.FORWARD, w.z1 - at.z]]:
 			var n: Vector3 = plane[0]

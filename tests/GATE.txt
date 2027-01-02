@@ -1537,3 +1537,4 @@ test_thing_boiler_land
 test_court_props_lane
 test_blade_same_cut
 test_thing_grave
+test_growing_wizard

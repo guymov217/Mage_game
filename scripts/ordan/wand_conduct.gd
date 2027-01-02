@@ -145,7 +145,8 @@ func wanted() -> Vector3:
 	var v := Vector2(q.x, -q.y) * tr.m_per_px * Tuning.f("aim.conduct_scale")
 	var lim := Tuning.f("aim.conduct_max_m")
 	# (Drawn a little up off the point: an arm kept off his trunk - see aim.conduct_lift_m.)
-	return tr.global_transform.basis.orthonormalized() * Vector3(clampf(v.x, -lim, lim), clampf(v.y, -lim, lim) + Tuning.f("aim.conduct_lift_m"), 0.0)
+	# (As large as he is: GrowingWizard.)
+	return tr.global_transform.basis.orthonormalized() * Vector3(clampf(v.x, -lim, lim), clampf(v.y, -lim, lim) + Tuning.f("aim.conduct_lift_m"), 0.0) * wizard.f.grown
 
 
 ## The wand hand's mark `m0` (Wizard.wand_mark: the wand on the locked point) moved so the wand's tip goes `off` from
@@ -286,6 +287,10 @@ static func aim_dir(m: Vector2) -> Vector3:
 	return Vector3(-az.x * sin(th), az.y * sin(th), cos(th))
 
 
+func size_() -> float:
+	return wizard.f.grown if wizard != null and is_instance_valid(wizard.f) else 1.0
+
+
 func _physics_process(dt: float) -> void:
 	if trace != null and is_instance_valid(trace):
 		live_t += dt
@@ -297,9 +302,9 @@ func _physics_process(dt: float) -> void:
 	var was := _mid
 	_mid = _mid.lerp(want, k)
 	# Asked a little ahead along the way the pen is going (aim.conduct_lead_s): the arm comes to its mark that much late.
-	var ahead := (_mid + (_mid - was) / maxf(dt, 1e-4) * Tuning.f("aim.conduct_lead_s")).limit_length(Tuning.f("aim.conduct_max_m") * sqrt(2.0))
+	var ahead := (_mid + (_mid - was) / maxf(dt, 1e-4) * Tuning.f("aim.conduct_lead_s")).limit_length(Tuning.f("aim.conduct_max_m") * sqrt(2.0) * size_())
 	var step := (ahead - off) * k
-	off += step.limit_length(Tuning.f("aim.conduct_max_speed_mps") * dt)
+	off += step.limit_length(Tuning.f("aim.conduct_max_speed_mps") * size_() * dt)
 	# The wand keeps pointing roughly at the locked point: strayed past the bound, the conducting is held back (it comes
 	# back slowly once the wand is on the point again).
 	off_deg = 0.0
@@ -314,7 +319,7 @@ func _physics_process(dt: float) -> void:
 			var lim := Tuning.f("aim.trim_max")
 			# Learnt only while the tip is (nearly) on its line: the figure's own lag is not the wand's lie, and trued
 			# into it the trim runs after the arm and throws the figure out (a left hand drawing across his body).
-			var still := clampf(1.0 - off.length() / Tuning.f("aim.trim_still_m"), 0.0, 1.0)
+			var still := clampf(1.0 - off.length() / (Tuning.f("aim.trim_still_m") * size_()), 0.0, 1.0)
 			trim += ((_mark_was as Vector2) - trim - lies) * Tuning.f("aim.trim_rate") * still * dt
 			trim = Vector2(clampf(trim.x, -lim, lim), clampf(trim.y, -lim, lim))
 		if off_deg > Tuning.f("aim.conduct_max_off_deg"):

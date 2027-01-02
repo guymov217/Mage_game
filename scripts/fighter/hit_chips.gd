@@ -775,7 +775,9 @@ static func finish(res: Dictionary, made0: int) -> int:
 			for i in mm.instance_count:
 				var o := i * stride + 12
 				if pk > 0.0 and mm.use_colors:
-					var col := _mix(Color(buf[o], buf[o + 1], buf[o + 2], buf[o + 3]), tint, pk)
+					# (Torn cloth keeps the robe's colour: dyed through, a sleeve torn off lay there violet like a gut.)
+					var cloth := mm.use_custom_data and buf[o + 7] > 0.5 and roundi(buf[o + 4] * 16.0) % 16 == 8
+					var col := _mix(Color(buf[o], buf[o + 1], buf[o + 2], buf[o + 3]), tint, pk * (Tuning.f("chip.cloth_tint_k") if cloth else 1.0))
 					buf[o] = col.r
 					buf[o + 1] = col.g
 					buf[o + 2] = col.b

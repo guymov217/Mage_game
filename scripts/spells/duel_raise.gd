@@ -281,7 +281,7 @@ func _riders(dt: float) -> void:
 		var offset := pos - fx.at
 		if Vector2(offset.x, offset.z).length() > fx.radius:
 			continue
-		var feet := pos.y - f.torso_y * f.S
+		var feet := pos.y - f.torso_y
 		if feet > height + fx.row_m or pos.y < fx.at.y:
 			continue
 		var id := f.get_instance_id()

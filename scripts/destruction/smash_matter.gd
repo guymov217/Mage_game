@@ -170,6 +170,7 @@ func _puffs() -> Dictionary:
 func puff(from: Vector3, v: Vector3, floor_y: float, wide: float, life: float, tint: Color, thick: float, after := 0.0) -> void:
 	_puffs()
 	dust.made = int(dust.made) + 1
+	life = Tuning.f("fx.dust_gone_s") * clampf(life / 1.8, 0.55, 1.0)     # (what is asked for is how long by the others; none stands there)
 	var mm: MultiMesh = dust.mm
 	var i: int = dust.head
 	dust.head = (i + 1) % mm.instance_count
@@ -177,7 +178,7 @@ func puff(from: Vector3, v: Vector3, floor_y: float, wide: float, life: float, t
 	# (Not a pose: its size, how high it is over the floor, how long it lasts.)
 	mm.set_instance_transform(i, Transform3D(Basis(Vector3(wide, from.y - floor_y, life), Vector3(0, 1, 0), Vector3(0, 0, 1)), from))
 	mm.set_instance_custom_data(i, Color(v.x, v.y, v.z, clock + after))
-	mm.set_instance_color(i, Color(tint.r, tint.g, tint.b, thick))
+	mm.set_instance_color(i, Color(tint.r, tint.g, tint.b, thick * Tuning.f("fx.dust_thin")))
 	dust.until = maxf(dust.until, clock + after + life)
 	_busy_until = maxf(_busy_until, dust.until)
 	(dust.node as Node3D).visible = true

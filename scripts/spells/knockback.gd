@@ -1213,12 +1213,23 @@ func _by_part(g: Dictionary, f: Fighter, up: Vector3, rate: float, dt: float) ->
 		up = Vector3.ZERO   # (lifted as far as the plain grip lifts him; there he hangs)
 	var way := Vector3(g.v.x, 0.0, g.v.z).normalized() * float(pull.on_mps) + Vector3.UP * float(pull.up_mps) + sway
 	var held := _held_parts(f, [])
+	# By an arm: straight up over his own head it read as a long neck. His hands stay out beside his head, the elbows bent, and he
+	# paws with both.
+	var paws := {}
+	for side: String in ["R", "L"] if _arm_side(f, grabbed) != "" else []:
+		var q: VoxelPart = f.arm[side].fore
+		if is_instance_valid(q) and not q.severed and not q.missing:
+			paws[q] = _paw(f, side, pull.arm, float(g.held) - float(g.t), float(pull.up_mps)) + up
 	var fixes := []
 	var over := Vector3.ZERO   # (what they got between them beyond the plain grip's)
 	var M := 0.0
 	for q: VoxelPart in held:
 		var plain := ((up - q.linear_velocity) * rate + Vector3.UP * f.gravity * dt) * q.mass
 		var fix := (way - q.linear_velocity) * float(pull.stiff) * q.mass if q == grabbed else plain * rest
+		if paws.has(q):
+			fix = ((paws[q] as Vector3) - q.linear_velocity) * float(pull.stiff) * q.mass
+		elif q == grabbed and not paws.is_empty():
+			fix = plain * rest   # (by the upper arm: its own hand leads)
 		over += fix - plain
 		fixes.append(fix)
 		M += q.mass
@@ -1253,6 +1264,23 @@ func held_by(f: Fighter) -> Array:
 		if is_same(g.f, f) and g.has("part") and is_instance_valid(g.part):
 			return [f.parts.find(g.part), int(g.get("thrower", -1))]
 	return []
+
+
+## The arm that part is of ("": it is none).
+static func _arm_side(f: Fighter, q: VoxelPart) -> String:
+	for side: String in ["R", "L"]:
+		if q == f.arm[side].fore or q == f.arm[side].upper:
+			return side
+	return ""
+
+
+## How fast that hand goes (m/s, over the grip's own lift) on its way beside his head: `arm` is party.held_part's.
+static func _paw(f: Fighter, side: String, arm: Array, t: float, most: float) -> Vector3:
+	var out := (f.torso.global_basis.x * signf((f.shoulder[side] as Vector3).x)).slide(Vector3.UP)
+	out = out.normalized() if out.length() > 0.2 else Vector3.ZERO
+	var beat := sin(TAU * float(arm[4]) * t + (0.0 if side == "R" else PI))
+	var to := f.head.global_position + (out * float(arm[0]) + Vector3.UP * (float(arm[1]) + float(arm[3]) * beat)) * f.S
+	return ((to - f.hand_world(side)) * float(arm[2])).limit_length(most)
 
 
 ## Release an unthrown living grip in place. The original recovery

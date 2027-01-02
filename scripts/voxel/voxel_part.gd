@@ -3994,7 +3994,7 @@ func weigh_as_left() -> void:
 	if vol <= 0.0:
 		var w := half_ext * 2.0
 		center_of_mass = Vector3.ZERO
-		inertia = Vector3(w.y * w.y + w.z * w.z, w.x * w.x + w.z * w.z, w.x * w.x + w.y * w.y) * mass / 12.0
+		inertia = Vector3(w.y * w.y + w.z * w.z, w.x * w.x + w.z * w.z, w.x * w.x + w.y * w.y) * mass / 12.0 * (size_now() * size_now())
 		return
 	at /= vol
 	var turn := Vector3.ZERO
@@ -4004,13 +4004,20 @@ func weigh_as_left() -> void:
 		var m: float = mass * s.x * s.y * s.z / vol
 		turn += Vector3((s.y * s.y + s.z * s.z) / 12.0 + d.y * d.y + d.z * d.z, (s.x * s.x + s.z * s.z) / 12.0 + d.x * d.x + d.z * d.z, (s.x * s.x + s.y * s.y) / 12.0 + d.x * d.x + d.y * d.y) * m
 	center_of_mass = at
-	inertia = turn.max(Vector3.ONE * 1e-6)
+	inertia = turn.max(Vector3.ONE * 1e-6) * (size_now() * size_now())
+
+## (ORDAN) How many times its built size the part is now (GrowingWizard scales the body itself; a limb cut off while he was large stays so): 1 but for that.
+func size_now() -> float:
+	var l := global_transform.basis.x.length_squared()
+	return 1.0 if absf(l - 1.0) < 2e-4 else sqrt(l)
 
 ## How low what there is of it to touch reaches, in the world (its collider: the whole box, or
 ## the boxes of the flesh left once it has a hole).
 func low_y() -> float:
 	var t := global_transform
 	var b := t.basis.orthonormalized()
+	if size_now() != 1.0:
+		b = t.basis   # (a wizard grown, or a limb cut off him so: GrowingWizard)
 	var down := Vector3(absf(b.x.y), absf(b.y.y), absf(b.z.y))
 	if not split:
 		return t.origin.y - down.dot(half_ext)

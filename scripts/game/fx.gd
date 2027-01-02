@@ -373,6 +373,9 @@ static func _draw_mesh(kind: String) -> Mesh:
 		mat.albedo_texture = texture(k.tex)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if k.get("shade", false) else BaseMaterial3D.SHADING_MODE_UNSHADED
+		if k.get("shade", false):     # (soft where it meets the floor: a puff the stones cut off was a pale triangle standing there)
+			mat.proximity_fade_enabled = true
+			mat.proximity_fade_distance = k.size[0]
 		if k.get("add", false):
 			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		if k.has("emit"):
@@ -416,6 +419,8 @@ func make_burst(kind: String, p: Vector3, n: int, dir := Vector3.UP, speed_mul :
 	ps.explosiveness = 0.9
 	ps.amount = mini(n, 400)
 	ps.lifetime = KINDS[kind].life
+	if kind == "dust_lit":     # (gone as soon as all of Ordan's dust is, however slowly it goes)
+		ps.lifetime = minf(ps.lifetime, Tuning.f("fx.dust_gone_s") * (clampf(speed_mul, 0.3, 3.0) if speed_mul != 1.0 else 1.0))
 	ps.process_material = _process_mat(kind)
 	if tint.a > 0.0:
 		var pm: ParticleProcessMaterial = _process_mat(kind).duplicate()
