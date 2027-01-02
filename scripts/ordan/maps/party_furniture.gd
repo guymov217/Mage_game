@@ -220,3 +220,4 @@ func _let_go(i: int, piece: Breakable.Piece, at: Vector3, dir: Vector3, J: float
 	_snuff(joint(i), piece)
 	piece.set_meta(&"whole_fall", true)
 	_mess.take(piece, joint(i), at, dir, J, _going, rng)
+	piece.mass *= pow(float(get_meta(&"whole_size", 1.0)), 2.0)

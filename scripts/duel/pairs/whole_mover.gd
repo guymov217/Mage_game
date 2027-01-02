@@ -20,7 +20,10 @@ const WORLD := VoxelPart.LAYER_WORLD
 const BODY := VoxelPart.LAYER_BODY
 const UP := Vector3.UP
 const OPS := ["new", "take", "at", "lay", "off"]
+## Rooms in which the hall's own things keep their place: nobody wins or learns there by what he happened to stand beside.
+const CLOSED := ["ranked", "cup", "rector", "coop", "campaign", "rival_lesson"]
 const KINDS := ["round", "stool", "bucket"]
+const GROW_MIN := 0.4
 ## Marks of other rules on a thing that is theirs just now.
 const BUSY := [&"ord_loose_measure", &"volley", &"catcher_hold", &"mixed_throw", &"awake_wall", &"ord_woken_prop", &"ord_scavenged",
 	&"transmute_locked", &"map_thing", &"haunt", &"stone_span"]
@@ -45,7 +48,7 @@ class Held extends RefCounted:
 	var points := PackedVector3Array()   # their corners
 	var home := Transform3D.IDENTITY # where it stood
 	var mid := Vector3.ZERO          # the middle of `box`
-	var hp := 0.0                    # its own, while it is held with less
+	var back := 0.0                  # hit points held back while it is held (`take`, o.hp): `give_back`
 	var own := false                 # brought by a spell: it wears out after `own_s`
 	var loose := false               # let go by its owner: whoever catches it has it
 	var mute := false                # its owner tells the wire himself
@@ -57,10 +60,13 @@ class Held extends RefCounted:
 	var hit := {}                    # fighter's id -> age at which it struck him
 	var stuck := 0.0                 # seconds its way has been barred
 	var row := {}                    # what came of it (tests, films)
-	var c0 := Vector3.ZERO           # FALL: from, to
+	var c0 := Vector3.ZERO           # FALL: where its middle was, how it was turned, where it will lie, in so many seconds
 	var q0 := Quaternion.IDENTITY
 	var goal := Transform3D.IDENTITY
 	var secs := 0.3
+	var low := 0.0                   # the floor under it there
+	var from := 0.0                  # and its lowest point as it was let go
+	var tries := 0                   # its place was taken before it lay, so many times
 	var said := -1
 
 	func alive() -> bool:
@@ -104,9 +110,12 @@ static func of(c: Courtyard) -> Node:
 	return m
 
 
-## The hall's own furniture may be moved by spells here. Never where it is ranked, a cup, an exam or the campaign.
+## The hall's own furniture may be moved by spells here. Never where it is ranked, a cup, an exam, the campaign or played together
+## against beasts.
 func halls_own() -> bool:
-	return is_instance_valid(duel) and not duel.opts.get("ranked", false) and not duel.opts.get("cup", false) and bool(cfg().halls)
+	return is_instance_valid(duel) and bool(cfg().halls) and not CLOSED.any(func(k: String) -> bool:
+		var v: Variant = duel.opts.get(k)
+		return v != null and not is_same(v, false))
 
 
 func _host() -> bool:
@@ -211,11 +220,12 @@ static func measure(h: Held) -> void:
 	h.shapes.clear()
 	h.points.clear()
 	h.home = h.b.global_transform
+	h.size = float(h.b.get_meta(&"whole_size", 1.0))
 	if h.b.has_method(&"boxes"):
 		for box: Array in h.b.call(&"boxes"):
 			var shape := BoxShape3D.new()
-			shape.size = box[0]
-			h.shapes.append([shape, Transform3D(Basis.IDENTITY, box[1])])
+			shape.size = (box[0] as Vector3) * h.size
+			h.shapes.append([shape, Transform3D(Basis.IDENTITY, (box[1] as Vector3) * h.size)])
 	else:
 		for cs: Node in h.b.get_children():
 			if cs is CollisionShape3D and cs.shape != null and not cs.disabled and not cs.is_queued_for_deletion():
@@ -231,7 +241,7 @@ static func measure(h: Held) -> void:
 	h.mid = h.box.get_center()
 	h.tall = h.box.end.y
 	if h.b.has_method(&"kg"):
-		h.kg = h.b.call(&"kg")
+		h.kg = float(h.b.call(&"kg")) * h.size * h.size
 	else:
 		# (Solid voxels: a made thing holds about a third of its box, a model with pieces a half of their litres.)
 		var litres := h.b.litres_total * 0.5
@@ -239,8 +249,8 @@ static func measure(h: Held) -> void:
 			for l: float in Breakable.template(h.b.model).get("litres", []):
 				litres += l * 0.5
 		if litres <= 0.0:
-			litres = h.box.get_volume() * 330.0
-		h.kg = maxf(1.0, litres * float(Breakable.KINDS.get(h.b.kind, Breakable.KINDS.wood).density))
+			litres = h.box.get_volume() / pow(h.size, 3.0) * 330.0
+		h.kg = maxf(1.0, litres * float(Breakable.KINDS.get(h.b.kind, Breakable.KINDS.wood).density)) * h.size * h.size
 
 
 static func _corners(s: Shape3D) -> PackedVector3Array:
@@ -270,28 +280,35 @@ func take(b: Breakable, by: Object, slot := -1, o := {}) -> Held:
 		return null
 	var old: Held = held.get(b.get_instance_id())
 	var h: Held = o.get("as", old if old != null else Held.new())   # (PartyHeave's carries its own phases)
+	var whole := b.hp
 	if old != null:
 		var was := old.by
+		whole += old.back
+		if old.row.get("met", "") == "":
+			old.row.met = "caught"
 		if h != old:
-			h.hp = old.hp
 			forget(old)
 		_state(h, HELD)
 		h.by = by
 		h.loose = false
 		if is_instance_valid(was) and was != by and was.has_method(&"whole_lost"):
 			was.call(&"whole_lost", old)
-	if old == null or h != old:
-		h.b = b
-		h.by = by
-		measure(h)
-		h.hp = maxf(b.hp, h.hp)
-		h.row = {"model": b.model, "kg": h.kg, "met": "", "from": b.global_position}
-		log.append(h.row)
+	# A new hand on it, a new story: whom it struck for the last one it may strike again.
+	h.b = b
+	h.by = by
+	measure(h)
+	h.hit.clear()
+	h.age = 0.0
+	h.stuck = 0.0
+	h.tries = 0
+	h.row = {"model": b.model, "kg": h.kg, "met": "", "from": b.global_position}
+	log.append(h.row)
 	h.slot = slot
 	h.row.slot = slot
 	h.own = b.has_meta(OWN)
 	h.mute = bool(o.get("mute", false))
-	b.hp = minf(b.hp, float(o.get("hp", INF)))
+	b.hp = minf(whole, float(o.get("hp", INF)))
+	h.back = whole - b.hp
 	adopt(h)
 	h.riders = riders(b)
 	h.near.clear()
@@ -300,6 +317,12 @@ func take(b: Breakable, by: Object, slot := -1, o := {}) -> Held:
 	_wake(h)
 	_tell(h, "take")
 	return h
+
+
+## What `take` held back of its hit points is its own again; what it was struck for meanwhile stays lost.
+func give_back(h: Held) -> void:
+	h.b.hp = minf(h.b.hp + h.back, h.b.hp_max)
+	h.back = 0.0
 
 
 ## The thing leaves the map's stillness (on the host and on every guest).
@@ -405,9 +428,38 @@ func skips(h: Held) -> Array[RID]:
 	return out
 
 
-## Nothing solid and nobody is where it would be.
+## Nothing solid and nobody is where it would be (who stands on it is no hindrance), and nothing else is on its way there.
 func clear(h: Held, at: Transform3D, mask := WORLD | BODY) -> bool:
-	return touching(h, at, mask, [h.b.get_rid()], 1, 0.03).is_empty()
+	return touching(h, at, mask, skips(h), 1, 0.03).is_empty() and not promised(h, at)
+
+
+## Another thing that is just being let down will lie there.
+func promised(h: Held, at: Transform3D) -> bool:
+	for o: Held in held.values():
+		if o != h and o.state == FALL and o.goal.origin.is_finite() and _cross(h.box, at, o.box, o.goal):
+			return true
+	return false
+
+
+## Two boxes, each in its own frame, go into each other (no line parts them).
+static func _cross(a: AABB, x: Transform3D, b: AABB, y: Transform3D) -> bool:
+	var ha := a.size * 0.5 - Vector3.ONE * 0.01
+	var hb := b.size * 0.5 - Vector3.ONE * 0.01
+	var gap := y * b.get_center() - x * a.get_center()
+	var lines := [x.basis.x, x.basis.y, x.basis.z, y.basis.x, y.basis.y, y.basis.z]
+	for i in 3:
+		for k in 3:
+			lines.append(x.basis[i].cross(y.basis[k]))
+	for n: Vector3 in lines:
+		if n.length() < 0.001:
+			continue
+		n = n.normalized()
+		var reach := 0.0
+		for i in 3:
+			reach += ha[i] * absf(x.basis[i].dot(n)) + hb[i] * absf(y.basis[i].dot(n))
+		if absf(gap.dot(n)) > reach:
+			return false
+	return true
 
 
 ## How far it can go up before it meets something, at most `up`.
@@ -429,13 +481,38 @@ func height(h: Held, q: Basis) -> float:
 	return -low
 
 
-## The pose in which it rests on the floor with its middle over `over`, turned by `q`. An origin of INF: no floor.
+## The pose in which it rests on the floor with its middle over `over`, turned by `q`: on the highest of the slabs under its whole
+## outline, not on the one its middle happens to be over. An origin of INF: no floor.
 func resting(h: Held, q: Basis, over: Vector3) -> Transform3D:
-	var hit := ray(Vector3(over.x, over.y + 0.3, over.z), Vector3(over.x, over.y - 8.0, over.z), WORLD, [h.b.get_rid()])
+	var hit := {}
+	for d: Vector3 in [Vector3.ZERO, Vector3(0.07, 0, 0.05), Vector3(-0.07, 0, -0.05)]:      # (its middle may be over a joint)
+		hit = ray(over + d + UP * 0.3, over + d + UP * -8.0, WORLD, [h.b.get_rid()])
+		if not hit.is_empty() and (hit.normal as Vector3).y >= 0.7:
+			break
 	if hit.is_empty() or (hit.normal as Vector3).y < 0.7:
 		return Transform3D(q, Vector3.INF)
 	var off := q * h.mid
-	return Transform3D(q, Vector3(over.x - off.x, (hit.position as Vector3).y + height(h, q), over.z - off.z))
+	var at := Transform3D(q, Vector3(over.x - off.x, (hit.position as Vector3).y + height(h, q), over.z - off.z))
+	if touching(h, at, WORLD, [h.b.get_rid()], 1, 0.03).is_empty():
+		return at
+	var up := float(cfg().uneven_m)
+	var down := up
+	var space := court.get_world_3d().direct_space_state
+	for spec: Array in h.shapes:
+		var s := PhysicsShapeQueryParameters3D.new()
+		s.shape = spec[0]
+		s.transform = at.translated(UP * up) * (spec[1] as Transform3D)
+		s.motion = Vector3.DOWN * up
+		s.collision_mask = WORLD
+		s.exclude = [h.b.get_rid()]
+		var way := space.cast_motion(s)
+		if way[0] >= 1.0:
+			continue
+		down = minf(down, way[0] * up)
+		s.transform.origin.y -= up * way[1]
+		if absf((space.get_rest_info(s).get("normal", UP) as Vector3).y) < 0.7:
+			return Transform3D(q, Vector3.INF)     # (that is a wall's side or a thing's, no floor)
+	return at.translated(UP * (up - down))
 
 
 ## The nearest way it can lie still from how it is turned now: on its feet, its face, its back or a side.
@@ -451,16 +528,16 @@ static func settled(q: Basis) -> Basis:
 	return q if axis.length() < 0.0001 else Basis(axis.normalized(), from.angle_to(to)) * q
 
 
-## A free resting place at or near `over`, lying as `q`: here, else the nearest of three rings round it. INF origin: none.
+## A free resting place at or near `over`, lying as `q`: here, else the nearest of the rings round it. INF origin: none.
 func place(h: Held, q: Basis, over: Vector3, reach := -1.0) -> Transform3D:
 	if reach < 0.0:
 		reach = float(cfg().place_m)
-	for ring in 4:
-		for k in (1 if ring == 0 else 10):
-			var off := Vector3(cos(TAU * k / 10.0), 0, sin(TAU * k / 10.0)) * reach * ring / 3.0
+	for ring: float in [0.0, 0.1, 0.22, 0.4, 0.66, 1.0]:
+		for k in (1 if ring == 0.0 else 10):
+			var off := Vector3(cos(TAU * k / 10.0), 0, sin(TAU * k / 10.0)) * reach * ring
 			var at := resting(h, q, over + off)
 			if at.origin.is_finite() and absf(at.origin.y - over.y) < 3.0 and clear(h, at) \
-					and (ring == 0 or ray(over + UP * 0.2, over + off + UP * 0.2, WORLD, [h.b.get_rid()]).is_empty()):
+					and (ring == 0.0 or ray(over + UP * 0.2, over + off + UP * 0.2, WORLD, [h.b.get_rid()]).is_empty()):
 				return at
 	return Transform3D(q, Vector3.INF)
 
@@ -558,24 +635,33 @@ func hurl(h: Held, v: Vector3, w := Vector3.ZERO, o := {}) -> void:
 	solid(h, false)
 
 
-## It comes down where it is and lies there, whole: as `q` if it is given, else the way it is nearest to. Where there is no room for
-## it, it breaks. It is solid, and the map's again, when it lies.
+## It comes down where it is and lies there, whole: as `q` if it is given, else the way it is nearest to. Who stands on it comes down
+## with it. Where its place is taken it goes aside, at a pace the eye follows (`aside_mps`); where there is no room at all it breaks.
+## It is solid, and the map's again, when it lies.
 func lay(h: Held, q := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)) -> void:
 	if h.state in [FALL, LIES]:
 		return
-	var to := settled(h.b.global_basis) if q.x == Vector3.ZERO else q.orthonormalized()
-	var at := place(h, to, h.middle())
-	_state(h, FALL)
-	h.c0 = h.b.global_position
+	h.tries = 0
+	_lower(h, settled(h.b.global_basis) if q.x == Vector3.ZERO else q.orthonormalized())
+
+
+func _lower(h: Held, to: Basis) -> void:
+	h.c0 = h.middle()
 	h.q0 = h.b.global_basis.orthonormalized().get_rotation_quaternion()
-	h.goal = at
-	var high := h.c0.y - at.origin.y if at.origin.is_finite() else 0.0
-	h.secs = maxf(sqrt(maxf(0.0, high) / 4.9), 0.16 * h.q0.angle_to(to.get_rotation_quaternion()) + 0.05)
-	h.riders = []
-	if high > 0.3:
+	var turn := h.q0.angle_to(to.get_rotation_quaternion())
+	h.riders = riders(h.b) if turn < 0.35 else []
+	h.goal = place(h, to, h.c0)
+	_state(h, FALL)
+	if not h.goal.origin.is_finite():
+		burst(h, h.c0, Vector3.DOWN, 3.0, "no room")
+		return
+	var end := h.goal * h.mid
+	var high := h.c0.y - end.y
+	h.low = h.goal.origin.y - height(h, to)
+	h.from = h.b.global_position.y - height(h, h.b.global_basis)
+	h.secs = maxf(maxf(sqrt(maxf(0.0, high) / 4.9), 0.16 * turn + 0.05), 1.5 * (end - h.c0).slide(UP).length() / float(cfg().aside_mps))
+	if high > 0.3 and h.riders.is_empty():
 		solid(h, false)
-	if not at.origin.is_finite():
-		burst(h, h.middle(), Vector3.DOWN, 3.0, "no room")
 
 
 ## It stands still at `at` and is solid from this step on.
@@ -588,7 +674,7 @@ func put_down(h: Held, at: Transform3D) -> void:
 ## At rest at `at`: the map's own thing again, or the spell's own with its time running.
 func rest(h: Held, at: Transform3D, quiet := false) -> void:
 	put_down(h, at)
-	h.b.hp = maxf(h.b.hp, minf(h.hp, h.b.hp_max))
+	give_back(h)
 	h.b.set_meta(&"whole_at", h.b.global_transform)
 	h.v = Vector3.ZERO
 	h.w = Vector3.ZERO
@@ -630,51 +716,39 @@ func _done(h: Held, met: String) -> void:
 ## It keeps its look and its weight but is `k` times as large (a lens, a size spell). Asked step by step it grows before the eye;
 ## 1 gives it back. False: no room for it at that size.
 func grow(h: Held, k: float) -> bool:
-	k = clampf(k, 0.4, float(cfg().grow_max))
+	k = clampf(k, GROW_MIN, float(cfg().grow_max))
 	if is_equal_approx(k, h.size):
 		return true
 	var by := k / h.size
-	var shapes := []
-	for spec: Array in h.shapes:
-		var x: Transform3D = spec[1]
-		shapes.append([_scaled(spec[0], by), Transform3D(x.basis, x.origin * by)])
-	var was := h.shapes
-	h.shapes = shapes
-	if by > 1.0 and not touching(h, h.b.global_transform, WORLD, [h.b.get_rid()], 1, 0.03).is_empty():
-		h.shapes = was
-		return false
-	for i in h.points.size():
-		h.points[i] *= by
-	h.box = AABB(h.box.position * by, h.box.size * by)
-	h.mid *= by
-	h.tall *= by
-	h.kg *= by * by
-	for n: Node in h.b.get_children():
-		if n is CollisionShape3D and n.shape != null:
-			n.shape = _scaled(n.shape, by)
-			n.position *= by
-		elif n is Node3D and (n == h.b.visual or n == h.b._root):
-			n.scale *= by
-	h.size = k
-	h.b.set_meta(&"whole_size", k)
+	if by > 1.0:
+		var probe := Held.new()
+		probe.b = h.b
+		probe.shapes = h.shapes.map(func(spec: Array) -> Array:
+			return [Breakable.sized(spec[0], by), Transform3D((spec[1] as Transform3D).basis, (spec[1] as Transform3D).origin * by)])
+		if not touching(probe, h.b.global_transform, WORLD, [h.b.get_rid()], 1, 0.03).is_empty():
+			return false
+	_resize(h, k)
 	return true
 
 
-static func _scaled(s: Shape3D, k: float) -> Shape3D:
-	var out := s.duplicate() as Shape3D
-	if out is BoxShape3D:
-		out.size *= k
-	elif out is ConvexPolygonShape3D:
-		var pts := PackedVector3Array()
-		for p: Vector3 in (s as ConvexPolygonShape3D).points:
-			pts.append(p * k)
-		out.points = pts
-	elif out is SphereShape3D:
-		out.radius *= k
-	elif out is CylinderShape3D or out is CapsuleShape3D:
-		out.radius *= k
-		out.height *= k
-	return out
+## It is that large from now on, whatever stands beside it (`grow` has asked; a guest is told).
+func _resize(h: Held, k: float) -> void:
+	var by := k / h.size
+	if is_equal_approx(by, 1.0):
+		return
+	for n: Node in h.b.get_children():
+		if n is CollisionShape3D and n.shape != null:
+			n.shape = Breakable.sized(n.shape, by)
+			n.position *= by
+		elif n is Node3D and (n == h.b.visual or n == h.b._root):
+			n.scale *= by
+			n.position *= by
+		elif n is Light3D:
+			n.position *= by
+	h.b.set_meta(&"whole_size", k)
+	var home := h.home
+	measure(h)
+	h.home = home
 
 
 # ------------------------------------------------------------------------------------------------ each step
@@ -741,32 +815,45 @@ func _fly(h: Held, dt: float) -> void:
 
 func _fall(h: Held, dt: float) -> void:
 	var u := clampf(h.t / h.secs, 0.0, 1.0)
-	var at := Transform3D(Basis(h.q0.slerp(h.goal.basis.get_rotation_quaternion(), u * u)), h.c0.lerp(h.goal.origin, u * u))
+	var end := h.goal * h.mid
+	var aside := smoothstep(0.0, 1.0, u)
+	var at := Transform3D(Basis(h.q0.slerp(h.goal.basis.get_rotation_quaternion(), u * u)))
+	var mid := Vector3(lerpf(h.c0.x, end.x, aside), lerpf(h.c0.y, end.y, u * u), lerpf(h.c0.z, end.z, aside))
+	at.origin = mid - at.basis * h.mid
+	# (A corner that swings down turns on the floor, not in it; out of a hollow it comes up slowly.)
+	var high := height(h, at.basis)
+	at.origin.y = maxf(at.origin.y, lerpf(minf(h.low, h.from), h.low, u) + high)
 	var met := meets(h, at, true)
-	var drop := h.c0.y - h.goal.origin.y
+	var drop := h.c0.y - end.y
 	if met.has("man"):
+		var f: Fighter = met.man
 		var mps := maxf(1.5, 9.8 * h.t if drop > 0.3 else 1.5)
 		var on := spot(met.parts[0], Vector3.DOWN)
 		if drop > 0.6:
-			strike(h, met.man, met.parts, on, Vector3.DOWN, mps)
+			strike(h, f, met.parts, on, Vector3.DOWN, mps)
 			burst(h, on, Vector3.DOWN, mps, "man")
 			return
-		# A hand's breadth: he is moved aside, and it waits for him.
-		nudge(met.man, ((met.man as Fighter).torso.global_position - h.middle()).slide(UP).normalized(), 2.4)
-		h.t -= dt
-		h.stuck += dt
-		if h.stuck > 0.6:
-			burst(h, on, Vector3.DOWN, 3.0, "man")
+		# A hand's breadth: he is moved aside, and it waits for him; on its way off him it goes on.
+		var off := (f.torso.global_position - h.middle()).slide(UP)
+		nudge(f, off.normalized(), 2.4)
+		if (end - h.middle()).slide(UP).dot(off) >= 0.0:
+			h.t -= dt
+			h.stuck += dt
+			if h.stuck > 0.6:
+				burst(h, on, Vector3.DOWN, 3.0, "man")
+			return
+	if u >= 1.0 and (promised(h, h.goal) or not touching(h, h.goal, WORLD, [h.b.get_rid()], 1, 0.03).is_empty()):
+		# Something has come to stand there since: another place, and not for ever.
+		h.tries += 1
+		if h.tries > 3:
+			burst(h, mid, Vector3.DOWN, 3.0, "no room")
+		else:
+			_lower(h, h.goal.basis)
 		return
 	h.b.global_transform = at
 	if u >= 1.0:
 		if drop > 0.5:
-			var hp := h.b.hp
-			h.b.hp = maxf(hp, 60.0)
-			h.b.struck(h.b.global_position + UP * h.tall * 0.8, float(cfg().land_J), Vector3.DOWN)
-			if not h.alive():
-				return
-			h.b.hp = hp
+			shed(h, Vector3.DOWN)     # (one small thing; a bare table keeps its boards, somebody may stand on them)
 		rest(h, h.goal)
 
 
@@ -818,7 +905,6 @@ func burst(h: Held, at: Vector3, way: Vector3, mps: float, met: String) -> void:
 	var J: Array = c.self_J
 	h.b.hp = minf(h.b.hp, 20.0)
 	h.b.remove_meta(HOLD)   # (this blow is nobody's to answer)
-	var k := h.size
 	h.b.struck(at, clampf(float(J[0]) * h.kg * mps, float(J[1]), float(J[2])), way)
 	# (The pieces pass the man it broke on for a moment: he falls, they fly.)
 	if h.b.has_method(&"fresh_mess"):
@@ -828,19 +914,7 @@ func burst(h: Held, at: Vector3, way: Vector3, mps: float, met: String) -> void:
 				if is_instance_valid(row.p) and row.p.collision_mask & BODY:
 					row.p.collision_mask &= ~BODY
 					_soft.append({"s": float(c.pass_s), "piece": row.p.get_instance_id()})
-				if is_instance_valid(row.p) and k != 1.0:
-					_big(row.p, k)
 	_done(h, met)
-
-
-static func _big(p: RigidBody3D, k: float) -> void:
-	for n: Node in p.get_children():
-		if n is CollisionShape3D and n.shape != null:
-			n.shape = _scaled(n.shape, k)
-			n.position *= k
-		elif n is Node3D:
-			n.scale *= k
-			n.position *= k
 
 
 ## ONE MAN A THING. He falls as from any knockdown and is hurt where it met him, by wood's own wound: voxels, torn robe, slivers;
@@ -1069,7 +1143,7 @@ func _tell(h: Held, op: String) -> void:
 	if h.mute or not _host() or not is_instance_valid(h.b):
 		return
 	var x := h.b.global_transform
-	told.emit(op, h.b, [x.origin, x.basis.orthonormalized().get_rotation_quaternion(), h.b.collision_layer == WORLD])
+	told.emit(op, h.b, [x.origin, x.basis.orthonormalized().get_rotation_quaternion(), h.b.collision_layer == WORLD, h.size])
 
 
 ## What a guest who was away has to be told: every thing that lies elsewhere than the map put it, every thing a spell brought.
@@ -1084,14 +1158,15 @@ func rows() -> Array:
 			var h: Held = held.get(b.get_instance_id())
 			if h != null and h.mute:
 				continue
-			out.append(["lay" if h == null or h.state == LIES else "take", b, [b.global_position, b.global_basis.orthonormalized().get_rotation_quaternion(), true]])
+			out.append(["lay" if h == null or h.state == LIES else "take", b, [b.global_position, b.global_basis.orthonormalized().get_rotation_quaternion(), true, float(b.get_meta(&"whole_size", 1.0))]])
 	return out
 
 
 static func row_ok(op: String, d: Array) -> bool:
 	if op == "new":
 		return d.size() == 4 and d[0] is String and d[0] in KINDS and d[1] is int and d[1] > 0 and d[1] < 100000 and _near(d[2]) and d[3] is float and is_finite(d[3])
-	return op in OPS and d.size() == 3 and _near(d[0]) and d[1] is Quaternion and (d[1] as Quaternion).is_normalized() and d[2] is bool
+	return op in OPS and d.size() == 4 and _near(d[0]) and d[1] is Quaternion and (d[1] as Quaternion).is_normalized() and d[2] is bool \
+		and d[3] is float and d[3] > GROW_MIN - 0.01 and d[3] < float(cfg().grow_max) + 0.01
 
 
 static func _near(v: Variant) -> bool:
@@ -1118,12 +1193,18 @@ func receive(op: String, b: Breakable, d: Array) -> Breakable:
 		"lay":
 			_guest.erase(id)
 			b.global_transform = to
+			var here := h
+			if here == null:
+				here = Held.new()
+				here.b = b
+				measure(here)
+			_resize(here, d[3])
 			b.collision_layer = WORLD
 			PhysicsServer3D.body_set_mode(b.get_rid(), PhysicsServer3D.BODY_MODE_STATIC)
 			if h != null:
 				_done(h, "lies")
 		_:
-			_guest[id] = {"from": b.global_transform, "to": to, "t": 0.0}
+			_guest[id] = {"from": b.global_transform, "to": to, "t": 0.0, "k0": h.size, "k1": float(d[3])}
 	return b
 
 
@@ -1135,5 +1216,8 @@ func _draw_guest(dt: float) -> void:
 			continue
 		var g: Dictionary = _guest[id]
 		g.t = float(g.t) + dt
-		b.global_transform = (g.from as Transform3D).interpolate_with(g.to, clampf(float(g.t) * 120.0 / float(cfg().tell_every), 0.0, 1.0))
+		var u := clampf(float(g.t) * 120.0 / float(cfg().tell_every), 0.0, 1.0)
+		b.global_transform = (g.from as Transform3D).interpolate_with(g.to, u)
+		if held.has(id):
+			_resize(held[id], lerpf(g.k0, g.k1, u))
 		_tipped(b)

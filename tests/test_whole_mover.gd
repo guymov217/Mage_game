@@ -280,6 +280,164 @@ func test_it_grows_and_shrinks_back_to_itself() -> void:
 	await Kit.close(self, m)
 
 
+## Let down it never leaps: over uneven slabs it lies on the highest of them, and beside a man who lies there it goes at a walk.
+func test_let_down_it_does_not_jump_aside() -> void:
+	for arena: String in ["library", "courtyard"]:
+		var m := await _open({"arena": arena})
+		var w: Whole = Whole.of(m.court)
+		var b := Furniture.build(m.court, "round", OPEN, 0.0, false)
+		await Kit.steps(self, 2)
+		var h := w.take(b, _hand(m), 0)
+		w.move(h, b.global_transform.translated(Vector3.UP * 30.0))
+		await Kit.steps(self, 3)
+		var room := PhysicsShapeQueryParameters3D.new()
+		var round_ := CylinderShape3D.new()
+		round_.radius = 0.8
+		round_.height = 1.1
+		room.shape = round_
+		room.collision_mask = VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY
+		var n := 0
+		var aside := 0
+		for ix in 31:
+			for iz in 31:
+				var at := Vector3(-6.0 + 0.4 * ix, 0.5, -6.0 + 0.4 * iz)
+				room.transform.origin = Vector3(at.x, 0.67, at.z)
+				if not m.court.get_world_3d().direct_space_state.intersect_shape(room, 1).is_empty():
+					continue
+				n += 1
+				var goal := w.place(h, Basis(Vector3.RIGHT, PI), at)
+				aside += int(not goal.origin.is_finite() or (goal * h.mid - at).slide(Vector3.UP).length() > 0.1)
+		t.check(n > 150 and aside == 0, "%s: laid where it is let go in all but %d of %d open places" % [arena, aside, n])
+		await Kit.close(self, m)
+	var m := await _open()
+	var w: Whole = Whole.of(m.court)
+	var b := Furniture.build(m.court, "round", OPEN, 0.0, false)
+	await Kit.steps(self, 2)
+	var h := w.take(b, _hand(m), 0)
+	w.solid(h, false)
+	w.move(h, Transform3D(Basis(Vector3.RIGHT, PI - 0.05), OPEN + Vector3.UP * 0.92))
+	var f := m.wizard(1).f
+	f.teleport(OPEN + Vector3(0.6, 0, 0))
+	f.fall(3.0, true)
+	await Kit.steps(self, 100)
+	var at := h.middle()
+	var last := at
+	var fast := 0.0
+	w.lay(h)
+	for i in 240:
+		await Kit.steps(self, 1)
+		if not h.alive() or h.state == Whole.LIES:
+			break
+		fast = maxf(fast, (h.middle() - last).slide(Vector3.UP).length() * 120.0)
+		last = h.middle()
+	print("beside him who lies: ", (last - at).slide(Vector3.UP).length(), " m, ", fast, " m/s, ", h.row)
+	t.check(h.alive() and h.state == Whole.LIES and _free(w, h) == "", "it lies beside him")
+	t.check(fast < float(Whole.cfg().aside_mps) + 0.1, "and went there at %.1f m/s" % fast)
+	await Kit.close(self, m)
+
+
+func test_who_stands_on_it_comes_down_with_it() -> void:
+	for high: float in [0.25, 1.0]:
+		var m := await _open()
+		var w: Whole = Whole.of(m.court)
+		var b := Furniture.build(m.court, "round", OPEN, 0.0, false)
+		var f := m.wizard(1).f
+		f.teleport(OPEN + Vector3.UP * 0.92, true)
+		await Kit.steps(self, 60)
+		var hand := _hand(m)
+		var h := w.take(b, hand, 0)
+		t.check(h != null and h.riders.has(f), "he stands on it")
+		var x := b.global_transform
+		for i in 120:
+			w.carry(h, x.translated(Vector3.UP * high * i / 119.0))
+			await Kit.steps(self, 1)
+		hand.free()
+		var down := 0
+		for i in 240:
+			await Kit.steps(self, 1)
+			down += int(f.state != "stand")
+		print("rider down from ", high, ": ", h.row, " he was off his feet ", down / 120.0, " s, at ", f.torso.global_position, " lost ", f.parts.map(func(p: VoxelPart) -> int: return p.fx.size() - p.alive_count), " blood ", f.blood)
+		t.check(h.alive() and h.state == Whole.LIES and b.global_position.distance_to(OPEN) < 0.1, "from %.2f m it comes down whole, where it was" % high)
+		t.check(not h.row.has("man") and f.alive and f.parts.all(func(p: VoxelPart) -> bool: return p.alive_count == p.fx.size()), "it does not strike its own rider")
+		t.check(f.state == "stand" and absf(f.ground_level - 0.9) < 0.05, "he lands on it, on his feet: %s over %.2f" % [f.torso.global_position, f.ground_level])
+		await Kit.close(self, m)
+
+
+func test_two_let_down_at_once_lie_side_by_side_and_what_comes_meanwhile_is_seen() -> void:
+	var m := await _open()
+	var w: Whole = Whole.of(m.court)
+	var a := Furniture.build(m.court, "round", OPEN + Vector3.LEFT * 3.0, 0.0, false)
+	var b := Furniture.build(m.court, "round", OPEN + Vector3.RIGHT * 2.6, 0.0, false)
+	await Kit.steps(self, 2)
+	var h := w.take(a, _hand(m), 0)
+	var k := w.take(b, _hand(m), 1)
+	w.move(h, Transform3D(Basis.IDENTITY, OPEN + Vector3.UP * 0.5))
+	w.move(k, Transform3D(Basis.IDENTITY, OPEN + Vector3(0.3, 1.9, 0)))
+	w.lay(h)
+	w.lay(k)
+	await _rest(h)
+	await _rest(k)
+	t.check(h.alive() and k.alive() and _free(w, h) == "" and _free(w, k) == "", "neither in the other: %s %s" % [a.global_position, b.global_position])
+	# A box is set under it while it falls.
+	k = w.take(b, _hand(m), 1)
+	w.move(k, Transform3D(Basis.IDENTITY, OPEN + Vector3(-2.6, 2.4, 0.3)))
+	w.lay(k)
+	await Kit.steps(self, 8)
+	Furniture.build(m.court, "stool", OPEN + Vector3(-2.6, 0, 0.3), 0.0, false)
+	await _rest(k)
+	t.check(not k.alive() or _free(w, k) == "", "nor in what was set there meanwhile: %s" % [k.row])
+	await Kit.close(self, m)
+
+
+func _rest(h: Whole.Held) -> void:
+	for i in 300:
+		if not h.alive() or h.state == Whole.LIES:
+			break
+		await Kit.steps(self, 1)
+	await Kit.steps(self, 3)
+
+
+func test_a_blow_it_took_stays_and_a_second_hand_may_strike_the_same_man() -> void:
+	var m := await _open()
+	var w: Whole = Whole.of(m.court)
+	var f := m.wizard(1).f
+	var b := w.bring("round", OPEN + Vector3.LEFT * 1.5, 0.0)
+	var hp := b.hp
+	var h := w.take(b, _hand(m), 0, {"hp": 60.0})
+	t.eq(b.hp, 60.0, "held with less")
+	w.move(h, b.global_transform.translated(Vector3.UP * 0.4))
+	h.by = null      # (nobody answers this blow)
+	b.struck(b.global_position + Vector3.UP * 0.8, 20.0, Vector3.RIGHT)
+	var lost := 60.0 - b.hp
+	h.by = _hand(m)
+	h.hit[f.get_instance_id()] = 0.1     # (it has struck him once)
+	w.lay(h)
+	await _rest(h)
+	t.check(lost > 1.0 and absf(b.hp - (hp - lost)) < 0.01, "%.1f of %.1f left after a blow of %.1f" % [b.hp, hp, lost])
+	f.teleport(OPEN + Vector3.RIGHT * 1.5)
+	await Kit.steps(self, 40)
+	h = w.take(b, _hand(m), 0)
+	t.check(h.hit.is_empty() and h.age == 0.0 and h.home.origin.is_equal_approx(b.global_position), "a new hand, a new story")
+	w.move(h, b.global_transform.translated(Vector3.UP * 0.7))
+	w.hurl(h, Vector3(8.0, 1.5, 0))
+	await Kit.steps(self, 110)
+	t.check(h.row.get("felled", false), "the same man again: %s" % [h.row])
+	await Kit.close(self, m)
+
+
+func test_exams_the_campaign_and_beasts_leave_the_hall_as_it_is() -> void:
+	var m := await _open()
+	var w: Whole = Whole.of(m.court)
+	t.check(w.halls_own(), "a friends' room moves it")
+	m.set_physics_process(false)
+	for k: String in Whole.CLOSED:
+		m.opts[k] = true
+		t.check(not w.halls_own() and w.find(Vector3.ZERO, 30.0).is_empty(), k + ": nothing of the hall's")
+		m.opts[k] = false
+	t.check(preload("res://scripts/ordan/hub/chapter_duel.gd").options(1).get("campaign", false), "a chapter's duel says what it is")
+	await Kit.close(self, m)
+
+
 func test_a_guest_sees_the_same_and_a_late_one_the_same_room() -> void:
 	var m := await _open()
 	var world := World.new()
@@ -334,8 +492,9 @@ func test_a_guest_sees_the_same_and_a_late_one_the_same_room() -> void:
 	t.check(b.global_transform.origin.distance_to((path[199] as Transform3D).origin) < 0.001 and not b.broken, "and at last the same place")
 	var twin: Variant = world._props.back()
 	t.check(is_instance_valid(twin) and twin.has_meta(Whole.OWN) and twin.global_position.distance_to(at.origin) < 0.001, "the spell's own table stands there too")
-	for bad: Array in [["whole", 5, "at", Vector3.ZERO, 1.0, true], ["whole", 99999, "lay", Vector3.ZERO, Quaternion.IDENTITY, true],
-			["whole", index, "jump", Vector3.ZERO, Quaternion.IDENTITY, true], ["whole", 300, "new", "piano", 2, Vector3.ZERO, 0.0], ["whole", index, "at", Vector3(NAN, 0, 0), Quaternion.IDENTITY, true]]:
+	for bad: Array in [["whole", 5, "at", Vector3.ZERO, 1.0, true, 1.0], ["whole", 99999, "lay", Vector3.ZERO, Quaternion.IDENTITY, true, 1.0],
+			["whole", index, "jump", Vector3.ZERO, Quaternion.IDENTITY, true, 1.0], ["whole", 300, "new", "piano", 2, Vector3.ZERO, 0.0], ["whole", index, "at", Vector3(NAN, 0, 0), Quaternion.IDENTITY, true, 1.0],
+			["whole", index, "at", Vector3.ZERO, Quaternion.IDENTITY, true, 9.0], ["whole", index, "at", Vector3.ZERO, Quaternion.IDENTITY, true, NAN], ["whole", index, "at", Vector3.ZERO, Quaternion.IDENTITY, true]]:
 		t.check(not world.apply([bad]), "refused: %s" % [bad])
 	await Kit.close(self, m)
 
@@ -346,3 +505,50 @@ func test_a_guest_sees_the_same_and_a_late_one_the_same_room() -> void:
 	t.check(world.apply(late), "who comes late: %d rows" % late.size())
 	t.check((world._props[index] as Breakable).global_position.distance_to((path[199] as Transform3D).origin) < 0.001, "finds the hall as it is")
 	await Kit.close(self, m)
+
+
+## A large stool is as large for a guest, at once and for one who comes late, and its pieces are of its size.
+func test_its_size_is_told_and_its_pieces_have_it() -> void:
+	var m := await _open()
+	var world := World.new()
+	world.bind(m, true)
+	world.drain()
+	var w: Whole = Whole.of(m.court)
+	var b := w.bring("stool", OPEN, 0.0)
+	var h := w.take(b, _hand(m), 0)
+	var small := b.global_transform
+	w.move(h, small.translated(Vector3.UP * 0.8))
+	for i in 30:
+		w.grow(h, 1.0 + 1.5 * i / 29.0)
+		await Kit.steps(self, 1)
+	w.lay(h)
+	await _rest(h)
+	var tall := h.tall
+	t.check(absf(h.size - 2.5) < 0.001 and tall > 1.0, "the host's: %.2f m" % tall)
+	var rows := world.drain().filter(func(r: Array) -> bool: return r[0] == "whole")
+	world.again()
+	var late := world.drain().filter(func(r: Array) -> bool: return r[0] == "whole")
+	b.struck(b.global_position + Vector3.UP * 0.9, 300.0, Vector3.RIGHT)
+	var boards: Array = b.call(&"fresh_mess").bodies.filter(func(r: Dictionary) -> bool: return is_instance_valid(r.p))
+	var wide := 0.0
+	for r: Dictionary in boards:
+		for cs: Node in r.p.get_children():
+			if cs is CollisionShape3D:
+				for p: Vector3 in Whole._corners(cs.shape):
+					wide = maxf(wide, p.length())
+	t.check(not boards.is_empty() and wide > 0.3 * 2.5 * 0.5, "its pieces are large: %d, %.2f m" % [boards.size(), wide])
+	await Kit.close(self, m)
+	for told: Array in [rows, late]:
+		m = Kit.start(self, {"mode": "net", "party": true, "replica": true})
+		await Kit.steps(self, 4)
+		world = World.new()
+		world.bind(m, false)
+		t.check(world.apply(bytes_to_var(var_to_bytes(told))), "%d rows" % told.size())
+		var q := Whole.Held.new()
+		q.b = world._props.back()
+		Whole.measure(q)
+		t.check(absf(q.tall - tall) < 0.01, "the guest's: %.2f m" % q.tall)
+		await Kit.steps(self, 2)
+		var hit: Dictionary = Whole.of(m.court).ray(q.b.global_position + Vector3.UP * 3.0, q.b.global_position, VoxelPart.LAYER_WORLD)
+		t.check(hit.get("collider") == q.b and absf(hit.position.y - q.b.global_position.y - tall) < 0.05, "and as solid")
+		await Kit.close(self, m)

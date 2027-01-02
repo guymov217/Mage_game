@@ -14,6 +14,7 @@ var along := Vector3.ZERO
 var handed := {}             # body id -> {body, to, t, mps} on his way along the row or round the ring
 var spun := 0
 var stand := Vector3.ZERO    # where the thing chosen last stands up
+var bend := Vector3.INF      # and the corner it goes round on its way (INF: none)
 var _last := -9.0
 
 
@@ -44,34 +45,68 @@ func _small(b: Breakable, size: Vector3) -> bool:
 	return maxf(size.x, maxf(size.y, size.z)) < 0.75 and minf(size.x, size.z) > 0.2
 
 
-## The nearest of the hall's that has room to stand up and a free way to `to` which does not lead through the caster. Where it is
-## to stand up is left in `stand`: a table against a column comes out from it first.
+## The nearest of the hall's that has room to stand up and a free way to `to` which does not lead through the caster: straight if
+## one has that, else round one corner by a point of the lane (`bend`). Where it is to stand up is left in `stand`: a table against
+## a column comes out from it first.
 func _hall(from: Vector3, reach: float, to: Vector3, ok: Callable) -> Breakable:
-	for b: Breakable in mover.find(from, reach, ok, null, source.slot):
-		if not to.is_finite():
-			return b
+	bend = Vector3.INF
+	var near_ := mover.find(from, reach, ok, null, source.slot)
+	if not to.is_finite():
+		return near_[0] if not near_.is_empty() else null
+	var rows := []      # [thing, its radius, where it may stand up]
+	for b: Breakable in near_.slice(0, 4):
 		var box := _box(b)
 		var r := maxf(box.size.x, box.size.z) * 0.5
 		var skip: Array[RID] = [b.get_rid()]
 		var mid := b.global_transform * Vector3(box.get_center().x, 0, box.get_center().z)
+		var stands := []
 		for k in 33:
 			var off: Vector3 = Vector3.ZERO if k == 0 else Vector3(cos(TAU * k / 8.0), 0, sin(TAU * k / 8.0)) * float([0.45, 0.85, 1.5, 2.2][(k - 1) / 8])
-			var a := mid + off
-			if k > 8 and not _free_way(mid + off * 0.4, off * 0.6, 0.3, skip):
+			if k > 8 and (not _free_way(mid + off * 0.4, off * 0.6, 0.3, skip) or stands.size() > 3):
 				continue
-			var d := (to - a).slide(UP)
-			if d.length() < 1.2:
-				break
-			if d.length() > float(cfg.hall_m):
+			if not _free_way(mid + off, Vector3.ZERO, r, skip):
 				continue
-			var me := (source.torso.global_position - a).slide(UP)
-			var on := me.dot(d.normalized())
-			if on > -0.5 and on < d.length() and absf(me.cross(d.normalized()).y) < r + float(cfg.clear_m):
-				continue
-			if _free_way(a, d.limit_length(maxf(0.1, d.length() - r - 0.2)), r, skip):
-				stand = a
+			if (to - mid - off).slide(UP).length() < float(cfg.hall_m) and _leg(mid + off, to, r, skip, r + 0.2):
+				stand = mid + off
 				return b
+			stands.append(mid + off)
+		rows.append([b, r, stands, skip])
+	for row: Array in rows:
+		if _round_corner(row[2], to, row[1], row[3]):
+			return row[0]
 	return null
+
+
+## A way in two legs, from one of `stands` by a point of the lane or beside him and on to `to`: `stand` and `bend`.
+func _round_corner(stands: Array, to: Vector3, r: float, skip: Array[RID]) -> bool:
+	var a := feet_point()
+	var line := (to - a).slide(UP)
+	var side_ := line.cross(UP).normalized()
+	var ways := []
+	for on: float in [0.35, 0.5, 0.2, 0.65, 0.8, 1.0, 1.2]:
+		for wide: float in [0.0, 0.9, -0.9, 1.8, -1.8, 2.7, -2.7, 3.6, -3.6]:
+			var p := a + line * on + side_ * wide
+			if (to - p).slide(UP).length() > 1.6 and _free_way(p, Vector3.ZERO, r, skip) and _leg(p, to, r, skip, r + 0.2):
+				ways.append(p)
+	for s: Vector3 in stands.slice(0, 4):
+		for p: Vector3 in ways:
+			if s.distance_to(p) > 0.8 and s.distance_to(p) + p.distance_to(to) < float(cfg.hall_m) + 2.0 and _leg(s, p, r, skip):
+				stand = s
+				bend = p
+				return true
+	return false
+
+
+## One straight leg of its way, free of the hall and of its caster. `short`: it need not come quite there.
+func _leg(a: Vector3, to: Vector3, r: float, skip: Array[RID], short := 0.0) -> bool:
+	var d := (to - a).slide(UP)
+	if d.length() < 1.2:
+		return false
+	var me := (source.torso.global_position - a).slide(UP)
+	var on := me.dot(d.normalized())
+	if on > -0.5 and on < d.length() and absf(me.cross(d.normalized()).y) < r + float(cfg.clear_m):
+		return false
+	return _free_way(a, d.limit_length(maxf(0.1, d.length() - short)), r, skip)
 
 
 ## A turning thing of that radius can go from `a` along `d`.
@@ -110,22 +145,25 @@ func _table(to: Vector3, reach := -1.0) -> Breakable:
 	if b != null:
 		note("hall", b.get_instance_id())
 		return b
+	bend = Vector3.INF
+	# Beside him, from where it has a free way, straight or round a corner; where there is none at all, simply beside him.
 	var f := flat_aim()
-	# Beside him, from where it has a free way; where there is none at all, simply beside him.
-	for pass_ in 2:
-		for a: float in [1.1, -1.1, 0.75, -0.75, 1.5, -1.5, 2.0, -2.0]:
-			for far: float in [1.55, 2.2]:
-				var spot := feet_point() + f.rotated(UP, a * -side) * far
-				var d := (to - spot).slide(UP)
-				if pass_ == 0 and not _free_way(spot, d.limit_length(maxf(0.1, d.length() - 0.95)), 0.75, []):
-					continue
-				if not sees(source.torso.global_position, spot + UP * 0.7):
-					continue
-				b = mover.bring("round", ground(spot + UP * 0.4), ev.caster.face_yaw)
-				if b != null:
-					stand = b.global_position
-					note("own", b.get_instance_id())
-					return b
+	var spots := []
+	for a: float in [1.1, -1.1, 0.75, -0.75, 1.5, -1.5, 2.0, -2.0]:
+		for far: float in [1.55, 2.2]:
+			var spot := feet_point() + f.rotated(UP, a * -side) * far
+			if sees(source.torso.global_position, spot + UP * 0.7) and _free_way(spot, Vector3.ZERO, 0.75, []):
+				spots.append(spot)
+	var first := spots.filter(func(p: Vector3) -> bool: return _free_way(p, (to - p).slide(UP).limit_length(maxf(0.1, (to - p).slide(UP).length() - 0.95)), 0.75, []))
+	if first.is_empty() and _round_corner(spots, to, 0.75, []):
+		first = [stand]
+	for spot: Vector3 in first + spots:
+		b = mover.bring("round", ground(spot + UP * 0.4), ev.caster.face_yaw)
+		if b != null:
+			stand = b.global_position
+			note("own", b.get_instance_id())
+			return b
+		bend = Vector3.INF
 	note("no_room")
 	return null
 
@@ -171,7 +209,7 @@ func bolt() -> void:
 		to = feet_point() + flat_aim() * 6.0
 	var b := _table(to)
 	if b != null:
-		_spin(b, {"way": to - stand, "at": stand, "m": maxf(float(cfg.run_m), (to - stand).slide(UP).length() + 0.5)})
+		_spin(b, {"way": to - stand, "at": stand, "m": maxf(float(cfg.run_m), (to - stand).slide(UP).length() + 0.5), "bend": bend, "to": to})
 
 
 ## Up to four small round things low over the floor in a fan: each one ankle.

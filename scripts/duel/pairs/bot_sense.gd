@@ -6,6 +6,7 @@ extends RefCounted
 const Ice := preload("res://scripts/duel/pairs/crystal.gd")
 const Bones := preload("res://scripts/duel/pairs/bonesetter.gd")
 const Growth := preload("res://scripts/duel/pairs/growth.gd")
+const Coin := preload("res://scripts/duel/pairs/coin_spin.gd")
 const UP := Vector3.UP
 var bot: DuelBot
 var home: Node
@@ -59,6 +60,8 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 	var last: Variant = home.last
 	if is_instance_valid(last) and last.source == bot.wizard.f and last.age < float(cfg.follow_s) and last.told.has("paid_off"):
 		return plain      # (the pair has opened him: now the plain blow that ends it)
+	if plain.get("ending", "") == "bolt" and coin(me, foe).is_finite():
+		return plain      # (the plain Bolt is quick, and sends it back)
 	if not draws or float(me.mana) < float(cfg.mana) or me.down or not foe.has("drawing") or rng.randf() >= float((cfg.draw_p as Array)[bot.tier - 1]):
 		return plain
 	var held: Array = home.in_book(symbols, bot.caster.forms_allowed)
@@ -125,6 +128,23 @@ func gate_target(normal: Vector3, plan: Dictionary, school: String, form: String
 	var foot: Vector3 = foe.pos + drift
 	foot.y = float(me.floor_y)
 	return foot
+
+
+## A table that rings down beside him, between him and his foe (Spinner's coin): whoever strikes it sends it off along his blow.
+## He has to have seen it first. INF: none.
+func coin(me: Dictionary, foe: Dictionary) -> Vector3:
+	var mover := bot.court.get_node_or_null(^"WholeMover")
+	if mover == null or not foe.has("pos"):
+		return Vector3.INF
+	var to := ((foe.pos as Vector3) - (me.pos as Vector3)).slide(UP)
+	for h: RefCounted in mover.held.values():
+		var c: Variant = h.by
+		if not is_instance_valid(c) or not c is Coin or c.state != Coin.COIN or c.t < float(bot.brain.rank.reaction_s) or c.t > float(c.cfg.coin_s) - 0.4:
+			continue
+		var d: Vector3 = (h.middle() - (me.pos as Vector3)).slide(UP)
+		if d.length() < float(c.cfg.bot_coin_m) + c.half and d.length() < to.length() and d.normalized().dot(to.normalized()) > 0.8:
+			return h.middle()
+	return Vector3.INF
 
 
 ## Every pair whose moment this is: {pair, form, why, arm}. The rows of data/pairs.json say when; the first that holds counts.

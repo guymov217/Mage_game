@@ -36,6 +36,8 @@ var q0 := Quaternion.IDENTITY
 var way := Vector3.FORWARD
 var left := 8.0               # metres to go
 var mps := 5.5
+var bend := Vector3.INF       # first it goes there, then to `to` (INF: straight)
+var to := Vector3.ZERO
 var then := RUN               # after STAND
 var light := false            # a stool, a bucket: one ankle, no flight
 var turned := false           # somebody has sent it off his own way
@@ -54,7 +56,7 @@ var _shed := INF
 
 
 ## It takes `b` for `c` (the pair's cast); null when somebody has it or there is no standing room for it. `o`: {way, side: 1 to the
-## right of `way` and -1 to the left, at: where it is to stand up, then, m, mps, wait}
+## right of `way` and -1 to the left, at: where it is to stand up, then, m, mps, wait, bend, to: round a corner}
 static func take(c: Node, b: Breakable, o := {}) -> Node3D:
 	var s := new()
 	s.cast = c
@@ -86,6 +88,10 @@ func _begin(o: Dictionary) -> void:
 	from.y = floor_.y if floor_.is_finite() else h.b.global_position.y
 	at = o.get("at", from)
 	way = (o.get("way", cast.flat_aim()) as Vector3).slide(UP).normalized()
+	bend = o.get("bend", Vector3.INF)
+	to = o.get("to", at)
+	if bend.is_finite():
+		way = (bend - at).slide(UP).normalized()
 	w = -float(o.get("side", 1.0)) * minf(float(cfg.edge_mps) / half, float(cfg.turn_max) * TAU)
 	then = int(o.get("then", RUN))
 	left = float(o.get("m", cfg.run_m))
@@ -221,6 +227,12 @@ func _run(dt: float) -> void:
 		if v <= 0.01:
 			ring()
 			return
+	if bend.is_finite() and (bend - at).slide(UP).dot(way) <= v * dt:
+		# Round the corner, and on to him.
+		bend = Vector3.INF
+		way = (to - at).slide(UP).normalized()
+		left = maxf(float(cfg.run_m), (to - at).slide(UP).length() + 0.5)
+		cast.note("bends", at)
 	var next := at + way * v * dt
 	var wall := bar(next)
 	if not wall.is_empty():
@@ -267,6 +279,7 @@ func bar(there: Vector3, r := -1.0) -> Dictionary:
 func _glance(wall: Dictionary) -> void:
 	var n: Vector3 = wall.n
 	glances += 1
+	bend = Vector3.INF
 	cast.note("glanced", [wall.point, wall.thing])
 	cast.cue("log_land", wall.point)
 	_puff = 1.0
@@ -547,6 +560,7 @@ func _sent(dir: Vector3, on: Vector3) -> void:
 			best = d.normalized().dot(dir)
 			h.slot = f.slot
 	turned = true
+	bend = Vector3.INF
 	way = dir
 	left = float(cfg.send_m)
 	mps = float(cfg.send_mps)

@@ -476,7 +476,7 @@ func _land(s: Thing) -> void:
 		return
 	_settle(s)
 	s.row.s = s.age
-	s.b.hp = s.hp
+	mover.give_back(s)
 	s.b.struck(s.b.global_position + Vector3.UP * s.tall * 0.8, float(cfg().land_J), Vector3.DOWN)
 	Furnish._stands_on(duel.court, s.b.global_position, s.b)
 

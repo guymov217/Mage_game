@@ -88,6 +88,12 @@ func _pan(m: DuelMatch, coin: Variant, notes: Dictionary, back: bool) -> void:
 	elif notes.has("glanced") or coin.state == Coin.COIN:
 		goal = thing.lerp(m.wizard(0 if back else 1).f.torso.global_position, 0.45)
 		goal.y = 0.9
+	if OS.has_environment("DBG_CLOSE") and notes.has("swept"):
+		var f := m.wizard(1).f
+		var hip: Vector3 = (f.by_name["shinL"].global_position + f.by_name["shinR"].global_position) * 0.5
+		cam_to = hip
+		cam_at = hip + Vector3(-0.5, 1.0, 1.1)
+		return
 	cam_to = cam_to.lerp(goal, 0.075 if notes.has("swept") and not back else 0.035)
 
 

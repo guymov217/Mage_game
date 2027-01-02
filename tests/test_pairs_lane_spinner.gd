@@ -304,6 +304,7 @@ func test_in_every_hall() -> void:
 				print(arena, " lane at z ", z, " tables ", w.find(m.wizard(0).f.torso.global_position, 8.0).map(func(b: Breakable) -> String: return "%s %s" % [b.model, b.global_position.snappedf(0.1)]))
 				break
 		await Kit.steps(self, 40)
+		print(arena, " he ", m.wizard(0).f.torso.global_position.snappedf(0.1), " foe ", m.wizard(1).f.torso.global_position.snappedf(0.1), " tables ", Whole.of(m.court).find(m.wizard(0).f.torso.global_position, 9.0).map(func(b: Breakable) -> String: return "%s %s" % [b.model, b.global_position.snappedf(0.1)]))
 		var c := await cast_pair(m, BOOK[ID], "bolt", m.wizard(1).f.torso.global_position)
 		if t.check(c != null, arena + ": drawn and paid"):
 			var notes: Dictionary = c.told
@@ -320,8 +321,66 @@ func test_in_every_hall() -> void:
 				var w: Whole = Whole.of(m.court)
 				t.check(w.touching(h, b.global_transform, VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY, [b.get_rid()], 1, 0.04).is_empty(), arena + ": it lies free")
 		await Kit.close(self, m)
-	t.check(took >= 2, "the hall's own table in %d of 7" % took)
+	t.check(took >= 5, "the hall's own table in %d of 7 (the graveyard has coffins, the market stalls)" % took)
 	t.check(swept >= 4, "it reached him in %d of 7" % swept)
+
+
+## It claps down where it rang, in every hall, and at no step does it leap.
+func test_the_clap_stays_where_it_rang() -> void:
+	for arena: String in preload("res://scripts/duel/duel_arenas.gd").SOCIAL:
+		var m := await lab_match(BOOK[ID], {"arena": arena})
+		await lane(m, 7.0, 5.0)
+		await _tea(m)
+		var c := await _bolt(m)
+		if c == null:
+			await Kit.close(self, m)
+			continue
+		var coin := _coin(c)
+		var h: Whole.Held = coin.h
+		var notes: Dictionary = c.told
+		await until(HZ * 7, func() -> bool: return notes.has("clapped") or not h.alive())
+		if t.check(h.alive(), arena + ": whole at its clap"):
+			var at := h.middle()
+			var last := at
+			var fast := 0.0
+			for i in HZ:
+				await Kit.steps(self, 1)
+				if not h.alive():
+					break
+				fast = maxf(fast, (h.middle() - last).length() * HZ)
+				last = h.middle()
+			var far := (last - at).slide(UP).length()
+			print("CLAP ", arena, " ", snappedf(far, 0.001), " m, ", snappedf(fast, 0.01), " m/s ", h.row.get("met"))
+			t.check(h.alive() and h.state == Whole.LIES, arena + ": it lies")
+			t.check(fast < 3.0, "%s: no leap, %.1f m/s, %.2f m" % [arena, fast, far])
+		await Kit.close(self, m)
+
+
+## A good bot sees the coin beside him and strikes it back at who sent it.
+func test_a_bot_strikes_the_coin() -> void:
+	var m := await duel({"foe": "bot", "bot_tier": 5})
+	await lane(m, 7.0, 5.0)
+	if t.check(await until(HZ, func(): return m.bot._pairs != null), "book ready"):
+		m.bot.set_physics_process(false)
+		var w: Whole = Whole.of(m.court)
+		var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+		var foe := {"pos": m.wizard(0).f.torso.global_position, "vel": Vector3.ZERO, "slot": 0}
+		t.check(not m.bot._pairs.coin(me, foe).is_finite(), "none yet")
+		var c := await cast_pair(m, BOOK[ID], "bolt", m.wizard(1).f.torso.global_position + Vector3.LEFT * 2.0)
+		if t.check(c != null and _coin(c) != null, "cast"):
+			var coin := _coin(c)
+			coin.at = foot_of(m.wizard(1).f) + Vector3.LEFT * 1.6
+			coin.ring()
+			await Kit.steps(self, 4)
+			t.check(not m.bot._pairs.coin(me, foe).is_finite(), "he has not seen it yet")
+			await Kit.steps(self, int(HZ * (float(m.bot.brain.rank.reaction_s) + 0.1)))
+			var at: Vector3 = m.bot._pairs.coin(me, foe)
+			print("COIN ", coin.state, " t ", coin.t, " at ", coin.at, " me ", me.pos, " foe ", foe.pos, " held ", w.held.size(), " react ", m.bot.brain.rank.reaction_s, " ", c.told.keys())
+			t.check(at.is_finite() and at.distance_to(coin.h.middle()) < 0.01, "then he aims at it: %s" % at)
+			foe.pos = me.pos + Vector3.RIGHT * 6.0
+			t.check(not m.bot._pairs.coin(me, foe).is_finite(), "not when his foe is on the other side")
+			t.check(w.held.size() == 1, "one thing")
+	await Kit.close(self, m)
 
 
 func test_ranked_it_moves_nothing_of_the_halls() -> void:
