@@ -65,7 +65,8 @@ func _prewarm() -> void:
 		var f: Fighter = (w as Wizard).f
 		for p in f.parts:
 			if is_instance_valid(p) and not p.has_meta("cloth") and ClothLayout.of_part(p) != null:
-				surface(p)
+				surface(p).lay.ready_lists()
+				p.local_positions()
 				k += 1
 				if k >= Tuning.i("cloth.warm_per_step"):
 					return
@@ -538,15 +539,13 @@ func _cut(f: Fighter, surf: ClothSurface, o: Dictionary) -> int:
 	var back := float(o.back)
 	var by_region := {}
 	var reach2 := (half + back + w) * (half + back + w)
-	var regions: Array = L.loose.keys()
-	regions.sort()
-	for lr: int in regions:
-		for s in L.near_plane(lr, c, n, w):
-			if surf.opened(s) or L.pos[s].distance_squared_to(c) > reach2:
+	if not L.loose.is_empty():
+		for s in L.near_plane(c, n, w):
+			if not L.is_loose(s) or surf.opened(s) or L.pos[s].distance_squared_to(c) > reach2:
 				continue
 			var d := L.pos[s] - c
 			var al := d.dot(ld)
-			if absf(d.dot(n)) < w and absf(d.dot(a)) <= half and al >= -back and al <= L.fsz * 2.0:
+			if absf(d.dot(a)) <= half and al >= -back and al <= L.fsz * 2.0:
 				var r := ClothLayout.region(L.cl[s])
 				if not by_region.has(r):
 					by_region[r] = []
@@ -663,54 +662,43 @@ func _ring(surf: ClothSurface, v: PackedInt32Array) -> int:
 static func ring_cells(surf: ClothSurface, v: PackedInt32Array) -> PackedInt32Array:
 	var L := surf.lay
 	var p := surf.p
-	var r := L.fsz * Tuning.f("cloth.wound_frame_cells") + p.vf * p.part_scale * 0.5
-	# (Cells near a removed voxel: looked for by blocks of two, each cell then measured against its own blocks' voxels alone.)
-	var blocks := {}   # block -> its removed voxels
-	var gone := {}
-	for i in v:
-		var key := Vector3i(p.fx[i] / 2, p.fy[i] / 2, p.fz[i] / 2)
-		var row: PackedInt32Array = blocks.get(key, PackedInt32Array())
-		row.append(i)
-		blocks[key] = row
-		gone[i] = true
-	var cells := {}    # cell -> the blocks it is near
-	for key: Vector3i in blocks:
-		for s in L.near(p.local_of(blocks[key][0]), r + p.vf * p.part_scale):
-			(cells.get_or_add(s, []) as Array).append(key)
-	# (And every cell that lies over a removed voxel, a loose sleeve's that hangs past the coarse search included: a cut at
-	# any angle (body/sever-anything) takes voxels under the sleeve's far cells, and no wound lies under whole cloth.)
-	for i in v:
-		var key := Vector3i(p.fx[i] / 2, p.fy[i] / 2, p.fz[i] / 2)
-		for s in L.cells_over(i):
-			(cells.get_or_add(s, []) as Array).append(key)
-	var arr := PackedInt32Array(cells.keys())
-	arr.sort()
+	var vox := p.vf * p.part_scale
+	var r := L.fsz * Tuning.f("cloth.wound_frame_cells") + vox * 0.5
+	# Every cell that lies over a removed voxel, a loose sleeve's that hangs far from it included: a cut at any angle
+	# (body/sever-anything) takes voxels under the sleeve's far cells, and no wound lies under whole cloth.
 	var keep := PackedInt32Array()
+	var skip := PackedByteArray()
+	skip.resize(L.n)
 	var lps := p.local_positions()
-	var far := r + p.vf * p.part_scale * 1.8   # (a block's corners are 1.74 voxels apart)
-	for s in arr:
-		if gone.has(L.par[s]):
-			keep.append(s)
-			continue
-		var found := false
-		for key: Vector3i in cells[s]:
-			for i in blocks[key]:
-				if L.pos[s].distance_squared_to(lps[i]) <= r * r:
-					found = true
-					break
-			if found:
-				break
-		if not found:   # (a block whose own search stopped short of this cell: its far corner may still be near enough)
-			for key: Vector3i in blocks:
-				if L.pos[s].distance_squared_to(lps[blocks[key][0]]) <= far * far:
-					for i in blocks[key]:
-						if L.pos[s].distance_squared_to(lps[i]) <= r * r:
-							found = true
-							break
-				if found:
-					break
-		if found:
-			keep.append(s)
+	var at := PackedVector3Array()
+	var blocks := {}   # (blocks of two: the place of the first voxel gone in each)
+	var first := PackedVector3Array()
+	for i in v:
+		for s: int in L.cells_over(i):
+			if skip[s] == 0:
+				skip[s] = 1
+				keep.append(s)
+		at.append(lps[i])
+		var key := Vector3i(p.fx[i] / 2, p.fy[i] / 2, p.fz[i] / 2)
+		if not blocks.has(key):
+			blocks[key] = p.local_of(i)
+		first.append(blocks[key])
+	# And the cells near one, no further from some block's first voxel than a voxel more.
+	var by := []
+	var near := L.near_any(at, r, skip, by)
+	var rest := PackedInt32Array()
+	var far2 := (r + vox) * (r + vox)
+	for q in near.size():
+		if L.pos[near[q]].distance_squared_to(first[by[0][q]]) <= far2:
+			keep.append(near[q])
+		else:
+			rest.append(near[q])
+	if not rest.is_empty():
+		skip.fill(1)
+		for s in rest:
+			skip[s] = 0
+		keep.append_array(L.near_any(PackedVector3Array(blocks.values()), r + vox, skip))
+	keep.sort()
 	return keep
 
 
@@ -832,37 +820,37 @@ func _hat_ops(f: Fighter, lp: Vector3, ld: Vector3, a: Vector3, n: Vector3, type
 ## away and falls (the cone above the plane, on the side away from his head).
 func _hat_cut(f: Fighter, surf: ClothSurface, o: Dictionary) -> int:
 	var L := surf.lay
+	var pos := L.pos
 	var c: Vector3 = o.c
 	var n: Vector3 = o.n
 	var w := float(o.wd)
+	var side := signf((pos[L.top_at] - c).dot(n))   # (the side of the plane the hat's top is on)
+	var brim := roundi(Tuning.f("cloth.hat_brim_t") * 255.0)
 	var slab := PackedInt32Array()
+	var off := PackedInt32Array()
 	var tips := 0
-	for s in L.n:
-		if surf.opened(s):
-			continue
-		var d := (L.pos[s] - c).dot(n)
-		if absf(d) < w:
-			slab.append(s)
-			if ClothLayout.region(L.cl[s]) == ClothLayout.R_HAT_TIP:
-				tips += 1
-	var k := 0
-	if tips > 0:
-		# The side of the plane the hat's top is on.
-		var top := -1
-		var hi := -INF
-		for s in L.n:
-			if L.pos[s].y > hi:
-				hi = L.pos[s].y
-				top = s
-		var side := signf((L.pos[top] - c).dot(n))
-		var off := PackedInt32Array()
-		for s in L.n:
-			if not surf.opened(s) and (L.pos[s] - c).dot(n) * side >= w and ClothLayout.tq(L.cl[s]) >= roundi(Tuning.f("cloth.hat_brim_t") * 255.0):
+	var rad := L.bsz * 0.8661
+	for b in L.rooms.size():
+		var far := (L.room_mid[b] - c).dot(n)
+		if absf(far) >= w + rad and far * side < 0.0:
+			continue   # (all of it under the cut)
+		for s in L.rooms[b]:
+			if surf.opened(s):
+				continue
+			var d := (pos[s] - c).dot(n)
+			if absf(d) < w:
+				slab.append(s)
+				if ClothLayout.region(L.cl[s]) == ClothLayout.R_HAT_TIP:
+					tips += 1
+			if d * side >= w and ClothLayout.tq(L.cl[s]) >= brim:
 				off.append(s)
-		if not off.is_empty():
-			var bodies := _piece_cells(surf, off)
-			k += surf.open_all(off, false)
-			_spawn_piece(f, surf, bodies, "cloth")
+	slab.sort()
+	off.sort()
+	var k := 0
+	if tips > 0 and not off.is_empty():
+		var bodies := _piece_cells(surf, off)
+		k += surf.open_all(off, false)
+		_spawn_piece(f, surf, bodies, "cloth")
 	k += surf.open_all(slab)
 	return k
 

@@ -54,6 +54,7 @@ var slot_i := 0                      # the part's index in his parts (15: the ha
 var tick_phase := 0.0
 var events := 0
 var damp := false                    # wet or frost somewhere on it (the slow step dries and thaws it)
+var soaked := PackedByteArray()      # (1: SOAKED already, not looked at again)
 var damp_cells := {}                 # cell -> true: the wet or frosted ones
 
 
@@ -340,24 +341,45 @@ func open_cell(s: int) -> bool:
 	return true
 
 
+const OPEN := GONE | LINEN | FLAP
+
 ## The rim round the cells `opened` (cloth still whole within cloth.edge_cells of them): a frayed edge.
 func rim(opened_cells: PackedInt32Array) -> void:
-	var r := lay.fsz * Tuning.f("cloth.edge_cells")
-	for s in opened_cells:
-		for q in lay.near(lay.pos[s], r):
-			if not opened(q) and is_cloth(q):
-				set_flag(q, EDGE)
+	var skip := PackedByteArray()
+	skip.resize(n)
+	var at := PackedVector3Array()
+	at.resize(opened_cells.size())
+	for k in opened_cells.size():
+		skip[opened_cells[k]] = int((px[opened_cells[k] * 4] & OPEN) != 0)
+		at[k] = lay.pos[opened_cells[k]]
+	for q in lay.near_any(at, lay.fsz * Tuning.f("cloth.edge_cells"), skip):
+		var v := px[q * 4]
+		if (v & OPEN) == 0:
+			px[q * 4] = v | EDGE
+	dirty = true
 
 
-## Opens all of `cells` and frays their rim. Returns how many opened.
+## Opens all of `cells` and frays their rim. Returns how many opened. (Each as open_cell does it.)
 func open_all(cells: PackedInt32Array, fray := true) -> int:
 	var done := PackedInt32Array()
+	var cl := lay.cl
 	for s in cells:
-		if open_cell(s):
-			done.append(s)
-	if fray and not done.is_empty():
-		rim(done)
+		var c := cl[s] & 7
+		var v := px[s * 4]
+		if c == ClothLayout.NONE or (v & OPEN) != 0:
+			continue
+		if c == ClothLayout.LOOSE or hat != null:
+			px[s * 4] = (v | GONE) & ~(EDGE | BURN)
+			if hat == null and lay.par[s] >= 0:
+				lin_want[lay.par[s]] = true
+				lin_dirty = true
+		else:
+			px[s * 4] = (v | LINEN) & ~EDGE
+		done.append(s)
 	if not done.is_empty():
+		dirty = true
+		if fray:
+			rim(done)
 		events += 1
 	return done.size()
 
@@ -367,20 +389,27 @@ func open_all(cells: PackedInt32Array, fray := true) -> int:
 func open_wound(cells: PackedInt32Array) -> int:
 	var k := open_all(cells)
 	for s in cells:
-		if has(s, LINEN) and not has(s, FLAP):
-			set_flag(s, EDGE)
+		var v := px[s * 4]
+		if (v & (LINEN | FLAP)) == LINEN:
+			px[s * 4] = v | EDGE
+			dirty = true
 	# (Slantwise through the wound one sees along him under the robe, which stands a little off him: there its inside is wet with
 	# his blood. In its own dark colour that strip read as an empty robe. Only near the wound: further off a gap at a seam shows the
 	# inside of the cloth and no wound. Not a loose sleeve's or skirt's: its lining is seen whole.)
 	if k > 0 and hat == null and not FineBody.lined(p):
+		var pos := lay.pos
 		var mid := Vector3.ZERO
 		for s in cells:
-			mid += lay.pos[s] / cells.size()
+			mid += pos[s] / cells.size()
 		var r := 0.0
 		for s in cells:
-			r = maxf(r, lay.pos[s].distance_to(mid))
-		for s in lay.near(mid, r + Tuning.f("cloth.soak_inside_m") * p.part_scale):
-			set_flag(s, SOAKED)
+			r = maxf(r, pos[s].distance_to(mid))
+		if soaked.is_empty():
+			soaked.resize(n)
+		for s in lay.near_set(mid, r + Tuning.f("cloth.soak_inside_m") * p.part_scale, soaked):
+			soaked[s] = 1
+			px[s * 4] |= SOAKED
+		dirty = true
 	return k
 
 

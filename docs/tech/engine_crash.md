@@ -1,6 +1,6 @@
-# The rare native crash
+# The rare native crash, and the slow cloth step
 
-(2 Jan 2027.) Numbers were taken on a machine of four cores shared with other work.
+Two pieces of one branch (2 Jan 2027). Numbers were taken on a machine of four cores shared with other work.
 
 ## 1. The crash: two causes
 
@@ -56,3 +56,42 @@ The save's writer (works on its own copy, waited for), the trial ending's ink pl
 thread (not headless, behind mutexes), the C++ core (no threads), Jolt's jobs (inside the engine's step). Two are not in use and
 would want a look before they are: `match.gd`'s control on worker threads (`control_threads`, off), and the frame meter's census
 thread (unsafe if its node were freed while it runs; the node is never made in Ordan).
+
+## 2. The cloth step
+
+A blow's cloth took 3040 us at the median; it takes about 830 us, and every cell of cloth is as it was.
+
+`tests/cloth_speed.gd` gives the two wizards 50 blows and 8 sweeps and hashes the cloth's cells after each, and as they settle (66 hashes):
+
+| | before | after | after, without the C++ core |
+|---|---|---|---|
+| a blow's cloth, median | 3040 us | 821 to 834 us | 1714 us |
+| nine in ten under | 6303 us | 1913 to 2502 us | 3777 us |
+| the ring round the wounds, all | 118 ms | 27 ms | |
+| all hashes in one | 2320210814 | 2320210814 | 2320210814 |
+
+The third column is a machine the core was not built for: a guest there and a host here still have the same cloth, bit for bit.
+
+What it does less of:
+
+- **The ring round a wound** looked through the buckets once for each voxel gone. Now the voxels are taken in clumps
+  (`ClothLayout.near_any`): the cells round a clump are picked out once by the core's `points_near`, each voxel is measured against those
+  few, and a cell found is not looked at again. The core measures a hair differently, so it is asked a hair wider and every cell it
+  finds is measured again here with the old test. That is why nothing changes.
+- **The frayed rim** goes the same way; **the soaked inside** skips what is soaked already.
+- **A cut's search** passes over whole buckets that the plane stays clear of, and **a sweep's** walks only inside the cloth's own box.
+- **The hat's cut** passes over the buckets under the cut.
+- The lists a first blow used to stop for are made beforehand (`ClothLayout.ready_lists`, with the surfaces in `_prewarm`).
+
+The budget numbers are as they were. `test_cloth_budget` was red (3100 to 3600 us) and is green: median 911 us with the machine
+stretched x1.03. It is green **with its slack** (`cloth.budget_slack`, 4 x 300 us): the 300 us themselves are not reached. That wants the
+ring written in the C++ core, which cannot be built here.
+
+Pictures before and after (`tests/clothes.gd`: slit, sleeve, hem, ice, hat, deep, 640 x 640): no pixel differs in any of the six.
+
+### Most of a blow's hitch is elsewhere
+
+The same 44 blows take about 6 to 46 ms each, whole. The cloth is now about a tenth of it. Timed statement by statement over all of them
+(537 ms): the block of `Fighter.apply_hit` that takes the voxels out, makes the falling piece and looks for what came loose
+(`if not remove.is_empty():`) 367 ms, 68 %; `HitChips._take` 52 ms; the cloth 41 ms; the search for what an edge takes 18 ms. Which
+part of that block it is was not measured. That is where to look next if a blow is felt as a hitch.
