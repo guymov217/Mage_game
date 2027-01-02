@@ -106,6 +106,8 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   spells cause funny crashes and amusing injuries"): a funny or mixed spell brings the man INTO something, with weight, and leaves him
   an injury one sees and smiles at, in real voxels and cloth, at the place that was hit. Silly, not cruel: not more blood, not more
   damage. An impressive spell stays impressive; there the crash is great, not silly.
+  "And physical hits, of course" (Guy, the same day): crash, blow and injury come out of the real physics, mass, speed and the true point
+  of contact, never an animation laid on him; another throw gives another injury.
 - EVERY KIND OF BLOW LEAVES ITS OWN MARK (Guy, 2 Jan 2027: "and improve the damage, the hit and the tearing of the clothes from different
   blows"): blade, pierce, blunt, crash, gravel, scrape, gust, fire, lightning, frost, water and acid each tear the cloth, open the body, burst
   and move the man in a way of their own, told apart from 10 m by shape first and colour second. Cloth gives first and wider than the wound;
