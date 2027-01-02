@@ -171,10 +171,10 @@ func set_ribbons(cards: Array, page: int) -> void:
 		var two: String = card.get("school_b", "") if card.get("b", "") != "" else ""
 		var key := "ribbon %s %s" % [card.school_a, two]
 		if not _made.has(key):          # (from so far one sees the signs; the ending would only make them smaller)
-			_made[key] = ribbon(Paint.cloths(card.school_a, two, card.get("form", "")), 14, C, Vector2i.ZERO, {"ending": false, "hidden": 9})
+			_made[key] = ribbon(Paint.cloths(card.school_a, two, card.get("form", "")), 14, C, Vector2i.ZERO, {"ending": false, "hidden": 12})
 		r.mesh = _made[key]
 		r.material_override = VoxelArt.material("cloth@%s" % (C * 100.0))
-		r.position = Vector3(-PAGE.x + (0.0 if i == page else 0.035), 0.148 - 0.099 * i, -0.030 if i != page else -0.018)
+		r.position = Vector3(-PAGE.x + (0.0 if i == page else 0.035), 0.148 - 0.099 * i, -0.018 if i != page else -0.010)
 
 
 # ------------------------------------------------------------------------------------------------ moving
