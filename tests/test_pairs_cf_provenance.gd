@@ -73,10 +73,6 @@ func test_lane_spinner_ward_credit() -> void:
 	await _guarded_credit("lane_spinner")
 
 
-func test_lane_spinner_farther_attacker() -> void:
-	await _crowded("lane_spinner")
-
-
 func _limb(notes: Dictionary, tag: String, uid: int) -> bool:
 	var p := notes.get(tag) as VoxelPart
 	return is_instance_valid(p) and is_instance_valid(p.fighter) and p.fighter.get_instance_id()==uid
@@ -114,7 +110,7 @@ func _supply(yard: Node3D, from: Vector3, goal: Vector3, ward := false) -> int:
 	return piece.get_instance_id()
 
 
-const CARRIED := ["borrowed_coat","lane_spinner"]
+const CARRIED := ["borrowed_coat"]
 const LOTS := ["crooked_tell","painted_draw"]
 
 
@@ -187,7 +183,7 @@ func _rider(notes: Dictionary, credit: Dictionary, uid: int, coat: bool) -> bool
 			return (_point_record(notes,"bare") and not notes.has("lifted") and not notes.has("wrapped")) or notes.get("lifted") in ["rag","hanging","page"]
 		"lane_spinner":
 			var side: Vector3 = notes.get("sideways",Vector3.ZERO)
-			return credit.stock>0 and notes.get("swept")==uid and side.is_finite() and not side.is_zero_approx() and is_zero_approx(side.y)
+			return (notes.has("own") or notes.has("kicked")) and notes.get("swept")==uid and side.is_finite() and not side.is_zero_approx() and is_zero_approx(side.y)
 	return false
 
 
@@ -221,7 +217,8 @@ func _bolt_credit(id: String) -> void:
 		_remember_card(c, credit)
 		var notes: Dictionary = c.told
 		var removed := await until(4 * HZ, func(): return _sweep_loss(w, instance_from_id(int(w.target)) as Creature) and _rider(notes, credit, w.target, false))
-		t.check(removed and notes.has("paid_off"), "%s Bolt trial %d must remove its own cells and affect the walking target, lost %d, %s" % [id, w.trial, w.lost, notes.keys()])
+		t.check(removed and notes.has("paid_off"), "%s Bolt trial %d must remove its own cells and affect the walking target, lost %d of %d, %s" % [id, w.trial, w.lost, w.before, notes.keys()])
+		print("lost ", id, " ", w.lost, " of ", w.before)
 	await shut(d)
 
 

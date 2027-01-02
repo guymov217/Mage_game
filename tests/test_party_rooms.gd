@@ -98,8 +98,8 @@ func test_fair_places_among_graves_and_bells() -> void:
 
 
 ## A throw at the piece nearest `stand`, from behind him; `over` and `last` must be heard to land, in that order.
-func _through(m: DuelMatch, model: String, stand: Vector3, over: String, last: String, pitch := 0.0) -> Dictionary:
-	var b := _near(m, model, stand)
+func _through(m: DuelMatch, model: String, stand: Vector3, over: String, last: String, pitch := 0.0, piece: Breakable = null) -> Dictionary:
+	var b := piece if piece != null else _near(m, model, stand)
 	var way := (b.position - stand).slide(Vector3.UP).normalized()
 	var row := await _throw(m, b, stand, atan2(way.x, way.z), -way, 620, pitch)
 	if not t.check(row.gripped and row.has("mess"), model + ": lifted, and through it"):
@@ -145,9 +145,9 @@ func test_the_table_before_a_beacon_and_then_the_beacon() -> void:
 		var yaw := atan2(-1.7, -1.3) if i == 0 else atan2(1.7, 1.3)
 		m.wizard(i).face_yaw = yaw
 		m.cams[i].yaw = yaw
-	var row := await _through(m, "party_tea", Vector3(6.9, 0, 5.7), "", "cup")
+	var row := await _through(m, "party_tea", Vector3(6.9, 0, 5.7), "", "cup", 0.0, _near(m, "party_tea", Vector3(5, 0, 4.4)))   # (not the one that stands nearer, to be lifted)
 	# (The smash may break the beacon, and then it is gone: found by where it stood.)
-	var bumps := m.court.knock.hits.filter(func(h): return (h.at as Vector3).slide(Vector3.UP).distance_to(stood_at) < 1.3 and (h.get("slam", false) or h.get("speed", 0.0) > 3.0))
+	var bumps := m.court.knock.hits.filter(func(h): return (h.get("at", Vector3.INF) as Vector3).slide(Vector3.UP).distance_to(stood_at) < 1.3 and (h.get("slam", false) or h.get("speed", 0.0) > 3.0))
 	print("   beacon ", stood_at, " there ", is_instance_valid(post), " ", bumps.map(func(h): return [h.get("slam", false), h.get("broken", false), snappedf(h.get("speed", 0.0), 0.01), snappedf(h.J, 0.1), (h.at as Vector3).snappedf(0.01)]))
 	t.check(bumps.any(func(h): return h.get("slam", false) or h.get("broken", false)), "he goes through the table into the stone behind it, and comes back off it or breaks it")
 	await Kit.close(self, m)

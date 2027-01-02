@@ -26,6 +26,11 @@ const SPILL := {
 	"pots": {"pot0": Color(0.26, 0.17, 0.1), "pot1": Color(0.26, 0.17, 0.1), "pot4": Color(0.26, 0.17, 0.1), "sack": Color(0.26, 0.17, 0.1)},
 }
 
+## Shaken off a thing that still holds together (WholeMover.shed), these break where they come down, faster than this (m/s).
+const CHINA := ["cup", "saucer", "pot", "flask", "jar"]
+const CHINA_MPS := 2.0
+const GLAZE := Color(0.9, 0.9, 0.86)
+
 static var _clinks: Array = []   # AudioStreamWAV
 
 var style := ""
@@ -188,7 +193,7 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 		p.set_meta(&"solid_as", [p.collision_layer, p.collision_mask])
 		p.collision_layer = 0
 		p.collision_mask = VoxelPart.LAYER_WORLD
-	bodies.append({"p": p, "joint": joint, "v": v, "met": false, "rising": rising})
+	bodies.append({"p": p, "joint": joint, "v": v, "met": false, "rising": rising, "alone": not going})
 
 
 ## Wet fish hardly stop on ice or stone; what is round goes on rolling.
@@ -321,6 +326,9 @@ func _watch(b: Dictionary) -> void:
 		if not b.met and into > 0.7 and n.y > 0.4 and age > 0.12:
 			b.met = true
 			_landed(b.joint, st.get_contact_collider_position(i), into)
+			if b.alone and into > CHINA_MPS and String(b.joint).rstrip("0123456789") in CHINA:
+				_shatter(b, st.get_contact_collider_position(i))
+				return
 		if chain and other is Breakable and _may_strike(other):
 			var J := p.mass * into
 			if J < Tuning.f("party.furniture_chain_min_J"):
@@ -339,6 +347,23 @@ func _watch(b: Dictionary) -> void:
 ## Another prop standing by itself: no floor, wall or column drum of the court's own masonry, nor what it came from.
 func _may_strike(b: Breakable) -> bool:
 	return b.get_instance_id() != _own and not b.broken and b.structure == null and b.node < 0 and not b.is_queued_for_deletion()
+
+
+## China that came down alone: shards, what was in it, and nothing of it left whole.
+func _shatter(b: Dictionary, at: Vector3) -> void:
+	cues.append(["shatter " + b.joint, age])
+	var p: RigidBody3D = b.p
+	var large := String(b.joint) == "pot"
+	if not Breakable.quiet and is_instance_valid(Fx.current):
+		Sfx.play("shatter", at, 0.6 if large else 0.35)
+		Fx.current.burst("debris", at + Vector3.UP * 0.05, 22 if large else 11, Vector3.UP, 0.9, GLAZE)
+		var wet: Variant = (SPILL.get(style, {}) as Dictionary).get(b.joint)
+		if wet != null:
+			Fx.current.burst("debris", at + Vector3.UP * 0.05, 14 if large else 6, Vector3.UP, 0.7, wet)
+	p.freeze = true
+	p.collision_layer = 0
+	p.visible = false
+	p.queue_free()
 
 
 func _landed(joint: String, at: Vector3, into: float) -> void:

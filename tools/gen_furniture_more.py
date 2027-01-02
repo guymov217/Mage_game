@@ -1,12 +1,15 @@
 """The furniture of the other social courts, sculpted joint by joint as in gen_furniture_art.py (whose rules these follow):
 
-    python3 tools/gen_furniture_more.py [catch casket stall still pots] [--look out.png]
+    python3 tools/gen_furniture_more.py [catch casket stall still pots round stool bucket] [--look out.png]
 
 catch   the frozen lake: a fishing table with the winter's prize fish on its stand, a pail of small ones, a mug, a lantern
 casket  the graveyard: a tall lined casket stood on end, its tenant at home in his best hat
 stall   the bell market: a fruit stall under a striped awning, a great pumpkin among the melons
 still   the alchemy hall: a bench with a copper still, its flasks and a burner
 pots    the greenhouse: a potting bench with its pots, a watering can and one proud sprout
+round   a round oak table on one turned foot, a compass star laid into its top   (round, stool and bucket stand in no room by
+stool   a three-legged stool with a round seat                                     themselves: what a spell may bring along where
+bucket  a small oak bucket with two iron hoops and a rope                          a room has nothing of its own, WholeMover.bring)
 """
 import math
 import os
@@ -404,6 +407,102 @@ def pots():
     return j
 
 
+def wedge(x, z, n):
+    """Which of `n` equal slices round the vertical a cell lies in."""
+    return np.floor((np.arctan2(z, x) / (2 * math.pi) % 1.0) * n).astype(np.int64)
+
+
+def round_():
+    """Seen from every side and turning like a coin: the star says how far it has turned, two battens hold the boards below."""
+    j = Joints((-0.80, 0.0, -0.80), (0.80, 0.94, 0.80))
+    x, y, z = j.x, j.y, j.z
+    r = np.hypot(x, z)
+    top, thick, R = 0.90, 0.08, 0.75
+    cols = ((0.54, 0.35, 0.20), (0.60, 0.40, 0.23), (0.50, 0.31, 0.17), (0.58, 0.37, 0.21))
+    cuts = (-0.76, -0.38, 0.0, 0.38, 0.76)
+    star = np.abs(np.mod(np.arctan2(z, x) + math.pi / 8, math.pi / 4) - math.pi / 8)
+    long_ = np.mod(np.floor((np.arctan2(z, x) + math.pi / 8) / (math.pi / 4)), 2) == 0
+    point = r < np.where(long_, 0.47, 0.30) * (1.0 - star / (math.pi / 8) * 0.74)
+    for i, (a, b) in enumerate(zip(cuts[:-1], cuts[1:])):
+        run = (z >= a) & (z < b) & (r < R) & (y >= top - thick) & (y < top)
+        tooth = 0.12 * (1 if i % 2 else -1) + 0.07 * (hash3(np.floor(z / 0.04).astype(np.int64), 0, 0, 611 + i) - 0.5) + 0.02 * np.mod(np.floor(z / 0.02), 2)
+        for h, side in (("a", x < tooth), ("b", x >= tooth)):
+            nm = "disc%d%s" % (i, h)
+            j.put(nm, run & side, wood(cols[i], 0, 601 + i))
+            up = run & (y >= top - 0.02)
+            j.ink(nm, up & (np.abs(z - b) < 0.011) & (i < 3), pack("wood", BARK))
+            # The rim: a lighter moulding, a dark line within it, and the star: cream and night blue, one point of it ruby.
+            j.ink(nm, run & (r > R - 0.07), wood((0.69, 0.48, 0.28), 1, 621))
+            j.ink(nm, up & (np.abs(r - (R - 0.085)) < 0.013), pack("wood", BARK))
+            j.ink(nm, up & (np.abs(r - 0.52) < 0.012), pack("brass", BRASS))
+            lit = np.mod(np.floor(np.arctan2(z, x) / (math.pi / 8)), 2) == 0
+            j.ink(nm, up & point & lit, pack("wood", (0.93, 0.83, 0.62)))
+            j.ink(nm, up & point & ~lit, pack("wood", (0.16, 0.27, 0.40)))
+            j.ink(nm, up & point & long_ & (x > 0.06) & (np.abs(z) < x * 0.5), pack("wood", (0.66, 0.22, 0.18)))
+            j.ink(nm, up & (r < 0.05), pack("brass", BRASS))
+            for k in range(12):
+                q = (k + 0.5) * math.pi / 6
+                j.ink(nm, run & (y < top - 0.02) & (y > top - 0.06) & (np.hypot(x - R * math.cos(q), z - R * math.sin(q)) < 0.026), pack("brass", BRASS))
+    for f in (-1, 1):   # (two battens under the boards, across them)
+        for h, side in (("a", z < 0), ("b", z >= 0)):
+            j.put("disc%d%s" % (0 if h == "a" else 3, "a" if f < 0 else "b"), (np.abs(x - 0.34 * f) < 0.05) & (np.abs(z) < 0.58) & side & (y >= top - thick - 0.04) & (y < top - thick), wood(BARK, 2, 631))
+    # One turned foot, a brass collar, and three feet that grip the floor.
+    lathe(j, "post", (0.0, 0.0), [(0, 0.10), (0.10, 0.12), (0.18, 0.07), (0.30, 0.06), (0.46, 0.095), (0.60, 0.10), (0.74, 0.055), (0.84, 0.05), (0.90, 0.12), (1, 0.15)], 0.12, 0.82, wood(OAK, 1, 641))
+    for ry in (0.27, 0.70):
+        j.put("post", (r < 0.082) & (np.abs(y - ry) < 0.016), pack("brass", BRASS))
+    for k in range(3):
+        q = math.pi / 2 + k * 2 * math.pi / 3
+        u = x * math.cos(q) + z * math.sin(q)
+        w = -x * math.sin(q) + z * math.cos(q)
+        arch = 0.26 - 0.24 * np.clip((u - 0.06) / 0.34, 0, 1) ** 0.8
+        nm = "foot%d" % k
+        j.put(nm, (u > 0.06) & (u < 0.44) & (np.abs(w) < 0.045) & (y < arch + 0.05) & (y >= np.maximum(arch - 0.07, 0.0)) & (r > 0.09), wood(OAK, 0, 651 + k))
+        j.put(nm, (u > 0.36) & (u < 0.47) & (np.abs(w) < 0.06) & (y < 0.07), wood(BARK, 0, 655))
+        j.ink(nm, (u > 0.43), pack("brass", BRASS))
+    return j
+
+
+def stool():
+    j = Joints((-0.26, 0.0, -0.26), (0.26, 0.50, 0.26))
+    x, y, z = j.x, j.y, j.z
+    r = np.hypot(x, z)
+    for k in range(3):
+        q = math.pi / 2 + k * 2 * math.pi / 3
+        nm = "peg%d" % k
+        a, b = (0.19 * math.cos(q), 0.19 * math.sin(q)), (0.11 * math.cos(q), 0.11 * math.sin(q))
+        t = y / 0.40
+        d = np.hypot(x - (a[0] + (b[0] - a[0]) * t), z - (a[1] + (b[1] - a[1]) * t))
+        j.put(nm, (d < 0.026 + 0.012 * np.sin(np.clip(t, 0, 1) * math.pi)) & (y < 0.40), wood(OAK, 1, 701 + k))
+        j.ink(nm, (np.abs(y - 0.04) < 0.022), pack("wood", BARK))
+        # Each leg keeps its third of the ring that ties them.
+        j.put(nm, (np.abs(r - 0.145) < 0.018) & (np.abs(y - 0.15) < 0.018) & (wedge(x * math.cos(q) + z * math.sin(q), -x * math.sin(q) + z * math.cos(q), 6) % 5 == 0), wood(PINE, 0, 711))
+    for h, side in (("seata", x < 0.02 * np.mod(np.floor(z / 0.04), 2)), ("seatb", x >= 0.02 * np.mod(np.floor(z / 0.04), 2))):
+        j.put(h, side & (r < 0.205 - 0.02 * (y > 0.44)) & (y >= 0.40) & (y < 0.46), wood(HONEY, 2, 721))
+        j.ink(h, (r > 0.175) & (y < 0.44), wood((0.60, 0.36, 0.18), 1, 723))
+        j.ink(h, (np.abs(r - 0.145) < 0.012) & (y > 0.44), pack("wood", BARK))
+        j.ink(h, (np.hypot(np.abs(x) - 0.095, z) < 0.02) & (y > 0.44), pack("brass", BRASS))
+    return j
+
+
+def bucket():
+    j = Joints((-0.24, 0.0, -0.24), (0.24, 0.52, 0.24))
+    x, y, z = j.x, j.y, j.z
+    r = np.hypot(x, z)
+    R = 0.145 + 0.045 * np.clip(y / 0.32, 0, 1)
+    slat = wedge(x, z, 20)
+    for k in range(4):
+        nm = "stave%d" % k
+        j.put(nm, (wedge(x, z, 4) == k) & (r < R) & (r > R - 0.03) & (y < 0.30 + 0.02 * (slat % 3 == 0)), lambda ix, iy, iz, X, Y, Z: pack("wood", tint(PINE, 0.10, hash3(wedge(X, Z, 20), 0, 0, 801))))
+        for yy in (0.07, 0.24):
+            j.ink(nm, (np.abs(y - yy) < 0.02) & (r > R - 0.021), pack("iron", IRON))
+    j.put("tub", (r < R - 0.03) & (y >= 0.02) & (y < 0.06), wood(OAK, 0, 811))
+    for f in (-1, 1):
+        j.put("grip", (np.abs(x - f * 0.195) < 0.016) & (np.abs(z) < 0.03) & (y > 0.25) & (y < 0.36), pack("iron", IRON))
+    ring = np.abs(np.hypot(x, (y - 0.33) * 1.25) - 0.19)
+    j.put("grip", (np.hypot(ring, z) < 0.016) & (y > 0.33), pack("cloth", (0.66, 0.55, 0.36)))
+    return j
+
+
 def look(js, path):
     """What the sculptures look like from the front, a side and above: nearest cell, shaded by its depth. No engine needed."""
     from PIL import Image
@@ -433,8 +532,8 @@ def look(js, path):
 if __name__ == "__main__":
     args = sys.argv[1:]
     path = args[args.index("--look") + 1] if "--look" in args else ""
-    kinds = [k for k in ("catch", "casket", "stall", "still", "pots") if k in args or not [a for a in args if a != path and not a.startswith("--")]]
-    made = [(k, globals()[k]()) for k in kinds]
+    kinds = [k for k in ("catch", "casket", "stall", "still", "pots", "round", "stool", "bucket") if k in args or not [a for a in args if a != path and not a.startswith("--")]]
+    made = [(k, globals()[{"round": "round_"}.get(k, k)]()) for k in kinds]
     if path:
         look([m[1] for m in made], path)
     else:

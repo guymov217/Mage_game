@@ -4029,7 +4029,7 @@ func test_give_the_prop_a_role_in_the_trick_or_the_wind() -> void:
 		"illusion+animation": "rune", "air+animation": "wall", "animation+air": "rune"})
 	_shadow_plays(sense, me, rest, "take a still target", {
 		"chaos+illusion": "beam", "illusion+chaos": "beam", "animation+illusion": "beam",
-		"illusion+animation": "beam", "air+animation": "beam", "animation+air": "beam"})
+		"illusion+animation": "beam", "air+animation": "beam", "animation+air": "bolt"})
 	_shadow_plays(sense, me, far, "a clear shot at range", {
 		"chaos+illusion": "bolt", "illusion+chaos": "bolt", "animation+illusion": "bolt",
 		"illusion+animation": "bolt", "air+animation": "bolt", "animation+air": "bolt"})
@@ -4050,7 +4050,7 @@ func test_give_the_prop_a_role_in_the_trick_or_the_wind() -> void:
 	t.eq(choose.call(BOOK.crooked_tell, runner, "rune").symbols, BOOK.painted_draw, "wait for the next stroke")
 	t.eq(choose.call(BOOK.still_life, runner, "wall").symbols, BOOK.borrowed_coat, "raise a borrowed coat")
 	t.eq(choose.call(BOOK.borrowed_coat, runner, "rune").symbols, BOOK.still_life, "let the disguise spring")
-	t.eq(choose.call(BOOK.lane_spinner, runner, "wall").symbols, BOOK.paper_kite, "sail a kite across the lane")
+	t.eq(choose.call(BOOK.lane_spinner, runner, "wall").symbols, BOOK.lane_spinner, "stand a row of turning tables in his way")
 	t.eq(choose.call(BOOK.paper_kite, runner, "rune").symbols, BOOK.lane_spinner, "spin a prop into the next step")
 	t.eq(choose.call(["star"], runner, "wall"), plain, "no invented glyph")
 	m.casters[1].forms_allowed = []

@@ -204,6 +204,10 @@ func _physics_process(dt: float) -> void:
 		float(brain.rank.lead_k), bool(_intent.get("arm", false)), bool(_intent.get("high", false)), form, float(brain.rules.wall_m))
 	if _pairs != null and input.charged() and _intent.get("gate_floor", false):
 		target = _pairs.gate_target(target, _intent, caster.charge.school, form, me, foe, clock - float(_seen.t))
+	if _pairs != null and input.charged() and form == "bolt":
+		var coin: Vector3 = _pairs.coin(me, foe)
+		if coin.is_finite():
+			target = coin
 	if _unsafe(me.pos, target):
 		if input.charged():
 			_aim_high(me.pos, dt)

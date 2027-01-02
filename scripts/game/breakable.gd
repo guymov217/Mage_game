@@ -343,6 +343,10 @@ func struck(at: Vector3, J: float, dir: Vector3) -> bool:
 			return false
 	if broken or J < J_MIN:
 		return false
+	if has_meta(&"whole_hold"):   # (Ordan) a spell moves it just now: it may answer the blow (WholeMover)
+		J = (get_meta(&"whole_hold") as RefCounted).by_mover(at, J, dir)
+		if J < J_MIN or broken:
+			return true
 	if has_meta(&"joint_rust") and is_instance_valid(get_meta(&"joint_rust")) and get_meta(&"joint_rust").rust_ready(self):
 		hp = 0.0
 		_lost(Structure.CAUSE_BROKEN)
@@ -586,11 +590,32 @@ func _assemble() -> void:
 	if is_instance_valid(whole_shape):
 		whole_shape.queue_free()
 		whole_shape = null
+	var k := float(get_meta(&"whole_size", 1.0))   # (Ordan) a spell has made it larger or smaller (WholeMover.grow)
+	_root.scale = Vector3.ONE * k
 	for i in _chunks.size():
 		var cs := CollisionShape3D.new()
-		cs.shape = piece_shape(model, i)
+		cs.shape = sized(piece_shape(model, i), k)
 		add_child(cs)
 		_chunks[i].shape = cs
+
+## (Ordan) The same solid, `k` times as large.
+static func sized(s: Shape3D, k: float) -> Shape3D:
+	if s == null or is_equal_approx(k, 1.0):
+		return s
+	var out := s.duplicate() as Shape3D
+	if out is BoxShape3D:
+		out.size *= k
+	elif out is ConvexPolygonShape3D:
+		var pts := PackedVector3Array()
+		for p: Vector3 in (s as ConvexPolygonShape3D).points:
+			pts.append(p * k)
+		out.points = pts
+	elif out is SphereShape3D:
+		out.radius *= k
+	elif out is CylinderShape3D or out is CapsuleShape3D:
+		out.radius *= k
+		out.height *= k
+	return out
 
 func _alive_count() -> int:
 	var n := 0
@@ -603,7 +628,7 @@ func _alive_count() -> int:
 func _chip(at: Vector3, dir: Vector3, J: float, n: int) -> void:
 	if _chunks.is_empty():
 		return
-	var local := to_local(at)
+	var local := to_local(at) / float(get_meta(&"whole_size", 1.0))
 	var order := []
 	for i in _chunks.size():
 		if _chunks[i].alive:
@@ -695,8 +720,9 @@ func _release(i: int, at: Vector3, dir: Vector3, J: float, spread: float) -> voi
 		mi.queue_free()
 		return
 	var info: Dictionary = KINDS.get(kind, KINDS.stone)
-	var kg := maxf(0.3, float(c.litres) * float(info.density))
-	var com: Vector3 = c.c
+	var k := float(get_meta(&"whole_size", 1.0))
+	var kg := maxf(0.3, float(c.litres) * float(info.density)) * k * k
+	var com: Vector3 = (c.c as Vector3) * k
 	if masonry and float(c.litres) < Tuning.f("debris.gameplay_litres"):
 		# (Ordan) Too small to matter to play: drawn specks where it was, flung the way it would have flown; no body.
 		var p0: Vector3 = to_global(com)
@@ -724,8 +750,9 @@ func _release(i: int, at: Vector3, dir: Vector3, J: float, spread: float) -> voi
 	mi.get_parent().remove_child(mi)
 	piece.add_child(mi)
 	mi.position = -com
+	mi.scale *= k
 	var cs := CollisionShape3D.new()
-	cs.shape = _shapes.get("%s:%d" % [model, i])
+	cs.shape = sized(_shapes.get("%s:%d" % [model, i]), k)
 	cs.position = -com
 	piece.add_child(cs)
 	# Away from the blow, up a little, spinning: by the blow's weight and by how heavy the piece is. (A generator of its own: the same on every peer, and no draw of the game's.)

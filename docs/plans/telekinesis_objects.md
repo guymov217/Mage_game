@@ -21,6 +21,20 @@
 
 ---
 
+# Stage 1 as built (1 January 2027)
+
+Built for every liftable piece of every social room, not only the tea table: `scripts/duel/party_heave.gd` (rule), `party_heave_fx.gd` (ring, notches, tether, corner marks), numbers in `party.heave`. Where the text below differs, this holds.
+
+- **Places.** `PartyFurnish.WITHIN` puts pieces into the courts themselves, for the seat counts where a free spot was found.
+- **Measured** (`tests/measure_heave.gd`, solid Bolts, 7 rooms, 2 to 8 seats, the rival standing, walking, hiding or turning): 123 tries, 103 lifts; 61 met a man (49 the one aimed at, 12 another), 23 another prop, 18 stone. Grip to burst 0.76 to 1.71 s, middle 1.25 s. Throws flew 1.0 to 9.2 m, middle 4.0 m. Felled men stood again after 1.96 to 2.42 s. Worst wound 21.3 N s and 182 cells; nobody died, nothing came off.
+- **Changed from the start values.** The blow into itself is 48 to 76 N s, so that it comes apart whole. A wound from furniture hardly bleeds (`bleed`): with the ordinary bleeding five tables in ten seconds bled a man to death. Parts and legs that are bad already are only marked. Who lies wedged in a wall's hole is drawn out (`free_s`).
+- **On the wire already** (`heave` rows, and `again` for who comes back). `DuelArenas.VERSION` must go up by one at the join: new props and a new row.
+- **Aim.** The ray also leaves out what hangs between the lens and the thrower's own back (a court's sign): before that, a table in the greenhouse flew backwards over his head.
+- **The older furniture throws** change by some tenths of a metre a second, and in which shin meets the table, with the extra pieces in the court and without them, with the rule's node and without it, in no one direction (12 throws from 4 stands): the solver's order, not a fault of the rule. Those suites build the court without the pieces.
+- **Not built:** taking it back (stage 2), the mark at the screen's edge, fading the held thing for its holder, bots that answer, the light stool.
+
+---
+
 # Specification
 
 Read at `f84c9135` (`check`) and in the uncommitted furniture branch (`join`, `game/party-furniture-2026-12-30`). **Nothing was run.** Every number is a starting value, unmeasured. "(calc)" means computed from `data/tuning.json`. Names marked NEW do not exist.

@@ -18,7 +18,7 @@ var _steam := false
 
 static func options(chapter: int) -> Dictionary:
 	var lesson: Array = LESSONS[chapter]
-	return {"arena":lesson[0],"bot_tier":lesson[1],"rounds_to_win":1,"max_rounds":1,"full_replay":false}
+	return {"arena":lesson[0],"bot_tier":lesson[1],"rounds_to_win":1,"max_rounds":1,"full_replay":false,"campaign":true}
 
 
 static func caption(chapter: int) -> String:

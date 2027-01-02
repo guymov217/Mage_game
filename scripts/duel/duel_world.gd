@@ -5,10 +5,13 @@ extends RefCounted
 ## Spell walls have their own lifetimes. Only the host executes DuelSpells.
 
 const MAX_BATCH := 512
+const MAX_PROPS := 4096
 const MAX_FX := 128
 const Curl := preload("res://scripts/duel/party_shaving.gd")
 const Spring := preload("res://scripts/duel/party_spring.gd")
 const Smash := preload("res://scripts/duel/party_smash.gd")
+const Heave := preload("res://scripts/duel/party_heave.gd")
+const Whole := preload("res://scripts/duel/pairs/whole_mover.gd")
 const MAX_SLAMS := 16 # One landing per player across two physics ticks.
 const SHAPES := ["front", "cone", "corridor", "cloud", "pool", "roll", "ring", "burst", "fan",
 	"wave", "vortex", "star", "lift", "drip", "line", "plane", "orbit", "grip"]
@@ -27,6 +30,9 @@ var _shavings: Curl
 var _curls: Array = []
 var _prefer_curls := true
 var _slams: Array = []
+var _heaves: Heave
+var _whole: Whole
+var _ahead := 0      # a guest: props the batch he is reading brings with it
 var _slam_due := false
 var _live := {}
 var _last_id := 0
@@ -149,22 +155,14 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 	for b: Breakable in Breakable.all:
 		if not _court.is_ancestor_of(b):
 			continue
-		var i := _props.size()
-		_props.append(b)
-		# Servers look up slots by local prop ID. Guests retain each slot's
-		# limit even after a prop vanishes, so a late douse cannot invalidate
-		# a whole batch of legitimate events for other objects.
-		if b.kind in _court.matter.surface.FUEL:
-			if is_host:
-				_fuel[b.pid] = i
-			else:
-				var model := Breakable.template(b.model) if b.has_chunk_model else {}
-				_fuel[i] = {"hp": b.hp_max, "parts": model.get("names", []).size()}
-		if is_host:
-			b.hit.connect(_hit.bind(i, _generation))
-			# Stacked drums and whole falling blocks leave without emitting broke.
-			b.tree_exiting.connect(_gone.bind(i, _generation))
+		_register(b, _props.size())
+	_whole = Whole.of(_court)
 	if is_host:
+		_whole.told.connect(_moved.bind(_generation))
+	_heaves = _court.get_node_or_null(^"PartyHeave")
+	if is_host:
+		if _heaves != null:
+			_heaves.told.connect(_heave.bind(_generation))
 		_court.matter.surface.reaction.connect(_surface.bind(_generation))
 		_court.knock.crash.wounded.connect(_crash.bind(_generation))
 		if _party:
@@ -185,6 +183,39 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 		var room := _court.structure.get_parent()
 		if room != _court:
 			room.child_entered_tree.connect(_cosmetic_rubble)
+
+
+## The world's own number for a thing that can break; one that a spell brings in the middle of a round gets the next.
+func _register(b: Breakable, i: int) -> void:
+	while _props.size() <= i:
+		_props.append(null)
+	_props[i] = b
+	# Servers look up slots by local prop ID. Guests retain each slot's
+	# limit even after a prop vanishes, so a late douse cannot invalidate
+	# a whole batch of legitimate events for other objects.
+	if b.kind in _court.matter.surface.FUEL:
+		if _host:
+			_fuel[b.pid] = i
+		else:
+			var model := Breakable.template(b.model) if b.has_chunk_model else {}
+			_fuel[i] = {"hp": b.hp_max, "parts": model.get("names", []).size()}
+	if _host:
+		b.hit.connect(_hit.bind(i, _generation))
+		# Stacked drums and whole falling blocks leave without emitting broke.
+		b.tree_exiting.connect(_gone.bind(i, _generation))
+
+
+## A whole thing a spell moves (WholeMover), in the one queue with its blows.
+func _moved(op: String, b: Breakable, d: Array, gen: int) -> void:
+	if not _host or gen != _generation or not is_instance_valid(_court) or _court.is_queued_for_deletion():
+		return
+	var i := _props.find(b)
+	if op == "new" and i < 0:
+		i = _props.size()
+		_register(b, i)
+	var event := ["whole", i, op] + d
+	if _valid(event):
+		_pending.append(event)
 
 
 func _curl(serial: int, at: Vector3, line: Vector3, hand: int, born: float, gen: int) -> void:
@@ -233,6 +264,26 @@ func _smash(what: String, at: Vector3, dir: Vector3, mps: float, gen: int) -> vo
 	var event := ["smash", 0, what, at, dir.normalized(), mps]
 	if _slams.size() < MAX_SLAMS and _valid(event):
 		_slams.append(event)
+
+
+## A piece of furniture in somebody's telekinetic grip (PartyHeave). In the one queue with its blows: the place of the
+## break must come before the break.
+func _heave(b: Breakable, phase: String, slot: int, at: Vector3, yaw: float, v: Vector3, gen: int) -> void:
+	if not _host or gen != _generation or not is_instance_valid(_court) or _court.is_queued_for_deletion():
+		return
+	var event := ["heave", _props.find(b), phase, slot, at, yaw, v]
+	if _valid(event):
+		_pending.append(event)
+
+
+## For a guest who comes back into the round: where the furniture stands now.
+func again() -> void:
+	if _host and is_instance_valid(_heaves):
+		for row: Array in _heaves.rows():
+			_heave(row[0], row[1], row[2], row[3], row[4], row[5], _generation)
+	if _host and is_instance_valid(_whole):
+		for row: Array in _whole.rows():
+			_moved(row[0], row[1], row[2], _generation)
 
 
 func _crash(slot: int, part: int, on: Vector3, n: Vector3, kind: String, over: float, tear: float, gen: int) -> void:
@@ -415,10 +466,10 @@ func _valid(a: Variant) -> bool:
 				return a.size() == 5 and _vec(a[2]) and a[3] is int and a[3] >= -1 and a[3] < _fuel[a[1]].parts and _scalar(a[4], _fuel[a[1]].hp)
 			return a.size() == 3 and _vec(a[2])
 		"hit":
-			return a.size() == 7 and a[1] < _props.size() and _vec(a[2]) and _scalar(a[3], 1.0e6) and _vec(a[4]) and _scalar(a[5], 1.0e7) \
+			return a.size() == 7 and a[1] < maxi(_props.size(), _ahead) and _vec(a[2]) and _scalar(a[3], 1.0e6) and _vec(a[4]) and _scalar(a[5], 1.0e7) \
 				and a[6] is int and a[6] >= 0 and a[6] <= 255
 		"gone":
-			return a.size() == 3 and a[1] < _props.size() and a[2] is bool
+			return a.size() == 3 and a[1] < maxi(_props.size(), _ahead) and a[2] is bool
 		"shared":
 			return _court.rules.teams and a.size() == 4 and a[1] < _court.wizards.size() \
 				and a[2] is String and a[3] is String and a[2] in VfxData.arr("vfx.bolt_schools") and a[3] in VfxData.arr("vfx.bolt_schools")
@@ -452,6 +503,13 @@ func _valid(a: Variant) -> bool:
 		"smash":
 			return _party and a.size() == 6 and a[1] == 0 and a[2] is String and a[2] in Smash.KINDS and _vec(a[3]) and _vec(a[4]) \
 				and a[4].is_normalized() and _scalar(a[5], 40.0) and a[5] >= 0.1
+		"heave":
+			return _party and is_instance_valid(_heaves) and a.size() == 7 and a[1] < maxi(_props.size(), _ahead) and a[2] is String and a[2] in Heave.PHASES \
+				and a[3] is int and a[3] >= 0 and a[3] < _court.wizards.size() and _vec(a[4]) and a[5] is float and is_finite(a[5]) and absf(a[5]) <= 3.2 \
+				and _vec(a[6]) and a[6].length() <= 12.0 and (a[1] >= _props.size() or not is_instance_valid(_props[a[1]]) or _props[a[1]].is_in_group(Heave.GROUP))
+		"whole":
+			return is_instance_valid(_whole) and a.size() > 3 and a[2] is String and a[1] < (MAX_PROPS if a[2] == "new" else maxi(_props.size(), _ahead)) \
+				and Whole.row_ok(a[2], a.slice(3)) and (a[2] == "new" or a[1] >= _props.size() or not is_instance_valid(_props[a[1]]) or not _props[a[1]].masonry)
 		"crash":
 			return a.size() == 8 and a[1] < _court.wizards.size() and a[2] is int and a[2] >= 0 and a[2] < _court.wizards[a[1]].f.parts.size() and _vec(a[3]) and a[3].length() <= 2.0 \
 				and _vec(a[4]) and a[4].is_normalized() and a[5] is String and (Tuning.value("knockback.crash").matter as Dictionary).has(a[5]) \
@@ -477,9 +535,12 @@ func apply(events: Array) -> bool:
 	var slams := 0
 	var curls := 0
 	var trims := 0
+	_ahead = 0
 	for a in events:
 		if not _valid(a):
 			return false
+		if a[0] == "whole" and a[2] == "new":
+			_ahead = maxi(_ahead, a[1] + 1)
 		if a[0] == "wood_curl":
 			curls += 1
 			if curls > Curl.LIMIT:
@@ -496,6 +557,17 @@ func apply(events: Array) -> bool:
 		match a[0]:
 			"hit", "gone":
 				_prop(a)
+			"heave":
+				if is_instance_valid(_props[a[1]]):
+					_heaves.receive(_props[a[1]], a[2], a[3], a[4], a[5], a[6])
+			"whole":
+				if a[2] == "new":
+					if a[1] >= _props.size() or not is_instance_valid(_props[a[1]]):
+						var b: Breakable = _whole.receive("new", null, a.slice(3))
+						if b != null:
+							_register(b, a[1])
+				elif a[1] < _props.size() and is_instance_valid(_props[a[1]]):
+					_whole.receive(a[2], _props[a[1]], a.slice(3))
 			"wood_curl", "wood_trim":
 				_shavings.receive(a)
 			"slide":
@@ -546,7 +618,7 @@ func _field(a: Array) -> void:
 
 
 func _prop(a: Array) -> void:
-	if not is_instance_valid(_props[a[1]]):
+	if a[1] >= _props.size() or not is_instance_valid(_props[a[1]]):
 		return
 	var b: Breakable = _props[a[1]]
 	if b.broken:

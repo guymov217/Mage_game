@@ -1255,6 +1255,16 @@ func distinct_walls(batch: Array) -> void:
 				for block: Array in stone:
 					block[0] = slab.to_global(block[0])
 					cubes.append(block)
+		if id == "lane_spinner":
+			# Whole tables (WholeMover), not painted blocks: their own solids, where they stand.
+			t.check(c.coins.size() == 3, "three things stand in the row, %d" % c.coins.size())
+			for coin: Node in c.coins:
+				for shape: CollisionShape3D in coin.h.b.find_children("*", "CollisionShape3D", false, false):
+					var half: Vector3 = (shape.shape.get_debug_mesh() as Mesh).get_aabb().size * 0.5
+					for x in range(-5, 6):
+						for y in range(-5, 6):
+							for z in [-1, 1]:
+								cubes.append([shape.global_transform * (half * Vector3(x / 5.0, y / 5.0, z)), 0.12])
 		var mask := {}
 		var forward: Vector3 = c.flat_aim()
 		var right := forward.cross(UP)
