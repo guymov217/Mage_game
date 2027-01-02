@@ -24,6 +24,8 @@ static func pages(caster: Caster) -> Array:
 		var b := String(Grammar.school(two).get("symbol", "")) if two != "" else ""
 		if a not in symbols or (two != "" and b not in symbols):
 			continue
+		if caster.open_magic.is_valid() and not load("res://scripts/duel/friends_magic.gd").page_open(one, two, String(row.form)):
+			continue
 		if GlyphBank.canonical_path(a).is_empty() or (two != "" and GlyphBank.canonical_path(b).is_empty()):
 			continue
 		var target := named if row.alias != "" else recent

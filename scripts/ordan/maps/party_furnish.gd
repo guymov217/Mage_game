@@ -160,7 +160,7 @@ static func _undermined(from: Variant, id: int) -> void:
 	var b := instance_from_id(id) as Breakable
 	if b != null and not is_same(b.get_meta(&"stands_on", from), from):
 		return
-	if b != null and not b.broken and b.is_inside_tree():
+	if b != null and not b.broken and b.is_inside_tree() and not b.has_meta(&"walked"):   # (woken, it stands elsewhere now)
 		var m := DuelMatch.current
 		if is_instance_valid(m) and m.opts.get("replica", false):
 			return   # (the host says when)

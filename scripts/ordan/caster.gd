@@ -118,6 +118,10 @@ var forms_allowed: Array = []
 ## out of the paid history, including the spell that Echo can repeat.
 var unavailable_forms: Array[String] = []
 var earth_spring := false
+## A friends' room (scripts/duel/friends_magic.gd): asked with (form, reading), true or false for a drawing that holds an
+## academy glyph, null for any other. `open_forms`: the endings that some glyph has power with only there.
+var open_magic := Callable()
+var open_forms: Array = []
 var hearth_raise := false
 ## The draft limits execution only. Keep the complete alphabet in read_opts.
 var schools_banned: Array = []
@@ -247,7 +251,7 @@ func forms_here() -> Array:
 			continue
 		var gated := form in Grammar.DESIGNED_FORMS and has_meta(&"mark_gate")
 		if (has_meta(StringName(form + "_gate")) if gated else forms_allowed.is_empty() or form in forms_allowed) \
-				or ((earth_spring or hearth_raise) and form == "raise"):
+				or ((earth_spring or hearth_raise) and form == "raise") or form in open_forms:
 			out.append(form)
 	return out
 
@@ -865,6 +869,10 @@ func will_charge(r: RecognitionResult) -> bool:
 func form_allowed(form: String, r: RecognitionResult = null) -> bool:
 	if form in unavailable_forms:
 		return false
+	if open_magic.is_valid():
+		var open_: Variant = open_magic.call(form, r)
+		if open_ is bool:
+			return open_
 	# Only a local practice court can register power for a new ending.
 	if form in Grammar.DESIGNED_FORMS and has_meta(&"mark_gate"):
 		var gate: Callable = get_meta(StringName(form + "_gate"), Callable())
@@ -928,6 +936,12 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		r.perfect = false
 	ctx.aim_dir = aim
 	var repeated := ctx.last_result
+	if refuse and r.echo and repeated != null and open_magic.is_valid() and is_same(open_magic.call(form_of(r), r), false):
+		# An academy glyph with no power here costs nothing to repeat: it would only cost his mana again.
+		if input.last_trace != null and is_instance_valid(input.last_trace):
+			input.last_trace.ash(Color.hex((Tuning.i("trace.cancel_hex") << 8) | 0xff), Tuning.f("trace.cancel_energy"))
+		fizzled.emit(s, lock, "no_echo")
+		return
 	var mana0 := pool.mana
 	var focus0 := pool.focus
 	# Split Grammar.cast at the payment step. A draft refusal neither spends

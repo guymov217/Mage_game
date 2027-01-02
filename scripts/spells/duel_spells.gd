@@ -165,10 +165,16 @@ func _play_cast(ev: CastEvent, copies: Array) -> SpellFx:
 		return b
 	if court.has_node("UniquePairs") and court.get_node("UniquePairs").launch(ev):
 		return null   # (a pair that owns its whole spell: docs/tech/unique_pairs.md)
+	if s.form == "mark" and court.has_node("FriendsMagic"):
+		return court.get_node("FriendsMagic").mark(ev, copies)
 	if s.form == "mark" and court.has_node("SchoolMarks"):
 		return court.get_node("SchoolMarks").launch(ev, copies)
+	if s.form == "tether" and court.has_node("FriendsMagic"):
+		return court.get_node("FriendsMagic").tether(ev, copies)
 	if s.form == "tether" and court.has_node("SchoolTether"):
 		return court.get_node("SchoolTether").launch(ev, copies)
+	if s.form == "orbit" and court.has_node("FriendsMagic"):
+		return court.get_node("FriendsMagic").orbit(ev, copies)
 	if s.form == "orbit" and court.has_node("SchoolOrbit"):
 		return court.get_node("SchoolOrbit").launch(ev, copies)
 	if s.form == "bolt":
@@ -182,6 +188,9 @@ func _play_cast(ev: CastEvent, copies: Array) -> SpellFx:
 			var flock := court.get_node_or_null("OpenCreatures")
 			if flock != null and flock.has_method("summon_cast") and flock.summon_cast(ev):
 				return null
+		var friends := court.get_node_or_null("FriendsMagic")
+		if friends != null and friends.launch(ev):
+			return null
 		var magic := court.get_node_or_null("PartyMagic")
 		if magic != null and magic.experimental(ev):
 			return null

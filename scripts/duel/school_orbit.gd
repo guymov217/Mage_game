@@ -31,6 +31,8 @@ var _exposure := 0.0
 var _draft_in := 0.0
 var hours: Hour
 var time_locks := 0
+var seat := 0
+var home: Node      # a friends' room (friends_magic.gd): one of these for each seat, its caster's own reader and mana
 
 
 static func attach(c: Courtyard) -> Node:
@@ -45,6 +47,17 @@ static func attach(c: Courtyard) -> Node:
 	orbit.name = NAME
 	c.add_child(orbit)
 	c.casting.set_meta(&"orbit_gate", orbit.allowed)
+	return orbit
+
+
+static func attach_to(friends: Node, slot: int) -> Node:
+	var orbit := new()
+	orbit.court = friends.duel.court
+	orbit.duel = friends.duel
+	orbit.home = friends
+	orbit.seat = slot
+	orbit.name = "Orbit%d" % slot
+	friends.add_child(orbit)
 	return orbit
 
 
@@ -66,7 +79,13 @@ func _exit_tree() -> void:
 	_clear(false)
 
 
+func _cs() -> Caster:
+	return court.casting if home == null else duel.casters[seat]
+
+
 func _live() -> bool:
+	if home != null:
+		return home.playing() and duel.phase == "fight"
 	return is_instance_valid(court) and court.is_inside_tree() and not court.is_queued_for_deletion() \
 		and _room(court) and (court.get_parent().name != "SpellLab" or not court.get_parent().get("lesson")) \
 		and not court.rules.over and not court.casting.pool.final_test \
@@ -83,8 +102,8 @@ func allowed(r: RecognitionResult) -> bool:
 
 
 func launch(ev: CastEvent, copies: Array) -> SpellFx:
-	if not _live() or ev == null or ev.slot != 0 or not is_instance_valid(ev.caster) \
-			or ev.caster != court.wizards[0] or not ev.caster.f.alive:
+	if not _live() or ev == null or ev.slot != seat or not is_instance_valid(ev.caster) \
+			or ev.caster != court.wizards[seat] or not ev.caster.f.alive:
 		return null
 	var s := ev.spec
 	if s == null or s.form != "orbit" or s.subject not in SCHOOLS or not s.payload.is_empty() \
@@ -98,7 +117,7 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 		# First controlling Orbit. Only the paid, clean instant release
 		# of the current local reader can arm its control.
 		var costs: Dictionary = Grammar.extras(s).get("cost_parts", {})
-		if duel == null or ev != court.casting.last_event or ev.has_meta(&"hour_release") \
+		if duel == null or ev != _cs().last_event or ev.has_meta(&"hour_release") \
 				or ev.result == null or ev.result.glyphs.size() != 1 or ev.result.ending != "orbit" \
 				or ev.result.subject().symbol != "hourglass" or ev.result.subject().polarity != RecognitionResult.Polarity.NORMAL \
 				or ev.mana_before - ev.mana_after + ev.blood_debt <= 0.0 \
@@ -128,10 +147,12 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 	_cooldown = 0.0
 	_exposure = 0.0
 	remaining = s.duration_s
-	_pool = court.casting.pool
+	_pool = _cs().pool
 	_pool.orbit_regen = float(d.regen_mult)
 	court.solid.blade_walls.append(self)
 	set_physics_process(true)
+	if home != null:
+		home.told.emit(["ring", seat, school, int(d.bodies), s.size_class, float(fx.charge), remaining])
 	copies.append(fx)
 	return fx
 
@@ -153,6 +174,8 @@ func left() -> int:
 
 
 func _clear(fade: bool) -> void:
+	if home != null and school != "":
+		home.told.emit(["ring_end", seat, fade])
 	if _pool != null:
 		_pool.orbit_regen = 1.0
 		_pool = null
@@ -283,15 +306,16 @@ func _time_contact(p: SolidPieces.Piece, hit: Dictionary, at: Vector3) -> void:
 	p.remove_meta(&"hour_tick")
 	var f := hit.get("fighter") as Fighter
 	var part := hit.get("part") as VoxelPart
-	if not hit.body or f != duel.wizard(1).f or not _foe(f) or not is_instance_valid(part) \
+	if not hit.body or (home == null and f != duel.wizard(1).f) or not _foe(f) or not is_instance_valid(part) \
 			or part.missing or part.severed or part.fighter != f:
 		Hour.Impact.play(court,at,"time","",0.24,0.45)
 		return
-	var magic: Node = court.get_node_or_null("PartyMagic")
+	var magic: Node = court.get_node_or_null("PartyMagic") if home == null else home
 	if magic == null or not is_instance_valid(magic.lab):
 		return
 	var lab = magic.lab
-	if not lab.contact._allowed(f) or not lab.contact.pending.is_empty() or DuelDodge.passing(f) \
+	var free: bool = lab.contact._allowed(f) and lab.contact.pending.is_empty() if home == null else home.at_rest(f)
+	if not free or DuelDodge.passing(f) \
 			or f.slow_timer > 0.0 or duel.clock < float(lab.ready_at.get(f.slot,-1.0)) \
 			or not RuneTrap.claim_control(f,Hour.SECOND):
 		return
@@ -304,6 +328,8 @@ func _time_contact(p: SolidPieces.Piece, hit: Dictionary, at: Vector3) -> void:
 
 
 func _spend(b: Dictionary, at: Vector3, strike: bool) -> void:
+	if home != null:
+		home.told.emit(["ring_spend", seat, int(b.k), at, strike])
 	ring.spend_body(b, at, strike)
 	if left() == 0:
 		_clear(true)
@@ -376,6 +402,7 @@ func intercept(p: SolidPieces.Piece, cut: Dictionary) -> bool:
 			hours = Hour.new()
 			add_child(hours)
 		hours.delay(court,p,cut.at,body_J)
+		sped(p)
 		intercepts += 1
 		return true
 	if element == "ice" and p.school == "fire":
@@ -388,7 +415,9 @@ func intercept(p: SolidPieces.Piece, cut: Dictionary) -> bool:
 		# overhead stone. Preserve its shooter, speed and momentum.
 		var forward := p.vel.slide(Vector3.UP).normalized()
 		var up := (forward + Vector3.UP * 1.6).normalized()
-		return _turn(p, cut.at, up * p.vel.length())
+		_turn(p, cut.at, up * p.vel.length())
+		sped(p)
+		return true
 	if incoming > body_J or element == "air":
 		# A heavy, slow shot may already be below the Air share. Leave
 		# a small positive remainder in that case. Air never blocks.
@@ -400,7 +429,9 @@ func intercept(p: SolidPieces.Piece, cut: Dictionary) -> bool:
 		if element == "earth":
 			var side := Vector3.UP.cross(p.vel).dot((cut.at as Vector3) - centre())
 			var angle := deg_to_rad(EARTH_TURN_DEG) * (-1.0 if side < 0.0 else 1.0)
-			return _turn(p, cut.at, p.vel.rotated(Vector3.UP, angle))
+			_turn(p, cut.at, p.vel.rotated(Vector3.UP, angle))
+			sped(p)
+			return true
 		return false # same heading and sweep, with only the surviving budget
 	p.pos = cut.at
 	p.state = SolidPieces.GONE
@@ -414,6 +445,12 @@ func intercept(p: SolidPieces.Piece, cut: Dictionary) -> bool:
 		p.on_contact.call(p, hit)
 	court.solid.contacted.emit(p, hit)
 	return true
+
+
+## The others draw a shot by themselves: they are told of its new way and speed.
+func sped(p: SolidPieces.Piece) -> void:
+	if home != null:
+		home._turned(p, p.pos)
 
 
 ## Stop this sweep at the contact point, not at the old target. SolidPieces

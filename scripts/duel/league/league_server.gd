@@ -69,6 +69,18 @@ func _private_room() -> bool:
 	return coop or (players > 2 and not doubles)
 
 
+## Three or four friends, or two pairs, by invitation: the academy's book (friends_magic.gd). Never the queue, co-op or the
+## open arena. Said on the wire only where it is true, so every other room's messages are what they were.
+func _full_magic() -> bool:
+	return _private_room() and not coop and not open_arena and players <= 4
+
+
+func _agreed(d: Dictionary) -> Dictionary:
+	if _full_magic():
+		d.full_magic = true
+	return d
+
+
 func open_server(options: Dictionary) -> bool:
 	var port := int(options.get("port", PORT))
 	_probe = options.get("probe", false)
@@ -121,8 +133,8 @@ func open_server(options: Dictionary) -> bool:
 
 func _joined(peer: int, _info: Dictionary) -> void:
 	_pending[peer] = Time.get_ticks_msec() + WAIT
-	net.send_to(peer, "duel_out", {"op": "hall", "v": PROTOCOL, "evaluate_maps": evaluate_maps, "players": 2 if doubles else players, "teams": teams and not doubles,
-		"open_arena": open_arena, "coop": coop, "difficulty": difficulty, "server_id": "" if _private_room() else store.server_id})
+	net.send_to(peer, "duel_out", _agreed({"op": "hall", "v": PROTOCOL, "evaluate_maps": evaluate_maps, "players": 2 if doubles else players, "teams": teams and not doubles,
+		"open_arena": open_arena, "coop": coop, "difficulty": difficulty, "server_id": "" if _private_room() else store.server_id}))
 
 
 func _identify(peer: int, d: Dictionary) -> void:
@@ -188,8 +200,8 @@ func _positions() -> void:
 	if _private_room():
 		var seat := 0
 		for peer: int in line.entries:
-			net.send_to(peer, "duel_out", {"op": "friends", "arena": friends_arena, "joined": line.entries.size(),
-				"teams": teams, "open_arena": open_arena, "coop": coop, "difficulty": difficulty, "seat": seat})
+			net.send_to(peer, "duel_out", _agreed({"op": "friends", "arena": friends_arena, "joined": line.entries.size(),
+				"teams": teams, "open_arena": open_arena, "coop": coop, "difficulty": difficulty, "seat": seat}))
 			seat += 1
 		return
 	for peer: int in line.entries:
@@ -443,12 +455,12 @@ func _pair() -> void:
 	_deadline = Time.get_ticks_msec() + (Pair.DraftRoom.REVEAL_MS if party or coop or doubles else WAIT)
 	_positions()
 	for s in players:
-		_send(s, {"op": "draft", "evaluate_maps": evaluate_maps, "party": party, "teams": teams, "doubles": doubles, "open_arena": open_arena,
-			"coop": coop, "difficulty": difficulty, "arena": arena, "seat": s, "ranked": ranked})
+		_send(s, _agreed({"op": "draft", "evaluate_maps": evaluate_maps, "party": party, "teams": teams, "doubles": doubles, "open_arena": open_arena,
+			"coop": coop, "difficulty": difficulty, "arena": arena, "seat": s, "ranked": ranked}))
 
 
 func _start() -> void:
-	var opts := {"party": party, "teams": teams, "players": players, "arena": arena, "evaluate_maps": evaluate_maps, "dedicated": true, "mode": "net", "seed": randi(),
+	var opts := {"party": party, "teams": teams, "players": players, "arena": arena, "evaluate_maps": evaluate_maps, "full_magic": _full_magic(), "dedicated": true, "mode": "net", "seed": randi(),
 		"open_arena": open_arena, "ranked": ranked, "room_looks": _looks, "wands": _wands, "doubles": doubles, "coop": coop, "difficulty": difficulty}
 	if coop:
 		opts.merge({"foe": "coop", "probe": _probe})
@@ -521,8 +533,8 @@ func _phase(phase: String, round_i: int) -> void:
 		m.casters[s].charge_ended.connect(_charge_lost.bind(s, round_i))
 		m.casters[s].fizzled.connect(_fizzled.bind(s, round_i))
 		DuelWard.of(m.wizard(s)).set_host_rtt_ms(_rtt[s])
-	_both({"op": "build", "evaluate_maps": evaluate_maps, "party": party, "teams": teams, "doubles": doubles, "open_arena": open_arena, "arena": arena, "thawed": [], "round": round_i, "seed": m.opts.seed, "bans": _rules.reveal(),
-		"coop": coop, "difficulty": difficulty, "names": names, "looks": looks, "wands": _wands})
+	_both(_agreed({"op": "build", "evaluate_maps": evaluate_maps, "party": party, "teams": teams, "doubles": doubles, "open_arena": open_arena, "arena": arena, "thawed": [], "round": round_i, "seed": m.opts.seed, "bans": _rules.reveal(),
+		"coop": coop, "difficulty": difficulty, "names": names, "looks": looks, "wands": _wands}))
 
 
 func _ice(cell: Vector2i, frozen: bool, round_i: int) -> void:
@@ -632,8 +644,8 @@ func _finish(winner: int, leaver := -1) -> void:
 		_next[_rotation()] += 1
 	for s in players:
 		if _private_room():
-			_send(s, {"op": "standings", "teams": teams, "open_arena": open_arena, "coop": coop, "difficulty": difficulty,
-				"winner": winner, "score": score, "forfeit": leaver >= 0})
+			_send(s, _agreed({"op": "standings", "teams": teams, "open_arena": open_arena, "coop": coop, "difficulty": difficulty,
+				"winner": winner, "score": score, "forfeit": leaver >= 0}))
 			continue
 		var profile := _public_profile(ids[s])
 		var reason := ""

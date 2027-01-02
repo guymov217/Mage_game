@@ -37,10 +37,10 @@ func resolve(lab, id: String, caster: Fighter, f: Fighter, part: VoxelPart,
 		# bounce back to the same body or to the caster.
 		if id not in ["lightning", "sound"]:
 			return Vector3.ZERO
-		var rival: Wizard = lab.duel.wizard(1 - caster.slot)
-		if not is_instance_valid(rival) or not lab._live(rival.f):
+		var rival: Fighter = lab._other(caster, at)
+		if not lab._live(rival):
 			return Vector3.ZERO
-		f = rival.f
+		f = rival
 		part = f.torso
 		var dest := part.global_position
 		if dest.distance_to(at) > float(lab.cfg.radius_m) or not lab._clear(at, dest):
@@ -63,7 +63,10 @@ func resolve(lab, id: String, caster: Fighter, f: Fighter, part: VoxelPart,
 			lift.y = maxf(lift.y, float(lab.cfg.dv_mps) * k * 0.35)
 			return lift
 		"sound":
-			_quiet_wand(lab, f, k)
+			if lab.friends != null:
+				lab.friends.cork(f, k)      # (there more than two may be fighting: one cork a wand)
+			else:
+				_quiet_wand(lab, f, k)
 	return Vector3.ZERO
 
 

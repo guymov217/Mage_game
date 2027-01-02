@@ -37,6 +37,10 @@ var _draft_in := 0
 var _dashes := 0
 var _passing := false
 var _ring: TieTimer
+var seat := 0
+var home: Node      # a friends' room (friends_magic.gd): one of these for each seat, its caster's own reader, tap and mana
+var _said_k := 0.0
+var _said_at := 0.0
 
 
 class End:
@@ -58,7 +62,7 @@ class End:
 			var part := host as VoxelPart
 			return not part.missing and not part.severed and is_instance_valid(fighter) and part.fighter == fighter \
 				and fighter.alive and not fighter.untouchable and fighter.state == "stand" and is_instance_valid(fighter.torso)
-		return not (host is Breakable and host.broken)
+		return not (host is Breakable and host.broken) and not (host is StaticBody3D and host.has_meta("lake_ice_cell") and host.collision_layer == 0)
 
 
 class TieTimer extends Control:
@@ -99,11 +103,42 @@ static func attach(c: Courtyard) -> Node:
 	return line
 
 
+static func attach_to(friends: Node, slot: int) -> Node:
+	var line := new()
+	line.court = friends.duel.court
+	line.home = friends
+	line.seat = slot
+	line.access = friends.marks(slot)
+	line.name = "Tether%d" % slot
+	friends.add_child(line)
+	return line
+
+
+func _cs() -> Caster:
+	return access.duel.casters[seat] if home != null else court.casting
+
+
+## For the other machines (friends_wire.gd): whose limb, or which prop, or a place in the world, and where on it.
+func _wired(point: End) -> Array:
+	var part := point.host as VoxelPart
+	if part != null:
+		return [point.fighter.slot, part.part_name, -1, point.local]
+	var prop: int = home.prop_index(point.host)
+	return [-1, "", prop, point.local if prop >= 0 else point.at()]
+
+
+## The whole cord as it now stands ([]: none), for one who has just come.
+func row() -> Array:
+	if state not in ["waiting", "tied"] or not a.valid() or (b != null and not b.valid()):
+		return []
+	return [seat, spec.subject, brace, spec.size_class, _wired(a), _wired(b) if b != null else [], rigid]
+
+
 func _ready() -> void:
 	# See this step's swept bolt paths, including Ward outcomes.
 	process_physics_priority = court.solid.process_physics_priority + 1
 	set_physics_process(false)
-	if not court.headless and is_instance_valid(court.hud):
+	if not court.headless and is_instance_valid(court.hud) and (home == null or (seat == 0 and not access.duel.opts.get("dedicated", false))):
 		_ring = TieTimer.new()
 		_ring.name = "TetherWindow"
 		_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -122,11 +157,11 @@ func allowed(r: RecognitionResult) -> bool:
 		return false
 	var g := r.subject()
 	return g != null and _supported(Grammar.school_of(g), g.polarity) \
-		and g.dots == 0 and Grammar.judge_quality(r, court.casting.ctx) == RecognitionResult.Quality.CLEAN
+		and g.dots == 0 and Grammar.judge_quality(r, _cs().ctx) == RecognitionResult.Quality.CLEAN
 
 
 func launch(ev: CastEvent, copies: Array) -> SpellFx:
-	if ev == null or not access._live() or ev.slot != 0 or ev.caster != court.wizards[0] \
+	if ev == null or not access._live() or ev.slot != seat or ev.caster != court.wizards[seat] \
 			or not is_instance_valid(ev.caster) or not ev.caster.f.alive or ev.aim_dir.is_zero_approx():
 		return null
 	var s := ev.spec
@@ -141,7 +176,7 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 	if s.subject == "ice":
 		# The rigid phase belongs to this paid release, never a preview,
 		# dropped charge, second callback or spell borrowed from another court.
-		if ev != court.casting.last_event or ev.has_meta(&"frost_release") \
+		if ev != _cs().last_event or ev.has_meta(&"frost_release") \
 				or ev.charged_at < 0.0 or ev.fired_at < ev.charged_at \
 				or ev.mana_before - ev.mana_after + ev.blood_debt <= 0.0 \
 				or not allowed(ev.result) or ev.result.subject().symbol != "triangle":
@@ -185,6 +220,8 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 	fx.at_release()
 	fx.advance(1.0 / TetherFx.FPS, false, head.pos)
 	copies.append(fx)
+	if home != null:
+		home.told.emit(["cord", seat, s.subject, brace, s.size_class, head.pos, head.vel])
 	state = "fly"
 	set_physics_process(true)
 	return fx
@@ -223,7 +260,9 @@ func _fly(dt: float) -> void:
 	state = "waiting"
 	window = cfg.second_end_s
 	time_left = spec.duration_s
-	court.casting.set_meta(&"tether_tap", _tap)
+	if home != null:
+		home.told.emit(["cord_a", seat] + _wired(a))
+	_cs().set_meta(&"tether_tap", _tap)
 	if is_instance_valid(_ring):
 		_ring.outward = brace
 		_ring.ratio = 1.0
@@ -236,7 +275,8 @@ func _anchor(collider: Object, at: Vector3, incoming: Vector3, normal: Vector3) 
 	var part := collider as VoxelPart
 	if part != null:
 		var f := part.fighter as Fighter
-		if not is_instance_valid(f) or f == source.f or not f.alive or f.untouchable or DuelDodge.passing(f):
+		if not is_instance_valid(f) or f == source.f or not f.alive or f.untouchable or DuelDodge.passing(f) \
+				or (home != null and SpellHits.teammate(seat, f)):
 			return null
 		if DuelWard.covers(f, incoming):
 			DuelWard.take(f, float(Tuning.arr("defense.ward_bolt_damage")[0]) * Tuning.f("tether.head_power"), at, head.school)
@@ -245,6 +285,8 @@ func _anchor(collider: Object, at: Vector3, incoming: Vector3, normal: Vector3) 
 		end.host = part
 	elif collider == court.floor_body:
 		end.host = court.floor_body
+	elif home != null and collider is StaticBody3D and collider.has_meta("lake_ice_cell"):
+		end.host = collider          # (the frozen lake is a floor to hold on to, for as long as it is frozen)
 	elif collider is RigidBody3D and (collider.collision_layer & Breakable.LAYER_RUBBLE) != 0:
 		end.host = collider
 	else:
@@ -286,7 +328,7 @@ func _tap(stroke: Stroke, lock: Vector3) -> bool:
 	# shoulder camera looking over a low wall cannot pin through that wall.
 	var from := source.tip()
 	var ray := PhysicsRayQueryParameters3D.create(from, lock + from.direction_to(lock) * 0.06,
-		SolidPieces.mask(), court.caster.cam.own_rids())
+		SolidPieces.mask(), (court.caster.cam if home == null else access.duel.cams[seat]).own_rids())
 	var hit := court.get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty() or (hit.position as Vector3).distance_to(lock) > 0.12:
 		_end("miss")
@@ -296,7 +338,7 @@ func _tap(stroke: Stroke, lock: Vector3) -> bool:
 		_end("range")
 		return true
 	var other := _anchor(hit.collider, at, from.direction_to(at), hit.normal)
-	if other == null or other.host == a.host or (a.fighter != null and a.fighter == other.fighter):
+	if other == null or other.host == a.host or (home != null and a.fighter != null and other.fighter != null) or (a.fighter != null and a.fighter == other.fighter):
 		_end("blocked")
 	else:
 		_tie(other, false)
@@ -319,7 +361,7 @@ func _self_tie() -> void:
 
 func _close_window() -> void:
 	window = 0.0
-	court.casting.remove_meta(&"tether_tap")
+	_cs().remove_meta(&"tether_tap")
 	if is_instance_valid(_ring):
 		_ring.hide()
 
@@ -352,6 +394,8 @@ func _tie(other: End, self_pull: bool) -> void:
 	# enters the control clock. The caster's movement costs a dash instead.
 	var foe := a.fighter if a.fighter != null else b.fighter
 	if foe != null and foe != source.f:
+		if home != null:
+			time_left = minf(time_left, float(Tuning.value("party.magic").tether_most_s))
 		if DuelDodge.passing(foe) or not RuneTrap.claim_control(foe, time_left):
 			_end("immune")
 			return
@@ -363,6 +407,8 @@ func _tie(other: End, self_pull: bool) -> void:
 			dodge.refill.append(0.0)
 	_close_window()
 	(fx.nf as TetherFx).anchor_b(b.host, b.at())
+	if home != null:
+		home.told.emit(["cord_b", seat] + _wired(b))
 	_lash = float(NfData.dict("nf.tether.latch").lash_frames) / TetherFx.FPS
 	state = "tied"
 	tied_count += 1
@@ -560,12 +606,16 @@ func _freeze() -> void:
 	rigid = true
 	_thaw_at = time_left - float(cfg.rigid_max_s)
 	fx.set_meta(&"ice_rigid", true)
+	if home != null:
+		home.told.emit(["cord_pull", seat, 0.5, true])
 	fx._cue("impact", (fx.nf as TetherFx).mid())
 
 
 func _thaw() -> void:
 	rigid = false
 	fx.remove_meta(&"ice_rigid")
+	if home != null:
+		home.told.emit(["cord_pull", seat, 0.2, false])
 	var p := (fx.nf as TetherFx).mid()
 	fx._spawn("ice.impact", "thaw", p, Vector3.UP, fx.mult * 0.35, "")
 	fx._cue("tether_snap", p)
@@ -635,6 +685,11 @@ func _reel(dt: float) -> void:
 		tension = minf(float(cfg.pull_n), (smallest-flat.length()) * float(cfg.pull_n) / (2.0 * head.radius))
 	var load_k := maxf(stress,tension/float(cfg.break_n))
 	(fx.nf as TetherFx).set_pull(load_k,0.0 if brace or rigid else maxf(rest-gap,0.0))
+	_said_at -= dt
+	if home != null and absf(load_k - _said_k) > 0.12 and _said_at <= 0.0:
+		_said_k = load_k
+		_said_at = 0.1
+		home.told.emit(["cord_pull", seat, clampf(load_k, 0.0, 2.0), rigid])
 	if flat.is_zero_approx() or (flat.length() <= smallest and not repel) or tension <= 0.0:
 		return
 	var force := minf(tension, float(cfg.pull_n)) * (1.0 if repel else flat.length() / gap)
@@ -697,6 +752,8 @@ func _end(reason: String, where := 0.5) -> void:
 				line.snap(where)
 		else:
 			fx.finish_now()
+	if home != null:
+		home.told.emit(["cord_end", seat, state in ["waiting", "tied"] and reason not in ["expired", "loose", "closed", "replace", "extended"], where])
 	last_reason = reason
 	state = "off"
 	fx = null

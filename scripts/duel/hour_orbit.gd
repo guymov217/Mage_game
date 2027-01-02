@@ -72,6 +72,7 @@ func _physics_process(_dt: float) -> void:
 					slot.clock.global_position = p.pos
 				continue
 			p.vel = slot.full
+			get_parent().sped(p)
 		_retire(i)
 	if flights.is_empty():
 		set_physics_process(false)

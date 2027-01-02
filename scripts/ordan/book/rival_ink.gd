@@ -5,6 +5,7 @@ extends Node
 const Book := preload("res://scripts/ordan/book/grimoire.gd")
 const Ink := preload("res://scripts/ordan/book/ink_scrolls.gd")
 const Glimpse := preload("res://scripts/ordan/book/rival_glimpse.gd")
+const Friends := preload("res://scripts/duel/friends_magic.gd")
 const MASK := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 signal for_seat(seat: int, page: Dictionary)
 var duel: DuelMatch
@@ -79,6 +80,8 @@ func release(ev: CastEvent, effects: Array) -> void:
 		return
 	strokes.erase(ev.slot)
 	var s := ev.spec
+	if Friends.unwritten(duel, s.subject, s.payload):
+		return
 	if effects.is_empty() or not _alive(ev.slot) or ev.caster != duel.wizard(ev.slot) \
 			or started.life != _life(ev.slot) or ev != (duel.casters[ev.slot] as Caster).last_event \
 			or ev.fired_at < 0.0 or ev.auto_fired or ev.has_meta("shared_with") or ev.mana_before <= ev.mana_after \
@@ -124,7 +127,7 @@ static func receive(m: DuelMatch, seat: int, page: Variant) -> bool:
 			or seat < 0 or seat >= m.score.size() or not is_same(page.get("student"), seat) \
 			or not page.get("rival") is int or page.rival < 0 or page.rival >= m.score.size() \
 			or page.rival == seat or m.same_team(seat, page.rival) or not page.get("learned") is bool \
-			or not page.get("school") is String or Grammar.school(page.school).is_empty():
+			or not page.get("school") is String or Grammar.school(page.school).is_empty() or Friends.unwritten(m, page.school):
 		return false
 	if m.opts.get("replica", false) and page.school not in VfxData.arr("vfx.bolt_schools"):
 		return false

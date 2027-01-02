@@ -25,6 +25,7 @@ var host := false
 var peer := 0
 var arena := "courtyard"
 var party := false
+var full_magic := false        # friends by invitation play with the academy's book (friends_magic.gd): both sides agree on it first
 var players := 2
 var initial_layout := 0
 var local_seat := 1  # Replica seat. A dedicated server assigns either seat.
@@ -98,6 +99,7 @@ func open(server: bool, options: Dictionary) -> void:
 		_session = Report.session_id()
 	_options = options.duplicate()
 	party = host and options.get("party", false)
+	full_magic = party
 	if party:
 		_options.draft = false
 	net = get_node("/root/Net")
@@ -237,6 +239,8 @@ func _joined(id: int, info: Dictionary) -> void:
 	_pause()
 	_names = [net.my_name, net.clean_name(info.get("name", "Wizard B"))]
 	var welcome := {"op": "welcome", "party": party, "arena": arena, "version": VERSION, "session": _session, "test120": _options.get("rtt_ms", 0) == 120}
+	if full_magic:
+		welcome.full_magic = true   # (a friend joined by invitation: the academy's book, scripts/duel/friends_magic.gd)
 	if _options.get("draft", false):
 		welcome.draft = true
 	net.send_to(peer, "duel_out", welcome)
@@ -313,11 +317,12 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 					_fail("This duel is no longer active.")
 					return
 				if not Arenas.valid(data.get("arena")) or not data.get("party") is bool \
-						or (data.party and data.get("draft") == true) \
+						or (data.party and data.get("draft") == true) or not is_same(data.get("full_magic", false), data.party) \
 						or (_session != 0 and (data.arena != arena or data.party != party)):
 					_fail("Incompatible duel arena.")
 					return
 				party = data.party
+				full_magic = party
 				arena = data.arena
 				_session = data.session
 				if data.get("test120") == true and not _options.get("probe", false):
@@ -375,7 +380,7 @@ func _same_round(d: Dictionary) -> bool:
 
 
 func _start() -> void:
-	var options := {"party": party, "replica": not host, "arena": arena, "mode": "net", "foe": "dummy", "seed": int(_options.get("seed", 1)),
+	var options := {"party": party, "full_magic": full_magic, "replica": not host, "arena": arena, "mode": "net", "foe": "dummy", "seed": int(_options.get("seed", 1)),
 		"room_looks": _room_looks, "peer_name": _names[1 if host else 0], "local_slot": 0 if host else 1}
 	if draft != null:
 		options.bans = draft.bans.duplicate()
@@ -422,6 +427,8 @@ func _host_round() -> void:
 	if peer != 0:
 		var build := {"op": "build", "party": party, "arena": arena, "round": m.round_i, "seed": m.opts.seed,
 			"looks": [LookData.to_wire(_room_looks[0]), LookData.to_wire(_room_looks[1])], "names": _names}
+		if full_magic:
+			build.full_magic = true
 		if draft != null:
 			build.bans = draft.bans.duplicate()
 		if arena == "lake":
@@ -472,7 +479,7 @@ func _guest_round(d: Dictionary) -> void:
 	if not d.get("round") is int or not d.get("seed") is int or not d.get("looks") is Array or d.looks.size() != players \
 			or not d.get("names") is Array or d.names.size() != players:
 		return
-	if d.get("party") != party or d.get("arena") != arena or (m != null and d.seed != m.opts.seed):
+	if d.get("party") != party or not is_same(d.get("full_magic", false), full_magic) or d.get("arena") != arena or (m != null and d.seed != m.opts.seed):
 		_fail("Incompatible duel arena.")
 		return
 	var connection := _connection

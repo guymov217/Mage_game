@@ -24,7 +24,7 @@ static func start(b: Breakable, at: Vector3, dir: Vector3, power_: float) -> voi
 	if not is_instance_valid(s.get(&"look")):
 		s.free()
 		return
-	var d := b.global_basis.inverse() * Vector3(dir.x, 0, dir.z)
+	var d := (b.global_basis.inverse() * Vector3(dir.x, 0, dir.z)).slide(Vector3.UP)      # (it may lean as it walks)
 	s.set(&"axis", Vector3.UP.cross(d.normalized()) if d.length() > 0.05 else Vector3.RIGHT)
 	s.set(&"power", power_)
 	s.set(&"base", (s.get(&"look") as Node3D).transform)

@@ -355,7 +355,7 @@ func _on_phase(p: String, round_i: int) -> void:
 				foe_until = t + Tuning.f("hud.foe_name_s")
 			_show_caption(title, "round", Tuning.f("hud.foe_name_s"))
 		"final_test":
-			if duel.first_matches:
+			if duel.first_matches and duel.wards_seal():
 				_show_caption(Loc.t("Final test: Wards are sealed, mana flows twice as fast."), "final_test", Tuning.f("hud.final_caption_s"))
 		"over", "match_over":
 			if _end_t < 0.0:

@@ -1411,12 +1411,16 @@ static func _settle_groups(f: Fighter) -> Array:
 ## His arms (and, flying, his legs) windmill: each limb's spin is drawn toward a sine about his side axis (rune.pose flail_dps
 ## [arms, legs] at flail_hz [arms, legs]), left and right half a turn apart, at `k` of it.
 func _flail(f: Fighter, t: float, k: float, legs: bool) -> void:
+	flail(f, t, k, legs, get_physics_process_delta_time())
+
+
+static func flail(f: Fighter, t: float, k: float, legs: bool, dt: float) -> void:
 	var PO: Dictionary = Tuning.value("rune.pose")
 	var amp: Array = PO.flail_dps
 	var hz: Array = PO.flail_hz
 	var side_ax := (f.torso.global_transform.basis * Vector3.RIGHT).normalized()
 	var fwd_ax := (f.torso.global_transform.basis * Vector3.BACK).normalized()
-	var rate := minf(1.0, get_physics_process_delta_time() * Tuning.f("rune.drive_hz"))
+	var rate := minf(1.0, dt * Tuning.f("rune.drive_hz"))
 	var i := 0
 	for side in f.arm:
 		var ph := PI * float(i)

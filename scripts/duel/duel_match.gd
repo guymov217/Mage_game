@@ -165,6 +165,11 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 		m.opts.party = not m.opts.teams
 	m.opts.school_lab = o.get("school_lab") == true and m.opts.party and m.opts.players == 2 \
 		and o.get("mode") == "bot" and not m.networked and not o.get("cup", false) and not o.get("replica", false)
+	# Friends' rooms alone play with the academy's book. Teams have turned opts.party off by now: ask what was asked.
+	if load("res://scripts/duel/friends_magic.gd").accepts(o, m):
+		m.opts.full_magic = true
+	else:
+		m.opts.erase("full_magic")
 	if m.opts.coop:
 		m.opts.max_rounds = 1
 		m.coop_rules = load("res://scripts/duel/coop_rules.gd").new(m)
@@ -378,6 +383,8 @@ func _next_round() -> void:
 			load("res://scripts/duel/school_picker.gd").attach(self)
 		elif not headless():
 			load("res://scripts/duel/party_view.gd").attach(self)
+	if opts.has("full_magic"):
+		load("res://scripts/duel/friends_magic.gd").attach(self)
 	last_contacts.clear()
 	if opts.get("dedicated", false):
 		c.hits.landed.connect(_landed)
@@ -397,7 +404,7 @@ func _next_round() -> void:
 	if not rector and not ray_lesson() and opts.players == 2 and not opts.coop and not opts.get("dedicated", false):
 		replay = DuelReplay.attach(c, self)
 		if opts.get("full_replay", false) and not opts.get("probe", false) and not opts.get("cup", false) \
-				and not opts.get("ranked", false) and not opts.school_lab:
+				and not opts.get("ranked", false) and not opts.school_lab and not opts.has("full_magic"):
 			if archive == null:
 				archive = load("res://scripts/duel/replay_archive.gd").new()
 			archive.begin_round(self)
@@ -568,19 +575,26 @@ func _fight() -> void:
 		replay.record(0.0)
 
 
+## Whether the Wards are sealed for the last seconds. Not where the academy's book is open: there the Ward is the sure
+## answer to a corked wand, so nobody may be left without it. The mana flows twice as fast everywhere.
+func wards_seal() -> bool:
+	return not opts.get("full_magic", false)
+
+
 func _final_test() -> void:
 	for s in opts.players:
 		var cs: Caster = casters[s]
 		if cs != null and is_instance_valid(cs):
 			cs.pool.final_test = true
 		var wd := DuelWard.of(wizard(s))
-		if wd != null:
+		if wd != null and wards_seal():
 			wd.seal(true)
 	_set_phase("final_test")
 	_world("duel_final_bell")
 	_world("music_final_test")
 	_world("academy_ward_flare")
-	_world("palm_runes_seal")
+	if wards_seal():
+		_world("palm_runes_seal")
 
 
 func respawn(slot: int, at: Vector3, yaw: float) -> void:

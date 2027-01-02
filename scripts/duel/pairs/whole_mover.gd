@@ -26,7 +26,7 @@ const KINDS := ["round", "stool", "bucket"]
 const GROW_MIN := 0.4
 ## Marks of other rules on a thing that is theirs just now.
 const BUSY := [&"ord_loose_measure", &"volley", &"catcher_hold", &"mixed_throw", &"awake_wall", &"ord_woken_prop", &"ord_scavenged",
-	&"transmute_locked", &"map_thing", &"haunt", &"stone_span"]
+	&"transmute_locked", &"map_thing", &"haunt", &"stone_span", &"marching"]
 enum {HELD, THROWN, FALL, LIES}
 
 signal told(op: String, b: Breakable, data: Array)   # for the wire

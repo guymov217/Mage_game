@@ -18,6 +18,7 @@ func _init(m: DuelMatch) -> void:
 func offer(ev: CastEvent) -> void:
 	if ev == null or ev.spec == null or ev.result == null or ev.result.echo or ev.result.glyphs.size() != 1 \
 			or ev.spec.quality != RecognitionResult.Quality.CLEAN or ev.spec.backfire or not ev.spec.payload.is_empty() \
+			or not Grammar.school(ev.spec.subject).get("mvp", false) \
 			or not ev.lock_point.is_finite() or _duel.phase not in ["fight", "final_test"] \
 			or _duel.is_out(ev.slot) or ev.caster != _duel.wizard(ev.slot):
 		return

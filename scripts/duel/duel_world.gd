@@ -12,6 +12,8 @@ const Spring := preload("res://scripts/duel/party_spring.gd")
 const Smash := preload("res://scripts/duel/party_smash.gd")
 const Heave := preload("res://scripts/duel/party_heave.gd")
 const Whole := preload("res://scripts/duel/pairs/whole_mover.gd")
+const Friends := preload("res://scripts/duel/friends_magic.gd")
+const Wire := preload("res://scripts/duel/friends_wire.gd")
 const MAX_SLAMS := 16 # One landing per player across two physics ticks.
 const SHAPES := ["front", "cone", "corridor", "cloud", "pool", "roll", "ring", "burst", "fan",
 	"wave", "vortex", "star", "lift", "drip", "line", "plane", "orbit", "grip"]
@@ -43,6 +45,7 @@ var _lethal := {}
 var _mixes := {}
 var _fields := {}
 var _next_field := 0
+var _magic: Wire               # a friends' room's own rows (null in every other)
 
 
 # A replica's Matter node is frozen. Replay only the host's removals,
@@ -156,6 +159,7 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 		if not _court.is_ancestor_of(b):
 			continue
 		_register(b, _props.size())
+	_magic = Wire.attach(m, is_host, _props) as Wire
 	_whole = Whole.of(_court)
 	if is_host:
 		_whole.told.connect(_moved.bind(_generation))
@@ -203,6 +207,8 @@ func _register(b: Breakable, i: int) -> void:
 		b.hit.connect(_hit.bind(i, _generation))
 		# Stacked drums and whole falling blocks leave without emitting broke.
 		b.tree_exiting.connect(_gone.bind(i, _generation))
+	if is_instance_valid(_magic):
+		_magic.home._index[b.get_instance_id()] = i   # (a table a spell brought can be woken and marked like the hall's own)
 
 
 ## A whole thing a spell moves (WholeMover), in the one queue with its blows.
@@ -335,7 +341,8 @@ func _cast(ev: CastEvent, slot: int, gen: int) -> void:
 	for fx: SpellFx in _director.effects:
 		if not is_instance_valid(fx) or fx.id <= _last_id or not fx.has_meta("spell_form"):
 			continue
-		if fx.form not in SpellPresenter.FORMS_FX and not (_spring_enabled and fx is RaiseFx and fx.has_meta("party_spring")):
+		if fx.form not in SpellPresenter.FORMS_FX and not (_spring_enabled and fx is RaiseFx and fx.has_meta("party_spring")) \
+				and not (fx is RaiseFx and _risen(fx.school, fx.school2)):
 			continue
 		if not fx.has_meta("caster_fighter") or fx.get_meta("caster_fighter") != ev.caster.f:
 			continue
@@ -348,9 +355,16 @@ func _cast(ev: CastEvent, slot: int, gen: int) -> void:
 		_live[fx.id] = {"fx": fx, "reported": false, "sample": -1}
 
 
+## What comes up from the floor only in a friends' room.
+func _risen(school: Variant, second: Variant) -> bool:
+	return _magic != null and school is String and second is String and second == "" and Friends.opens(school, "raise", 1, true)
+
+
 func drain() -> Array:
 	if not _host or not is_instance_valid(_court):
 		return []
+	if is_instance_valid(_magic):
+		_pending.append_array(_magic.drain())
 	for id: int in _live.keys():
 		var state: Dictionary = _live[id]
 		if not is_instance_valid(state.fx) or state.fx.done:
@@ -477,9 +491,12 @@ func _valid(a: Variant) -> bool:
 			if a.size() != 13 or not a[2] is int or a[2] < 0 or a[2] >= _court.wizards.size() or not a[3] is String:
 				return false
 			if a[3] not in SpellPresenter.FORMS_FX and not (_spring_enabled and a[3] == "raise" \
-					and a[4] is String and a[4] == "earth" and a[5] is String and a[5] == "" and a[12] in ["", "perfect"]):
+					and a[4] is String and a[4] == "earth" and a[5] is String and a[5] == "" and a[12] in ["", "perfect"]) \
+					and not (a[3] == "raise" and _risen(a[4], a[5]) and a[12] in ["", "perfect"]):
 				return false
 			var schools := VfxData.arr("vfx.bolt_schools")
+			if a[3] == "rune" and a[4] is String and _magic != null and Friends.academy(a[4]) and Friends.opens(a[4], "rune", 1, true):
+				schools = schools + [a[4]]
 			if not a[4] is String or a[4] not in schools or not a[5] is String or (a[5] != "" and a[5] not in schools):
 				return false
 			return _vec(a[6]) and _vec(a[7]) and a[8] is int and a[8] in [0,1,2] and _scalar(a[9], 100.0) and _scalar(a[10], 1.0e6) and _scalar(a[11], 180.0) and a[12] is String and a[12] in ["", "backfire", "crumble", "perfect", "mix:" + a[5]]
@@ -526,7 +543,7 @@ func _valid(a: Variant) -> bool:
 				and _scalar(a[7], 128.0) and _scalar(a[8], 180.0) and _scalar(a[9], 180.0) and a[8] < a[9]
 		"break", "stop", "end", "clear":
 			return a.size() == 2
-	return false
+	return is_instance_valid(_magic) and _magic.valid(a)
 
 
 func apply(events: Array) -> bool:
@@ -595,6 +612,10 @@ func apply(events: Array) -> bool:
 				_play(a)
 			"field", "clear":
 				_field(a)
+			"bend":
+				_bend(a)
+			"spell", "turn", "land", "lost", "doors", "cross", "boots", "cork", "ring", "ring_spend", "ring_end", "images", "mark", "stamp", "unmark", "rime", "cord", "cord_a", "cord_b", "cord_pull", "cord_end", "march", "cue", "pen", "book":
+				_magic.apply(a)
 			_:
 				_update(a)
 	return true
@@ -703,7 +724,11 @@ func _play(a: Array) -> void:
 	if fx is RaiseFx:
 		# Only the authority owns the column, the riders and their impulses.
 		fx.at = a[7]
-		Spring.configure(fx, a[11])
+		if a[4] == "earth":
+			Spring.configure(fx, a[11])
+		else:
+			fx.hold_end_f = fx.top_f + roundi(a[11] * fx.FPS)
+			fx.end_done_f = fx.hold_end_f + int(RaiseData.dict("raise.frames").end)
 	if fx is BeamFx:
 		var beam := fx as BeamFx
 		var target := {"point": a[7]}
@@ -712,6 +737,24 @@ func _play(a: Array) -> void:
 		beam.contact_fn = func(_from: Vector3, dir: Vector3, _range: float) -> Dictionary:
 			return {"point": target.point, "hit": true, "normal": -dir, "surface": "stone", "collider": null}
 	_guest_release(a, w, fx)
+
+
+## An ordinary bolt came out of a friend's door: its picture goes on from there along its new way.
+func _bend(a: Array) -> void:
+	var fx: Variant = _live.get(a[1])
+	if not is_instance_valid(fx) or fx.form != "bolt" or fx.struck_at.is_finite():
+		return
+	var bolt: SpellFx = fx
+	var from: Vector3 = a[2]
+	var pace: float = a[3].length()
+	var way: Vector3 = a[3] / pace
+	var began := bolt.t
+	bolt.aim = way
+	bolt.to = from + way * 30.0
+	bolt.impact_f = bolt.f + int(ceil(30.0 / pace * SpellFx.FPS))
+	bolt._ride_prev = Vector3.INF
+	bolt._flight_path = func() -> Vector3: return from + way * pace * (bolt.t - began)
+	_magic._pulse(a[2])
 
 
 func _update(a: Array) -> void:
@@ -742,5 +785,9 @@ func _update(a: Array) -> void:
 				var beam := fx as BeamFx
 				beam.stop_f = mini(beam.stop_f, beam.f + 1)
 		"end":
-			SpellPresenter.drop(fx)
 			_live.erase(id)
+			if fx is RaiseFx and fx.school == "ice" and fx.f < fx.hold_end_f and not fx._shattered:
+				fx._shatter()       # (before its time: it was broken. It goes by its own clock after that)
+				fx.end_done_f = fx.f + 30
+				return
+			SpellPresenter.drop(fx)

@@ -15,6 +15,8 @@ var planted := 0
 var cleared := 0
 var detonated := 0
 var last := {}
+var seat := 0
+var home: Node      # a friends' room (friends_magic.gd): one of these for each seat, its caster's own reader and mana
 
 
 class Stamp:
@@ -36,6 +38,8 @@ class Stamp:
 	var added_wet := 0.0
 	var prior_wet := 0.0
 	var heated := false
+	var id := 0
+	var size := 0
 
 	func point() -> Vector3:
 		return host.global_transform * local
@@ -69,6 +73,24 @@ static func attach(c: Courtyard) -> Node:
 	return marks
 
 
+static func attach_to(friends: Node, slot: int) -> Node:
+	var marks := new()
+	marks.court = friends.duel.court
+	marks.duel = friends.duel
+	marks.home = friends
+	marks.seat = slot
+	marks.name = "Marks%d" % slot
+	friends.add_child(marks)
+	(marks.court.get_node("DuelSpells") as DuelSpells).released.connect(marks._released)
+	marks.court.matter.surface.reaction.connect(marks._on_prop_reaction)
+	marks.court.hits.landed.connect(marks._on_blow)
+	return marks
+
+
+func _cs() -> Caster:
+	return duel.casters[seat] if home != null else court.casting
+
+
 func _ready() -> void:
 	process_physics_priority = court.solid.process_physics_priority - 1
 	set_physics_process(false)
@@ -77,6 +99,8 @@ func _ready() -> void:
 func _compatible() -> bool:
 	if not is_instance_valid(court) or not court.is_inside_tree() or court.is_queued_for_deletion():
 		return false
+	if home != null:
+		return is_instance_valid(duel) and duel.court == court
 	if duel != null:
 		return is_instance_valid(duel) and not duel.networked and duel.opts.get("school_lab", false) \
 			and not duel.opts.get("ranked", false) and duel.court == court
@@ -130,14 +154,14 @@ static func bonus(base: float, stored: float, channels: float) -> float:
 
 func launch(ev: CastEvent, copies: Array) -> SpellFx:
 	var s := ev.spec
-	if not _live() or ev.slot != 0 or ev.caster != court.wizards[0] or not ev.caster.f.alive \
+	if not _live() or ev.slot != seat or ev.caster != court.wizards[seat] or not ev.caster.f.alive \
 			or not _plain(s) or s.form != "mark" or s.subject not in SCHOOLS or ev.aim_dir.is_zero_approx():
 		return null
 	var data: Dictionary = Grammar.extras(s).get("mark", {})
 	if data.is_empty() or not data.has("control") or data.control != (s.subject == "ice") or s.speed_mps <= 0.0:
 		return null
 	if s.subject == "ice":
-		if ev != court.casting.last_event or ev.has_meta(&"ice_stamp") or ev.result == null or ev.result.echo \
+		if ev != _cs().last_event or ev.has_meta(&"ice_stamp") or ev.result == null or ev.result.echo \
 				or ev.mana_before - ev.mana_after + ev.blood_debt <= 0.0 or not data.has("control_cost") \
 				or not is_finite(float(data.control_cost)) or float(data.control_cost) <= 0.0 \
 				or ev.result.ending != "mark" or ev.result.glyphs.size() != 1 or Grammar.school_of(ev.result.subject()) != "ice":
@@ -175,6 +199,10 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 		stamp.fx = fx
 		copies.append(fx)
 		stamps.append(stamp)
+		stamp.size = s.size_class
+		if home != null:
+			stamp.id = home.next_id()
+			home.told.emit(["mark", seat, stamp.id, p.school, p.pos, p.vel, stamp.size])
 	set_physics_process(not stamps.is_empty())
 	return copies[0] if not copies.is_empty() else null
 
@@ -208,7 +236,7 @@ func _land(s: Stamp, hit: Dictionary) -> bool:
 	if part != null:
 		var f := part.fighter as Fighter
 		if not is_instance_valid(f) or not f.alive or f == s.dart.caster or f.untouchable \
-				or part.severed or part.missing or DuelDodge.passing(f):
+				or part.severed or part.missing or DuelDodge.passing(f) or (home != null and SpellHits.teammate(seat, f)):
 			return false
 		if DuelWard.covers(f, dir):
 			DuelWard.take(f, Tuning.f("mark.ward_block_cost"), at, s.dart.school)
@@ -237,7 +265,11 @@ func _land(s: Stamp, hit: Dictionary) -> bool:
 		_wet_surface(s, at)
 	s.stuck = true
 	planted += 1
-	court.solid.mark_boost = _boost
+	if home != null:
+		home.told.emit(row(s))
+		home.boosting(true)
+	else:
+		court.solid.mark_boost = _boost
 	var fx := s.fx
 	if is_instance_valid(fx) and not fx.done:
 		fx.to = at
@@ -248,6 +280,13 @@ func _land(s: Stamp, hit: Dictionary) -> bool:
 			mark._land()
 		fx.physical_contact.emit(SpellPresenter.surface_of(host))
 	return true
+
+
+## A stamp for the other machines: whose, which, what, on which body or prop, where on it, and for how long.
+func row(s: Stamp) -> Array:
+	var part := s.host as VoxelPart
+	return ["stamp", seat, s.id, s.dart.school, s.size, part.fighter.slot if part != null else -1, part.part_name if part != null else "",
+		home.prop_index(s.host) if part == null else -1, s.local, s.normal, maxf(0.0, s.remaining)]
 
 
 # Water is matter immediately, never a synthetic HitEvent. The mark can
@@ -356,7 +395,7 @@ func _gust(at: Vector3, power: float) -> void:
 func _on_blow(ev: HitEvent, f: Fighter, _part: VoxelPart, _res: Dictionary) -> void:
 	# Wait for the paid, merged blow. A queued contact may have been
 	# discarded, brought down its target or torn the limb away.
-	if ev.has_meta(&"ice_stamp"):
+	if ev.has_meta(&"ice_stamp") and (home == null or ev.get_meta(&"ice_stamp").source == court.wizards[seat].f):
 		var seal: Dictionary = ev.get_meta(&"ice_stamp")
 		ev.remove_meta(&"ice_stamp")
 		if not _res.is_empty():
@@ -394,8 +433,8 @@ static func nearest_joint(f: Fighter, at: Vector3) -> VoxelPart:
 
 
 func _rime(f: Fighter, at: Vector3, seal: Dictionary) -> void:
-	if not _live() or not is_instance_valid(seal.source) or not seal.source.alive or seal.source != court.wizards[0].f \
-			or f != court.wizards[1].f or not f.alive or f.state != "stand" or f.untouchable or DuelDodge.passing(f) \
+	if not _live() or not is_instance_valid(seal.source) or not seal.source.alive or seal.source != court.wizards[seat].f \
+			or (f != court.wizards[1].f if home == null else f not in home.foes(seat)) or not f.alive or f.state != "stand" or f.untouchable or DuelDodge.passing(f) \
 			or Knockback.guarded(f) or Knockback.rune_ward_k(f) < 1.0 or court.knock.gripped(f) or f.slow_timer > 0.0:
 		return
 	var limb := nearest_joint(f, at)
@@ -404,7 +443,7 @@ func _rime(f: Fighter, at: Vector3, seal: Dictionary) -> void:
 		return
 	# DESIGN: only delivered control costs extra. Never take partial
 	# payment, create blood debt, interrupt a drawing or steal immunity.
-	var pool := court.casting.pool
+	var pool := _cs().pool
 	var cost := float(seal.price)
 	if pool.mana < cost:
 		seal.record.ice = "no_mana"
@@ -423,6 +462,8 @@ func _rime(f: Fighter, at: Vector3, seal: Dictionary) -> void:
 	seal.record.control_paid = cost
 	if is_instance_valid(seal.fx) and not seal.fx.done and seal.fx.nf is MarkFx:
 		(seal.fx.nf as MarkFx)._shell(limb)
+	if home != null:
+		home.told.emit(["rime", seat, seal.id, f.slot, limb.part_name])
 
 
 # Only the inscribed side can be smothered. A nearby wall behind the
@@ -479,13 +520,18 @@ func _remove(s: Stamp, counter := "") -> void:
 			s.fx.finish_now()
 	if s.stuck:
 		cleared += 1
+	if home != null:
+		home.told.emit(["unmark", seat, s.id, counter, "", Vector3.ZERO])
 	_forget(s)
 
 
 func _forget(s: Stamp) -> void:
 	stamps.erase(s)
 	if stamps.is_empty():
-		court.solid.mark_boost = Callable()
+		if home != null:
+			home.boosting(false)
+		else:
+			court.solid.mark_boost = Callable()
 		_shots.clear()
 		set_physics_process(false)
 
@@ -505,7 +551,7 @@ func _released(ev: CastEvent, effects: Array) -> void:
 			or (ev.result != null and ev.result.echo):
 		return
 	var fx := effects[0] as SpellFx
-	if fx == null or not is_instance_valid(ev.caster) or ev.caster != court.wizards[ev.slot]:
+	if fx == null or (home != null and ev.slot != seat) or not is_instance_valid(ev.caster) or ev.caster != court.wizards[ev.slot]:
 		return
 	while _shots.size() >= RECENT_LIMIT:
 		_shots.erase(_shots.keys()[0])
@@ -627,7 +673,7 @@ func _boost(p: SolidPieces.Piece, target: Node, part: VoxelPart, at: Vector3, ba
 			last["ice"] = "shatter" if p.school == "earth" else "spent"
 			if ev != null and extra > 0.0 and p.school != "earth":
 				ev.set_meta(&"ice_stamp", {"price":s.control_cost, "source":s.dart.caster, "power":power,
-					"fx":s.fx, "record":last})
+					"fx":s.fx, "record":last, "id":s.id})
 		return base + extra
 	return base
 
@@ -642,6 +688,8 @@ func _detonate(s: Stamp, p: SolidPieces.Piece, at: Vector3, way: Vector3, base: 
 				mark.clear("water")
 			else:
 				mark.detonate(p.school, way, base + extra)
+	if home != null:
+		home.told.emit(["unmark", seat, s.id, "water" if steam else "", "" if steam else p.school, way.normalized()])
 	detonated += 1
 	last = {"at":at, "base":base, "extra":extra, "steam":steam, "cast":p.cast}
 	_forget(s)

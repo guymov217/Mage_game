@@ -23,6 +23,8 @@ var guarding := false
 var ordered  # Local School Lab only. Owns one marked field in place of stand-in cover.
 var coupling  # Other ordered school pairs. A native subject retains its mechanics.
 var retired := false
+var friends: Node  # A friends' room (friends_magic.gd): how long and how often a man may be lifted there.
+var sheet := Vector2i(-1, -1)   # The cell of the lake it stands on, in such a room.
 
 
 static func play(court: Node3D, ev: CastEvent, director: VfxDirector, base: Dictionary) -> SpellFx:
@@ -49,7 +51,12 @@ static func paving(court: Node3D, at: Vector3, floor_y: float) -> Dictionary:
 	var ray := PhysicsRayQueryParameters3D.create(over + Vector3.UP * RaiseData.f("raise.row_m"), over + Vector3.DOWN * Tuning.f("floor.crater_depth_m"), VoxelPart.LAYER_WORLD)
 	ray.hit_from_inside = true     # (a thing taller than the ray's start stands there too)
 	var hit := court.get_world_3d().direct_space_state.intersect_ray(ray)
-	return hit if not hit.is_empty() and (hit.collider is FloorLayer or (hit.collider is Breakable and hit.collider.family == "tile")) else {}
+	return hit if not hit.is_empty() and (_sheet(court, hit) or hit.collider is FloorLayer or (hit.collider is Breakable and hit.collider.family == "tile")) else {}
+
+
+## The frozen lake is a floor too where the academy's book is open. What stands on a sheet goes with it when it melts.
+static func _sheet(court: Node3D, ground: Dictionary) -> bool:
+	return ground.collider.has_meta("lake_ice_cell") and court.has_node(^"FriendsMagic")
 
 
 ## Where a paid Raise really comes up: the place aimed at, or the nearest free paving beside it (toward the caster first).
@@ -88,6 +95,7 @@ static func spawn(parent: Node3D, s: SpellSpec, tip: Vector3, at: Vector3, d: Vf
 	var ground := paving(parent, at, d.floor_y)
 	if ground.is_empty():
 		return null
+	var home := parent.get_node_or_null("FriendsMagic")
 	if s.subject == "necromancy":
 		for bed: Node in parent.get_tree().get_nodes_in_group(&"ord_burial"):
 			if not bed.is_queued_for_deletion() and (bed.court == parent or bed.court.is_ancestor_of(parent)) and bed.is_buried(ground.position):
@@ -112,6 +120,9 @@ static func spawn(parent: Node3D, s: SpellSpec, tip: Vector3, at: Vector3, d: Vf
 	live.fx = effect
 	live.caster = owner_f
 	live.trial = bool(base.get("draw_only", false))
+	live.friends = home
+	if _sheet(parent, ground):
+		live.sheet = ground.collider.get_meta("lake_ice_cell")
 	live.guarding = reverse and s.subject == "blades"
 	live.blade_at = effect.at
 	if is_instance_valid(owner_f):
@@ -164,6 +175,9 @@ func _physics_process(dt: float) -> void:
 	if retired:
 		return
 	if not is_instance_valid(fx) or fx.done or fx.f >= fx.end_done_f:
+		retire()
+		return
+	if sheet.x >= 0 and not get_parent().get_node("LakeIce").frozen(sheet):
 		retire()
 		return
 	if ordered != null or (coupling != null and coupling.replaces):
@@ -294,22 +308,31 @@ func _riders(dt: float) -> void:
 				lifted[id] = true
 				_lift(f, fx.height * fx.FPS / float(fx.top_f - fx.rise_f))
 		elif mode.get("mode") == "updraft":
+			if friends != null:
+				if friends.carried(f, dt):
+					_lift(f, float(Tuning.value("party.magic").raise.wind_mps), float(mode.accel) * dt * 2.0)
+				continue
 			_lift(f, float(mode.v_up), float(mode.accel) * dt)
 		elif mode.get("mode") == "push" and not lifted.has(id):
 			if fx.f < fx.rise_f + int(mode.after_f):
 				continue
 			lifted[id] = true
-			_lift(f, float(mode.v_up))
+			if friends != null and not friends.thrown_up(f):
+				continue
+			_lift(f, float(mode.v_up) if friends == null else float(Tuning.value("party.magic").raise.geyser_mps))
 		if not seen.has(id):
 			seen[id] = true
 			if coupling != null:
 				coupling.rider(f)
 			var hit: Dictionary = RaiseData.dict("raise.lab").hit_J
-			if hit.has(fx.school):
+			if hit.has(fx.school) and not (friends != null and is_instance_valid(caster) and SpellHits.teammate(caster.slot, f)):
 				_hit(f, float(hit[fx.school]) * spec.power, Vector3.UP, contacts.get(id, {}))
 
 
 func _lift(f: Fighter, speed: float, step := INF) -> void:
+	if friends != null:
+		# His feet leave the floor as in a jump of his own: else his legs draw him down again within a hand's breadth of it.
+		f.jump_t = maxf(f.jump_t, 2.0 * speed / f.gravity if step == INF else 0.15)
 	for p: VoxelPart in f.parts:
 		if not is_instance_valid(p) or p.severed or p.missing:
 			continue
