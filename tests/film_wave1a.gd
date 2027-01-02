@@ -2,13 +2,14 @@ extends "res://tests/pair_wave_kit.gd"
 ## Films and stills of the eight pairs of wave 1, team a (main.gd -- --probe film_wave1a; not in the gate). A real offline duel
 ## with the wide book, the spell drawn, paid and fired, the rival on his feet and moving; only the places and the camera are staged.
 ##   PAIRS=rainbow,amber_print   which takes (all of them by default)     FORM=wall   another form than the take's own
+##   TAKE={"room": [...]}        other values for that take, as GDScript writes them
 ##   STILLS=<folder> AT=0.4,1.2  only these moments (seconds after the release), as PNG; without it a film, cut by the printed frames
 const Furniture := preload("res://scripts/ordan/maps/party_furniture.gd")
 ## where: the lane's middle; gap; aim (foe | ahead metres); eye and mark from the lane's middle (x along the lane, z beside it)
 ## x, z: that middle in the hall; fz: the rival starts beside the lane and steps into it
 const TAKES := {
-	"even_step": {"form": "bolt", "gap": 4.6, "x": 3.8, "eye": Vector3(8.6, 1.7, 2.6), "mark": Vector3(4.6, 0.9, 0.0), "fov": 54.0, "secs": 3.8, "foe": "still",
-		"room": [["tea", 3.0, -1.3, 1.57], ["catch", 3.0, 1.3, 1.57]]},
+	"even_step": {"form": "bolt", "gap": 4.6, "x": 3.8, "eye": Vector3(1.7, 1.8, 3.7), "mark": Vector3(4.0, 0.95, -0.5), "fov": 54.0, "secs": 3.8, "foe": "still",
+		"eye2": Vector3(2.9, 1.75, 3.4), "move": [0.4, 1.0], "follow": 0.5, "room": [["tea", 2.9, -0.92, 1.57], ["catch", 2.9, -1.77, 1.57]]},
 	"tumble": {"form": "bolt", "gap": 5.0, "x": 0.9, "z": 2.6, "eye": Vector3(5.6, 1.6, -4.0), "mark": Vector3(4.6, 1.2, 0.4), "fov": 58.0, "secs": 3.6, "foe": "still",
 		"eye2": Vector3(6.6, 1.25, -0.9), "move": [0.5, 1.5], "follow": 0.8, "room": [["tea", 4.4, 0.0, 1.57]]},
 	"springboard": {"form": "bolt", "gap": 4.6, "x": 4.8, "eye": Vector3(2.6, 1.3, 5.0), "mark": Vector3(1.7, 1.7, 0.0), "fov": 60.0, "secs": 4.8, "foe": "still"},
@@ -18,10 +19,10 @@ const TAKES := {
 		"room": [["study", -3.5, 0.1, 1.57]]},
 	"repelling_palm": {"form": "nova", "gap": 4.4, "x": 7.2, "eye": Vector3(0.2, 2.2, 5.3), "mark": Vector3(-0.5, 0.95, 0.0), "fov": 66.0, "secs": 4.2, "foe": "still",
 		"room": [["tea", -0.6, 0.0, 1.57], ["still", -2.3, -1.9, 0.3], ["catch", -3.9, 0.5, 1.2]]},
-	"wall_wrestler": {"form": "bolt", "gap": 5.0, "x": 4.4, "eye": Vector3(3.2, 1.7, 5.2), "mark": Vector3(3.9, 1.2, 0.0), "fov": 58.0, "secs": 4.2, "foe": "still",
-		"room": [["study", 5.5, 0.0, -1.57]]},
+	"wall_wrestler": {"form": "bolt", "gap": 5.0, "x": 4.4, "eye": Vector3(3.2, 1.9, 5.2), "mark": Vector3(4.4, 1.1, 0.0), "fov": 54.0, "secs": 4.2, "foe": "still",
+		"eye2": Vector3(3.5, 2.3, 1.7), "move": [0.55, 1.15], "follow": 0.6, "room": [["study", 5.5, 0.0, -1.57]]},
 	"weathering": {"form": "bolt", "gap": 5.0, "x": 5.0, "eye": Vector3(2.6, 1.7, 4.4), "mark": Vector3(1.7, 0.85, 0.0), "fov": 50.0, "secs": 4.3, "foe": "still",
-		"room": [["tea", 1.1, 0.0, 1.57]]},
+		"room": [["tea", 0.95, 0.0, 1.57]]},
 }
 var m: DuelMatch
 var lens: Camera3D
@@ -107,6 +108,8 @@ func _run() -> void:
 		take = (TAKES[n] as Dictionary).duplicate()
 		if OS.get_environment("FORM") != "":
 			take.form = OS.get_environment("FORM")
+		if OS.get_environment("TAKE") != "":
+			take.merge(str_to_var(OS.get_environment("TAKE")), true)
 		if OS.get_environment("ARENA") != "":
 			take.arena = OS.get_environment("ARENA")
 		for k in ["x","z"]:
@@ -251,7 +254,7 @@ func _physics_process(dt: float) -> void:
 
 ## eye2, move: the camera walks there between these two seconds; follow: how much of the look stays on the rival.
 func _hold_camera(dt: float) -> void:
-	if not take.has("eye2") and not take.has("follow"):
+	if get_tree().paused or (not take.has("eye2") and not take.has("follow")):
 		return
 	var u := 0.0
 	if take.has("eye2"):
@@ -304,7 +307,7 @@ func _act(_t: float) -> void:
 	match id:
 		"weathering":
 			# He walks up to his cover and leans on it.
-			if since > 1.0 and since < 2.6:
+			if since > 1.35 and since < 2.6:
 				m.inputs[1].move_axis = Vector2(0.0, 0.8)
 		"springboard":
 			# And the wizard who laid it takes the second jump himself.
