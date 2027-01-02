@@ -10841,6 +10841,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	# (What the same lunge has already done to this part is not done twice: Combat "prior".)
 	if not detached and float(hit.get("prior", 0.0)) > 0.0:
 		dmg = maxf(0.0, dmg - float(hit.prior))
+	if hit.has("graze") and not detached:   # (Ordan: his head on a wall: the scrape is HitChips.graze's alone)
+		remove = []
 	if hit.has("toll") and not detached:   # (Ordan: what is left of what one throw may cost him: PartySmash.toll)
 		dmg = minf(dmg, float(hit.toll.hp))
 		remove = _within_toll(part, remove, lp, int(hit.toll.vox))

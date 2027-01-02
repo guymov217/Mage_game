@@ -44,6 +44,14 @@ var flap_of: Node3D = null      # still hanging off this part by a strip of fles
 var boxes := 0                  # how many of its voxels are drawn as the part's own boxes
 var cells := 0                  # and how many cells of a finer look it is drawn of (spawn)
 var flap_joint: Joint3D = null
+## Still for LEDGE_S in the hole a blow broke into a wall, or on a stone's edge, over nothing: it slides out and falls (a shred of cloth
+## on a broken brick two metres up read as hanging in the air). Looked at once where it comes to lie.
+const LEDGE_S := 0.3
+const LEDGE_WALL := 0.3         # m: a wall stands this near on some side of it
+const LEDGE_DROP := 0.45        # m: and on another there is this much air under it
+var _ledge_n := 0
+var _ledge_t := 0.0             # s it has not moved by more than 3 cm; under 0: looked at, it lies where a thing may lie
+var _ledge_at := Vector3.ZERO
 var _still_t := 0.0             # s it has lain still
 var _under_t := 0.0             # s since it last looked under itself, asleep
 ## What it was set to pass through, kept here: asked of the physics server instead (its
@@ -290,12 +298,21 @@ func _physics_process(dt: float) -> void:
 		linear_velocity = Vector3(0, -0.5, 0)
 		t = 0.0
 		return
+	if _ledge_t >= 0.0 and not freeze and collision_layer != 0 and flap_of == null:
+		# (By where it is, not by its speed: what trembles on an edge lies there all the same, and the engine may let it sleep first.)
+		_ledge_t += dt
+		if global_position.distance_squared_to(_ledge_at) > 0.0009:
+			_ledge_at = global_position
+			_ledge_t = 0.0
+		elif _ledge_t >= LEDGE_S:
+			_ledge_t = 0.0 if _off_ledge() else -1.0
 	if sleeping:
 		_under_t += dt
 		if _under_t >= UNDER_EVERY:
 			_under_t = 0.0
 			if not freeze and not test_move(global_transform, Vector3(0.0, -0.05, 0.0)):
 				_still_t = 0.0
+				_ledge_t = 0.0
 				sleeping = false
 	elif not freeze and collision_layer != 0:
 		# (Still a spell, it is put to sleep again each step it is still while whatever it touches wakes it: what a corpse at rest does,
@@ -317,6 +334,58 @@ func _physics_process(dt: float) -> void:
 		position.y -= dt * 0.15
 	if t > LIFE:
 		queue_free()
+
+## Off the edge it lies on, to the side where there is room and nothing under it. Whether there was one.
+func _off_ledge() -> bool:
+	if _ledge_n >= 6 or not is_inside_tree():
+		return false
+	var space := get_world_3d().direct_space_state
+	# (On a floor there is floor all round: four looks and no more.)
+	var air := false
+	for d: Vector3 in [Vector3(0.35, 0.1, 0.35), Vector3(-0.35, 0.1, 0.35), Vector3(0.35, 0.1, -0.35), Vector3(-0.35, 0.1, -0.35)]:
+		air = air or space.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + d, global_position + d + Vector3.DOWN * (LEDGE_DROP + 0.1), VoxelPart.LAYER_WORLD)).is_empty()
+	if not air:
+		return false
+	var wall := false
+	var best := Vector3.ZERO
+	var far := 0.0
+	for up: float in [0.02, 0.16, 0.3]:   # (from higher up where the hole's own lip stands before it)
+		var from := global_position + Vector3.UP * up
+		for i in 12:
+			var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 12.0)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + d, VoxelPart.LAYER_WORLD))
+			var room := 1.0 if hit.is_empty() else from.distance_to(hit.position)
+			wall = wall or room < LEDGE_WALL
+			for r: float in [0.25, 0.5]:
+				if room < r + 0.08:
+					break
+				var at := from + d * r
+				if space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * (LEDGE_DROP + up), VoxelPart.LAYER_WORLD)).is_empty():
+					# (The nearest edge, and of two as near the one with more air before it.)
+					var good := room - r * 2.0 + 2.0 - up
+					if good > far:
+						far = good
+						best = d
+					break
+	if not wall or best == Vector3.ZERO:
+		return false
+	_ledge_n += 1
+	# (What it lies on and what it is wedged between hold it no more: a shred hooks itself on every broken corner.)
+	for cs in get_children():
+		if cs is CollisionShape3D and cs.shape != null:
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = cs.shape
+			q.transform = cs.global_transform.translated(Vector3.DOWN * 0.03)
+			q.margin = 0.02
+			q.collision_mask = VoxelPart.LAYER_WORLD
+			for r: Dictionary in space.intersect_shape(q, 8):
+				if r.collider is PhysicsBody3D and not passes.has(r.collider):
+					pass_through(r.collider)
+	sleeping = false
+	linear_velocity = best * 1.7 + Vector3.UP * 0.8
+	angular_velocity = Vector3.UP.cross(best) * 6.0
+	return true
+
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:

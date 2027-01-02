@@ -67,7 +67,9 @@ static func mark(f: Fighter, part: VoxelPart = null, h := {}) -> Array:
 		kept.append(_state(f))
 		if part == f.torso or part == f.head:
 			h["toll"] = {"hp": maxf(0.0, float(cfg().toll.hp) - float(toll(f).hp[part == f.head])),
-				"vox": maxi(0, roundi(float(cfg().toll.share) * part.fx.size()) - int(toll(f).vox[part == f.head]))}
+				"vox": maxi(0, roundi(float(cfg().toll.share if part == f.torso else cfg().toll.head_share) * part.fx.size()) - int(toll(f).vox[part == f.head]))}
+		if part == f.head:
+			h["graze"] = int(h.toll.vox)
 	return kept
 
 

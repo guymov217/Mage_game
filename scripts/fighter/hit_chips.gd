@@ -175,10 +175,15 @@ static func _take(f: Fighter, part: VoxelPart, h: Dictionary, res: Dictionary, d
 		want = mini(want, Tuning.i("chip.vox_min"))
 	if h.has("drop_room"):
 		want = mini(want, maxi(0, int(h.drop_room) - own.size()))
+	if h.has("graze"):
+		want = mini(n, mini(room, int(h.graze)))
 	if h.has("toll"):   # (what one throw may take of his trunk and his head: PartySmash.toll)
 		want = mini(want, maxi(0, int(h.toll.vox) - own.size()))
 	var took := []
 	if entry != null and want > 0:
+		if h.has("graze"):
+			sp = sp.duplicate()
+			sp.merge({"rim": GRAZE_RIM, "rim_k": 0.45, "wall_k": 0.0}, true)
 		took = _chips(f, part, h, at, exit, ld, want, dmg, shape, sp, rng, own, dir_w, res, room)
 	(res.chip as Dictionary).took = took.size()
 	# The opening marked the element's way (the lip dark so even a light hit reads at 12 m; the walls round it), and the dust.
@@ -222,8 +227,8 @@ static func _chips(f: Fighter, part: VoxelPart, h: Dictionary, at: Vector3, exit
 		lining = true
 	var bone_ok := not lining and dmg >= Tuning.f("chip.bone_dmg")
 	var la := la_of(h, part, ld)
-	var main := _pick(part, at, ld, la, want, 1 if lining else layers, max_a, bone_ok, sp, rng, skip)
-	if main.is_empty() and not bone_ok and not lining:
+	var main := graze(part, at, want) if h.has("graze") else _pick(part, at, ld, la, want, 1 if lining else layers, max_a, bone_ok, sp, rng, skip)
+	if main.is_empty() and not bone_ok and not lining and not h.has("graze"):
 		# (Where the bone lies bare under the skin - a hand, a shin's edge - a light hit chips the bone's surface: one layer.)
 		main = _pick(part, at, ld, la, want, 1, max_a, true, sp, rng, skip)
 	for i in main:
@@ -250,7 +255,7 @@ static func _chips(f: Fighter, part: VoxelPart, h: Dictionary, at: Vector3, exit
 				groups.append(two[1])
 				continue
 		n_ += 1
-	if shape == "pit" and exit.distance_to(at) > 2.0 * vfs and room - main.size() > 0:
+	if shape == "pit" and not h.has("graze") and exit.distance_to(at) > 2.0 * vfs and room - main.size() > 0:
 		var back := _pick(part, exit, -ld, la, mini(room - main.size(), maxi(1, roundi(float(want) * Tuning.f("chip.pit_exit_share")))), layers, max_a, bone_ok, sp, rng, skip)
 		if not back.is_empty():
 			groups.append([back, ld])
@@ -421,6 +426,53 @@ static func _pick(part: VoxelPart, at: Vector3, ld: Vector3, la: Vector3, want: 
 		if out.size() >= want or r >= cap_r:
 			break
 		r0 *= 1.6
+	return out
+
+
+## HIS HEAD AGAINST A WALL IS GRAZED, NOT DUG INTO (hit "graze": the most voxels it may take; CrashWounds, PartySmash.mark): a scrape as
+## deep as his skin, one patch round the spot, and never of his eyes, his nose, his mouth or his beard (`face`: struck there, it is his
+## brow or his cheek that is scraped). Nothing stands alone in it: a voxel left with one neighbour goes with the rest. By the head's own
+## grid, not by what is drawn of it: a server draws nothing.
+const GRAZE_RIM := "#6a2620"
+
+static func face(part: VoxelPart, at: Vector3) -> bool:
+	var u := at / part.half_ext
+	return u.z > 0.2 and (u.y < -0.2 or u.y < 0.4 and absf(u.x) < 0.62)
+
+
+static func graze(part: VoxelPart, at: Vector3, want: int) -> Array:
+	var lps := part.local_positions()
+	var may := []
+	for i in part.fx.size():
+		if part.alive[i] != 0 and part.bone[i] == 0 and (part.organ.size() <= i or part.organ[i] == 0) and part.skin_at(i) and not face(part, lps[i]):
+			may.append(i)
+	if may.is_empty() or want <= 0:
+		return []
+	var from := lps[may[0]]
+	for i: int in may:
+		if lps[i].distance_squared_to(at) < from.distance_squared_to(at):
+			from = lps[i]
+	may.sort_custom(func(a: int, b: int) -> bool:
+		var da := lps[a].distance_squared_to(from)
+		var db := lps[b].distance_squared_to(from)
+		return da < db or da == db and a < b)
+	var out := may.slice(0, maxi(1, want * 9 / 10))
+	# (The tenth part that was kept back: what would stand alone now.)
+	var gone := {}
+	for i: int in out:
+		gone[i] = true
+	for i: int in may.slice(out.size(), out.size() + want * 2):
+		if out.size() >= want:
+			break
+		var left := 0
+		for o: Vector3i in SIX:
+			var q := Vector3i(part.fx[i], part.fy[i], part.fz[i]) + o
+			if q.x >= 0 and q.y >= 0 and q.z >= 0 and q.x < part.grid.x and q.y < part.grid.y and q.z < part.grid.z:
+				var j: int = part.cellmap[(q.x * part.grid.y + q.y) * part.grid.z + q.z] - 1
+				left += int(j >= 0 and part.alive[j] != 0 and not gone.has(j))
+		if left <= 1:
+			gone[i] = true
+			out.append(i)
 	return out
 
 

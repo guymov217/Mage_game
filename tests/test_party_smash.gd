@@ -356,6 +356,39 @@ static func _bleeds(f: Fighter) -> float:
 
 
 ## A thrown man with one spent leg comes down on the other as hard as anybody: it takes its own half, never both.
+## Guy's film of 2 Jan: after one throw his jaw was gone, horns of wood stood on his skull, and shreds of his hem hung on the wall.
+func test_a_head_on_a_wall_is_scraped_and_nothing_of_him_hangs_there() -> void:
+	var lost := []
+	var high := 0
+	for row: Array in [[Vector3(7.6, 0, 4.6), PI / 2.0], [Vector3(7.3, 0, -4.8), PI / 2.0], [Vector3(-7.3, 0, -4.8), -PI / 2.0]]:
+		var m := await _room({"arena": "courtyard"})
+		m.court.get_node("PartyRules").set_physics_process(false)
+		var f := m.wizard(1).f
+		var head := f.head
+		var was := head.alive.duplicate()
+		var out := await _fly(m, row[0], row[1])
+		var gone := []
+		for i in was.size():
+			if was[i] != 0 and head.alive[i] == 0:
+				gone.append(i)
+		lost.append(gone.size())
+		t.check(out.gripped and gone.size() <= ceili(0.03 * head.fx.size()), "one throw scrapes %d of %d voxels off his head" % [gone.size(), head.fx.size()])
+		t.check(not gone.any(func(i: int) -> bool: return HitChips.face(head, head.local_positions()[i])), "and none of his face")
+		t.check(head.find_children("*", "MeshInstance3D", false, false).filter(func(g: MeshInstance3D) -> bool: return g.mesh is BoxMesh and (g.mesh as BoxMesh).size.z > 0.06 and (g.mesh as BoxMesh).size.x < 0.03).is_empty(), "no sliver stands in his head")
+		# (1.5 s after he is on his feet, 2 to 3 s after the blow.)
+		await Kit.steps(self, 180)
+		for c: Variant in Chunk.all:
+			if is_instance_valid(c) and m.court.is_ancestor_of(c) and (c as Chunk).flap_of == null and (c as Chunk).linear_velocity.length() < 0.3:
+				var y: float = c.global_position.y - f.ground_level
+				high += int(y > 0.9)
+				if y > 0.9:
+					print("   hangs: ", c.global_position.snappedf(0.01), " tries ", c._ledge_n)
+		await Kit.close(self, m)
+	print("   off his head ", lost, ", pieces over 0.9 m ", high)
+	t.check(lost.max() > 0, "a head that meets stone is marked")
+	t.eq(high, 0, "no piece of him lies up in the wall")
+
+
 func test_the_good_leg_takes_its_own_half_of_the_landing() -> void:
 	var left := []
 	for thrown in [false, true]:

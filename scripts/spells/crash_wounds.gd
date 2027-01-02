@@ -183,6 +183,8 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 	var h := {"impulse": J, "type": "blunt", "hardness": float(m.hardness), "sharpness": 0.0, "point": at, "dir": dir, "axis": dir,
 		"nosever": true, "bone_safe": true, "tear": minf(20.0, (float(m.tear_cells[0]) + float(m.tear_cells[1]) * maxf(0.0, float(e.speed) - float(cfg.tear_mps)) * paid) * bigger.y * float(fl.get("tear_k", 1.0))),
 		"chip": {"school": "", "kind": "crash", "shape": fl.get("shape", m.shape), "vox": mini(roundi(float(m.vox_per_mps) * float(fl.get("vox_k", 1.0)) * over * maxf(k, float(cfg.limb_vox_least)) * paid * bigger.x), roundi(float(cfg.part_share) * bigger.z * part.fx.size())), "piece_most": int(fl.get("piece_most", 0))}}
+	if part == f.head and f is Fighter and f.get_parent() is Wizard:   # (a scrape: HitChips.graze. A throw's is on the throw's bill: `mark`)
+		h["graze"] = roundi(float(Tuning.value("party.smash").toll.head_share) * part.fx.size())
 	var kept := PartySmash.mark(f, part, h) if fl.has("smash") else PartySmash.mark(f)
 	HitChips.before(f, part, h)
 	var robed := ClothLayer.whole_at(part, h)
@@ -252,9 +254,9 @@ static func _show(at: Vector3, dir: Vector3, m: Dictionary, over: float) -> void
 
 
 ## Slivers of the wood he went through stay in the wound, points out, to the end of the round: drawing only (no body, no
-## harm), a few a wound and never more than a man can wear. Their lean comes from their number: no RNG.
+## harm), a few a wound and never more than a man can wear, and none in his head (they stood on it as horns). Their lean comes from their number: no RNG.
 static func _stick(f: Fighter, part: VoxelPart, at: Vector3, dir: Vector3, m: Dictionary, over: float) -> void:
-	if not m.has("slivers") or over < 0.8 or DisplayServer.get_name() == "headless":
+	if not m.has("slivers") or over < 0.8 or part == f.head or DisplayServer.get_name() == "headless":
 		return
 	var worn := int(f.get_meta(&"slivers", 0))
 	var n := mini(int(m.slivers), int(m.slivers_most) - worn)
