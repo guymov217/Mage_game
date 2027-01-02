@@ -4029,7 +4029,7 @@ func test_give_the_prop_a_role_in_the_trick_or_the_wind() -> void:
 		"illusion+animation": "rune", "air+animation": "wall", "animation+air": "rune"})
 	_shadow_plays(sense, me, rest, "take a still target", {
 		"chaos+illusion": "beam", "illusion+chaos": "beam", "animation+illusion": "beam",
-		"illusion+animation": "beam", "air+animation": "beam", "animation+air": "beam"})
+		"illusion+animation": "beam", "air+animation": "beam", "animation+air": "bolt"})
 	_shadow_plays(sense, me, far, "a clear shot at range", {
 		"chaos+illusion": "bolt", "illusion+chaos": "bolt", "animation+illusion": "bolt",
 		"illusion+animation": "bolt", "air+animation": "bolt", "animation+air": "bolt"})

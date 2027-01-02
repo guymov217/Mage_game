@@ -248,6 +248,7 @@ test_party_throw
 test_party_furniture
 # Lifting and throwing the social rooms' furniture (PartyHeave).
 test_party_heave
+test_whole_mover
 test_party_rooms
 test_party_wreck
 test_crash_wounds

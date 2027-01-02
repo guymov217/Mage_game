@@ -487,6 +487,19 @@ func move(h: Held, at: Transform3D) -> void:
 	var turn := (at.basis.orthonormalized() * was.basis.orthonormalized().inverse()).get_rotation_quaternion()
 	h.w = turn.get_axis() * turn.get_angle() / dt if turn.get_angle() > 0.00001 else Vector3.ZERO
 	h.b.global_transform = at
+	_tipped(h.b)
+
+
+## The candle on a table that stands on its edge goes out, and its light with it.
+static func _tipped(b: Breakable) -> void:
+	if b.global_basis.orthonormalized().y.y > 0.6:
+		return
+	var lamp := b.get_node_or_null(^"Lamp") as Light3D
+	if lamp != null and not lamp.has_meta(&"out"):
+		lamp.set_meta(&"out", true)
+		var out := lamp.create_tween()
+		out.tween_property(lamp, "light_energy", 0.0, 0.25)
+		out.tween_callback(lamp.queue_free)
 
 
 ## What is in its way at `at`, without moving it.
@@ -1114,3 +1127,4 @@ func _draw_guest(dt: float) -> void:
 		var g: Dictionary = _guest[id]
 		g.t = float(g.t) + dt
 		b.global_transform = (g.from as Transform3D).interpolate_with(g.to, clampf(float(g.t) * 120.0 / float(cfg().tell_every), 0.0, 1.0))
+		_tipped(b)

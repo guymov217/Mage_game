@@ -114,7 +114,7 @@ func _supply(yard: Node3D, from: Vector3, goal: Vector3, ward := false) -> int:
 	return piece.get_instance_id()
 
 
-const CARRIED := ["borrowed_coat","lane_spinner"]
+const CARRIED := ["borrowed_coat"]
 const LOTS := ["crooked_tell","painted_draw"]
 
 
@@ -187,7 +187,7 @@ func _rider(notes: Dictionary, credit: Dictionary, uid: int, coat: bool) -> bool
 			return (_point_record(notes,"bare") and not notes.has("lifted") and not notes.has("wrapped")) or notes.get("lifted") in ["rag","hanging","page"]
 		"lane_spinner":
 			var side: Vector3 = notes.get("sideways",Vector3.ZERO)
-			return credit.stock>0 and notes.get("swept")==uid and side.is_finite() and not side.is_zero_approx() and is_zero_approx(side.y)
+			return (notes.has("own") or notes.has("kicked")) and notes.get("swept")==uid and side.is_finite() and not side.is_zero_approx() and is_zero_approx(side.y)
 	return false
 
 
