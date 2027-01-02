@@ -290,7 +290,7 @@ static func _sign(r: Relief, l: Dictionary, spec: Dictionary, nails: bool) -> vo
 	var tail := Relief.new(r.w, r.h)
 	var closed: bool = nails and not l.tail.is_empty() and l.sign[0].distance_to(l.sign[-1]) < pen_ * 0.9
 	if closed:          # (the line comes back to the nail: the arrow leaves a gap, or one would take the nail for its tail)
-		l.tail = _from(l.tail, (_nail_of(l) + 0.52) * pen_ + edge)
+		l.tail = _from(l.tail, (NAIL_R + 0.52) * pen_ + edge)
 	if l.burst:
 		for i in 8:
 			var a := Vector2.from_angle(TAU * (i + 0.5) / 8.0)
@@ -430,11 +430,6 @@ static func _along(p: PackedVector2Array, far: float) -> Vector2:
 	return p[-1]
 
 
-## How large a sign's nail is, in strokes.
-static func _nail_of(l: Dictionary) -> float:
-	return 0.60 if l.cloth.first else 0.42
-
-
 ## The same line without its first `far`.
 static func _from(p: PackedVector2Array, far: float) -> PackedVector2Array:
 	var i := 1
@@ -451,17 +446,21 @@ static func _clear(at: Vector2, of: PackedVector2Array) -> float:
 	return near
 
 
-## The nail where the wand goes down: a large one just before the first stroke of the spell, a small one on the second sign's, pushed
-## along it until the ending leaves it free. Returns how far it was pushed.
+const NAIL_R := 0.60          # how large the nail is, in strokes
+## The nail where the wand goes down, just before the first stroke; where the ending lies there, pushed along the line until it is free.
+## Returns how far it was pushed.
 static func _start(r: Relief, l: Dictionary, edge: float, up: int, closed := false) -> float:
 	var p: PackedVector2Array = l.sign
 	var pen_: float = l.pen
 	var u := _first_way(p)
 	r.origin = p[0]
 	if closed:
-		_nail(r, p[0], maxf(pen_ * _nail_of(l), 1.6), edge if l.cloth.first else minf(edge, 1.0), up + 2)
+		_nail(r, p[0], maxf(pen_ * NAIL_R, 1.6), edge, up + 2)
 		return pen_ * 0.3
-	if l.cloth.first:
+	var far := 0.0
+	while not l.cloth.first and not l.tail.is_empty() and far < pen_ * 3.0 and _clear(_along(p, far), l.tail) < pen_ * 1.1:
+		far += pen_ * 0.15
+	if far == 0.0:
 		var rest := PackedVector2Array()          # (the sign without its first bit)
 		for q in p:
 			if q.distance_to(p[0]) > pen_ * 1.3:
@@ -478,12 +477,9 @@ static func _start(r: Relief, l: Dictionary, edge: float, up: int, closed := fal
 			if room > most:
 				most = room
 				best = q
-		_nail(r, best, maxf(pen_ * 0.60, 1.6), edge, up + 2)
+		_nail(r, best, maxf(pen_ * NAIL_R, 1.6), edge, up + 2)
 		return 0.0
-	var far := 0.0
-	while not l.tail.is_empty() and far < pen_ * 3.0 and _clear(_along(p, far), l.tail) < pen_ * 0.95:
-		far += pen_ * 0.15
-	_nail(r, _along(p, far), pen_ * 0.36, minf(edge, 1.0), up + 2)
+	_nail(r, _along(p, far), pen_ * 0.52, edge, up + 2)
 	return far
 
 
