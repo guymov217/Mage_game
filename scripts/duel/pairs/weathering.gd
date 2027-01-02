@@ -4,6 +4,7 @@ extends "res://scripts/duel/pairs/wind_lane.gd"
 ## lands on it, sits on it or runs into it, or the first shot, and all of it runs down in splinters and dust. That goes for
 ## whoever cast it too. Stone only loses a skin; clay and stone are still cover. Nobody is held by it.
 const Room := preload("res://scripts/duel/pairs/loose_room.gd")
+const Push := preload("res://scripts/duel/pairs/true_push.gd")
 const Years := preload("res://scripts/duel/pairs/weather_age.gd")
 const Wear := preload("res://scripts/duel/pairs/weather_art.gd")
 var faces := {}
@@ -275,8 +276,23 @@ func _lean(_dt: float) -> void:
 		if not f is Creature and f.state == "stand" and not is_instance_valid(f.grabbed_by):
 			# He was counting on it. One step of nothing under his shoulder: his own misstep, no blow, so no guard holds him up.
 			var way := (hit.v as Vector3).slide(UP)
-			_stumble(f, way.limit_length(1.4) if way.length() > 0.3 else (e.from as Vector3) * 0.6, 0.3)
-			note("stumbled", f.get_instance_id())
+			var to := (b.global_transform * (e.box as AABB).get_center() - f.torso.global_position).slide(UP)
+			if f != source and not friend(f) and _goes_through(f, to.normalized() if to.length() > 0.1 else way.normalized()):
+				note("through", f.get_instance_id())
+			else:
+				_stumble(f, way.limit_length(1.4) if way.length() > 0.3 else (e.from as Vector3) * 0.6, 0.3)
+				note("stumbled", f.get_instance_id())
+
+
+## What he leaned on is not there any more: head first after it, arms out, and he lies in its dust.
+func _goes_through(f: Fighter, way: Vector3) -> bool:
+	if way.is_zero_approx() or not RuneTrap.claim_control(f, float(cfg.sprawl_s)) or not Push.launch(self, f, way * float(cfg.sprawl_mps) + UP * 0.5, -1.0, float(cfg.sprawl_s)):
+		return false
+	var high := maxf(0.3, f.torso.global_position.y - f.ground_level)
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.missing and not p.severed and not p.freeze:
+			p.apply_central_impulse(p.mass * way * float(cfg.sprawl_mps) * clampf((p.global_position.y - f.ground_level) / high - 1.0, -1.0, 0.8))
+	return true
 
 
 static func _stumble(f: Fighter, v: Vector3, lean: float) -> void:

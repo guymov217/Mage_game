@@ -112,3 +112,29 @@ func test_he_goes_over_a_bench_and_sits_down_behind_it() -> void:
 			t.check(marks.has("seat"), "and comes down on his seat")
 			t.check(not bench.broken and foot_of(f).x > bench.global_position.x, "beyond a bench that still stands")
 	await Kit.close(self, m)
+
+
+## A tall thing in the way stops him flat: nobody is carried up over a cupboard, whatever stands behind it.
+func test_no_row_of_tall_things_lifts_him_higher_than_asked() -> void:
+	for form: String in ["bolt", "nova"]:
+		for tall: float in [1.5, 2.0, 2.6]:
+			var m := await duel()
+			await lane(m, 5.0 if form == "bolt" else 3.2, 5.0)
+			var f := m.wizard(1).f
+			var from := foot_of(f)
+			for i in 3:
+				Stuff.thing(m, from + Vector3(1.3 + 0.9 * i, 0, 0), Vector3(0.6, tall + 0.3 * i, 3.0), "stone")
+			await Kit.steps(self, 4)
+			var c := await cast_pair(m, BOOK.tumble, form, f.torso.global_position)
+			if _paid(c, form):
+				var marks: Dictionary = c.told
+				var most := float((c.cfg.flights[form] as Array)[2]) + float(c.cfg.over_m)
+				var top := 0.0
+				if t.check(await until(2 * HZ, func(): return marks.has("leaf")), "the wind takes him"):
+					for i in 2 * HZ:
+						await get_tree().physics_frame
+						top = maxf(top, Knockback.com(f).y - from.y)
+				print("   TUMBLE %s against %.1f m: top %.2f m, notes %s" % [form, tall, top, marks.keys()])
+				t.check(top < most + 0.35, "never higher than asked (%.2f m, asked %.2f)" % [top, most])
+				t.check(not marks.has("ledge") and f.alive, "and he is not left up there")
+			await Kit.close(self, m)

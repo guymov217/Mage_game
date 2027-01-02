@@ -3,7 +3,7 @@ extends RefCounted
 ## split down the timber. The amber grains vanish if Chaos takes the years.
 const AMBER := [Color("744033"), Color("b67938"), Color("edb24d"), Color("ffda84")]
 const THREAD := [Color("e0d3b7"), Color("fff7d7"), Color("cadcd7")]
-const GREY := [Color("a8a49b"), Color("8b877f"), Color("c3bfb4"), Color("6d6962")]
+const GREY := [Color("77736b"), Color("5f5b54"), Color("8a857b"), Color("48453f")]
 const UP := Vector3.UP
 ## Laid over the thing's own colours: grey runs down its grain from the side of the wind, and long black cracks open after it.
 const WEAR := """
@@ -28,19 +28,27 @@ void fragment() {
 	float gone = dot(p - mid, wind) / reach * 0.5 + 0.5;
 	float front = when * 1.7 - gone * 0.7 - h(grain) * 0.35;
 	float grey = clamp(front * 3.0, 0.0, 1.0);
-	float crack = step(0.90, h(grain + 7.0)) * smoothstep(0.55, 0.8, front + 0.2 * h(cell));
-	float pit = step(0.965, h(cell + 3.0)) * smoothstep(0.5, 0.7, front);
-	// The long cracks: lane by lane down the grain, jagged, running on from the side of the wind while it still stands.
+	float pit = step(0.975, h(cell + 3.0)) * smoothstep(0.5, 0.7, front);
+	// The long cracks: few, thin, each of its own length, wandering across the grain and forking; running on from the side of the
+	// wind while it still stands. A pale torn lip on one side says it is a split and no stripe.
 	float across = up ? p.x : (abs(wn.x) > 0.5 ? p.z : p.x);
 	float down = up ? p.z : p.y;
-	float jag = (h(vec3(floor(down / 0.135), 5.0, 1.0)) - 0.5) * 0.11;
-	float lane = floor((across + jag) / 0.23);
-	float gap = fract((across + jag) / 0.23) * 0.23;
-	float ran = split * 1.7 - gone * 0.75 - h(vec3(lane, 2.0, up ? 1.0 : 3.0)) * 0.55 - h(vec3(floor(down / 0.045), lane, 4.0)) * 0.08;
-	crack = max(crack, step(gap, 0.02 + 0.035 * clamp(ran * 2.0, 0.0, 1.0)) * step(0.0, ran) * step(0.01, split));
-	vec3 tone = mix(vec3(0.235, 0.225, 0.205), vec3(0.42, 0.405, 0.37), h(grain + 1.0) * 0.6 + h(cell) * 0.4);
-	ALBEDO = mix(tone, vec3(0.035, 0.03, 0.028), max(crack, pit));
-	ALPHA = max(grey * 0.93, max(crack, pit));
+	float jag = (h(vec3(floor(down / 0.09), 5.0, 1.0)) - 0.5) * 0.075 + 0.05 * sin(down * 9.0);
+	float lane = floor((across + jag) / 0.27);
+	float gap = fract((across + jag) / 0.27) * 0.27 - 0.1;
+	float there = step(h(vec3(lane, 9.0, up ? 1.0 : 3.0)), 0.72);
+	float ran = split * 1.5 - gone * 0.6 - h(vec3(lane, 2.0, up ? 1.0 : 3.0)) * 0.6;
+	float body = h(vec3(floor(down / 0.045), lane, 4.0));
+	float wide = (0.006 + 0.02 * body) * clamp(ran * 2.0, 0.0, 1.0);
+	float on = there * step(0.0, ran) * step(0.01, split);
+	float fork = step(abs(gap - 0.045 * sin(down * 17.0 + lane)), 0.007) * step(0.55, body);
+	float crack = on * max(step(abs(gap), wide), fork);
+	float lip = on * step(abs(gap - wide - 0.006), 0.006) * (1.0 - crack);
+	// Silver-dark old wood, board by board a little different, no light stripe among dark ones.
+	vec3 tone = mix(vec3(0.115, 0.108, 0.098), vec3(0.215, 0.205, 0.185), h(grain + 1.0) * 0.35 + h(cell) * 0.3 + h(vec3(lane, 4.0, 8.0)) * 0.35);
+	tone = mix(tone, vec3(0.34, 0.325, 0.29), lip);
+	ALBEDO = mix(tone, vec3(0.022, 0.018, 0.016), max(crack, pit));
+	ALPHA = max(grey * 0.95, max(crack, pit));
 	ROUGHNESS = 1.0;
 }
 """
@@ -93,17 +101,19 @@ static func unwear(b: Breakable, m: Variant) -> void:
 			g.material_overlay = null
 
 
-## The cloud of a thing that ran down: slow, grey, hanging at the height it had, thinning from inside.
+## The cloud of a thing that ran down: it drops out of the shape the thing had and runs out low along the floor.
 static func cloud(out: Array, q: Dictionary, t: float) -> void:
-	var u := clampf((t - float(q.born)) / 2.4, 0.0, 1.0)
-	var r := float(q.r) * (0.7 + 0.9 * sqrt(u))
-	for i in 96:
+	var u := clampf((t - float(q.born)) / 1.9, 0.0, 1.0)
+	var fell := 1.0 - pow(1.0 - minf(1.0, u * 2.6), 2.0)
+	var r := float(q.r) * (0.6 + 1.3 * sqrt(u))
+	var low := (q.at as Vector3) - UP * float(q.h) * 0.5
+	for i in 110:
 		var a := fposmod(i * 2.39996, TAU)
 		var k := sqrt(fposmod(i * 0.618, 1.0))
 		var h := fposmod(i * 0.377, 1.0)
-		var size := (0.045 + 0.11 * fposmod(i * 0.733, 1.0)) * (1.0 - u * u) * minf(1.0, u * 9.0 + 0.25)
-		if size > 0.012:
-			out.append(VoxelShape.cube((q.at as Vector3) + Vector3(cos(a), 0.0, sin(a)) * k * r + UP * ((h - 0.5) * float(q.h) * (1.0 - 0.5 * u) - 0.25 * u), size, GREY[i % 4], 0.0, 1.0, 0.0))
+		var size := (0.022 + 0.055 * fposmod(i * 0.733, 1.0)) * (1.0 - u * u) * minf(1.0, u * 9.0 + 0.25)
+		if size > 0.008:
+			out.append(VoxelShape.cube(low + Vector3(cos(a), 0.0, sin(a)) * k * r + UP * (lerpf(h * float(q.h), 0.05 + 0.22 * h * (0.4 + u), fell)), size, GREY[i % 4], 0.0, 1.0, 0.0))
 
 
 ## Grey boards over the floor: whole, then cracked and sagging under the first step, then a hole's worth of splinters.

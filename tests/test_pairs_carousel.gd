@@ -197,3 +197,26 @@ func test_he_rides_one_whole_turn_with_a_chair_outside_him() -> void:
 			t.check(notes.has("moon") and ringed>0.25,"the chair rides outside him")
 			t.check(notes.has("fling") and v.length()>3.5,"and off he goes")
 	await Kit.close(self,m)
+
+
+## Ride, flight, floor and getting up are one helplessness, and it is no longer than any other throw's.
+func test_from_the_grip_to_his_feet_in_time() -> void:
+	for form: String in ["bolt","nova","raise","burst","wall"]:
+		var m: DuelMatch = await lab_match(BOOK[ID]) if form=="raise" else await duel({"arena":"bell_market"})
+		await lane(m,1.6 if form in ["nova","raise"] else 5.0,5.0 if form=="raise" else 0.0)
+		var f := m.wizard(1).f
+		var c := await cast_pair(m,BOOK[ID],form,f.torso.global_position)
+		if windy_paid(c,ID,form):
+			var notes: Dictionary = c.told
+			if form=="wall" and not await until(HZ,func():return notes.has("orbit")) and not c.gates.is_empty():
+				f.teleport(Vector3(c.gates[0].at.x,foot_of(f).y,c.gates[0].at.z),true)
+			if t.check(await until(HZ*3,func():return notes.has("orbit")),form+": he is taken up"):
+				var off := 0
+				for i in HZ*6:
+					await get_tree().physics_frame
+					if f.state=="stand" and not c.riders.has(f.get_instance_id()):
+						break
+					off += 1
+				print("   CAROUSEL %s: helpless %.2f s, injury %.2f, notes %s" % [form,off/float(HZ),f.injury,notes.keys()])
+				t.check(off<HZ*3.55 and f.alive,"%s: on his feet after %.2f s" % [form,off/float(HZ)])
+		await Kit.close(self,m)

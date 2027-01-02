@@ -284,6 +284,8 @@ func _carry(q: Dictionary, dt: float) -> void:
 	var now := Knockback.com_velocity(f)
 	var goal := Vector3.ZERO
 	var y := -4.0
+	# What was asked is what he gets: no row of tall things lifts him from one top to the next.
+	var ceiling_ := maxf(float(q.floor) + float(q.high) + float(cfg.over_m), floor_.y + float(cfg.seat_m))
 	if not seated:
 		# Low things are flown over, tall ones stop him flat.
 		if _blocked(at + UP * 0.42, dir) and _blocked(at, dir):
@@ -294,9 +296,12 @@ func _carry(q: Dictionary, dt: float) -> void:
 		if u > 0.62:
 			high = lerpf(float(q.high), float(cfg.seat_m), smoothstep(0.62, 1.0, u))
 		if _blocked(at - UP * 0.35, dir):
+			if at.y >= ceiling_ - 0.06:
+				_end(q, "slap")
+				return
 			goal *= 0.35                # (over the edge of it first)
 			high = maxf(high, at.y - floor_.y + 0.5)
-		y = clampf((floor_.y + high - at.y) * 9.0, -4.6, 4.2)
+		y = clampf((minf(floor_.y + high, ceiling_) - at.y) * 9.0, -4.6, 4.2)
 		if not sees(at, at + UP * float(cfg.roof_m)):
 			y = minf(-0.25, y)
 	var change := ((goal + UP * y - now) if not seated else (goal - now).slide(UP)).limit_length(float(cfg.accel_mps2) * factor * dt)

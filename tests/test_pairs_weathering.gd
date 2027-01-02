@@ -121,7 +121,15 @@ func test_old_wood_stands_and_runs_down_at_a_touch() -> void:
 		m.inputs[1].move_axis = Vector2.ZERO
 		if t.check(leaned, "his body against it is enough"):
 			t.check(not is_instance_valid(table) or table.broken, "all of it runs down")
-			t.check(marks.has("stumbled") and f.state == "stand" and f.alive, "he stumbles through it, no more (%s, guarded %s, %s)" % [f.state, Knockback.guarded(f), marks.keys()])
+			t.check(marks.has("through") and f.state == "down" and f.alive, "and he goes head first after it (%s, guarded %s, %s)" % [f.state, Knockback.guarded(f), marks.keys()])
+			var off := 0
+			for i in HZ * 5:
+				await get_tree().physics_frame
+				if f.state == "stand":
+					break
+				off += 1
+			print("   WEATHERING: off his feet %.2f s, blood %.0f" % [off / float(HZ), f.blood])
+			t.check(off < HZ * 3.1 and f.alive, "up again after %.2f s" % (off / float(HZ)))
 	await Kit.close(self, m)
 
 

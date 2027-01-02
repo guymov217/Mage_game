@@ -4210,6 +4210,7 @@
       "accel_mps2": 40,
       "brake_m": 0.34,
       "roof_m": 0.4,
+      "over_m": 0.5,
       "rotor_m": 1.48,
       "after_s": 0.38,
       "hit_k": 0.72,
@@ -4283,7 +4284,7 @@
       }
     },
     "impl": true,
-    "doc": "scripts/duel/pairs/tumble.gd. flights: for each ending how far the leaf goes (m), how long (s), how high its middle rises over the floor (m) and how many whole somersaults; own: the caster's or a friend's glide. seat_s: how long he sits where he came down; feet_deg: how far he must turn his look against the curve to land on his feet; whirl_mps2 and spin_rad_s: how hard and how fast his body is turned; pose_k: how fast knees and legs come to their place; stand_s: how long the wall and the turning vent stand."
+    "doc": "scripts/duel/pairs/tumble.gd. flights: for each ending how far the leaf goes (m), how long (s), how high its middle rises over the floor (m) and how many whole somersaults; own: the caster's or a friend's glide. over_m: how much higher than that he may be lifted to get over a thing; seat_s: how long he sits where he came down; feet_deg: how far he must turn his look against the curve to land on his feet; whirl_mps2 and spin_rad_s: how hard and how fast his body is turned; pose_k: how fast knees and legs come to their place; stand_s: how long the wall and the turning vent stand."
   },
   "combo.clean_air.radius_m": {
     "value": 1.36,
@@ -8835,6 +8836,7 @@
       "hold_s": 0.6,
       "most_s": 0.95,
       "crash_mps": 2.4,
+      "crash_lie_s": 1.3,
       "ward_k": 0.6,
       "nod_rad": 0.42,
       "ink_m": 0.075,
@@ -8855,7 +8857,7 @@
       "slam_m": 0.6
     },
     "impl": true,
-    "doc": "scripts/duel/pairs/even_step.gd. A row: step_mps the one speed everything goes back at, brake_mps2 how dead it stops, line_s how long the ruled line is lit before anything moves, gather_m how far before the first man the comb starts, load_kg and row_n what may stand in a row (lump_n: loose rubble), hold_s the control it claims, ward_k a raised Ward's share of the speed (it goes half as far), crash_mps the speed at which a wall in the way makes a thrown man of him, nod_rad how far he nods over the line. ring_m to ring_goal_m: nova; rise_m: raise; fan_k: burst's share of the way; walk_mps, walk_s: the beam's line walks; back_m: wall and sleeve; rune_go_m. The end of a row: spill_n small things fly off each piece of furniture, the row stands stand_s, then goes over one every domino_s (all within dominoes_s) and the men last_s after the things; who is off_m from his place by then stays up; plank_mps the speed of his middle as he goes over; slam_m the last stretch of a Beam let go."
+    "doc": "scripts/duel/pairs/even_step.gd. A row: step_mps the one speed everything goes back at, brake_mps2 how dead it stops, line_s how long the ruled line is lit before anything moves, gather_m how far before the first man the comb starts, load_kg and row_n what may stand in a row (lump_n: loose rubble), hold_s the control it claims, ward_k a raised Ward's share of the speed (it goes half as far), crash_mps the speed at which a wall in the way makes a thrown man of him (never one whose Ward took half), crash_lie_s how soon he begins to rise from that, nod_rad how far he nods over the line. ring_m to ring_goal_m: nova; rise_m: raise; fan_k: burst's share of the way; walk_mps, walk_s: the beam's line walks; back_m: wall and sleeve; rune_go_m. The end of a row: spill_n small things fly off each piece of furniture, the row stands stand_s, then goes over one every domino_s (all within dominoes_s) and the men last_s after the things; who is off_m from his place by then stays up; plank_mps the speed of his middle as he goes over; slam_m the last stretch of a Beam let go."
   },
   "combo.air_arcane.shove_m": {
     "value": 4.5,
@@ -9321,6 +9323,8 @@
       "lean_mps": 1.0,
       "lean_s": 0.3,
       "fall_J": 20,
+      "sprawl_mps": 2.2,
+      "sprawl_s": 1.1,
       "beam_age_s": 0.2,
       "boards_s": 6.0,
       "wall_half_m": 2.5,
@@ -9328,7 +9332,7 @@
       "column_s": 4.0
     },
     "impl": true,
-    "doc": "scripts/duel/pairs/weathering.gd. grey_s: how long the grey takes to cross a thing; crack_s: how long its long cracks run after it. ages: how many things of wood, straw or ice each ending makes old; old_s: how long they stay so (then they are what they were); creak_s: how long the grey takes to run through before it can give way; lean_mps: how fast a part of a body must come against it (its weight on top is always enough); lean_s: how long one who already stands against it must walk into it; fall_J: how hard the wreck is thrown (little: it runs down); beam_age_s: between two things for the ray; boards_s: how long the rune's cracked boards wait for the second step; curtain_s, column_s: how long wall and raise stand; ring_m, rise_m: reach."
+    "doc": "scripts/duel/pairs/weathering.gd. grey_s: how long the grey takes to cross a thing; crack_s: how long its long cracks run after it. ages: how many things of wood, straw or ice each ending makes old; old_s: how long they stay so (then they are what they were); creak_s: how long the grey takes to run through before it can give way; lean_mps: how fast a part of a body must come against it (its weight on top is always enough); lean_s: how long one who already stands against it must walk into it; fall_J: how hard the wreck is thrown (little: it runs down); sprawl_mps: how fast an enemy goes head first after what gave way under him, sprawl_s: how soon he begins to get up from it; beam_age_s: between two things for the ray; boards_s: how long the rune's cracked boards wait for the second step; curtain_s, column_s: how long wall and raise stand; ring_m, rise_m: reach."
   },
   "combo.weathering.depth_vox": {
     "value": 1,
@@ -30401,66 +30405,20 @@
       "collect_m": 2.02,
       "gather_s": 0.085,
       "rides": {
-        "bolt": [
-          1.5,
-          1.2,
-          5.0,
-          1.1,
-          6.0
-        ],
-        "burst": [
-          0.7,
-          0.9,
-          4.0,
-          0.9,
-          5.0
-        ],
-        "beam": [
-          1.5,
-          1.2,
-          5.0,
-          1.1,
-          6.0
-        ],
-        "wall": [
-          0.7,
-          1.0,
-          4.5,
-          0.9,
-          5.0
-        ],
-        "nova": [
-          1.5,
-          2.2,
-          5.0,
-          0.9,
-          6.0
-        ],
-        "rune": [
-          0.8,
-          1.0,
-          4.0,
-          0.4,
-          2.4
-        ],
-        "raise": [
-          1.5,
-          1.0,
-          6.3,
-          2.6,
-          6.0
-        ],
-        "imbue": [
-          1.5,
-          1.2,
-          5.0,
-          0.9,
-          6.0
-        ]
+        "bolt": [1.2, 1.15, 6.4, 1.0, 6.0],
+        "burst": [0.6, 0.9, 4.6, 0.9, 5.0],
+        "beam": [1.2, 1.15, 6.4, 1.0, 6.0],
+        "wall": [0.6, 1.0, 5.0, 0.9, 5.0],
+        "nova": [1.2, 2.2, 6.0, 0.9, 6.0],
+        "rune": [0.8, 1.0, 4.0, 0.4, 2.4],
+        "raise": [1.1, 1.0, 6.6, 2.0, 6.0],
+        "imbue": [1.2, 1.2, 6.2, 0.9, 6.0]
       },
       "zone_s": 6.0,
       "home_m": 2.4,
-      "most_s": 1.5,
+      "most_s": 1.25,
+      "help_s": 2.3,
+      "rest_s": 0.1,
       "pass_m": 2.3,
       "fling_up": 1.4,
       "moon_n": 3,
@@ -30471,7 +30429,7 @@
       "moon_fling": 4.4
     },
     "impl": true,
-    "doc": "scripts/duel/pairs/carousel.gd. rides: for each ending seconds, radius (m), speed (m/s), lift over where he stood (m) and the speed of the fling. zone_s: how long the point stays open; home_m: nova's reach round its caster; most_s: the longest one man may be held, passed on or not; pass_m: how near the next wheel must hang to take him over; moon_*: the room's own things that go round outside him (how many, how heavy, from how far, how much wider, how fast, how hard they are flung); total_mps: all the change of speed one ride may pay for."
+    "doc": "scripts/duel/pairs/carousel.gd. rides: for each ending seconds, radius (m), speed (m/s), lift over where he stood (m) and the speed of the fling. zone_s: how long the point stays open; home_m: nova's reach round its caster; most_s: the longest one man may be held, passed on or not; help_s: from being taken up to the first move to rise, ride, flight and floor together; rest_s: the least he lies; pass_m: how near the next wheel must hang to take him over; moon_*: the room's own things that go round outside him (how many, how heavy, from how far, how much wider, how fast, how hard they are flung); total_mps: all the change of speed one ride may pay for."
   },
   "combo.carousel.radius_m": {
     "value": 1.2,

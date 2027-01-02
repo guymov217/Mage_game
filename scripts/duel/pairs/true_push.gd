@@ -33,8 +33,9 @@ static func drive(f: Fighter, want: Vector3, mps2: float, dt: float, weight := 0
 
 ## He leaves the ground at `v`, for good: from here he is an ordinary thrown man (Knockback.flights). What he meets breaks, is
 ## credited to the caster and hurts him where he met it; he comes down, lies `down_s` and gets up as from any throw. False
-## when nobody follows thrown men here.
-static func launch(c: Node, f: Fighter, v: Vector3, down_s := -1.0) -> bool:
+## when nobody follows thrown men here. `up_by` >= 0: whatever he meets on the way, this many seconds from now he begins to rise
+## (the whole of it is helplessness: a pair that held him before it let him go counts that in, and so does a crash).
+static func launch(c: Node, f: Fighter, v: Vector3, down_s := -1.0, up_by := -1.0) -> bool:
 	var k := Knockback.current
 	if f is Creature or not is_instance_valid(k) or not f.alive or not is_instance_valid(f.torso) or f.torso.freeze:
 		return false
@@ -42,10 +43,12 @@ static func launch(c: Node, f: Fighter, v: Vector3, down_s := -1.0) -> bool:
 	v = v.limit_length(top)
 	if down_s < 0.0:
 		down_s = float(Tuning.arr("knockback.down_s")[1])
+	if up_by >= 0.0:
+		down_s = minf(down_s, up_by)
 	if f.state != "down":
 		f.fall(down_s, true)
 	else:
-		f.down_timer = maxf(f.down_timer, down_s)
+		f.down_timer = down_s if up_by >= 0.0 else maxf(f.down_timer, down_s)
 	kick(f, v - Knockback.com_velocity(f))
 	for p: VoxelPart in f.parts:
 		if is_instance_valid(p) and not p.severed and not p.missing:
@@ -58,6 +61,8 @@ static func launch(c: Node, f: Fighter, v: Vector3, down_s := -1.0) -> bool:
 	fl.v = v
 	fl.launch = v
 	fl.approach = float(fl.age)
+	if up_by >= 0.0:
+		fl.held = maxf(0.0, float(Tuning.arr("party.lie_there")[1]) - up_by - float(fl.age))     # (PartyThrow.recover counts from the grip)
 	return true
 
 

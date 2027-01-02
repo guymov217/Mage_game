@@ -249,7 +249,7 @@ func _drive(ride: Dictionary,dt: float) -> void:
 	if release:
 		riders.erase(ride.id)
 		var v := tangent*Push.speed(self,f,float(row[4])*clampf(sqrt(spec.power),0.8,1.1))+UP*float(cfg.fling_up)
-		if not Push.launch(self,f,v):
+		if not _let_fly(ride,v):
 			Push.kick(f,(tangent*speed-Knockback.com_velocity(f)).slide(UP).limit_length(2.0)*float(home.room.yields(f)))
 		note("fling",ride.id)
 		cue("hand_open",a)
@@ -267,7 +267,7 @@ func _drive(ride: Dictionary,dt: float) -> void:
 		if not _open_way(a,b) or not _open_way(b,b+path):
 			riders.erase(ride.id)
 			# In full swing he meets the pillar with all he has; hardly begun, the ride is only over.
-			if u>0.4 and Push.launch(self,f,tangent*speed+UP*0.6):
+			if u>0.4 and _let_fly(ride,tangent*speed+UP*0.6):
 				note("fling",ride.id)
 				cue("hand_open",a)
 			else:
@@ -279,6 +279,16 @@ func _drive(ride: Dictionary,dt: float) -> void:
 	dv = dv.limit_length(maxf(0.0,float(cfg.total_mps)-float(ride.given)))
 	ride.given += dv.length()
 	Push.kick(f,(dv+UP*f.gravity*dt)*clampf(home.room.yields(f),0.0,1.0))
+
+
+## The ride, the flight and the floor are one helplessness: he begins to rise cfg.help_s after he was taken up, never sooner than
+## he is down (Push.launch).
+func _let_fly(ride: Dictionary,v: Vector3) -> bool:
+	var f: Fighter = ride.f
+	var foot := ground(f.torso.global_position,8.0)
+	var drop := maxf(0.0,f.torso.global_position.y-foot.y-0.4) if foot.is_finite() else 1.0
+	var air := (v.y+sqrt(v.y*v.y+2.0*f.gravity*drop))/f.gravity
+	return Push.launch(self,f,v,-1.0,maxf(air+float(cfg.rest_s),float(cfg.help_s)-(age-float(ride.born))))
 
 
 ## Free of everything that stands (what goes round with him is no wall).

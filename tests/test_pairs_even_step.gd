@@ -200,3 +200,47 @@ func test_a_wall_before_the_line_is_what_he_crashes_into() -> void:
 		var marks: Dictionary = c.told
 		t.check(await until(2 * HZ, func(): return marks.has("barrier") or marks.has("crash")), "the wall stops him before the line")
 	await Kit.close(self, m)
+
+
+## His Ward takes half of it: he may be set back against the wall behind him, but he keeps his feet.
+func test_a_raised_ward_is_never_thrown_at_the_wall() -> void:
+	for gap: float in [0.9, 1.2, 1.5]:
+		var m := await duel()
+		await lane(m, 5.2, 5.0)
+		var f := m.wizard(0).f
+		Stuff.wall(m, foot_of(f) - Vector3.RIGHT * gap)
+		var ci := m.court.caster
+		ci.press(1 - ci.wand_hand())
+		await Kit.steps(self, 22)
+		var from := f.torso.global_position
+		var c := await rival_casts(m, BOOK[ID])
+		if windy_paid(c, ID, "bolt"):
+			var marks: Dictionary = c.told
+			var felled := false
+			for i in 2 * HZ:
+				await get_tree().physics_frame
+				felled = felled or f.state != "stand"
+			print("   EVEN STEP on a Ward, wall at %.1f m: moved %.2f m, %s" % [gap, f.torso.global_position.distance_to(from), marks.keys()])
+			t.check(marks.has("ward") and marks.has("barrier"), "the Ward met it and the wall stopped him")
+			t.check(not felled and not marks.has("fell"), "and he stood all the time")
+		ci.unpress(1 - ci.wand_hand())
+		await Kit.close(self, m)
+
+
+## Thrown at a wall he is down no longer than one who only goes over.
+func test_crashing_costs_no_more_than_falling() -> void:
+	var m := await duel()
+	await lane(m, 5.2, 5.0)
+	var f := m.wizard(1).f
+	Stuff.wall(m, foot_of(f) + Vector3.RIGHT * 1.6)
+	await Kit.steps(self, 4)
+	var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if windy_paid(c, ID, "bolt"):
+		var down := 0
+		for i in 6 * HZ:
+			await get_tree().physics_frame
+			if f.state != "stand":
+				down += 1
+		print("   EVEN STEP against a wall: off his feet %.2f s, state %s" % [down / float(HZ), f.state])
+		t.check(f.state == "stand" and down < HZ * 3.1, "off his feet %.2f s" % (down / float(HZ)))
+	await Kit.close(self, m)

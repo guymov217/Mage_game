@@ -366,8 +366,13 @@ func _men(q: Dictionary, dt: float) -> void:
 		if not wall_.is_empty():
 			_let(q, id, "barrier")
 			land(f, true)
-			if v.dot(d) > float(cfg.crash_mps):
-				Push.launch(self, f, d * maxf(rate, v.dot(d)) + UP * 0.5)     # (from here he is a thrown man: he meets it with what he has)
+			if float(m.k) < 1.0:
+				# (His Ward took half of it: he is set back against the thing and leans on it, on his feet.)
+				Step._carry(f, d, -v, Vector3.ZERO, dt)
+				if not f is Creature and f.state == "stand":
+					f.reel(Vector3.ZERO, 0.42, 0.0, d.cross(UP) * float(cfg.nod_rad) * 0.5, 0.42, 0.2)
+			elif v.dot(d) > float(cfg.crash_mps):
+				Push.launch(self, f, d * maxf(rate, v.dot(d)) + UP * 0.5, -1.0, float(cfg.crash_lie_s))     # (from here he is a thrown man: he meets it with what he has)
 			continue
 		m.peak = maxf(float(m.peak), rate)
 		var sway := v - d * v.dot(d)
