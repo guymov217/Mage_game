@@ -34,9 +34,15 @@ One ordinary physical thing stands in each social map (Guy, 31 Dec 2026). The sh
   hurried (`rise_least_s`), in the last 0.4 s his back is straightened, and at the limit he is on his feet and stays there, even if he lay across something (`_rightings`: he does not tip over for the time he lay; only a new blow fells him). Coming down from a thing's throw never cuts his spine, nor does the next scratch there (`_struck_down`, `Fighter.cord_mark` and `cord_back`: what was torn then never counts, and a blade into that hole
   weakens his legs to 0.6 at worst; a cut anywhere else takes them as ever), so only a lost leg or lost blood keeps him down. A hold ends by itself in time; jump or a fresh direction key ends it sooner (a key he was
   already holding does not count). `board.lost` is who is without control now: one loss at a time.
+- **Who is let through is stopped again.** `board._through(f, solid, true)` lets a man pass a solid he is in; it may be said as often as you like, the board writes
+  it down once (`_passing`). `board.part(f, solid)` makes it solid to him again once he is clear of it. When the thing's tail is over, in the fight or after the bell, and
+  when it stands whole again, it is so for everybody by itself (`_all_solid`). Who only walks against a thing is never let through. Ask `thing_kit.gd let_through(m)` at the end of every play.
+- **Nobody is hidden at the start.** In a hall with an even number of seats every man looks at the one across through the middle. A thing that would hide him stands
+  off the middle, halfway between two seats, by so many metres for so many seats (the fourth part of its `SPOTS` row, `foot_of`). Every seat must see half of every
+  other at least, by eye and by camera: `thing_kit.gd views(m)`; pictures: `-- --probe shots_seats` (`ARENA= HALL= STILLS=`).
 - **The wire.** Seven numbers for each thing in every pose: kind, state, due, bearing, strength, seat, extra (0 to `extra_most`).
 - **The round's end, and the match's.** The thing plays on to its end in "over" and in "match_over", on a guest too: the board counts on by itself (`_after`). Whoever is
-  still held is let go once (`let_go(f)`); `aftermath(age, last, dt)` moves people out of the way of what comes down: no blow, no fall. `settle(age, dt)` runs in the fight for the tail after it is over.
+  still held is let go once (`let_go(f)`); `aftermath(age, last, dt)` moves people out of the way of what comes down: no blow, no fall. `settle(age, dt)` runs for the tail after its play is over, in the fight and after a bell that rings then.
 - **Open arena.** It stands again after `rearm_s` (60 s), when nobody and nothing is in its `room`. Every new round has a whole one.
 - **The arena's own pulses** are silent while it plays. A hanging sign that hung over its place is taken down before the match. Those within
   7.5 m (`signs_m`; all but the far one of the two-seat hall) hang `signs_up_m` (2.2 m) higher than elsewhere; those within 6 m edge-on to it
@@ -98,13 +104,17 @@ Checks: `test_thing_boiler`, `test_thing_boiler_land` (many landings, `LANDINGS=
 | 3.22 | The last round of the stump slides off |
 | 4.77 | The red flower, which has been sinking all the while, sits on a head: his if he is near, or else who is right under it. It drops when he falls |
 
+It stands 1.4 m off the middle with 4 seats, 1.8 m with 6 and 2.1 m with 8 (needles and arms counted; the jets of the hall for four make room for it). The open greenhouse's four low walls stand 6.4 m out for it (4.2 m before), clear of all that comes down.
+
 Fire before that: its needles go up like matches, it hangs its head, nobody is thrown and nobody will stick to it again. A spell of 60 N s bends and breaks it with
 nobody on it. A dash sticks as well.
 `extra` carries the side he is sent to, back or chest, burnt, the flower's head and who has needles (see the constants in `cactus.gd`).
 All of it stands in one curve of 25 points (`spine(age)`); the shader bends the voxels along it, and `at(y, age)`, `top(age)` and `piece(i, age)` say where
 any height, the falling top and each round are, for host, guest and picture alike. A point in the world goes back to the upright stem by `cactus_view._straight`.
 Nobody stays in what fell off it (`_out_of_it`): from the landing on, in the fight, in its tail and after the bell, whoever has a part of him where a round comes to
-lie, or in the tub or the stump, goes out of it by the nearest free way, standing with a few steps of his own, lying along the floor (`out_m`, `out_mps`). On his way he passes what he is in (`_solid_to`). A bell in the
+lie, or in the tub or the stump, goes out of it by the nearest free way, standing with a few steps of his own, lying along the floor (`out_m`, `out_mps`). On his way he passes what he is in (`_solid_to`).
+Who walks against the stump stops at it; a round he steps up on, as on a planter (the walk takes anything lower than his trunk for ground, and his shins go a hand's breadth
+into anything solid on the way, the whole cactus too). He is let through (`_caught`) when he lies or is bent over it, has his trunk in it, or stands still for half a second with a leg in it. A bell in the
 last third of a second before the landing still sends aside who stands under it.
 Checks: `test_thing_cactus`, `test_thing_cactus_many` (throws and landings, `THROWS=n`, `LANDINGS=n`; the round's and the match's end), `test_thing_cactus_clear` (who stands where it falls:
 the bell just before the landing, a full room of six; `ENDS=n`, `FULL=n`, `FULL_SEED=`). Film: `-- --probe film_cactus`

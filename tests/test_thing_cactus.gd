@@ -8,6 +8,7 @@ const Bells := preload("res://tests/bell_throw_kit.gd")
 const Pose := preload("res://scripts/duel/duel_pose.gd")
 const Things := preload("res://scripts/ordan/maps/map_things.gd")
 const Cactus := preload("res://scripts/ordan/maps/things/cactus.gd")
+const Look := preload("res://tests/thing_kit.gd")
 
 
 static var arrived_mps := 0.0      # how fast he still was with a part of him at its tub (hurl)
@@ -81,13 +82,22 @@ func test_only_the_social_greenhouse_has_it() -> void:
 	t.check(m.court.things == null, "its switch takes it away")
 	Bells.gag("cactus", true)
 	await Kit.close(self, m)
-	for seats in range(2, 9):
-		m = room(self, {"players": seats, "open_arena": seats > 4})
+	for hall: Array in [[2, false], [3, false], [4, false], [4, true], [5, true], [6, true], [7, true], [8, true]]:
+		var seats: int = hall[0]
+		m = room(self, {"players": seats, "open_arena": hall[1]})
 		var b := cactus(m)
+		# (Nobody is hidden behind it as they start: half of everybody at least is seen from every seat, by his eye and by his camera.)
+		await Kit.steps(self, 30)
+		Look.mark(b)
+		await Kit.steps(self, 1)
+		var views := Look.views(m, 0.11)      # (its needles)
+		print("   %s seats: of the one least seen %.2f is seen" % [hall, Look.least(views)])
+		t.check(views.size() == seats * (seats - 1) and Look.least(views) >= 0.5, "%s seats: everybody sees everybody: %s" % [hall, views.filter(func(r): return minf(r[2], r[3]) < 0.5)])
+		Look.mark(b, false)
 		var far := {}
 		for s: Marker3D in m.court.spawns:
 			far[snappedf(s.position.distance_to(b.position), 0.01)] = true
-		t.check(far.size() == 1, "%d seats, each as far from it: %s" % [seats, far.keys()])
+		t.check(far.keys().max() - far.keys().min() <= 4.0 and far.keys().max() / far.keys().min() < 1.25, "%s seats, each about as far from it: %s" % [hall, far.keys()])
 		# (Where its rounds come to lie, whatever way it falls, stands nothing that was built there.)
 		var hit := {}
 		b.state = Cactus.SPENT

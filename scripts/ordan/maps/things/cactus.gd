@@ -37,7 +37,7 @@ var _gone := {}                                    # (host) debris that stands: 
 var _spared := {}             # whom it has just struck -> [his spine as it was, so many steps more]
 var _flying := {}                                  # (host) him it sent home: {f, t, spin, met}
 var _clear: Array = []                             # (host) who is being moved out from under it: [f, way, seconds more]
-var _out := {}                                     # (host) who has a part of him where a round comes to lie: fighter id -> [place he goes to, look again in so many steps]
+var _out := {}                                     # (host) who has a part of him where a round comes to lie: fighter id -> [place he goes to, look again in so many steps, is let through, looks he was half in it or on his way]
 var _lying: Array = []                             # (host) those places: [the other way round its frame, half its height, its radius]
 var _warned := false                               # (host) the round is over, and who stood under the top has been sent aside
 
@@ -703,15 +703,19 @@ func _places() -> Array:
 	return _lying
 
 
-## Whether any part of him, as thick as it is, `by` further along the floor, is in one of those or nearer than `room_`.
-func _in_it(f: Fighter, by: Vector3, room_: float) -> bool:
-	for place: Array in _places():
+## Whether any part of him, as thick as it is, `by` further along the floor, is in one of those or nearer than `room_`. `core`: only
+## the middle of a part counts, he may touch it. `trunk`: of what is solid only his trunk does (a walking man's shins go a hand's
+## breadth into anything solid, this cactus standing whole as well).
+func _in_it(f: Fighter, by: Vector3, room_: float, core := false, trunk := false) -> bool:
+	for i in _places().size():
+		var place: Array = _lying[i]
 		var to: Transform3D = place[0]
-		for q: VoxelPart in f.parts:
+		var b: Variant = shells[i if i < 2 else 4 + i]      # (the tub, the stump, the rounds)
+		for q: VoxelPart in ([f.torso] if trunk and is_instance_valid(b) and b.standing() else f.parts):
 			if not is_instance_valid(q) or q.severed:
 				continue
 			var l: Vector3 = to * (q.global_position + by)
-			var thick := room_ + 0.9 * minf(q.half_ext.x, q.half_ext.z)
+			var thick := room_ + (0.0 if core else 0.9 * minf(q.half_ext.x, q.half_ext.z))
 			var r: float = float(place[2]) + thick
 			if absf(l.y) < float(place[1]) + thick and l.x * l.x + l.z * l.z < r * r:
 				return true
@@ -731,11 +735,11 @@ func _out_of_it(age: float, dt: float) -> void:
 				_solid_to(f, true)
 			_out.erase(id)
 			continue
-		var row: Array = _out.get(id, [Vector3.INF, (w.slot * 3) % 8, false])
+		var row: Array = _out.get(id, [Vector3.INF, (w.slot * 3) % 8, false, 0])
 		row[1] -= 1
 		if int(row[1]) < 0:
 			row[1] = 8
-			if not _in_it(f, Vector3.ZERO, num("out_m") * 0.2):
+			if not _caught(w, row):
 				row[0] = Vector3.INF
 			else:
 				row[0] = _way_out(f, row[0])
@@ -745,16 +749,35 @@ func _out_of_it(age: float, dt: float) -> void:
 				if row[0] != Vector3.INF and f.state == "stand":
 					var go := ((row[0] as Vector3) - f.torso.global_position).slide(Vector3.UP)
 					f.reel(go.normalized() * clampf(go.length() * 5.0, num("out_mps") * 0.5, num("out_mps")), 0.2)
+					row[3] += 1
 			if row[2] and row[0] == Vector3.INF:
 				row[2] = false
+				row[3] = 0
 				_solid_to(f, true)
 		_out[id] = row
-		if row[0] == Vector3.INF or f.state == "stand":
-			continue
+		if row[0] == Vector3.INF or (f.state == "stand" and int(row[3]) < 12):
+			continue                                       # (his steps do not take him out: astride it he has no foot down to push off with)
 		var way_ := ((row[0] as Vector3) - f.torso.global_position).slide(Vector3.UP).normalized()
 		for q: VoxelPart in f.parts:
 			if is_instance_valid(q) and not q.severed:
 				q.apply_central_impulse(way_ * maxf(0.0, num("out_mps") - q.linear_velocity.dot(way_)) * minf(1.0, dt * 12.0) * q.mass)
+
+
+## Whether he is in any of it. Who lies, is bent right over it or is on his way out: as long as he touches it. Who is on his feet: with
+## his trunk, or with the middle of any part in a round that is not solid yet. A leg in a solid one, or a back that leans on it,
+## counts only if it stays so while he stands still: who walks against it stops at it or steps up on it, as on anything solid.
+func _caught(w: Wizard, row: Array) -> bool:
+	var f := w.f
+	var lean := f.torso.global_basis.y.angle_to(Vector3.UP)
+	if row[2] or f.state != "stand" or lean > 0.9:
+		return _in_it(f, Vector3.ZERO, num("out_m") * 0.2)
+	if _in_it(f, Vector3.ZERO, -0.01, true, true):
+		return true
+	if w.move_world.length() > 0.3 or not (_in_it(f, Vector3.ZERO, -0.01, true) or (lean > 0.5 and _in_it(f, Vector3.ZERO, num("out_m") * 0.2))):
+		row[3] = 0
+		return false
+	row[3] += 1
+	return row[3] > 7                                      # (looked at every ninth step: half a second)
 
 
 ## On his way out he passes what he is in, or he is pushed against it and bows over it for good; solid to him again once he is
@@ -763,7 +786,7 @@ func _solid_to(f: Fighter, on: bool) -> void:
 	for b: Variant in shells:
 		if is_instance_valid(b):
 			if on:
-				board._apart.append([f, b])
+				board.part(f, b)
 			else:
 				board._through(f, b, true)
 

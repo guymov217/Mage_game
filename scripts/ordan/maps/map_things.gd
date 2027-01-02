@@ -21,7 +21,7 @@ const SPOTS := {
 	"library": ["open_book", Vector3.ZERO, Vector3.ZERO],
 	"lake": ["ice_block", Vector3(0, 0, 3.2), Vector3.ZERO],
 	"alchemy_lab": ["boiler", Vector3(0, 0, 3.9), Vector3.ZERO],
-	"greenhouse": ["cactus", Vector3(0, 0, 3.9), Vector3.ZERO, {4: 1.4, 6: 1.8, 8: 2.2}],
+	"greenhouse": ["cactus", Vector3(0, 0, 3.9), Vector3.ZERO, {4: 1.4, 6: 1.8, 8: 2.1}],
 	"graveyard": ["tomb_angel", Vector3(0, 0, 3.9), Vector3.ZERO],
 }
 const STRIDE := 7             # kind, state, due, bearing, strength, seat, extra
@@ -39,7 +39,7 @@ var log_: Array = []          # (tests) {what, slot, t}
 var _match: DuelMatch
 var _replica := false
 var _jumps := {}              # slot -> true: Space since the last step
-var _apart: Array = []        # men let go inside the solid that held them: [f, shell], till they are clear of it
+var _apart: Array = []        # men let go inside the solid that held them: [f, shell], till they are clear of it (and a third, true: `_all_solid`)
 var _passing := {}            # [fighter id, solid id] -> {f, b, parts}: whom which solid lets through now
 var _after := 0.0             # seconds since the round was decided (the match's own count starts again between "over" and "match_over")
 var _let_go := false          # whoever a thing still held then has been let go
@@ -508,7 +508,7 @@ func _watch(dt: float) -> void:
 		var b: Variant = _apart[i][1]
 		if not is_instance_valid(f) or not is_instance_valid(b) or (f as Fighter).torso == null:
 			_apart.remove_at(i)
-		elif not holds.has((f as Fighter).get_instance_id()) and not _inside(f, b):
+		elif not holds.has((f as Fighter).get_instance_id()) and not _inside(f, b, _apart[i].size() > 2 and (f as Fighter).state == "stand"):
 			_through(f, b, false)
 			_apart.remove_at(i)
 
@@ -563,11 +563,11 @@ func _rightings(dt: float) -> void:
 			_right(r.f, clampf(float(r.s) / float(cfg().rise_right_s), 0.0, 1.0), dt)
 
 
-static func _inside(f: Fighter, b: Breakable) -> bool:
+static func _inside(f: Fighter, b: Breakable, trunk := false) -> bool:
 	if not b.standing():
 		return false
 	var space := b.get_world_3d().direct_space_state
-	for q: VoxelPart in f.parts:
+	for q: VoxelPart in ([f.torso] if trunk else f.parts):
 		if not is_instance_valid(q) or q.severed:
 			continue
 		var ask := PhysicsShapeQueryParameters3D.new()
@@ -597,19 +597,24 @@ func _through(f: Fighter, b: Breakable, on: bool) -> void:
 
 
 ## Solid to him again as soon as he is clear of it (`_watch`).
-func part(f: Fighter, b: Breakable) -> void:
-	if not _apart.any(func(a: Array) -> bool: return is_same(a[0], f) and is_same(a[1], b)):
-		_apart.append([f, b])
+func part(f: Fighter, b: Breakable, over := false) -> void:
+	for a: Array in _apart:
+		if is_same(a[0], f) and is_same(a[1], b):
+			if over and a.size() < 3:
+				a.append(true)
+			return
+	_apart.append([f, b, true] if over else [f, b])
 
 
-## The thing is done with everybody: whomever a solid of it still lets through it does not any more once he is clear of it.
+## The thing is done with everybody: whomever a solid of it still lets through it does not any more once he is clear of it; who is
+## on his feet, as soon as his trunk is (nobody leads him out any more, and a shin in it is what every walk against a solid does).
 func _all_solid(t: Thing) -> void:
 	for key: Array in _passing.keys():
 		var row: Dictionary = _passing[key]
 		if not is_instance_valid(row.f) or not is_instance_valid(row.b):
 			_passing.erase(key)
 		elif row.b in t.shells:
-			part(row.f, row.b)
+			part(row.f, row.b, true)
 
 
 # ------------------------------------------------------------------------------------------------------- the hold

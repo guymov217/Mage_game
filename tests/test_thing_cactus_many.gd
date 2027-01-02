@@ -130,7 +130,8 @@ func test_twenty_times_on_people() -> void:
 		if felled.has(how):
 			felled[how] += 1 if th.lost.has(f.get_instance_id()) else 0
 		var t0 := m.clock
-		while b.state == Cactus.ACTIVE or not th.lost.is_empty():
+		# (He who lay there by himself is not on the board's clock: he is given the same time before he counts as late.)
+		while b.state == Cactus.ACTIVE or not th.lost.is_empty() or (how == "lies" and t0 > 0.0 and m.clock - t0 < 5.0):
 			await Kit.steps(self, 1)
 			if how == "lies" and f.state == "stand" and t0 > 0.0:
 				lay.append(m.clock - t0)
