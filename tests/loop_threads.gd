@@ -1,7 +1,7 @@
 extends Node
 ## Every hand-over between threads the game has, worked as hard as it goes: a loop for the rare native crash (docs/tech/engine_crash.md).
 ##   godot --headless --fixed-fps 120 --path . -- --probe loop_threads --part files|mixer|halls [--for SECONDS] [--old]
-## files: pieces' files read on a thread while the main thread makes and frees meshes (PartySmash.read_ahead beside a hall being built).
+## files: PartySmash._read_in over every file of pieces while the main thread makes and frees meshes (read_ahead beside a hall being built).
 ## mixer: many voices whose loudness changes every frame while the sound's thread mixes them.
 ## halls: a duel in each social hall, built, stood in for a moment and torn down, over and over.
 ## --voices N: how many voices (more: the mixing takes longer and is cut into by others more often).
@@ -36,26 +36,27 @@ func _until() -> int:
 	return Time.get_ticks_msec() + int(span * 1000.0)
 
 
+## The game's own reader (PartySmash._read_in) over every file of pieces, each forgotten again once it is read, and 200 meshes made here
+## beside it every frame. So it is the game's line that is tried, not one written here: were PartySmash.threaded() to say yes without a
+## screen again, this would die, or the engine would say that two threads took one place in its tables (tools/loop_threads.sh looks for that).
 func files() -> int:
-	var paths := []
+	const Smash := preload("res://scripts/duel/party_smash.gd")
+	var models := []
 	for f in DirAccess.get_files_at("res://art/voxel"):
-		var p := "res://art/voxel/" + f.trim_suffix(".import")
-		if p.ends_with("_chunks.glb") and not paths.has(p):
-			paths.append(p)
-	paths.sort()
+		var nm := f.trim_suffix(".import")
+		if nm.ends_with("_chunks.glb") and not models.has(nm.trim_suffix("_chunks.glb")):
+			models.append(nm.trim_suffix("_chunks.glb"))
+	models.sort()
 	var end := _until()
 	var n := 0
-	var asked := ""
 	var held := []
 	while Time.get_ticks_msec() < end:
-		if asked == "":
-			asked = paths[n % paths.size()]
-			if old:
-				ResourceLoader.load_threaded_request(asked, "", false, ResourceLoader.CACHE_MODE_IGNORE)
-		if not old or ResourceLoader.load_threaded_get_status(asked) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			var file: PackedScene = ResourceLoader.load_threaded_get(asked) if old else ResourceLoader.load(asked, "", ResourceLoader.CACHE_MODE_IGNORE)
-			assert(file != null)
-			asked = ""
+		var model: String = models[n % models.size()]
+		if Smash._read_in(model):
+			assert(VoxelArt.has_read(model + "_chunks"))
+			(VoxelArt._templates[model + "_chunks"] as Node).free()
+			VoxelArt._templates.erase(model + "_chunks")
+			Breakable._tpl.erase(model)
 			n += 1
 		for i in 200:
 			var b := BoxMesh.new()

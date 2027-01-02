@@ -2,6 +2,10 @@
 
 Two pieces of one branch (2 Jan 2027). Numbers were taken on a machine of four cores shared with other work.
 
+**What this does not do: a hard blow is still felt as a hitch.** The cloth is no longer the reason, but a whole hard blow stops the game for
+11 to 23 ms at the median and about 45 ms for an ice stab in the trunk (nearly three frames). See the last part; the work on that is
+branch `game/blow-cost-2027-01-02`.
+
 ## 1. The crash: two causes
 
 Seen: `signal 11`, "corrupted size" or a hang, now and then, in suites that go through the halls one after another
@@ -20,6 +24,11 @@ host without a screen.
 Mend: `PartySmash.threaded()`: without a screen the file is read on the main thread (there is no picture to hold up). Drawn games read
 as before.
 
+What it costs: a host without a screen stands still a little longer for each file, one a step while the two bow or while a man hangs in a
+throw. Longest single reads, over three runs: `ac_court_e01` 157 to 227 ms, `ac_court_e03` 128 to 178 ms, `lib_hall_e01` 97 to 148 ms. With the
+thread the longest was 89 and 130 ms, as the pieces were always made on the main thread. Ordan has no such host today; its guests would wait
+those moments with it.
+
 ### B. The sound's thread copies freed memory (everywhere, the player's game too)
 
 When a playing voice's loudness or place changes, `AudioServer` gives it a new block of bus details and frees the old one a frame
@@ -32,19 +41,25 @@ Mend: `Sfx.settle_mixer()`, once every frame (in a pause too): `AudioServer.lock
 as long as it mixes, so once it has been held no mixing begun before the change is still going on, and the freeing a frame later is
 safe. Cost a frame (`--part mixer --time`): with 60 voices median 0 us, one frame in a hundred 1 us, worst 6.0 ms in 137,000
 frames (the main thread then waits for a mixing that was itself held up). In the loop's own hard case, 250 voices on one busy core:
-1 us, 5.3 ms, 11.7 ms. Not measured in a drawn game on a player's machine with a real sound driver.
+1 us, 5.3 ms, 11.7 ms. An independent second measurement with 60 voices: worst 6.8 ms of 169,000 frames on a free core, 12.0 ms of 55,000 on
+a busy one; the median 0 both times. Not measured in a drawn game on a player's machine with a real sound driver.
 
 ### The loop
 
-    GODOT=... tools/loop_threads.sh [times] [--old]
+    GODOT=... tools/loop_threads.sh [times] [--old] [--only files|halls|mixer]
 
 (`tests/loop_threads.gd`; `--old` works without the mends.) For the full gate: `tools/loop_threads.sh 3`.
 
+`files` calls the game's own reader, `PartySmash._read_in`, over all 260 files of pieces. (Until the review it read them by a line of its
+own, and so stayed green with the mend taken out.) It also fails on the engine's own words for two threads in one table, "Initializing
+already initialized RID" and "Parameter "m" is null", for a run may live through them. `test_party_smash.test_what_killed_the_process_stays_mended`
+asks the same of every ordinary gate in a moment: the file is in at the first asking and no thread was asked for it; the mixer is waited for.
+
 | part | before the mend | after |
 |---|---|---|
-| files (10 s each) | died 4 of 5 | 15 of 15 whole |
-| mixer (250 voices, one busy core, freed memory overwritten, 25 s each) | died 2 of 5 | 15 of 15 whole |
-| halls (30 s each, about 40 halls a run) | 3 of 3 whole: **not provoked** | 6 of 6 whole |
+| files (the game's reader, 10 s each) | failed 4 of 4: died 3, the fourth lived with 1917 of the two lines | 5 of 5 whole, none of the lines, 600 to 980 files a run |
+| mixer (250 voices, one busy core, freed memory overwritten, 25 s each) | died 2 of 5, and 2 of 6 in a second count | 16 of 16 whole, and 6 of 6 |
+| halls (30 s each, about 40 halls a run) | 3 of 3 whole: **not provoked** | 7 of 7 whole |
 
 So the two faults are each shown and mended by themselves. The crash in the suite's own setting (halls one after another) is too rare to be
 brought about in a few runs; that it was A is concluded from the code and from what the suite does, not seen. Nor is it known which of
@@ -55,7 +70,9 @@ the two hung `test_pairs_lens_parade` once. With 60 voices on a free core the mi
 The save's writer (works on its own copy, waited for), the trial ending's ink plate (pure, waited for on leaving), the sound bank's
 thread (not headless, behind mutexes), the C++ core (no threads), Jolt's jobs (inside the engine's step). Two are not in use and
 would want a look before they are: `match.gd`'s control on worker threads (`control_threads`, off), and the frame meter's census
-thread (unsafe if its node were freed while it runs; the node is never made in Ordan).
+thread (unsafe if its node were freed while it runs; the node is never made in Ordan). The noise textures (`arena.gd`, `atmosphere.gd`,
+`floor_layer.gd`): the engine works out only the picture's bytes on its thread; the texture is made by a deferred call on the main one, and
+the task is waited for when the texture goes (read in 4.7.2's `noise_texture_2d.cpp` and `_3d.cpp`, not tried in a loop).
 
 ## 2. The cloth step
 
@@ -94,4 +111,8 @@ Pictures before and after (`tests/clothes.gd`: slit, sleeve, hem, ice, hat, deep
 The same 44 blows take about 6 to 46 ms each, whole. The cloth is now about a tenth of it. Timed statement by statement over all of them
 (537 ms): the block of `Fighter.apply_hit` that takes the voxels out, makes the falling piece and looks for what came loose
 (`if not remove.is_empty():`) 367 ms, 68 %; `HitChips._take` 52 ms; the cloth 41 ms; the search for what an edge takes 18 ms. Which
-part of that block it is was not measured. That is where to look next if a blow is felt as a hitch.
+part of that block it is was not measured here.
+
+A second measurement of 42 hard blows (J 60 to 120, three runs each of old and new in turn), whole blow, median: forearm cut 12.3 ms, shin
+cut 16.4, trunk cut 18.0, thigh struck blunt 22.8, trunk stabbed with ice 44.6 (worst 47.6, of which 1.1 ms was cloth). The cloth of those blows:
+5.5 to 6.5 ms before, 1.3 to 1.5 ms after. So this branch takes 4 to 5 ms off a hard blow and does **not** take its hitch away.
