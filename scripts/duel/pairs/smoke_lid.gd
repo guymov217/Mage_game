@@ -4,7 +4,8 @@ extends "res://scripts/duel/pairs/loom_wisp.gd"
 ## Only the slice between its two faces is ink. Gravity drops it, light thins it, wind drives it on.
 const Press := preload("res://scripts/duel/pairs/press_lift.gd")
 const LILAC := Color("a58fd8")
-const DEEP := [Color("16131f"), Color("1d1928"), Color("231f31")]
+const DEEP := [Color("2b2540"), Color("352d4d"), Color("40375c")]
+const CREST := Color("b7a9d6")
 var boats: Array = []                # {hat, body, q, from, born, way}
 var tray: StaticBody3D               # the Raise: loose things lie on it
 
@@ -154,7 +155,7 @@ func _launch_boat(w: Wizard, q: Dictionary, at: Vector3) -> void:
 	body.set_meta(&"lid_cast", cast_id)
 	var away := (at - (q.plane as Vector3)).slide(UP)
 	var n := boats.size() + cast_id
-	boats.append({"hat": w.hat, "body": body, "q": q, "from": body.global_transform, "born": age, "at": at,
+	boats.append({"w": w, "hat": w.hat, "body": body, "q": q, "from": body.global_transform, "born": age, "at": at,
 		"way": (away.normalized() if away.length() > 0.2 else Vector3.RIGHT.rotated(UP, n * 2.4)).rotated(UP, 1.1), "n": n})
 	note("afloat", w.f.get_instance_id())
 	cue("bubble_out", at)
@@ -178,6 +179,10 @@ func _sail(dt: float) -> void:
 		var off := (b.at as Vector3 - (q.plane as Vector3)).slide(UP)
 		if q.kind == "coat":
 			b.at = (b.at as Vector3).lerp(q.plane, minf(1.0, dt * 9.0))
+		elif _wearer_under(b, q):
+			# It rides over the head it came from: the hats are all one sees of anybody.
+			var to := ((b.w as Wizard).f.head.global_position - (b.at as Vector3)).slide(UP)
+			b.at += (to - to.limit_length(0.05)).limit_length(float(cfg.after_mps) * dt)
 		else:
 			if off.length() > float(q.width) - 0.3 and off.dot(b.way) > 0.0:
 				var over := mounts.filter(func(o): return o != q and _over(o, (b.at as Vector3) + (b.way as Vector3) * 0.3))
@@ -190,7 +195,7 @@ func _sail(dt: float) -> void:
 				b.at += (q.blown as Vector3).limit_length(float(cfg.blow_mps) * dt)
 		var t := age - float(b.born)
 		var calm := 0.0 if _quiet else 1.0
-		var bob := sin(t * 2.6 + b.n) * float(cfg.bob_m) * calm
+		var bob := sin(t * 2.6 + b.n) * float(cfg.bob_m) * calm + 0.34 * sin(PI * clampf((age - float(b.get("hop", -9.0))) / 0.45, 0.0, 1.0))
 		var spot := Vector3(b.at.x, float(q.plane.y) + float(cfg.top_m) + 0.02 + bob, b.at.z)
 		var tilt := Basis(Vector3.RIGHT, 0.09 * sin(t * 1.9 + b.n) * calm) * Basis(Vector3.BACK, 0.11 * sin(t * 2.3 + 2.0 * b.n) * calm) * Basis(UP, t * 0.35)
 		# (The hat's own frame has its brim half a head above its origin.)
@@ -198,6 +203,40 @@ func _sail(dt: float) -> void:
 		var goal := Transform3D(tilt, spot - tilt * Vector3(brim_up.x, maxf(0.0, brim_up.y - Tuning.f("wizard.hat_body_height_m") * 0.5), brim_up.z))
 		var k := smoothstep(0.0, float(cfg.float_s), t)
 		body.global_transform = Transform3D(Basis((b.from as Transform3D).basis.get_rotation_quaternion().slerp(goal.basis.get_rotation_quaternion(), k)), (b.from as Transform3D).origin.lerp(goal.origin, k) + UP * 0.16 * sin(PI * k))
+
+
+func _wearer_under(b: Dictionary, q: Dictionary) -> bool:
+	var w: Wizard = b.w if is_instance_valid(b.w) else null
+	return w != null and is_instance_valid(w.f) and w.f.alive and w.f.state == "stand" and is_instance_valid(w.f.head) and _over(q, w.f.head.global_position)
+
+
+## Nobody sees where he walks with his head in it. Whoever goes into something stubs himself on it, and his hat hops.
+func _bump() -> void:
+	for b: Dictionary in boats:
+		var w: Wizard = b.w if is_instance_valid(b.w) else null
+		if w == null or not b.q in mounts or not _wearer_under(b, b.q) or age < float(b.get("sore", 0.0)):
+			continue
+		var f := w.f
+		var way := f.last_move.slide(UP).normalized()
+		if f.last_move.slide(UP).length() < float(cfg.bump_mps) or Knockback.guarded(f):
+			continue
+		var off: Array[RID] = []
+		for p: VoxelPart in f.parts:
+			if is_instance_valid(p):
+				off.append(p.get_rid())
+		var knee := Vector3(f.torso.global_position.x, f.ground_level + 0.5, f.torso.global_position.z)
+		var hit := {}
+		for from: Vector3 in [knee, knee + UP * 0.55]:
+			hit = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way * float(cfg.bump_m), VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY, off))
+			if not hit.is_empty():
+				break
+		if hit.is_empty() or absf((hit.normal as Vector3).y) > 0.6:
+			continue
+		b.sore = age + 1.6
+		b["hop"] = age
+		f.reel(-way * 0.7, 0.55, 0.0, UP.cross(way) * float(cfg.bump_rad), 0.5, 0.14)
+		note("bumped", f.get_instance_id())
+		cue("rock_knock", hit.position)
 
 
 func _drop_hat(b: Dictionary) -> void:
@@ -214,6 +253,7 @@ func work(dt: float) -> void:
 		return
 	_lift_hats()
 	_sail(dt)
+	_bump()
 	if tray != null and not mounts.any(func(q): return q.kind == "raise" and q.dropped < 0.0):
 		tray.queue_free()
 		tray = null
@@ -343,7 +383,9 @@ func lit_segment(a: Vector3, b: Vector3, width: float, skin: Fighter) -> void:
 			note("thinned", q.plane)
 
 
-## One flat sheet over all its lids together: a clean upper face like still water, a ragged underside, a lilac rim.
+## One sheet over all its lids together: smoke that has found its level. Slow billows run over it, pale on their crests and dark in
+## between; its edge is loose puffs, and locks of it hang down between the heads. At its end it lets go: it lifts, tears open from
+## the middle and is gone in puffs, and the hats come down.
 func paint(out: Array) -> void:
 	super(out)
 	var s := float(cfg.cell_m)
@@ -354,8 +396,8 @@ func paint(out: Array) -> void:
 		if age < float(q.armed):
 			Night.LINE.line(out, q.foot + UP * 0.08, mid, 0.054, Night.color("levitation"), 0.33)
 			continue
-		var fade := smoothstep(0.0, 0.3, float(q.end) - age)
-		var r := float(q.width) * (0.35 + 0.65 * fade)
+		var gone := 1.0 - clampf((float(q.end) - age) / float(cfg.lift_s), 0.0, 1.0) if q.dropped < 0.0 else 0.0
+		var r := float(q.width) * (1.0 + 0.25 * gone)
 		var thick := 2 if q.kind == "raise" else 1
 		var n := ceili(r / s)
 		var cx := roundi(mid.x / s)
@@ -365,33 +407,35 @@ func paint(out: Array) -> void:
 				var key := Vector2i(cx + i, cz + j)
 				var flat := Vector2(key.x * s - mid.x, key.y * s - mid.z)
 				var d := flat.length()
-				var edge := r - d + 0.07 * sin(flat.angle() * 7.0 + t * 0.8)
+				var h := fposmod(sin(key.x * 12.9898 + key.y * 78.233) * 43758.5, 1.0)
+				var edge := r - d + 0.16 * sin(flat.angle() * 5.0 + t * 0.6) + 0.1 * sin(flat.angle() * 11.0 - t * 0.9)
 				if edge < 0.0 or done.has(key):
 					continue
 				if age < float(q.pale) and (key.x + key.y) % 2 != 0:
 					continue
+				var tear := clampf((gone * 1.5 - 0.5 * clampf(d / maxf(r, 0.1), 0.0, 1.0) - 0.5 * h) * 2.5, 0.0, 1.0)
+				if tear >= 0.98:
+					continue
 				done[key] = true
-				var rim := edge < s
-				var h := 0.5 + 0.5 * sin(key.x * 12.9 + key.y * 7.3)
-				# It swells and sinks slowly like a lake of cloud; towards its edge it thins to loose puffs.
-				var swell := 0.055 * sin(key.x * 0.62 + t * 0.7) + 0.05 * sin(key.y * 0.81 - t * 0.55 + key.x * 0.3)
-				var at := Vector3(key.x * s, mid.y + float(cfg.top_m) - s * 0.5 + swell - (0.07 * h if rim else 0.0), key.y * s)
-				var hue: Color = (DEEP[posmod(key.x * 3 + key.y * 5, 3)] as Color).lerp(LILAC, clampf(0.12 + swell * 2.4, 0.0, 0.34))
-				# Rings run out from each hat, and nothing else moves on it.
+				var loose := 1.0 - clampf(edge / (s * 4.0), 0.0, 1.0)
+				if loose > 0.35 and h < (loose - 0.35) * 1.1:
+					continue
+				var a := Vector2(key.x + t * 0.9, key.y - t * 0.6)
+				var billow := 1.0 - absf(sin(a.x * 0.41 + 1.3 * sin(a.y * 0.23))) * 0.6 - absf(sin(a.y * 0.37 + 1.1 * sin(a.x * 0.19 + 2.0))) * 0.6
+				billow = clampf(billow + 0.18 * (h - 0.5), 0.0, 1.0)
+				var calm := 1.0
 				for b: Dictionary in boats:
-					var gap := Vector2(b.at.x - at.x, b.at.z - at.z).length()
-					if gap < 0.95 and absf(gap - (0.28 + 0.5 * fposmod(t * 0.45 + b.n * 0.37, 1.0))) < s * 0.55:
-						at.y += 0.03
-						hue = hue.lerp(Color("8378ad"), 0.6)
-				out.append(VoxelShape.cube(at, s * (0.72 + 0.34 * h if rim else 1.03 + 0.12 * h), LILAC.lerp(hue, 0.55) if rim else hue, 0.1 if rim else 0.0))
-				if rim and h > 0.45:
-					# A lock of it comes off the edge and curls down.
-					var drift := fposmod(t * 0.22 + h * 3.1, 1.0)
-					var out_ := Vector3(flat.x, 0.0, flat.y) / maxf(0.05, d)
-					out.append(VoxelShape.cube(at + out_ * (0.1 + 0.3 * drift) - UP * (0.04 + 0.16 * drift * drift), s * 0.62 * (1.0 - drift), LILAC.lerp(hue, 0.7), 0.05))
+					calm = minf(calm, smoothstep(0.15, 0.6, Vector2(b.at.x - key.x * s, b.at.z - key.y * s).length()))
+				var at := Vector3(key.x * s + 0.05 * sin(h * 40.0 + t * 0.7), mid.y + float(cfg.top_m) - s * 0.5 + (0.19 * billow - 0.07) * calm - 0.1 * loose * h + 0.75 * gone * gone * (0.5 + h), key.y * s + 0.05 * cos(h * 31.0 + t * 0.6))
+				var hue: Color = (DEEP[int(h * 2.99)] as Color).lerp(CREST, clampf(billow * 1.15 - 0.2, 0.0, 0.85))
+				var size := s * (0.95 + 0.55 * billow) * (1.0 - 0.5 * loose * h) * (1.0 - tear)
+				out.append(VoxelShape.cube(at, size, hue.lerp(LILAC, 0.25 * loose), 0.07 + 0.1 * billow))
 				for k in range(1, thick):
-					if rim:
-						out.append(VoxelShape.cube(at - UP * s * k, s * 1.03, hue, 0.0))
-				if posmod(key.x * 7 + key.y * 11, 4) == 0:
-					var hang := 0.5 + 0.5 * sin(t * 1.3 + key.x * 1.7 + key.y * 2.3)
-					out.append(VoxelShape.cube(at - UP * s * (thick - 0.4 + 0.5 * hang), s * 0.8, DEEP[0], 0.0))
+					out.append(VoxelShape.cube(at - UP * s * k, size, DEEP[0], 0.0))
+				if h > 0.72:
+					# Locks of it hang down, longer and shorter, and sway.
+					var hang := (h - 0.72) * 1.5
+					var steps := 2 + int(hang * 7.0)
+					for k in steps:
+						var u := (k + 1.0) / steps
+						out.append(VoxelShape.cube(at - UP * s * (0.5 + 0.75 * k) + Vector3(sin(t * 0.9 + h * 50.0 + u * 2.0), 0.0, cos(t * 0.8 + h * 30.0 + u)) * 0.06 * u, s * 0.8 * (1.0 - 0.7 * u) * (1.0 - tear), (DEEP[0] as Color).lerp(LILAC, 0.3 * u), 0.03))

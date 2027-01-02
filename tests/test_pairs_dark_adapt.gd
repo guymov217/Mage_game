@@ -112,6 +112,11 @@ func test_a_black_sun_takes_the_lamps_and_gives_them_back() -> void:
 					t.check(not home.blinded(me),"I had turned my back")
 					if looks:
 						t.check(float(marks.get("duration",9.0))<=0.7+0.001,"no longer than the limit")
+						var lean := 1.0
+						for i in HZ:
+							lean = minf(lean,f.torso.global_basis.y.y)
+							await Kit.steps(self,1)
+						t.check(marks.has("cowers") and lean<0.985,"he throws an arm up and bends away from it (%.2f)" % lean)
 				t.check(await until(3*HZ,func():return not is_instance_valid(c) or c.retired or c.suns.is_empty()),"it ends")
 				await Kit.steps(self,4)
 				for lamp: Light3D in lit:

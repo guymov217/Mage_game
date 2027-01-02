@@ -5,6 +5,7 @@ extends Node3D
 ## Every lamp it put out is given back, one after another. Counted on the physics step; only the flames are drawn by the frame.
 const Lamps := preload("res://scripts/duel/pairs/snuffer_lamps.gd")
 const UP := Vector3.UP
+const SHADE := &"ord_black_sun_shade"
 const CORE := Color("fffbea")
 const GOLD := Color("ffc65a")
 const EMBER := Color("ff8a2c")
@@ -34,6 +35,7 @@ var _gap := 0.08
 var _light: OmniLight3D
 var _black: Node3D
 var _rim: VoxelShape
+var _sky: WorldEnvironment
 
 
 func open(cast: Node, centre: Vector3, toward: Vector3, how: Dictionary) -> void:
@@ -200,6 +202,37 @@ func give_back() -> void:
 
 func _exit_tree() -> void:
 	give_back()
+	_shade(0.0)
+
+
+## The lamps are not all the light a hall has: what comes from nowhere goes down with them, and comes back with them. Drawing only.
+func _shade(k: float) -> void:
+	if DisplayServer.get_name() == "headless" or not is_instance_valid(c) or not is_instance_valid(c.court):
+		return
+	if not is_instance_valid(_sky):
+		var found: Array = c.court.find_children("*", "WorldEnvironment", true, false)
+		if found.is_empty():
+			return
+		_sky = found[0]
+	var node := _sky
+	if node.environment == null:
+		return
+	var env: Environment = node.environment
+	if not node.has_meta(SHADE):
+		if k <= 0.0:
+			return
+		node.set_meta(SHADE, {"base": env.ambient_light_energy, "by": {}})
+	var held: Dictionary = node.get_meta(SHADE)
+	if k > 0.0:
+		held.by[get_instance_id()] = k
+	else:
+		held.by.erase(get_instance_id())
+	var most := 0.0
+	for id: int in held.by:
+		most = maxf(most, held.by[id])
+	env.ambient_light_energy = float(held.base) * (1.0 - float(cfg.shade_k) * most)
+	if held.by.is_empty():
+		node.remove_meta(SHADE)
 
 
 # ------------------------------------------------------------------------------------------------ the picture
@@ -209,6 +242,9 @@ func _process(_dt: float) -> void:
 		return
 	var now := float(c.age)
 	var calm: bool = c.quiet
+	# (a wall's band and the small sun of a burst darken nothing but their lamps)
+	if band <= 0.0 and now >= born:
+		_shade(smoothstep(0.0, 0.7, now - born) if live() else 0.0 if broken else maxf(0.0, 1.0 - (now - flashed) / float(cfg.fire_s)))
 	visible = now >= born and (live() or (not broken and now < flashed + float(cfg.fire_s)))
 	if not visible:
 		return

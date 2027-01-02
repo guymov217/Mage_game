@@ -108,10 +108,12 @@ func test_hats_float_on_the_lid_and_come_down() -> void:
 			t.check(hat.flown and is_instance_valid(hat.body_) and hat.body_.freeze, "it rides on the smoke")
 			var brim: float = (hat.body_.global_transform * (hat.body_.get_meta(&"middle") as Vector3)).y
 			t.check(absf(brim - top) < 0.45, "on its upper face: %.2f over it" % (brim - top))
-			var was := hat.body_.global_position
-			await Kit.steps(self, HZ)
-			var went := (hat.body_.global_position - was).slide(Vector3.UP).length()
-			t.check(went > 0.1 and went < 0.6, "it drifts slowly: %.2f m in a second" % went)
+			m.inputs[1].move_axis = Vector2(0.6, 0.0)
+			await Kit.steps(self, HZ / 2)
+			m.inputs[1].move_axis = Vector2.ZERO
+			await Kit.steps(self, HZ / 4)
+			var off := (hat.body_.global_position - f.head.global_position).slide(Vector3.UP).length()
+			t.check(off < 0.5, "it goes where his head goes under it: %.2f m beside it" % off)
 			t.check(m.inputs[1].can_begin(m.inputs[1].wand_hand()) or f.on_ground, "his hands and feet are his own")
 			t.check(await until(8 * HZ, func(): return marks.has("hat_drops")), "the smoke ends")
 			await Kit.steps(self, HZ)
@@ -133,4 +135,28 @@ func test_wind_pushes_it_on_and_light_thins_it() -> void:
 		pairs_of(m).touch("air", "bolt", spot)
 		await Kit.steps(self, HZ)
 		t.check(((q.plane as Vector3) - spot).slide(Vector3.UP).length() > 1.5, "wind drives it two metres on")
+	await Kit.close(self, m)
+
+
+## With his head in it he does not see the wall: he stubs himself on it, and his hat hops.
+func test_who_walks_blind_under_it_bumps() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m, 3.4, 5.0)
+	var f := m.wizard(1).f
+	var c := await cast_pair(m, BOOK[ID], "rune", foot_of(f))
+	if windy_paid(c, ID, "rune"):
+		var marks: Dictionary = c.told
+		if t.check(await until(2 * HZ, func(): return marks.has("afloat")), "the lid takes his hat up"):
+			# (Put down only now: before, it would stand between the wand and the rune's place.)
+			var block := BoxShape3D.new()
+			block.size = Vector3(0.5, 1.0, 1.6)
+			Breakable.make(m.court, "", "stone", foot_of(f) + Vector3(-0.95, 0, 0), 0.0, block, Vector3.UP * 0.5, [], {}, false).has_chunk_model = false
+			await Kit.steps(self, 4)
+			m.inputs[1].move_axis = Vector2(0.0, 1.0)
+			t.check(await until(2 * HZ, func():
+				aim_at(m, m.wizard(0).f.torso.global_position, 1)
+				return marks.has("bumped")), "he walks into it: %s" % [marks.keys()])
+			m.inputs[1].move_axis = Vector2.ZERO
+			await Kit.steps(self, HZ)
+			t.check(f.state == "stand" and f.alive, "and no more than that")
 	await Kit.close(self, m)

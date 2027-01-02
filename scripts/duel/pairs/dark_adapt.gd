@@ -7,6 +7,7 @@ const Sight := preload("res://scripts/duel/pairs/psychic_sight.gd")
 const Veil := preload("res://scripts/duel/pairs/veil.gd")
 const Sun := preload("res://scripts/duel/pairs/black_sun.gd")
 const Ink := preload("res://scripts/duel/pairs/wing_etch.gd")
+const Push := preload("res://scripts/duel/pairs/true_push.gd")
 const SHADE := &"ord_iris_shield"
 const GOLD := Color("ffc65a")
 const COAL := Color("0d0b0c")
@@ -149,12 +150,31 @@ func _dazzle(f: Fighter, span: float) -> void:
 	if span < 0.08 or home.blinded(f) or Tuning.i("combo.zone_control_hits") < 1 or not RuneTrap.claim_control(f,span):
 		return
 	home.blind(f,span)
+	_cower(f)
 	if not f is Creature and home.room.mine(f) and DisplayServer.get_name() != "headless":
 		var v := Veil.over(home,home.room,f,Tuning.value("light.glare"),span,quiet)
 		v.layers = MagisterCam.caster_layer(f.slot)
 		(v.material_override as ShaderMaterial).set_shader_parameter("rime",Color("fff0c8"))
 	note("dazzled_self" if f == source else "dazzled",f.get_instance_id())
 	note("duration",span)
+
+
+## White before his eyes: the arm goes up over them, he bends back from it and stumbles away from where it was.
+func _cower(f: Fighter) -> void:
+	if f is Creature or f.state != "stand":
+		return
+	var from: Vector3 = suns[0].at if not suns.is_empty() else source.torso.global_position
+	var away := (f.torso.global_position-from).slide(UP).normalized()
+	if away.is_zero_approx() or f == source:
+		away = -Push.look(self,f)
+	var id := f.get_instance_id()
+	var now := RuneTrap.clock()
+	if not RuneTrap._reacts.has(id):
+		RuneTrap._reacts[id] = {}
+	RuneTrap._reacts[id]["cover"] = [now,now+float(cfg.cower_s),away]
+	RuneTrap._reacts[id]["recoil"] = [now+0.1,now+float(cfg.cower_s)*0.6,away]
+	f.reel(away*float(cfg.cower_mps),float(cfg.cower_s)*0.7,0.35,UP.cross(away)*float(cfg.cower_rad),float(cfg.cower_s)*0.8,0.2)
+	note("cowers",id)
 
 
 func _shed(h: HitEvent,_p: VoxelPart) -> void:

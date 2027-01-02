@@ -13392,6 +13392,10 @@
       "shelf_long_m": 9.0,
       "top_m": 0.12,
       "bob_m": 0.04,
+      "lift_s": 0.9,
+      "bump_m": 0.42,
+      "bump_mps": 0.6,
+      "bump_rad": 0.3,
       "drift_mps": 0.3,
       "after_s": 0.8,
       "after_mps": 4.0,
@@ -13403,7 +13407,7 @@
       "lie_s": 1.2
     },
     "impl": true,
-    "doc": "Smoke lid. A lake of smoke at eye height: heads vanish in it, legs show under it, and hats that enter it float on top until it ends."
+    "doc": "Smoke lid. A lake of smoke at eye height: heads vanish in it, legs show under it, and hats that enter it float on top until it ends. lift_s: how long it takes to lift and tear at its end; bump_*: how near, from what pace and with what lean one walks into something with his head in it."
   },
   "combo.smoke_lid.height_m": {
     "value": 1.66,
@@ -14479,12 +14483,16 @@
       "lamp_gap_s": 0.09,
       "lamps_s": 1.1,
       "sun_m": 13,
-      "sun_e": 3.2,
+      "sun_e": 1.5,
+      "shade_k": 0.72,
+      "cower_s": 1.3,
+      "cower_mps": 0.9,
+      "cower_rad": 0.34,
       "flame_k": 0.5,
       "halo_s": 0.5
     },
     "impl": true,
-    "doc": "Black sun. It puts the lamps out within lamps_m, one each lamp_gap_s, circles for combo.dark_adapt.duration_s, draws in for warn_s, and its last ring dazzles whoever looks for blind_s."
+    "doc": "Black sun. It puts the lamps out within lamps_m, one each lamp_gap_s, circles for combo.dark_adapt.duration_s, draws in for warn_s, and its last ring dazzles whoever looks for blind_s. shade_k: the share of the hall's own dim light that goes with the lamps; cower_*: the arm over the eyes, the lean and the stumble of who is dazzled."
   },
   "combo.dark_adapt.duration_s": {
     "value": 3.0,
@@ -23737,7 +23745,11 @@
       "wall_s": 2.0,
       "beam_s": 3.0,
       "own_s": 7.0,
-      "apart_m": 0.3,
+      "apart_m": 0.5,
+      "jolt_mps": 1.1,
+      "jolt_s": 0.6,
+      "jolt_rad": 0.5,
+      "thread_s": 0.6,
       "clear_m": 0.43,
       "strikes": 2,
       "share": 0.333,
@@ -23747,7 +23759,7 @@
       "fold_m": 1.2
     },
     "impl": true,
-    "doc": "Late light. each_s apart, fan_n pale figures of him hang where he was; a shot at one counts share of itself, strikes times in a cast; at the end they fold in over fold_s and set him fold_m on."
+    "doc": "Late light. each_s apart, fan_n pale figures of him hang where he was; a shot at one counts share of itself, strikes times in a cast; at the end they fold in over fold_s and set him fold_m on. apart_m: the least between two of them. jolt_*: how he is jerked when one of them is hit, thread_s: how long the line of light from it to him is seen."
   },
   "combo.stale_light.lag_s": {
     "value": 0.25,
