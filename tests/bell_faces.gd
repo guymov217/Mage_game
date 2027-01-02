@@ -1,6 +1,6 @@
 extends "res://tests/duel_a_kit.gd"
 ## How often a man thrown into a market bell leaves the print of his face, and what it costs him (a probe, not a suite).
-##   -- --probe bell_faces     N=16   Each row tells the steps after the ring at which his head was on the bronze,
+##   -- --probe bell_faces     N=16  HEAD_MPS=5   Each row tells the steps after the ring at which his head was on the bronze,
 ##   how far it was before his trunk then (m), and how squarely his face looked at it (1: straight, -1: the back of his head).
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Bells := preload("res://tests/bell_throw_kit.gd")
@@ -14,6 +14,8 @@ func _ready() -> void:
 func _go() -> void:
 	var n := int(OS.get_environment("N")) if OS.get_environment("N") != "" else 16
 	var sums := [0, 0, 0.0, 0, 0]
+	if OS.has_environment("HEAD_MPS"):
+		(Tuning.value("party.smash") as Dictionary)["bell_head_mps"] = float(OS.get_environment("HEAD_MPS"))
 	for i in n:
 		seed(9000 + i)
 		var m := Kit.start(self, {"mode": "net", "arena": "bell_market", "party": true, "players": 2, "round_s": 40.0, "final_test_at_s": 39.0,

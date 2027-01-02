@@ -255,10 +255,10 @@ static func launch(f: Fighter, v: Vector3, held: Variant) -> void:
 	if lead > 0.0 and is_instance_valid(held) and held is VoxelPart and not (held as VoxelPart).severed:
 		_shift(f, [held], v.normalized() * lead)
 	if _bell_ahead(f, v):
-		_shift(f, [f.head], v.normalized() * float(cfg().bell_head_mps))
+		_shift(f, [f.head, f.by_name.get("upperArmL"), f.by_name.get("upperArmR")], v.normalized() * float(cfg().bell_head_mps))
 
 
-## A market bell stands in the way he goes: then his head goes first, for its print in the bronze (ArenaRelics._face_first). His middle
+## A market bell stands in the way he goes: then his head and shoulders go first, for its print in the bronze (ArenaRelics._face_first). His middle
 ## goes as it would.
 static func _bell_ahead(f: Fighter, v: Vector3) -> bool:
 	var m := DuelMatch.current

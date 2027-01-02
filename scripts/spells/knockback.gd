@@ -1373,6 +1373,12 @@ static func _puff(p: Vector3) -> void:
 	fx_.burst("debris", p, Tuning.i("knockback.dust_n"), Vector3.UP, 0.4, Color(float(ch[0]), float(ch[1]), float(ch[2]), 1.0))   # (the floor's own stone, grey-blue)
 
 
+func _stars(f: Fighter, fl: Dictionary) -> void:
+	fl.stars = true
+	PartyThrow.show_stars(f)
+	saw_stars.emit(f.slot)
+
+
 ## A wizard knocked down or thrown, followed for flight_s: what he flies into breaks, a wizard he meets is struck and
 ## knocked over, his landing is a blow (Social.landing_blow / landing_point, as a man thrown in Wrecksmith).
 func _flights(dt: float) -> void:
@@ -1391,6 +1397,8 @@ func _flights(dt: float) -> void:
 		PartySmash.stuck(f, fl, dt)
 		PartySmash.settle(fl)
 		crash.feel(f, fl, dt)
+		if PartyThrow.head_follows(f, fl):
+			_stars(f, fl)
 		crash.step(f, fl, dt)
 		var tor := f.torso
 		var vel := tor.linear_velocity
@@ -1436,9 +1444,9 @@ func _flights(dt: float) -> void:
 					PartyThrow.rebound(f, hit.normal, hit.speed)
 				hits.append({"f":f,"what":hit.wall,"part":hit.part,"at":hit.body_at,"wall_at":hit.at,"speed":hit.speed,"J":body_mass(f)*float(hit.speed),"slam":true})
 				PartyThrow.show_slam(hit.at, hit.normal, hit.speed)
+				fl.stone_t = float(fl.age)
 				if PartyThrow.on_the_head(f, hit):
-					PartyThrow.show_stars(f)
-					saw_stars.emit(f.slot)
+					_stars(f, fl)
 				if fl.has("smash"):
 					smashed.emit("ward" if hit.wall is AcademyWard else String((hit.wall as Object).get_meta("matter", "stone")), hit.at, -(hit.normal as Vector3), hit.speed)
 				crash.crash(f, fl, hit.wall, hit.at, before.length())

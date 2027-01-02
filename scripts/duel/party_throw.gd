@@ -269,6 +269,16 @@ static func on_the_head(f: Fighter, hit: Dictionary) -> bool:
 		and (hit.at as Vector3).distance_to(f.head.global_position) < Tuning.f("party.stars_reach_m") * f.S)
 
 
+## His feet met the stone first, as they mostly do, and his head a moment after them (CrashWounds.feel has it on the stone, and fast).
+static func head_follows(f: Fighter, fl: Dictionary) -> bool:
+	if not fl.has("stone_t") or fl.has("stars") or float(fl.age) - float(fl.stone_t) > Tuning.f("party.stars_wait_s"):
+		return false
+	for q: Variant in fl.get("met", {}):
+		if is_instance_valid(q) and fl.met[q].speed >= 2.4 and not fl.met[q].waits and fl.met[q].kind != "wood" and on_the_head(f, {"part": q, "at": (q as VoxelPart).to_global(fl.met[q].at)}):
+			return true
+	return false
+
+
 static func show_stars(f: Fighter) -> void:
 	var fx := Fx.current
 	if not is_instance_valid(fx) or fx.headless or not is_instance_valid(f) or not is_instance_valid(f.head):

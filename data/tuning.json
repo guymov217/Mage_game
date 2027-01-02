@@ -677,6 +677,7 @@
   "party.furniture_touch_s": {"value": 0.05, "impl": true, "doc": "A limb on the edge comes before the man: the squarest contact of this moment is the blow"},
   "party.furniture_wait_s": {"value": 0.3, "impl": true, "doc": "A foot that meets the awning or the lip first: the piece waits this much longer for the man himself, while he still flies into it"},
   "party.stars_reach_m": {"value": 0.5, "impl": true, "doc": "A man thrown into masonry sees stars only when it met his head, or his shoulders and chest this near to the middle of his head (PartyThrow.on_the_head)"},
+  "party.stars_wait_s": {"value": 0.35, "impl": true, "doc": "His feet may meet the masonry first: his head that strikes it within this time after them makes him see stars as well (PartyThrow.head_follows)."},
   "party.furniture_clip": {"value": [0.3, 0.65, 0.3], "impl": true, "doc": "A limb this far to the side of the line he flies on (m, from and to) brings only this share of his weight: a clipped corner costs a cup, not the table"},
   "party.furniture_carry": {"value": 0.75, "impl": true, "doc": "Share of the speed into the face he keeps when it breaks. What he had along the face stays his."},
   "party.furniture_hp_mul.tea": {"value": 0.9, "impl": true, "doc": "Tea table: this x wood's hit points"},
