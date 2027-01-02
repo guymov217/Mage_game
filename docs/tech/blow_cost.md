@@ -92,8 +92,9 @@ clock two blows of each version stood 0.6 to 0.9 s, nearly all of it waiting and
 
 ## Suites
 
-On the last version of the code, green: `test_ordan_voxel_loss` 14, `test_ordan_sever_any` 12, `test_duel_full_replay` 6, `test_duel_match` 9, cloth (determinism, hat,
-loose_cutoff, pieces, never_hollow, wound_framed, light_hits), `test_flaps`, `test_organs` 24, `test_fractures` 18, `test_crash_wounds` 13, `test_stone` 23,
+On the last version of the code, green: `test_ordan_voxel_loss` 14, `test_ordan_sever_any` 12, `test_duel_full_replay` 6, `test_duel_match` 9, all the other cloth suites
+(budget, determinism, fire, flaps, hat, ice, layout, light_hits, loose_cutoff, never_hollow, pieces, readability, wet, wound_framed),
+`test_ordan_spell_never_hollow`, `test_inner_flesh`, `test_wounded`, `test_destructible`, `test_ordan_knockback` 19, `test_flaps`, `test_organs` 24, `test_fractures` 18, `test_crash_wounds` 13, `test_stone` 23,
 `test_growing_wizard` 15, `test_pairs_growth_rings`, `test_pairs_hollow_cover`, `test_pairs_cloth_beast`, `test_creature_framework`,
 `test_creature_reactions`, and the 537 pure tests.
 
