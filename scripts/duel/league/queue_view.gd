@@ -147,6 +147,7 @@ func _visibility() -> void:
 func open_book() -> void:
 	if state != "friends" or is_instance_valid(_desk):
 		return
+	get_viewport().gui_release_focus()          # (a pad's button is the book's now, not "Leave"'s)
 	_desk = SubViewportContainer.new()
 	_desk.name = "BookDesk"
 	_desk.stretch = true
@@ -862,6 +863,10 @@ func _leave() -> void:
 
 
 func _input(ev: InputEvent) -> void:
+	if ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_B and is_instance_valid(_desk):
+		close_book()
+		get_viewport().set_input_as_handled()
+		return
 	if not visible or _blocked or not ev is InputEventKey or not ev.pressed or ev.echo:
 		return
 	if _book_key(ev):
