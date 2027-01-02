@@ -146,6 +146,9 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   only the drawings of the spells must be clearer. And see how you can improve the book more."
   First in every improvement of the book (his words): "the aesthetics, the fit to the character of the game, and how clear the spells are".
   No look of a book is final before independent critics for fit, reading and craft have passed it in rounds.
+  THE LOOK IS APPROVED (Guy, 2 Jan 2027, on round_1's pictures of the open book and the book in the hand: "yes, this is the look; it is important
+  that it be at the right size"). From here on only clarity, mistakes and size are worked on, never the style again. Size is judged on a large and a small
+  screen: every sign read at a glance, and neither foe nor aim covered.
   THE SYMBOLS IN THEM ARE CRISP (Guy, 1 Jan 2027: "the drawings in the book are too blurred, it is not so clear what one has to draw"): a symbol is
   treated like a letter, a smooth, thick, dark line on a calm ground, big, never stepped or soft; the line's parts (first symbol, second, ending) are
   told apart by colour, one start dot, one arrow at the end, and a light shows the order. Whoever sees it can copy it at once.
