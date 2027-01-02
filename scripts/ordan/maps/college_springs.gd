@@ -29,6 +29,9 @@ func setup(c: Courtyard, theme: String) -> void:
 		var at := radial * float(offset[0]) + tangent * float(offset[1])
 		if seats > 2 and not c.open_arena:
 			var ring := float(Tuning.arr("relics.spring_ring_m")[seats - 3])
+			var off: float = load("res://scripts/ordan/maps/map_things.gd").off_middle(theme, seats)
+			if off > 0.0:
+				ring = maxf(ring, off + radius + 0.6)      # (the map's special thing stands between the middle and one of them: not in its water)
 			at = (radial * cos(PI / seats) + tangent * sin(PI / seats)) * ring
 		pads.append(at)
 		var supply := Area3D.new()

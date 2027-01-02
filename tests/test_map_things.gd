@@ -8,6 +8,7 @@ const Bells := preload("res://tests/bell_throw_kit.gd")
 const Pose := preload("res://scripts/duel/duel_pose.gd")
 const Things := preload("res://scripts/ordan/maps/map_things.gd")
 const Block := preload("res://tests/map_thing_block.gd")
+const Look := preload("res://tests/thing_kit.gd")
 const FOOT := Vector3(0, 0, 0)
 const BOX := [["box", Vector3(1.4, 1.6, 1.4), Vector3(0, 0.8, 0)]]
 
@@ -434,6 +435,39 @@ func test_a_guest_in_the_middle_sees_the_same() -> void:
 	bare.erase("things")
 	t.check(not pose.apply(m, bare), "a room without the thing is another room")
 	await _close(m)
+
+
+## Whom a thing lets through its solids (to get him out of them) it stops again: however often it said so, if it never took it back
+## before its tail was over, with the bell in the middle, and as it stands whole again.
+func test_whom_it_let_through_it_stops_again() -> void:
+	for how: String in ["said twice", "never taken back", "the bell", "the bell after its play", "whole again"]:
+		var m := _room({"max_rounds": 1}, {"lasts": 0.4})
+		var b := _block(m)
+		var th: Variant = m.court.things
+		var f := m.wizard(1).f
+		b.tail_s = 0.6
+		await Kit.steps(self, 30)
+		if how != "said twice":
+			b.shells[0].struck(b.position + Vector3(0, 1, 0.7), 70.0, Vector3.FORWARD)
+		if how == "the bell":
+			m.court.rules.time_up()
+			await Kit.steps(self, 3)
+		for i in 3:
+			th._through(f, b.shells[0], true)
+			if how == "said twice" and i == 0:
+				th._apart.append([f, b.shells[0]])
+		t.check(Look.let_through(m).has(1), how + ": he passes it now")
+		if how == "the bell after its play":
+			while b.state == Things.ACTIVE:
+				await Kit.steps(self, 1)
+			m.court.rules.time_up()
+		elif how == "whole again":
+			while b.state == Things.ACTIVE:
+				await Kit.steps(self, 1)
+			th._stage(b, Things.READY, 0.0)
+		await Kit.steps(self, 8 if how in ["said twice", "whole again"] else 150)
+		t.check(Look.let_through(m).is_empty(), how + ": and then no more: %s" % [Look.let_through(m)])
+		await _close(m)
 
 
 func test_it_stands_again_in_the_open_arena_on_empty_ground() -> void:

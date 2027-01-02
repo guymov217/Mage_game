@@ -298,7 +298,7 @@ func _let_through(f: Fighter, out: Vector3) -> void:
 	_under.append([f, out])
 	for b: Breakable in shells:
 		board._through(f, b, true)
-		board._apart.append([f, b])
+		board.part(f, b)
 
 
 ## The round ended with him in the copper: he slides off it as he would have, and is pushed clear of it.

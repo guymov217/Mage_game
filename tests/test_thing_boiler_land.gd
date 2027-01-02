@@ -4,6 +4,7 @@ extends "res://tests/duel_a_kit.gd"
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Things := preload("res://scripts/ordan/maps/map_things.gd")
 const Boiler := preload("res://scripts/ordan/maps/things/boiler.gd")
+const Look := preload("res://tests/thing_kit.gd")
 
 
 func _room(more := {}) -> DuelMatch:
@@ -89,6 +90,7 @@ func test_many_landings_keep_the_limit() -> void:
 					break
 			all.append_array(th.spans.map(func(r): return float(r.s)))
 			b._under.clear()
+			t.check(Look.let_through(m).is_empty(), "%s: it lets nobody through any more: %s" % [[seats, i], Look.let_through(m)])
 		await Kit.close(self, m)
 	all.sort()
 	print("   %d steps, %.1f ms each" % [steps, (Time.get_ticks_msec() - from) / float(maxi(1, steps))])

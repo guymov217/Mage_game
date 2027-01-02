@@ -173,7 +173,7 @@ func _inner(n: Vector3) -> void:
 			relics.place("seed", at, yaw)
 			relics.place("glass", n * (5.8 if open_arena else 8.9), yaw)
 			if open_arena:
-				_wall(n * 4.2, yaw + PI / 2.0)
+				_wall(n * 6.4, yaw + PI / 2.0)      # (clear of all that comes down round the old cactus, off the middle as it stands)
 		"graveyard":
 			relics.place("tomb", at, yaw)
 			_wall(n * 5.5, yaw + 0.5)
