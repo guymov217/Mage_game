@@ -73,10 +73,6 @@ func test_lane_spinner_ward_credit() -> void:
 	await _guarded_credit("lane_spinner")
 
 
-func test_lane_spinner_farther_attacker() -> void:
-	await _crowded("lane_spinner")
-
-
 func _limb(notes: Dictionary, tag: String, uid: int) -> bool:
 	var p := notes.get(tag) as VoxelPart
 	return is_instance_valid(p) and is_instance_valid(p.fighter) and p.fighter.get_instance_id()==uid

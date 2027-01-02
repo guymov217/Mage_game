@@ -33,8 +33,8 @@ class Pen extends "res://tests/pair_kit.gd":
 ## name, arena, him who casts, the foe, the lens, what it looks at, field of view, right or left, seconds from the release, the foe
 ## steps round the thing ([x, z] one after another) and strikes the coin back
 const TAKES := [
-	["slap", "greenhouse", [-5.9, 4.1], [-0.3, 4.3], [-2.6, 1.35, 8.3], [-2.2, 0.85, 4.1], 58.0, -1, 4.9, []],
-	["back", "greenhouse", [-5.9, 4.1], [-0.3, 4.3], [-2.8, 1.35, 8.5], [-2.7, 0.85, 4.1], 58.0, 1, 6.0, [[-0.1, 2.7]]],
+	["slap", "greenhouse", [-5.9, 4.1], [-0.3, 4.3], [-2.6, 1.35, 8.3], [-2.2, 0.85, 4.1], 58.0, -1, 4.6, []],
+	["back", "greenhouse", [-5.9, 4.1], [-0.3, 4.3], [-2.6, 1.35, 8.9], [-2.5, 0.85, 4.1], 63.0, 1, 6.2, [[-0.1, 2.7]]],
 ]
 var pen: Pen
 
@@ -126,13 +126,17 @@ func _take(row: Array) -> void:
 			var foe := m.wizard(1)
 			var his: CasterInput = m.inputs[1]
 			pen.aim_at(m, m.wizard(0).f.torso.global_position, 1)
+			# (The lens looks a little to where it goes, and at last at both.)
+			if is_instance_valid(coin) and i > 150:
+				var mid := (coin.at.x + foe.f.torso.global_position.x) * 0.5 if not struck_back else (coin.at.x if i < int(float(moments["he strikes"]) * 120.0) + 130 else (m.wizard(0).f.torso.global_position.x + foe.f.torso.global_position.x) * 0.5)
+				cam_to.x = lerpf(cam_to.x, clampf(mid, -4.0, -1.2), 0.012)
 			his.move_axis = Vector2.ZERO
 			var dodged := step >= (row[9] as Array).size()
 			var coins := is_instance_valid(coin) and coin.state == Coin.COIN
 			if (not dodged or (coins and not struck_back)) and i > 24:
 				# (Round the thing, then to where it lies between him and who sent it.)
 				var me_at := m.wizard(0).f.torso.global_position
-				var goal: Vector3 = Vector3(row[9][step][0], 0, row[9][step][1]) if not dodged else coin.at + (coin.at - me_at).slide(Vector3.UP).normalized() * 2.0 - (foe.tip() - foe.f.torso.global_position).slide(Vector3.UP)
+				var goal: Vector3 = Vector3(row[9][step][0], 0, row[9][step][1]) if not dodged else coin.at + (coin.at - me_at).slide(Vector3.UP).normalized() * 1.35 - (foe.tip() - foe.f.torso.global_position).slide(Vector3.UP)
 				var d := goal - foe.f.torso.global_position
 				d.y = 0.0
 				if d.length() < 0.25:

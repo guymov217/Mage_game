@@ -888,7 +888,8 @@ func strike(h: Held, f: Fighter, parts: Array, at: Vector3, way: Vector3, mps: f
 	h.row.felled = f.state != "stand"
 	var flight: Dictionary = kn.flights.get(f.get_instance_id(), {})
 	if not flight.is_empty():
-		(flight.get_or_add("struck", {}) as Dictionary)[h.b.get_instance_id()] = true   # (he does not break it in leaving it)
+		if is_instance_valid(h.b):
+			(flight.get_or_add("struck", {}) as Dictionary)[h.b.get_instance_id()] = true   # (he does not break it in leaving it)
 		flight.heave = true   # (what he falls against spares a bad leg as an aimed throw's crash does: CrashWounds)
 		if o.has("v"):
 			flight.thrower = h.slot      # (what stands in his way breaks under him, and it is this seat's doing)

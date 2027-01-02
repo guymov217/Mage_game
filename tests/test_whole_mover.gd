@@ -106,8 +106,13 @@ func test_a_wall_and_a_man_bar_its_way_and_it_never_ends_in_either() -> void:
 	var f := m.wizard(1).f
 	for high in [0.0, 1.9]:
 		if not is_instance_valid(b) or b.broken:
-			break
-		if h.state == Whole.LIES:
+			f.teleport(OPEN + Vector3.RIGHT * 3.0)
+			b = Furniture.build(m.court, "round", OPEN, 0.0, false)
+			await Kit.steps(self, 2)
+			h = w.take(b, hand, 0)
+			if not t.check(h != null, "a fresh one: %s" % [w.log.back()]):
+				break
+		elif h.state == Whole.LIES:
 			h = w.take(b, hand, 0)
 		var stand := b.global_position if high == 0.0 else OPEN
 		f.teleport(stand + Vector3(0.1, 0, 0.1) if high > 0.0 else OPEN)

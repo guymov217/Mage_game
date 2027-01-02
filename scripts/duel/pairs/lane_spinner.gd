@@ -259,6 +259,7 @@ func raise() -> void:
 ## For a while the next loose thing his foot finds gets up and goes where he looks.
 func imbue() -> void:
 	coat = float(cfg.coat_s)
+	lasting = true
 	if mover.find(source.torso.global_position, 1.2, _either, null, source.slot).is_empty():
 		_own("stool", feet_point() + flat_aim() * 1.1)
 

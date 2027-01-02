@@ -349,13 +349,15 @@ func slap(f: Fighter, parts: Array, v := -1.0) -> void:
 	if v < 0.0:
 		v = float(cfg.slap_mps)
 	met.append(f.slot)
-	cast.struck[f.get_instance_id()] = true
-	cast.body_affected.emit(f)
 	var said := ""
 	if f is Creature:
 		h.hit[f.get_instance_id()] = h.age
 		var m := Knockback.body_mass(f)
 		cast.blow(f, part, on, (side + UP * 0.1).normalized(), minf(h.kg * v * 0.5, m * v), "animation")
+		# (A beast heavier than a man goes as far as a man would, a boss its own share of that.)
+		var push := v * minf(m, Knockback.body_mass(cast.source)) * maxf(0.2, cast.home.room.yields(f)) if is_instance_valid(cast.source) else v * m
+		Knockback.push_only(f, push / maxf(0.2, Knockback.school_k("air")), side, on, "air", false, part)
+		cast.note("paid_off", f)
 		said = "felled"
 	elif braced(f):
 		cast.note("braced", f.get_instance_id())
@@ -371,6 +373,8 @@ func slap(f: Fighter, parts: Array, v := -1.0) -> void:
 		cast.note("ward")
 		ward = true
 	elif said != "untouched":
+		cast.struck[f.get_instance_id()] = true
+		cast.body_affected.emit(f)
 		cast.note("swept", f.get_instance_id())
 		cast.note("sideways", side * v)
 	cast.cue("log_land", on)
