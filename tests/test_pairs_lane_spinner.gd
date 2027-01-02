@@ -304,7 +304,6 @@ func test_in_every_hall() -> void:
 				print(arena, " lane at z ", z, " tables ", w.find(m.wizard(0).f.torso.global_position, 8.0).map(func(b: Breakable) -> String: return "%s %s" % [b.model, b.global_position.snappedf(0.1)]))
 				break
 		await Kit.steps(self, 40)
-		print(arena, " he ", m.wizard(0).f.torso.global_position.snappedf(0.1), " foe ", m.wizard(1).f.torso.global_position.snappedf(0.1), " tables ", Whole.of(m.court).find(m.wizard(0).f.torso.global_position, 9.0).map(func(b: Breakable) -> String: return "%s %s" % [b.model, b.global_position.snappedf(0.1)]))
 		var c := await cast_pair(m, BOOK[ID], "bolt", m.wizard(1).f.torso.global_position)
 		if t.check(c != null, arena + ": drawn and paid"):
 			var notes: Dictionary = c.told
@@ -369,13 +368,14 @@ func test_a_bot_strikes_the_coin() -> void:
 		var c := await cast_pair(m, BOOK[ID], "bolt", m.wizard(1).f.torso.global_position + Vector3.LEFT * 2.0)
 		if t.check(c != null and _coin(c) != null, "cast"):
 			var coin := _coin(c)
-			coin.at = foot_of(m.wizard(1).f) + Vector3.LEFT * 1.6
-			coin.ring()
+			await until(HZ * 3, func() -> bool: return coin.state == Coin.COIN or coin.state == Coin.RUN and (m.wizard(1).f.torso.global_position - coin.h.middle()).slide(Vector3.UP).length() < 2.2)
+			if coin.state != Coin.COIN:
+				coin.ring()
+			me = BotEyes.self_state(m.wizard(1), m.casters[1])
 			await Kit.steps(self, 4)
 			t.check(not m.bot._pairs.coin(me, foe).is_finite(), "he has not seen it yet")
 			await Kit.steps(self, int(HZ * (float(m.bot.brain.rank.reaction_s) + 0.1)))
 			var at: Vector3 = m.bot._pairs.coin(me, foe)
-			print("COIN ", coin.state, " t ", coin.t, " at ", coin.at, " me ", me.pos, " foe ", foe.pos, " held ", w.held.size(), " react ", m.bot.brain.rank.reaction_s, " ", c.told.keys())
 			t.check(at.is_finite() and at.distance_to(coin.h.middle()) < 0.01, "then he aims at it: %s" % at)
 			foe.pos = me.pos + Vector3.RIGHT * 6.0
 			t.check(not m.bot._pairs.coin(me, foe).is_finite(), "not when his foe is on the other side")

@@ -116,6 +116,7 @@ instance uniform vec4 limb_b1 = vec4(0.0);
 uniform bool cloth_on = false;
 uniform sampler2D cloth_tex : filter_nearest, repeat_disable;
 uniform vec3 cloth_inside : source_color = vec3(0.12, 0.12, 0.15);
+uniform float cloth_own = 0.0;   // how much of its own colour the lining and the linen behind a hole keep in the dark
 uniform vec3 cloth_linen : source_color = vec3(0.73, 0.7, 0.64);
 uniform vec3 cloth_thread : source_color = vec3(0.35, 0.33, 0.3);
 uniform vec3 cloth_char : source_color = vec3(0.082, 0.063, 0.047);
@@ -643,6 +644,11 @@ void fragment() {
 	}
 	if (cloth_on && cflags != 0) {
 		EMISSION += cloth_ember * cloth_glow;
+		// (Through a hole lie the lining and the leg in its trousers, both in their own shade: unlit they drew one black pit, and the
+		// robe looked hollow. They keep a part of their colour.)
+		if (cloth_in || (cflags & 32) != 0) {
+			EMISSION += c * cloth_own;
+		}
 		ROUGHNESS = mix(ROUGHNESS, 0.45, cloth_st.b * 0.6);
 		ROUGHNESS = mix(ROUGHNESS, 1.0, cloth_st.a);
 		SPECULAR = mix(SPECULAR, 0.6, cloth_st.a * step(0.93, seed2));

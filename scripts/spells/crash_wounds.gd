@@ -180,8 +180,8 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 	var at: Vector3 = part.global_transform * (e.at as Vector3)
 	var dir: Vector3 = (part.global_basis * (e.n as Vector3)).normalized()   # (the thing's face pushes into him)
 	var h := {"impulse": J, "type": "blunt", "hardness": float(m.hardness), "sharpness": 0.0, "point": at, "dir": dir, "axis": dir,
-		"nosever": true, "bone_safe": true, "tear": minf(20.0, (float(m.tear_cells[0]) + float(m.tear_cells[1]) * maxf(0.0, float(e.speed) - float(cfg.tear_mps)) * paid) * bigger.y),
-		"chip": {"school": "", "kind": "crash", "shape": m.shape, "vox": mini(roundi(float(m.vox_per_mps) * over * maxf(k, float(cfg.limb_vox_least)) * paid * bigger.x), roundi(float(cfg.part_share) * bigger.z * part.fx.size()))}}
+		"nosever": true, "bone_safe": true, "tear": minf(20.0, (float(m.tear_cells[0]) + float(m.tear_cells[1]) * maxf(0.0, float(e.speed) - float(cfg.tear_mps)) * paid) * bigger.y * float(fl.get("tear_k", 1.0))),
+		"chip": {"school": "", "kind": "crash", "shape": fl.get("shape", m.shape), "vox": mini(roundi(float(m.vox_per_mps) * float(fl.get("vox_k", 1.0)) * over * maxf(k, float(cfg.limb_vox_least)) * paid * bigger.x), roundi(float(cfg.part_share) * bigger.z * part.fx.size())), "piece_most": int(fl.get("piece_most", 0))}}
 	var kept := PartySmash.mark(f)
 	HitChips.before(f, part, h)
 	var robed := ClothLayer.whole_at(part, h)
@@ -201,10 +201,12 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 	else:
 		ClothLayer.after_chips(f, part, res)
 	var took := 0
+	var most := 0     # (and the largest single piece of it)
 	for r: Dictionary in res.get("removed", []):
 		took += (r.get("indices", []) as Array).size()
+		most = maxi(most, (r.get("indices", []) as Array).size())
 	entry.merge({"f": f, "part": String(part.part_name), "on": e.at, "at": at, "n": dir, "speed": e.speed, "kind": e.kind, "thing": e.thing, "J": J, "dmg": float(res.get("dmg", 0.0)),
-		"took": took, "opened": int((res.get("cloth", {}) as Dictionary).get("opened", 0)), "severed": (res.get("severed", []) as Array).size()})
+		"took": took, "most": most, "opened": int((res.get("cloth", {}) as Dictionary).get("opened", 0)), "severed": (res.get("severed", []) as Array).size()})
 	log.append(entry)
 	if log.size() > 64:
 		log.pop_front()

@@ -425,6 +425,33 @@ func test_a_blow_it_took_stays_and_a_second_hand_may_strike_the_same_man() -> vo
 	await Kit.close(self, m)
 
 
+## The wound a table leaves (the owner's "it looks hollow"): small, crumbs flying off and no piece the size of a boot, and through the hole
+## in the robe his leg shows, not a black pit.
+func test_its_wound_is_small_and_the_leg_shows_through_the_robe() -> void:
+	var m := await _open()
+	var w: Whole = Whole.of(m.court)
+	var f := m.wizard(1).f
+	f.teleport(OPEN + Vector3.RIGHT * 1.2)
+	await Kit.steps(self, 40)
+	var b := w.bring("round", OPEN + Vector3.LEFT * 0.6, 0.0)
+	var h := w.take(b, _hand(m), 0)
+	var thigh: VoxelPart = f.by_name["thighL"]
+	w.strike(h, f, [thigh, f.by_name["shinL"]], thigh.global_position, Vector3.RIGHT, 7.4, {"v": Vector3(3.0, 1.5, 0)})
+	await Kit.steps(self, 30)
+	var log: Array = m.court.knock.crash.log
+	if t.check(not log.is_empty(), "he is hurt"):
+		var e: Dictionary = log[0]
+		t.check(int(e.took) > 4 and int(e.took) < 0.1 * f.by_name[e.part].fx.size(), "%s lost %d of %d" % [e.part, e.took, f.by_name[e.part].fx.size()])
+		t.check(int(e.most) <= int(Whole.cfg().piece_most) + 4, "its largest piece has %d" % e.most)
+		var surf := ClothLayer.surface(f.by_name[e.part])
+		if t.check(surf != null and surf.gone_count() > 0, "the robe is torn there"):
+			surf.linen_sync()
+			t.check(not surf.lin.is_empty(), "his leg is drawn behind the hole: %d" % surf.lin.size())
+			var robe := surf._robe_colour()
+			t.check(surf._inside_colour(robe).srgb_to_linear().get_luminance() >= 0.44 * robe.srgb_to_linear().get_luminance(), "its lining is cloth in the shade, not a pit")
+	await Kit.close(self, m)
+
+
 func test_exams_the_campaign_and_beasts_leave_the_hall_as_it_is() -> void:
 	var m := await _open()
 	var w: Whole = Whole.of(m.court)

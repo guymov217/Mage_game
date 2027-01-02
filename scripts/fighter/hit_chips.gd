@@ -228,9 +228,23 @@ static func _chips(f: Fighter, part: VoxelPart, h: Dictionary, at: Vector3, exit
 	# (A styled blow (a rune's own way of taking voxels, RuneTrap._vox_style, written on the chip block by SpellHits.apply) cuts
 	# its chips itself: one group here, Chunk._spawn_styled cuts it into runs of at most its piece_max, tinted and flung its way.)
 	var st := _style_of(h.get("chip", {}) as Dictionary)
+	var most := Tuning.i("chip.pieces_max")
+	var small := int((h.get("chip", {}) as Dictionary).get("piece_most", 0))
+	if small > 0:   # (a blow that wants crumbs: no piece of more voxels than this, or one large flap read as a torn-off foot)
+		most *= 2
+		k = clampi(ceili(float(main.size()) / small), k, most)
 	if int(st.get("piece_max", 0)) > 0:
 		k = 1
-	groups.append_array(_split(part, main, mini(k, Tuning.i("chip.pieces_max") - 1 if shape == "pit" else Tuning.i("chip.pieces_max")), -ld))
+	groups.append_array(_split(part, main, mini(k, most - 1 if shape == "pit" else most), -ld))
+	var n_ := 0
+	while small > 0 and int(st.get("piece_max", 0)) == 0 and n_ < groups.size() and groups.size() < most:
+		if (groups[n_][0] as Array).size() > small:
+			var two := _split(part, groups[n_][0], 2, groups[n_][1])
+			if two.size() > 1:
+				groups[n_] = two[0]
+				groups.append(two[1])
+				continue
+		n_ += 1
 	if shape == "pit" and exit.distance_to(at) > 2.0 * vfs and room - main.size() > 0:
 		var back := _pick(part, exit, -ld, la, mini(room - main.size(), maxi(1, roundi(float(want) * Tuning.f("chip.pit_exit_share")))), layers, max_a, bone_ok, sp, rng, skip)
 		if not back.is_empty():

@@ -21,6 +21,7 @@ const LINEN := 32
 const CLOTH := 64
 const SOAKED := 128     # its inside is wet with his blood: beside a wound of the trunk (open_wound)
 const ROW := 256
+const BLOODED := Color(0.42, 0.06, 0.055)   # linen soaked with his blood
 const FineSmooth := preload("res://scripts/fighter/fine_smooth.gd")
 static var _headless := DisplayServer.get_name() == "headless"   # (no drawn transforms to read back there)
 
@@ -110,6 +111,7 @@ func _material() -> void:
 	var robe := _robe_colour()
 	mat.set_shader_parameter("cloth_inside", _inside_colour(robe))
 	mat.set_shader_parameter("cloth_linen", linen_colour())
+	mat.set_shader_parameter("cloth_own", Tuning.f("cloth.own_light"))
 	mat.set_shader_parameter("cloth_thread", robe.lerp(Color(1, 1, 1), Tuning.f("cloth.thread_light")))
 	mat.set_shader_parameter("cloth_char", Fire.CHAR)
 	mat.set_shader_parameter("cloth_frost", Fire.FROST)
@@ -140,7 +142,11 @@ func _inside_colour(robe: Color) -> Color:
 		var pal: Array = (p.fine.d as Dictionary).get("palette", [])
 		if pal.size() > WizardLook.SLOT_INSIDE:
 			var e: Array = pal[WizardLook.SLOT_INSIDE]
-			return Color(float(e[0]), float(e[1]), float(e[2]))
+			# (Never much darker than the same lining is drawn in a whole robe's mouth, voxel_body.gdshader: one hole in it and the whole
+			# inside went from cloth in the shade to a black pit, and he looked hollow.)
+			var least := robe.srgb_to_linear() * Tuning.f("cloth.inside_least")
+			var own := Color(float(e[0]), float(e[1]), float(e[2])).srgb_to_linear()
+			return Color(maxf(own.r, least.r), maxf(own.g, least.g), maxf(own.b, least.b)).linear_to_srgb()
 	return Color(robe.r * inside_k, robe.g * inside_k, robe.b * inside_k)
 
 
@@ -196,7 +202,7 @@ func _upload_far() -> void:
 		far_mi = to
 		# (The plain material: a smooth skin's corners go by the cell's number too, FineSmooth.is_skin.)
 		far_mat = (FineHead.material() as ShaderMaterial).duplicate()
-		for k: String in ["cloth_on", "cloth_inside", "cloth_linen", "cloth_thread", "cloth_char", "cloth_frost", "cloth_ember", "cloth_ember_glow", "cloth_wet_dark", "cloth_linen_sink", "cloth_linen_size"]:
+		for k: String in ["cloth_on", "cloth_inside", "cloth_own", "cloth_linen", "cloth_thread", "cloth_char", "cloth_frost", "cloth_ember", "cloth_ember_glow", "cloth_wet_dark", "cloth_linen_sink", "cloth_linen_size"]:
 			far_mat.set_shader_parameter(k, mat.get_shader_parameter(k))
 		far_tex = ImageTexture.create_from_image(im)
 		far_mat.set_shader_parameter("cloth_tex", far_tex)
@@ -505,6 +511,13 @@ func _lin_write(j: int, slot: int) -> void:
 	var fsz: float = p.fine.fsz
 	var c := p.local_of(j)
 	var col := linen_colour()
+	col = Color(col.r, col.g, col.b) * (1.0 + 0.5 * Tuning.f("cloth.own_light"))   # (it lies in the robe's shade)
+	# (Beside a wound it is soaked with his blood, as the tight linen is: through a hole the leg shows as a hurt leg.)
+	var wound: Dictionary = p.fine.get("wound", {})
+	for q in p.voxels_within(c, p.vf * p.part_scale * 2.3):
+		if wound.has(q):
+			col = BLOODED
+			break
 	var cu := VoxelPart.kind_data(1, 0, 0)
 	for k in 8:
 		var cc := (code >> (2 * k)) & 3

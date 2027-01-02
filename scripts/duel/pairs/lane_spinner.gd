@@ -3,6 +3,7 @@ extends "res://scripts/duel/pairs/pair_forms.gd"
 ## SIDEWAYS, and rings down flat, quicker and quicker: then it is cover. Right or left as the flick of the drawing went. How it
 ## stands and strikes is CoinSpin's, who holds it WholeMover's. Where the hall has none that fits (or may not be touched: ranked,
 ## exams, campaign), a round oak table of the spell's own stands beside the caster from the first tick.
+## The hall's table is looked for up to find_m away. It goes straight at him, or round one corner (`bend`) where something is between.
 const Coin := preload("res://scripts/duel/pairs/coin_spin.gd")
 const Whole := preload("res://scripts/duel/pairs/whole_mover.gd")
 var mover: Whole
@@ -62,23 +63,27 @@ func _hall(from: Vector3, reach: float, to: Vector3, ok: Callable) -> Breakable:
 		var stands := []
 		for k in 33:
 			var off: Vector3 = Vector3.ZERO if k == 0 else Vector3(cos(TAU * k / 8.0), 0, sin(TAU * k / 8.0)) * float([0.45, 0.85, 1.5, 2.2][(k - 1) / 8])
-			if k > 8 and (not _free_way(mid + off * 0.4, off * 0.6, 0.3, skip) or stands.size() > 3):
+			if k > 8 and (not _free_way(mid + off * 0.4, off * 0.6, 0.3, skip) or stands.size() > 5):
 				continue
 			if not _free_way(mid + off, Vector3.ZERO, r, skip):
 				continue
 			if (to - mid - off).slide(UP).length() < float(cfg.hall_m) and _leg(mid + off, to, r, skip, r + 0.2):
 				stand = mid + off
 				return b
-			stands.append(mid + off)
+			# (Places that are no better than one already noted are left out: what bars one of them bars them all.)
+			if not stands.any(func(s: Vector3) -> bool: return s.distance_to(mid + off) < 0.8):
+				stands.append(mid + off)
 		rows.append([b, r, stands, skip])
-	for row: Array in rows:
-		if _round_corner(row[2], to, row[1], row[3]):
-			return row[0]
+	# (Where his foe stands close behind something, it may end up to 2.4 m short of him: it rings down there.)
+	for short: float in [0.2, 2.4]:
+		for row: Array in rows:
+			if _round_corner(row[2], to, row[1], row[3], short + (float(row[1]) if short < 1.0 else 0.0)):
+				return row[0]
 	return null
 
 
 ## A way in two legs, from one of `stands` by a point of the lane or beside him and on to `to`: `stand` and `bend`.
-func _round_corner(stands: Array, to: Vector3, r: float, skip: Array[RID]) -> bool:
+func _round_corner(stands: Array, to: Vector3, r: float, skip: Array[RID], short: float) -> bool:
 	var a := feet_point()
 	var line := (to - a).slide(UP)
 	var side_ := line.cross(UP).normalized()
@@ -86,9 +91,9 @@ func _round_corner(stands: Array, to: Vector3, r: float, skip: Array[RID]) -> bo
 	for on: float in [0.35, 0.5, 0.2, 0.65, 0.8, 1.0, 1.2]:
 		for wide: float in [0.0, 0.9, -0.9, 1.8, -1.8, 2.7, -2.7, 3.6, -3.6]:
 			var p := a + line * on + side_ * wide
-			if (to - p).slide(UP).length() > 1.6 and _free_way(p, Vector3.ZERO, r, skip) and _leg(p, to, r, skip, r + 0.2):
+			if (to - p).slide(UP).length() > 1.6 + maxf(0.0, short - 1.2) and _free_way(p, Vector3.ZERO, r, skip) and _leg(p, to, r, skip, short):
 				ways.append(p)
-	for s: Vector3 in stands.slice(0, 4):
+	for s: Vector3 in stands.slice(0, 6):
 		for p: Vector3 in ways:
 			if s.distance_to(p) > 0.8 and s.distance_to(p) + p.distance_to(to) < float(cfg.hall_m) + 2.0 and _leg(s, p, r, skip):
 				stand = s
@@ -155,7 +160,7 @@ func _table(to: Vector3, reach := -1.0) -> Breakable:
 			if sees(source.torso.global_position, spot + UP * 0.7) and _free_way(spot, Vector3.ZERO, 0.75, []):
 				spots.append(spot)
 	var first := spots.filter(func(p: Vector3) -> bool: return _free_way(p, (to - p).slide(UP).limit_length(maxf(0.1, (to - p).slide(UP).length() - 0.95)), 0.75, []))
-	if first.is_empty() and _round_corner(spots, to, 0.75, []):
+	if first.is_empty() and _round_corner(spots, to, 0.75, [], 0.95):
 		first = [stand]
 	for spot: Vector3 in first + spots:
 		b = mover.bring("round", ground(spot + UP * 0.4), ev.caster.face_yaw)

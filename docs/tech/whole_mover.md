@@ -31,11 +31,14 @@ mover.lay(h)   # or hurl(h, v, w), or burst(h, at, way, mps, "stone")
 ## What it keeps true
 
 - **Loose things** on it wake, ride as far as they can and slide off. What belongs to it (the cup, the pot, a book) goes with `shed`,
-  one a call, with the speed that place had; china breaks where it comes down. Who stands on it rides, then falls. A candle goes out
-  when the table stands on its edge.
+  one a call, with the speed that place had; china breaks where it comes down. Who stands on it rides with it, also when it is let down:
+  it never counts him as somebody in its way and never strikes him from beneath. A candle goes out when the table stands on its edge.
 - **It never ends in a wall or in a man.** It rests only in a free pose, at most `place_m` from where it is; where there is none it
-  breaks. An owner that dies lets it down in the same way.
-- **Nobody is broken for good by it**: one man a thing, its wound bounded by `wound_J`, no limb taken off, never a death by itself.
+  breaks. An owner that dies lets it down in the same way. It is set on the highest floor under its whole outline and never leaps
+  there: the way aside counts in the time, `aside_mps` at most. Where another thing is on its way down is taken; the place is asked
+  for once more just before it lies, and it goes on to another if somebody has come there meanwhile.
+- **Nobody is broken for good by it**: one man a thing, its wound bounded by `wound_J`, no limb taken off, never a death by itself. Its wound is small and open (`tear_k`, `vox_k`, `piece_most`): the leg fills the hole in
+  the robe, and what flies off is crumbs.
 - **Nothing is lost**: what a spell brought falls apart `own_s` seconds after it came to rest; the hall's own things stay where
   they were laid, for anyone to take again.
 
@@ -43,14 +46,18 @@ mover.lay(h)   # or hurl(h, v, w), or burst(h, at, way, mps, "stone")
 
 At once `at_once` in a room and `each` of one wizard; nothing longer than `long_m` or heavier than `kg_max`; never magic items, never
 what burns or already moves. Who takes it first owns it until it is thrown or laid (`h.loose`), then another may take it, in the air too.
+A second hand starts anew: whom it has struck, where it was, how old it is. The blows it took on the way stay: `take` holds back a part
+of its hit points and `give_back` returns that part and no more.
 
-**The hall's own things** move only where `halls_own()` says so: not in ranked fights, cups, exams or the campaign. There a spell
+**The hall's own things** move only where `halls_own()` says so: not in ranked fights, cups, exams (the
+rector, two against the beasts), rival lessons or the campaign and its marked duels (`CLOSED`). There a spell
 brings its own wooden thing, so that nobody wins by the furniture he happened to stand beside.
 
 ## Host and guest
 
 The host decides everything. `told(op, b, data)` goes out as DuelWorld's row `["whole", number, op, ...]` with `new` (a spell brought
-it), `take`, `at` (its pose, each `tell_every` steps) and `lay`; breaking is the Breakable's own row. A guest's mover draws the same
-thing between two poses and strikes nobody. `row_ok` refuses a pose that is no number, no turn or far outside the court. Who comes back
+it), `take`, `at` (its pose, each `tell_every` steps) and `lay`; each pose carries its size, and who comes late
+gets it too. It breaks into pieces of its size (`Breakable.sized`); breaking is the Breakable's own row. A guest's mover draws the same
+thing between two poses and strikes nobody. `row_ok` refuses a pose that is no number, no turn, no size or far outside the court. Who comes back
 gets `rows()`: every thing that lies elsewhere than the map put it. Pair spells themselves are not sent over the network yet; what is
 measured over the wire is the telekinetic throw.

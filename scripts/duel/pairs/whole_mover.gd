@@ -1050,7 +1050,7 @@ func _hurt(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, mps: float) -
 		sp = float(law.matter.wood.skin_mps)
 	var flow := f.parts.map(func(p: VoxelPart) -> Vector2: return Vector2(p.bleed, p.artery) if is_instance_valid(p) else Vector2.ZERO)
 	crash_._wound(f, part, {"speed": sp, "kind": "wood", "thing": 0, "at": part.global_transform.affine_inverse() * at,
-		"n": (part.global_basis.inverse() * way).normalized()}, {"budget": float(c.wound_J) / share})
+		"n": (part.global_basis.inverse() * way).normalized()}, {"budget": float(c.wound_J) / share, "tear_k": float(c.tear_k), "vox_k": float(c.vox_k), "shape": "crater", "piece_most": int(c.piece_most)})
 	# (It is open and red, and closes: he does not bleed to death of furniture.)
 	var more := float(c.bleed) if f.blood > 50.0 else 0.0
 	for i in mini(flow.size(), f.parts.size()):
