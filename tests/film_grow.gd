@@ -121,33 +121,37 @@ func _look_at(m: DuelMatch, slot: int, at: Vector3) -> void:
 
 func _grow_film() -> void:
 	Tuning.entry("party.first_s").value = 80.0
-	if _scene("dwarf"):
+	if _scene("dwarf"):     # (the other shoots at his chest; where his chest was the cabinet behind him is)
 		var m := await _court()
 		note.text = ""
-		_stand(m, 0, Vector3(6.3, 0, -2.3), Vector3(5.0, 0, -3.2))
-		_stand(m, 1, Vector3(5.0, 0, -3.3), Vector3(6.3, 0, -2.3))
+		var at := Vector3(6.1, 0, 1.75)
+		var from := Vector3(3.5, 0, 1.75)
+		_stand(m, 0, at, from)
+		_stand(m, 1, from, at)
 		await _tick(90)
-		_shot(Vector3(4.6, 1.45, 2.9), Vector3(4.7, 1.12, -3.0), 41.0)
+		_shot(Vector3(5.0, 1.15, 6.0), Vector3(5.2, 1.05, 1.7), 46.0)
 		_roll(true)
-		await _tick(60)
-		Growing.grow(m.wizard(0), 0.9, {"by": self})
-		for i in 90:
-			await _tick(1)
-			_look_at(m, 1, m.wizard(0).f.torso.global_position)
+		await _tick(40)
+		Growing.grow(m.wizard(0), 0.9, {"by": self, "s": 0.45})
+		await _tick(50)
+		var tip := m.wizard(1).tip()
+		SpellPhysics.bolt({"school": "earth", "caster": m.wizard(1).f, "from": tip, "to": Vector3(7.6, 1.5, 1.85), "size": 2, "charge": 2.5, "J": 110.4, "speed": 15.0, "cast": 800300})
+		await _tick(85)
 		_say("small", m)
-		_look_at(m, 0, Vector3(-20, 0, -2.3))
-		for i in 200:
+		for i in 190:       # (and off, past his knees)
 			await _tick(1)
-			m.inputs[0].move_axis = Vector2(0, 1) if i > 20 else Vector2.ZERO
+			_look_at(m, 0, Vector3(from.x - 3.0, 0, from.z + 1.5) if m.wizard(0).f.torso.global_position.x > from.x else Vector3(-20, 0, from.z + 1.5))
+			m.inputs[0].move_axis = Vector2(0, 1) if i > 15 else Vector2.ZERO
 			_look_at(m, 1, m.wizard(0).f.torso.global_position)
 		m.inputs[0].move_axis = Vector2.ZERO
 		Growing.let_go(m.wizard(0), self)
-		for i in 130:
+		for i in 85:
 			await _tick(1)
 			_look_at(m, 0, m.wizard(1).f.torso.global_position)
 			_look_at(m, 1, m.wizard(0).f.torso.global_position)
 		_say("himself", m)
 		_roll(false)
+		print("FILM study ", Breakable.all.filter(func(b): return is_instance_valid(b) and m.court.is_ancestor_of(b) and b.is_in_group("party_furniture") and not b.broken).map(func(b): return b.name))
 		await Kit.close(self, m)
 	if _scene("roof"):
 		var m := await _court("bell_market")
@@ -169,11 +173,12 @@ func _grow_film() -> void:
 		await Kit.close(self, m)
 	if _scene("table"):
 		var m := await _court()
-		_shot(Vector3(8.4, 1.9, -6.9), Vector3(6.5, 1.3, -2.2), 54.0)
+		_shot(Vector3(5.6, 1.9, 3.2), Vector3(5.5, 1.55, -2.5), 54.0)
 		follow = m.wizard(1).f
-		follow_k = 0.25
+		follow_k = 0.4
 		_stand(m, 1, Vector3(5.6, 0, -2.6), Vector3(3.6, 0, -2.7))
-		Growing.grow(m.wizard(1), 2.9, {"by": self})
+		if not OS.has_environment("PLAIN"):
+			Growing.grow(m.wizard(1), 2.9, {"by": self})
 		await _tick(100)
 		await _throw(m, Vector3(3.4, 0, -2.9), Vector3(5.6, 0, -2.6), atan2(7.75 - 5.6, -1.95 + 2.6), 3.0, {}, "giant over the table")
 		_say("thrown", m)
@@ -198,7 +203,7 @@ func _grow_film() -> void:
 				Growing.flick(a, "L")
 			await _tick(1)
 		m.inputs[1].move_axis = Vector2.ZERO
-		await _tick(190)
+		await _tick(255)
 		_say("flick", m)
 		_roll(false)
 		print("FILM tea ", Breakable.all.filter(func(b): return is_instance_valid(b) and m.court.is_ancestor_of(b) and b.is_in_group("party_furniture") and b.broken).map(func(b): return b.name), " of ", Breakable.all.filter(func(b): return is_instance_valid(b) and m.court.is_ancestor_of(b) and b.is_in_group("party_furniture")).map(func(b): return [b.name, b.global_position.snappedf(0.1)]))

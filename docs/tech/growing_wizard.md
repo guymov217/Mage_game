@@ -75,6 +75,7 @@ Headless, 120 steps a second, on a machine shared with other work.
 | Lowest point of him, walking | 4 cm under the floor at 0.9 m, 10 cm at his own size, 18 cm at 2.9 m |
 | Lowest point of him, landing from a throw | 9 cm under at 0.9 m, 21 cm at 2.9 m; 22 cm at his own size |
 | His line for the same C, across | 0.14 m at 0.9 m, 0.33 m himself, 0.86 m at 2.9 m |
+| The same throw over the same tea table | 89 N s into it himself, 268 at 2.9 m |
 | Cost in script | two growing 0.3 ms a step, two held large 0.08 ms; up to 0.55 and 0.2 when the machine was busiest |
 | The large hand's model | 33 ms once for each skin, off the game's thread |
 
