@@ -13506,9 +13506,10 @@ func _open_break(part: VoxelPart, lp: Vector3) -> void:
 			lp = (ex[0] as Vector3) + outw * tt
 	var b := -1
 	var bd := INF
+	var lps := part.local_positions()
 	for i in part.fx.size():
 		if part.alive[i] and part.bone[i]:
-			var d := part.local_of(i).distance_squared_to(lp)
+			var d := lps[i].distance_squared_to(lp)
 			if d < bd:
 				bd = d
 				b = i

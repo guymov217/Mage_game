@@ -404,7 +404,7 @@ static func _pick(part: VoxelPart, at: Vector3, ld: Vector3, la: Vector3, want: 
 		var depth := _layers(part, pre, layers)
 		var scored := []
 		for i in pre:
-			if not depth.has(i):
+			if depth[i] == DEEPER:
 				continue
 			scored.append([float(base[i]) + lay_k * float(depth[i]) + jit * rng.randf(), i])
 		scored.sort_custom(func(x, y): return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1]))
@@ -425,12 +425,15 @@ static func _pick(part: VoxelPart, at: Vector3, ld: Vector3, la: Vector3, want: 
 
 
 ## Each candidate's layer from the open surface (0: a face of it is open), only those within `layers` (BFS over `cand`).
-static func _layers(part: VoxelPart, cand: PackedInt32Array, layers: int) -> Dictionary:
-	var inset := {}
+static func _layers(part: VoxelPart, cand: PackedInt32Array, layers: int) -> PackedByteArray:
+	var inset := PackedByteArray()
+	inset.resize(part.fx.size())
 	for i in cand:
-		inset[i] = true
-	var depth := {}
-	var front := []
+		inset[i] = 1
+	var depth := PackedByteArray()
+	depth.resize(part.fx.size())
+	depth.fill(DEEPER)
+	var front := PackedInt32Array()
 	var gx := part.grid.x
 	var gy := part.grid.y
 	var gz := part.grid.z
@@ -439,27 +442,28 @@ static func _layers(part: VoxelPart, cand: PackedInt32Array, layers: int) -> Dic
 	var pfx := part.fx
 	var pfy := part.fy
 	var pfz := part.fz
+	var six := PackedInt32Array()   # (the six steps in the cell map, for a voxel with a cell all round it)
+	for o: Vector3i in SIX:
+		six.append((o.x * gy + o.y) * gz + o.z)
 	for i in cand:
 		var x := pfx[i]
 		var y := pfy[i]
 		var z := pfz[i]
-		for o: Vector3i in SIX:
-			var qx := x + o.x
-			var qy := y + o.y
-			var qz := z + o.z
-			if qx < 0 or qy < 0 or qz < 0 or qx >= gx or qy >= gy or qz >= gz:
-				depth[i] = 0
-				front.append(i)
-				break
-			var j: int = cm[(qx * gy + qy) * gz + qz] - 1
+		if x == 0 or y == 0 or z == 0 or x == gx - 1 or y == gy - 1 or z == gz - 1:
+			depth[i] = 0
+			front.append(i)
+			continue
+		var c := (x * gy + y) * gz + z
+		for s in six:
+			var j := cm[c + s] - 1
 			if j < 0 or al[j] == 0:
 				depth[i] = 0
 				front.append(i)
 				break
 	var lv := 0
-	while not front.is_empty() and lv + 1 < layers:
+	while not front.is_empty() and lv + 1 < mini(layers, DEEPER):
 		lv += 1
-		var nxt := []
+		var nxt := PackedInt32Array()
 		for i in front:
 			var x := pfx[i]
 			var y := pfy[i]
@@ -471,11 +475,12 @@ static func _layers(part: VoxelPart, cand: PackedInt32Array, layers: int) -> Dic
 				if qx < 0 or qy < 0 or qz < 0 or qx >= gx or qy >= gy or qz >= gz:
 					continue
 				var j: int = cm[(qx * gy + qy) * gz + qz] - 1
-				if j >= 0 and al[j] != 0 and inset.has(j) and not depth.has(j):
+				if j >= 0 and inset[j] != 0 and depth[j] == DEEPER and al[j] != 0:
 					depth[j] = lv
 					nxt.append(j)
 		front = nxt
 	return depth
+const DEEPER := 255
 
 
 ## The chips in at most `k` compact pieces (each a cluster round a seed: the seeds spread farthest apart; deterministic), none of

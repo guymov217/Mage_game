@@ -659,9 +659,20 @@ static func guests(p: VoxelPart, indices: Array) -> void:
 		if m.is_empty():
 			continue
 		var joined := _joined(a, p)
+		var al := p.alive
+		var run := []   # (those drawn, or not, one after another, in one go)
+		var there := false
 		for i in indices:
-			if m.has(i):
-				_guest_set(a, m[i], joined and p.alive[i] == 1)
+			if not m.has(i):
+				continue
+			var now: bool = joined and al[i] == 1
+			if now != there and not run.is_empty():
+				_guest_set(a, run, there)
+				run = []
+			there = now
+			run.append_array(m[i])
+		if not run.is_empty():
+			_guest_set(a, run, there)
 
 ## A limb cut off (or lost in an earlier fight): the skin the part it hung from drew on it goes
 ## with it, and the skin it drew on that part (user: voxels of a man hung in the air where his arm
@@ -675,13 +686,17 @@ static func parted(c: VoxelPart) -> void:
 	inner_flesh_on(q)
 	if not q.fine.is_empty() and q.fine.has("xf"):
 		var m: Dictionary = _hosts(q).get(String(c.part_name), {})
+		var off := []
 		for j: int in m:
 			if c.alive[j] == 1:
-				_guest_set(q, m[j], false)
+				off.append_array(m[j])
+		_guest_set(q, off, false)
 	if not c.fine.is_empty() and c.fine.has("xf"):
 		var m2: Dictionary = _hosts(c).get(String(q.part_name), {})
+		var off := []
 		for j: int in m2:
-			_guest_set(c, m2[j], false)
+			off.append_array(m2[j])
+		_guest_set(c, off, false)
 	shells_due(c)
 
 ## (Ordan) A leg cut off a robed wizard: the loose skirt it drew (cloth further than its build's shell_max off its box,
@@ -701,21 +716,37 @@ static func loose_cloth(c: VoxelPart, out_m := -1.0) -> Array:
 	var loose := []
 	if fa.is_empty() or not fa.has("xf"):
 		return loose
-	var mx := out_m * c.part_scale if out_m >= 0.0 else float((fa.get("d", {}) as Dictionary).get("shell_max", INF)) * c.part_scale
+	var mx := _loose_max(c, out_m)
 	if mx == INF:
 		return loose
+	return (_loose_map(c, mx, 0) as Array).duplicate()
+static func _loose_max(c: VoxelPart, out_m: float) -> float:
+	return out_m * c.part_scale if out_m >= 0.0 else float((c.fine.get("d", {}) as Dictionary).get("shell_max", INF)) * c.part_scale
+
+## Which they are, `mx` and more off its box; till `end` (us; 0: to the last of them), then null, and on from there when asked again.
+static func _loose_map(c: VoxelPart, mx: float, end: int) -> Variant:
+	var fa: Dictionary = c.fine
+	if mx == INF or fa.is_empty() or not fa.has("xf"):
+		return []
 	# (The same cells for every man of this build and size: looked for once, BlowAhead.)
 	var key := "%s|%s|%s|%s|%s" % [String(fa.get("build", "")).get_slice("~", 0), String(c.part_name), c.vf * c.part_scale, c.half_ext, mx]
 	if not _loose_maps.has(key):
 		var over: PackedInt32Array = fa.get("over", PackedInt32Array())
 		var x0: Array = fa.get("xf0", fa.xf)
 		var he := c.half_ext
-		for s in over:
-			if _box_away((x0[s] as Transform3D).origin, he) > mx:
-				loose.append(s)
+		var half: Array = _loose_half.get(key, [0, []])
+		var loose: Array = half[1]
+		for k in range(int(half[0]), over.size()):
+			if end > 0 and k & 63 == 63 and Time.get_ticks_usec() >= end:
+				_loose_half[key] = [k, loose]
+				return null
+			if _box_away((x0[over[k]] as Transform3D).origin, he) > mx:
+				loose.append(over[k])
+		_loose_half.erase(key)
 		_loose_maps[key] = loose
-	return (_loose_maps[key] as Array).duplicate()
+	return _loose_maps[key]
 static var _loose_maps := {}
+static var _loose_half := {}   # (begun ahead of the blows and not done: [how far, which so far])
 
 ## (Ordan) Fine voxels `cells` of part `a` drawn (`there`) or not: the show probes' stills put a wizard's robe out of the
 ## way of a cut face for a photo, and back (the drawing only).
@@ -2050,11 +2081,11 @@ static func _may_fill(p: VoxelPart, i: int) -> bool:
 		look.said[i] = said
 	return said == 1
 
-static func _loose_ahead(_end: int, of: WeakRef) -> bool:
+static func _loose_ahead(end: int, of: WeakRef) -> bool:
 	var p = of.get_ref()
-	if p != null:
-		loose_cloth(p)
-	return true
+	if p == null:
+		return true
+	return _loose_map(p, _loose_max(p, -1.0), end) != null
 
 ## All of a look's voxels asked ahead of the blows, those under his skin first (they are asked about from further off): until `end`
 ## (us), on from where it stood. Whether all are.
@@ -2219,6 +2250,7 @@ static func _fill(p: VoxelPart, indices, anew: bool) -> void:
 	# (Each place is looked at once a blow, however many of the voxels gone it lies near, in the order it was met: the rows along z
 	# are bits of one number. Looked at anew for each of them, a fist's width of voxels gone was ten milliseconds of this.)
 	var rows := g.y <= 62 and g.z <= 62
+	var said: PackedByteArray = _fill_look(p).said   # (0 never, 1 may be drawn, 2 not asked yet: _may_fill)
 	var shallow: PackedInt64Array = _fill_rows(p) if rows else PackedInt64Array()
 	var nbz := (g.z >> 1) + 1
 	var was := PackedInt64Array()    # row -> the places along it met so far
@@ -2287,7 +2319,7 @@ static func _fill(p: VoxelPart, indices, anew: bool) -> void:
 						if (bits >> z) & 1 == 0:
 							continue
 						var k := cm[row + z] - 1
-						if k < 0 or al[k] == 0 or fill.has(k) or wound.has(k) or not _may_fill(p, k):
+						if k < 0 or al[k] == 0 or said[k] == 0 or fill.has(k) or wound.has(k) or (said[k] == 2 and not _may_fill(p, k)):
 							continue
 						fill[k] = -1
 						fresh.append(k)
@@ -2307,8 +2339,22 @@ static func _fill(p: VoxelPart, indices, anew: bool) -> void:
 	for i in indices:
 		if fill.has(i) and p.alive[i] == 0:
 			_fill_off(p, i)
-	for k: int in fresh:
-		_fill_on(p, k)
+	if fine.get("fmm") == null and not _drawing():
+		# (_fill_on with nothing to draw on: which place each has, and no more.)
+		var free: Array = fine.ffree
+		var top := int(fine.fn)
+		for k: int in fresh:
+			if free.is_empty():
+				fill[k] = top
+				top += 1
+			else:
+				fill[k] = free.pop_back()
+		fine.fn = top
+		if not fresh.is_empty():
+			fine.erase("fpack")
+	else:
+		for k: int in fresh:
+			_fill_on(p, k)
 	if fine.has("far_mm"):
 		_lay_fill(p, p._bend_geom(), Greedy.core())
 

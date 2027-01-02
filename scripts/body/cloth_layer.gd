@@ -833,19 +833,20 @@ func _hat_cut(f: Fighter, surf: ClothSurface, o: Dictionary) -> int:
 	var off := PackedInt32Array()
 	var tips := 0
 	var rad := L.bsz * 0.8661
+	var px := surf.px
 	for b in L.rooms.size():
 		var far := (L.room_mid[b] - c).dot(n)
 		if absf(far) >= w + rad and far * side < 0.0:
 			continue   # (all of it under the cut)
-		for s in L.rooms[b]:
-			if surf.opened(s):
+		for s: int in L.rooms[b]:
+			if (px[s * 4] & ClothSurface.OPEN) != 0:
 				continue
 			var d := (pos[s] - c).dot(n)
 			if absf(d) < w:
 				slab.append(s)
 				if ClothLayout.region(L.cl[s]) == ClothLayout.R_HAT_TIP:
 					tips += 1
-			if d * side >= w and ClothLayout.tq(L.cl[s]) >= brim:
+			elif d * side >= w and ClothLayout.tq(L.cl[s]) >= brim:
 				off.append(s)
 	slab.sort()
 	off.sort()

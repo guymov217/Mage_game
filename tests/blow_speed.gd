@@ -121,6 +121,7 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false   # (with a screen too no picture is made, only what the pictures would be made of: the blow is measured, not the card)
 	c = Courtyard.open(self, true)
 	await _steps(480)   # (four seconds, as a duel has them before its first blow)
+	Grammar.element("air")   # (read from its file once, 20 ms: a duel has read it long before its first blow)
 	var args := OS.get_cmdline_user_args()
 	if args.has("--plain"):
 		Greedy.use_native = false
