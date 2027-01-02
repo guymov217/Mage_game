@@ -285,10 +285,9 @@ func _open_page() -> void:
 		_label(Loc.t("Every spell can be cast before it appears here."), 795, 618, 570, 58, 22, TEAL, false, true, true)
 	else:
 		_details(row)
-	_button(Loc.t("Close the book") + "   [B]", 790, 693, 260, 50, closed.emit)
-	if in_course:
-		_button(Loc.t("Resume"), 1071, 693, 295, 50, closed.emit, true)
-	else:
+	# (read in between, there is nowhere to go from the book but back: one board, not two that do the same)
+	_button(Loc.t("Close the book") + "   [B]", 950 if in_course else 790, 693, 260, 50, closed.emit)
+	if not in_course:
 		_button(Loc.t("First lesson") if primer else Loc.t("Enter the lab"), 1071, 693, 295, 50, practice.emit.bind(primer), true)
 	if not primer and with_ribbons:
 		_hang_ribbons(row)

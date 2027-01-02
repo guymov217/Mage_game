@@ -168,7 +168,7 @@ func open_book() -> void:
 	air.environment.ambient_light_energy = 0.9
 	air.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	room.add_child(air)
-	var view: Control = Stage.read(room, true)          # (there is no lab to go to from here: "Resume")
+	var view: Control = Stage.read(room, true)          # (there is no lab to go to from here)
 	view.closed.connect(close_book)
 
 

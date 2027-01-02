@@ -220,10 +220,8 @@ func _select(index: int) -> void:
 		_label(Loc.t("Every spell can be cast before it appears here."), 795, 601, 570, 62, 22, TEAL, false, true, true)
 	else:
 		_details(row)
-	_button(Loc.t("Close the book") + "   [B]", 790, 693, 260, 50, closed.emit)
-	if in_course:
-		_button(Loc.t("Resume"), 1071, 693, 295, 50, closed.emit, true)
-	else:
+	_button(Loc.t("Close the book") + "   [B]", 950 if in_course else 790, 693, 260, 50, closed.emit)
+	if not in_course:
 		_button(Loc.t("First lesson") if primer else Loc.t("Enter the lab"), 1071, 693, 295, 50, practice.emit.bind(primer), true)
 	sheet.queue_redraw()
 
