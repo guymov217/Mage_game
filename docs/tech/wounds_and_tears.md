@@ -411,6 +411,9 @@ to bottom.
 
 - **Marks do not melt together.** A new mark over an old one is drawn on top, with its own rim. Only when more than 60 %
   of a part's cloth is open does the rest become rags: long strips hinged above.
+- **One place, one great mark.** Tried by painting: four marks of full strength on one chest and lap, over each other, are
+  a muddle in which not one of them can be read. So where a new mark covers more than half of an older one, the older one
+  keeps only its openings and loses its stains, creases and loose threads; the newest is always the clearest.
 - **They age.** Ember goes out (4 s), ice melts and leaves wet, wet dries, blood turns brown (20 s), dust falls off at each
   hard landing. The shape never goes.
 - **They talk to each other.** Water washes off dust and soot. Fire dries wet cloth. A blade through frozen cloth breaks
@@ -497,6 +500,9 @@ need step 7: if those two are wanted sooner, take them out of step 7 and do them
 
 - The pictures of the aim are painted onto the real man in the engine. Nobody has measured what the second texel and the
   ripple cost on a weak machine: measure at step 0, before building on them.
+- **The man cut off at the knees is not ready to be shown.** Tried with the real cut of today (`ClothLayer.sweep`): the
+  legs come out as loose tufts of linen with red between them, and the cut ring of the skirt stands round his boots like a
+  second pair. The drawers need a closed surface of their own, and the fallen ring must lie flat. That is step 8, CLOTH.
 - Water that clings by narrowing the skirt is an idea and has not been painted or tried.
 - Whether the gestures are funny is known only when they are seen. Build cut, fire and wall first and look at them.
 - Some pairs of two schools may lean on a blade that stays in him. `chip.lodge_show_s` must not be switched on for them
