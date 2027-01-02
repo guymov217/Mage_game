@@ -281,6 +281,154 @@ func test_shot_in_the_air_it_breaks_there() -> void:
 	await Kit.close(self, m)
 
 
+## Every refusal is seen on the thing, also when the ordinary blow after it breaks the thing in the same step.
+func test_a_refusal_is_shown_on_the_thing_even_if_it_breaks_of_the_blow() -> void:
+	var m := await _open()
+	var h := _heave(m)
+	h.view = Heave.View.new()
+	h.add_child(h.view)
+	var b := _table(m)
+	var mid := b.global_position + Vector3.UP * float(b.call(&"tall")) * 0.5
+	m.clock = 1.0
+	await _bolt(m, b, {"charge": 2.5})
+	await Kit.steps(self, 6)
+	t.eq(h.log[-1].get("refused") if not h.log.is_empty() else null, "opening", "refused")
+	t.check(not is_instance_valid(b) or b.broken, "and broken by the blow")
+	await get_tree().process_frame
+	var rings := h.view.get_children().filter(func(r: Node) -> bool: return r is Heave.View.Ring)
+	if t.eq(rings.size(), 1, "one ring"):
+		var at: Vector3 = rings[0].belt.global_position
+		t.check(rings[0].state == "refuse" and Vector2(at.x - mid.x, at.z - mid.z).length() < 0.05 and absf(at.y - mid.y) < 0.6, "round the thing: at %s, it stood at %s" % [at, mid])
+	await Kit.close(self, m)
+
+
+## He stands on it when the hand opens: he rides it down.
+func test_who_stands_on_it_rides_it_down() -> void:
+	for arena: String in ["courtyard", "greenhouse", "lake"]:
+		var m := await _open({"arena": arena})
+		var h := _heave(m)
+		var f := m.wizard(1).f
+		var all := Breakable.all.filter(func(x: Breakable) -> bool: return m.court.is_ancestor_of(x) and x.is_in_group(Heave.GROUP))
+		all.sort_custom(func(x: Breakable, y: Breakable) -> bool: return float(x.call(&"tall")) < float(y.call(&"tall")))
+		var b: Breakable = all[0]
+		var tall: float = b.call(&"tall")
+		f.teleport(b.global_position + Vector3.UP * (tall + 0.03), true)
+		m.wizard(0).f.teleport(b.global_position - b.global_position.slide(Vector3.UP).normalized() * 2.6)
+		await Kit.steps(self, 90)
+		print("   ", arena, " ", b.model, " at ", b.global_position, " he ", f.state, " at ", f.torso.global_position, " thrower ", m.wizard(0).f.torso.global_position)
+		await _bolt(m, b)
+		await Kit.steps(self, 50)
+		if not t.eq(h.held.size(), 1, arena + ": held"):
+			print("   ", h.log)
+			await Kit.close(self, m)
+			continue
+		t.check(f.state == "stand" and f.torso.global_position.y > b.global_position.y + tall + 0.4, arena + ": and he is up there with it")
+		DuelWard.of(m.wizard(0)).press(true)
+		var fast := 0.0
+		for i in 200:
+			await Kit.steps(self, 1)
+			fast = maxf(fast, Knockback.com_velocity(f).slide(Vector3.UP).length())
+		print("   ", arena, " ", b.model if is_instance_valid(b) else "gone", " ", h.log[-1], " he ", f.state, " sideways at most ", fast)
+		t.check(fast < 1.6, "%s: nothing flings him: %.2f m/s" % [arena, fast])
+		t.check(h.log[-1].get("met") == "drop" and not h.log[-1].get("felled", false), "%s: it came down with him: %s" % [arena, h.log[-1].get("met")])
+		t.check(is_instance_valid(b) and not b.broken and absf(b.global_position.y) < 0.05 and b.collision_layer == VoxelPart.LAYER_WORLD, arena + ": and stands")
+		t.check(f.alive and m.court.knock.crash.log.is_empty(), arena + ": unhurt")
+		await Kit.close(self, m)
+
+
+## A thing that has hardly begun to fall moves aside whom it touches, and no more.
+func test_coming_down_slowly_it_only_moves_him_aside() -> void:
+	var m := await _open()
+	var h := _heave(m)
+	var f := m.wizard(1).f
+	var b := _table(m)
+	await _bolt(m, b)
+	await Kit.steps(self, 50)
+	t.eq(h.held.size(), 1, "held")
+	var half := 0.0
+	for box: Array in b.call(&"boxes"):
+		half = maxf(half, absf((box[1] as Vector3).z) + (box[0] as Vector3).z * 0.5)
+	f.teleport(b.global_position * Vector3(1, 0, 1) + b.global_basis.z * (half + 0.1))
+	await Kit.steps(self, 3)
+	h._drop(h.held.values()[0], "hand")
+	var met := 0
+	for i in 200:
+		for s: Heave.Thing in h.held.values():
+			met = maxi(met, s.brushed.size())
+		await Kit.steps(self, 1)
+	print("   ", h.log[-1], " he ", f.state)
+	t.eq(met, 1, "it touched him")
+	t.check(f.state == "stand" and not h.log[-1].get("felled", false) and m.court.knock.crash.log.is_empty(), "he keeps his feet")
+	t.check(not b.broken and absf(b.global_position.y) < 0.05 and b.collision_layer == VoxelPart.LAYER_WORLD, "it stands, and is solid again")
+	await Kit.close(self, m)
+
+
+## The Bolt comes in when its caster has his Ward up, or is off his feet: no hand, no hold, and the place of the thing stays a number.
+func test_a_bolt_without_a_hand_behind_it_takes_no_hold() -> void:
+	for how: String in ["ward", "feet"]:
+		var m := await _open()
+		var h := _heave(m)
+		var b := _table(m)
+		if how == "ward":
+			DuelWard.of(m.wizard(0)).press(true)
+			await Kit.steps(self, 20)
+		else:
+			m.wizard(0).f.fall(0.6, true)
+			await Kit.steps(self, 4)
+		await _bolt(m, b, {"J": 6.0})
+		var sane := true
+		for i in 20:
+			sane = sane and (not is_instance_valid(b) or b.global_transform.is_finite())
+			await Kit.steps(self, 1)
+		t.check(h.log.size() == 1 and h.log[0].get("refused") == "hand" and h.held.is_empty(), "%s: refused, %s" % [how, h.log])
+		t.check(sane, how + ": and it stands at a place that is one")
+		await Kit.close(self, m)
+	var s := Heave.Thing.new()
+	s.phase = Heave.DROP
+	var h2 := Heave.new()
+	t.check(h2._pose(s).is_finite(), "nor is a fall of no height a division by nothing")
+	h2.free()
+
+
+func test_a_second_bolt_on_a_held_thing_is_answered_and_breaks_it() -> void:
+	var m := await _open()
+	var h := _heave(m)
+	var b := _table(m)
+	await _bolt(m, b)
+	await Kit.steps(self, 40)
+	var said := []
+	h.told.connect(func(_b: Breakable, phase: String, slot: int, _at: Vector3, _y: float, _v: Vector3) -> void: said.append([phase, slot]))
+	await _bolt(m, b, {"slot": 1})
+	await Kit.steps(self, 12)
+	t.check(said.has(["refuse", 1]) and h.log[-1].get("refused") == "held", "his Bolt is seen to arrive: %s" % [said])
+	t.check(not is_instance_valid(b) or b.broken, "and it breaks")
+	await Kit.close(self, m)
+
+
+class Lock extends RefCounted:
+	func defend_prop(_b: Breakable, _J: float) -> bool:
+		return true
+
+
+## What keeps its own matter whole (an alchemist's lock) does not hang in the air where it struck: it falls and stands.
+func test_what_does_not_break_of_its_own_blow_falls() -> void:
+	var m := await _open()
+	var h := _heave(m)
+	var b := _table(m)
+	await _bolt(m, b)
+	b.set_meta(&"transmute_locked", Lock.new())
+	for i in 420:
+		_look(m, 0, FOE + Vector3(0, 1.1, 3.5))
+		await Kit.steps(self, 1)
+		if i > 30 and h.held.is_empty():
+			break
+	await Kit.steps(self, 60)
+	print("   ", h.log[-1], " at ", b.global_position)
+	t.check(h.log[-1].get("why") == "whole", "it held out against its own blow")
+	t.check(not b.broken and h.held.is_empty() and absf(b.global_position.y) < 0.05 and b.global_basis.y.y > 0.99 and b.collision_layer == VoxelPart.LAYER_WORLD, "it stands on the floor")
+	await Kit.close(self, m)
+
+
 ## A head, a trunk and a leg, over and over: no number of tables kills him or takes a part of him.
 func test_it_never_kills() -> void:
 	var m := await _open({"round_s": 200.0, "final_test_at_s": 199.0})

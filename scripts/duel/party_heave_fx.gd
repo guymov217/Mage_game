@@ -70,12 +70,16 @@ class Ring extends Node3D:
 				out.append(VoxelShape.cube(p * (wide - CUBE * 1.15) + way, CUBE * 0.9, edge.darkened(0.55), 0.0, 0.0))
 		return out
 
-	func _process(dt: float) -> void:
-		age += dt
-		since += dt
+	## Where the thing is, as long as it is.
+	func look() -> void:
 		if is_instance_valid(thing) and thing.is_inside_tree() and not thing.broken:
 			var x := thing.get_global_transform_interpolated()
 			_at = Transform3D(x.basis.orthonormalized(), x * (Vector3.UP * middle))
+
+	func _process(dt: float) -> void:
+		age += dt
+		since += dt
+		look()
 		belt.global_transform = _at
 		match state:
 			"close":
@@ -137,6 +141,7 @@ func ring(b: Breakable, w: Wizard, open := false) -> Ring:
 	r.hat = WizardLook.hat_color(w).lightened(0.15) if is_instance_valid(w) else Color.WHITE
 	if open:
 		r.state = "refuse"
+	r.look()   # (at once: the blow that follows a refusal may break it in this very step)
 	add_child(r)
 	r.belt.set_cubes(r._cubes(0.0))
 	return r

@@ -9,7 +9,7 @@ extends Node
 ##   who is hit falls as from any knockdown, one man a thing, and is hurt where it met him, wood's own wound (CrashWounds):
 ##             voxels, torn robe, slivers; it takes no part off and never kills. The thrower is no exception.
 ##   refused   shown by a ring that does not close, and the Bolt is an ordinary blow: too heavy for this drawing, he stands on
-##             it, it burns, the room has in_air of them already, he has one, or the fight is younger than opening_s.
+##             it, his hand is not free (Ward up, off his feet), it is held already, it burns, the room has in_air of them already, he has one, or the fight is younger than opening_s.
 ## The host moves it, asks the world with its own solids each step and breaks it by an ordinary blow (Breakable.struck), which the
 ## wire carries as ever; a guest is told of the grip, the throw, the drop and the place of the break (`told`, DuelWorld) and draws
 ## the same arc from the same numbers. No RNG.
@@ -44,7 +44,9 @@ class Thing extends RefCounted:
 	var yaw1 := 0.0
 	var v := Vector3.ZERO
 	var hp := 0.0
-	var riders: Array = []
+	var riders: Array = []     # who stands on it: it strikes none of them
+	var brushed: Array = []    # whom it moved aside as it came down
+	var whole := false         # it held out against its own blow: it only falls
 	var near: Array[RID] = []  # what it touched already as it left
 	var shapes: Array = []
 	var ring: View.Ring
@@ -115,21 +117,24 @@ func grip(p: SolidPieces.Piece, b: Breakable, _at: Vector3) -> bool:
 	if _casts.has(p.cast):
 		return true
 	var slot := int((p.caster as Fighter).slot)
-	if held.has(b.get_instance_id()) or duel.wizard(slot) == null or duel.wizard(slot).f != p.caster or not p.caster.alive:
+	if duel.wizard(slot) == null or duel.wizard(slot).f != p.caster or not p.caster.alive:
 		return false
 	var s := Thing.new()
 	s.b = b
 	s.slot = slot
 	s.push = p.p0
 	_measure(s)
-	s.rise = _room_above(s)
-	var why := _refusal(s)
+	var why := "held"
+	if not held.has(b.get_instance_id()):
+		s.rise = _room_above(s)
+		why = _refusal(s)
 	if why != "":
 		log.append({"refused": why, "kg": s.kg, "push": s.push, "model": b.model})
 		_say(s, "refuse", b.global_position, 0.0, Vector3.ZERO)
 		_refused(b, slot)
 		return false
 	_casts[p.cast] = true
+	p.set_meta(&"took_hold", float(cfg().grip_light))
 	s.hp = b.hp
 	b.hp = minf(b.hp, float(cfg().hp_held))
 	s.riders = _riders(b)
@@ -153,6 +158,8 @@ func _measure(s: Thing) -> void:
 
 
 func _refusal(s: Thing) -> String:
+	if _hand_open(s):   # (he let it fly and raised his Ward, or fell: there is no hand to hold it with)
+		return "hand"
 	var flying := 0
 	for o: Thing in held.values():
 		if o.slot == s.slot:
@@ -299,7 +306,7 @@ func _pose(s: Thing) -> Transform3D:
 			q = _lean(s, s.t)
 		_:
 			at = s.c0 + Vector3.DOWN * 4.9 * s.t * s.t
-			q = Basis(s.q0.slerp(Quaternion(Vector3.UP, s.yaw1), clampf(s.t / _fall_s(s), 0.0, 1.0)))
+			q = Basis(s.q0.slerp(Quaternion(Vector3.UP, s.yaw1), clampf(s.t / maxf(_fall_s(s), 0.001), 0.0, 1.0)))
 	return Transform3D(q, at - q * mid)
 
 
@@ -415,7 +422,7 @@ func _fly(s: Thing) -> void:
 
 func _skip(s: Thing) -> Array[RID]:
 	var out: Array[RID] = [s.b.get_rid()]
-	for f: Fighter in s.riders:
+	for f: Variant in s.riders + s.brushed:
 		if is_instance_valid(f):
 			for part: VoxelPart in f.parts:
 				if is_instance_valid(part):
@@ -452,6 +459,9 @@ static func phase_standing(s: Thing) -> bool:
 ## One step of a thrown or a dropped thing. True: it met something and is no more.
 func _sweep(s: Thing) -> bool:
 	var at := _pose(s)
+	if s.whole:
+		s.b.global_transform = at
+		return false
 	var skip := _skip(s)
 	if s.t < 0.12:
 		skip.append_array(s.near)
@@ -473,6 +483,10 @@ func _sweep(s: Thing) -> bool:
 			man = part.fighter
 		if part.fighter == man and not parts.has(part):
 			parts.append(part)
+	if man != null and s.phase == DROP and (_velocity(s).length() < float(cfg().touch[0]) or not parts.any(func(p: VoxelPart) -> bool: return p.global_position.y < at.origin.y + 0.1)):
+		s.brushed.append(man)   # (hardly falling yet, or falling past him and not on him: he is moved aside, and it comes down and stands)
+		_aside(s, man)
+		man = null
 	if man == null and wall.is_empty():
 		s.b.global_transform = at
 		if s.age > float(cfg().life_s) + 0.5 or s.b.global_position.y < -3.0:
@@ -558,7 +572,8 @@ func _strike(s: Thing, f: Fighter, parts: Array, at: Vector3, way: Vector3) -> v
 		return
 	var dv: Array = c.push_dv
 	var P := Knockback.body_mass(f) * lerpf(float(dv[0]), float(dv[1]), clampf(s.kg * mps / 500.0, 0.0, 1.0))
-	var flat := (way.slide(Vector3.UP).normalized() + Vector3.UP * 0.25).normalized()
+	var on := way if s.phase == FLY else f.torso.global_position - _middle(s)   # (come down on him: out from under it)
+	var flat := (on.slide(Vector3.UP).normalized() + Vector3.UP * 0.25).normalized()
 	if f is Creature:
 		(f as Creature).chip(at, way, minf(float(c.wound_J), 3.0 * mps), "", "", Vector3.ZERO, false, false, false)
 		CreatureKnock.receive(knock, null, f as Creature, parts[0], P, flat, at, false, at)
@@ -624,6 +639,12 @@ func _burst(s: Thing, at: Vector3, met: String) -> void:
 	var J: Array = c.self_J
 	s.b.hp = minf(s.b.hp, float(c.hp_held))
 	s.b.struck(at, clampf(float(J[0]) * s.kg * v.length(), float(J[1]), float(J[2])), way)
+	if not s.b.broken:
+		# (Something keeps it whole, an alchemist's lock on its matter: it must not hang where it struck.)
+		s.whole = true
+		_drop(s, "whole")
+		s.row.met = met
+		return
 	var mess: Variant = s.b.call(&"fresh_mess")
 	if is_instance_valid(mess):   # (the pieces pass the man it broke on for a moment: he falls, they fly)
 		for row: Dictionary in mess.bodies:
@@ -631,6 +652,34 @@ func _burst(s: Thing, at: Vector3, met: String) -> void:
 				row.p.collision_mask &= ~VoxelPart.LAYER_BODY
 				_soft.append({"s": float(c.pass_s), "piece": row.p.get_instance_id()})
 	_let_go(s)
+
+
+## Moved aside by a thing that only touches him: a small push off its middle, nobody falls of it.
+func _aside(s: Thing, f: Fighter) -> void:
+	if duel.court.rules.over or f.untouchable or (not f is Creature and Rules.shielded(duel, f.slot)):
+		return
+	var off := (f.torso.global_position - _middle(s)).slide(Vector3.UP).normalized()
+	Knockback._push(duel.court.knock, f, Knockback.body_mass(f) * float(cfg().touch[1]), off, Vector3.ZERO, f.torso, f.torso.global_position, false, null)
+
+
+## A thing that came down where somebody's foot still is stands there, but is no solid to him until he is clear of it.
+func _stand(e: Dictionary) -> void:
+	var s: Thing = e.stand
+	if not is_instance_valid(s.b) or s.b.broken or held.has(s.b.get_instance_id()) or s.b.collision_layer != Breakable.LAYER_RUBBLE:
+		return
+	var men := []
+	for r: Dictionary in _touching(s, s.b.global_transform, VoxelPart.LAYER_BODY, [s.b.get_rid()]):
+		var part := r.collider as VoxelPart
+		if part != null and part.fighter is Fighter and part.fighter.alive and not part.severed and not men.has(part.fighter):
+			men.append(part.fighter)
+	e.n = int(e.n) + 1
+	if men.is_empty() or int(e.n) > 40:
+		s.b.collision_layer = VoxelPart.LAYER_WORLD
+		return
+	for f: Fighter in men:
+		_aside(s, f)
+	e.s = float(cfg().touch[2])
+	_soft.append(e)
 
 
 ## Nobody lies helpless longer than after an aimed throw, whatever he lies in.
@@ -692,6 +741,9 @@ func _harden(dt: float) -> void:
 		if float(e.s) > 0.0:
 			continue
 		_soft.erase(e)
+		if e.has("stand"):
+			_stand(e)
+			continue
 		if e.has("piece"):
 			var p := instance_from_id(e.piece) as RigidBody3D
 			if p != null:
@@ -712,9 +764,14 @@ func _drop(s: Thing, why: String) -> void:
 	var ray := PhysicsRayQueryParameters3D.create(s.c0, s.c0 + Vector3.DOWN * 8.0, VoxelPart.LAYER_WORLD, [s.b.get_rid()])
 	var floor_ := s.b.get_world_3d().direct_space_state.intersect_ray(ray)
 	s.c1 = Vector3(s.c0.x, (floor_.position as Vector3).y if not floor_.is_empty() else s.c0.y - 6.0, s.c0.z) + Vector3.UP * s.tall * 0.5
-	s.riders = []
+	s.riders = _riders(s.b) if not s.whole else []
+	s.brushed = []
 	_say(s, "drop", s.c1, s.yaw1, Vector3.ZERO)
 	_dropping(s)
+	if not s.riders.is_empty():
+		s.b.collision_layer = VoxelPart.LAYER_WORLD   # (it stays his floor: he rides it down, and sways)
+		for f: Fighter in s.riders:
+			f.reel((f.torso.global_position - s.c0).slide(Vector3.UP).normalized() * 0.5, 0.5)
 
 
 func _dropping(s: Thing) -> void:
@@ -728,11 +785,14 @@ func _dropping(s: Thing) -> void:
 func _land(s: Thing) -> void:
 	s.b.global_transform = Transform3D(Basis(Vector3.UP, s.yaw1), s.c1 - Vector3.UP * s.tall * 0.5)
 	var under := _touching(s, s.b.global_transform.translated(Vector3.DOWN * 0.05), VoxelPart.LAYER_WORLD, [s.b.get_rid()], 8)
-	var on := _touching(s, s.b.global_transform.translated(Vector3.UP * 0.05), VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY, [s.b.get_rid()], 1)
-	if under.is_empty() or not on.is_empty():
+	var on := _touching(s, s.b.global_transform.translated(Vector3.UP * 0.05), VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY, _skip(s), 1)
+	if not s.whole and (under.is_empty() or not on.is_empty()):
 		_burst(s, _middle(s), "drop")
 		return
 	_settle(s)
+	if not s.brushed.is_empty():
+		s.b.collision_layer = Breakable.LAYER_RUBBLE
+		_stand({"stand": s, "n": 0})
 	s.row.s = s.age
 	s.b.hp = s.hp
 	s.b.struck(s.b.global_position + Vector3.UP * s.tall * 0.8, float(cfg().land_J), Vector3.DOWN)

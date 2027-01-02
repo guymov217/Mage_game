@@ -1062,6 +1062,8 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 	_spawn(school + ".tail", "tail", at, n, m, "", false, 1.0, "", 6.0 / FPS)
 	_impact_school_extras(at, n, k)
 	var li: Dictionary = VfxData.school(school, "light")
+	if piece != null and piece.has_meta(&"took_hold"):   # (PartyHeave: what is seen is the thing that rises, not a violet floor)
+		lk *= float(piece.get_meta(&"took_hold"))
 	# (both caps: the wall surface's own (impact_light_k) and a matter Bolt on a body's small glow (lk))
 	director.lights.request("impact", pal.color(school, "light"), float(li.energy) * light_k * 1.6 * k * lk * impact_light_k, float(li.range) * (0.8 + 0.2 * float(size)) * sqrt(lk), at + n.normalized() * 0.3,
 		{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})

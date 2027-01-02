@@ -58,11 +58,11 @@ Read at `f84c9135` (`check`) and in the uncommitted furniture branch (`join`, `g
 
 **One hand, one thing.** Walking and drawing stay allowed during the hang. Releasing another spell or raising Ward opens the hand. So does losing his footing, dying or leaving.
 
-**An opened hand drops it.** It falls straight down, loses one small piece, and stands there with its own hit points back (less what it lost). It is cover in a new place. If a wizard, a solid thing or a missing floor is under it, it bursts instead.
+**An opened hand drops it.** It falls straight down, loses one small piece, and stands there with its own hit points back (less what it lost). It is cover in a new place. If a solid thing or a missing floor is under it, it bursts instead. As long as it has hardly begun to fall (`touch[0]`, 2.6 m/s) it only moves aside whom it touches and stands; faster, it strikes whoever is under it. Who stands on it rides it down and sways. (Lead, 2 January:) in the last `lock_s`, when the throw is decided, nothing opens the hand any more: a holder who falls or dies then still throws. A thing that something keeps whole (an alchemist's lock) against its own blow falls and stands where it struck; it never hangs.
 
 **Limits.** One held thing per caster and two off the floor per room. No grip in the first 2 s of a round. A hard end 3 s after a grip or takeover: whatever is still up bursts.
 
-**A refusal is shown, never silent.** The ring appears open, snaps and falls away, and the bolt then lands as the ordinary blow it is today. Reasons: too heavy for this drawing, the caster stands on it, it is burning, the room limit, the first 2 s. The ordinary blow already knocks off the shelf with its book, or a cup.
+**A refusal is shown, never silent.** The ring appears open, snaps and falls away, and the bolt then lands as the ordinary blow it is today. Reasons: too heavy for this drawing, the caster stands on it, it is burning, the room limit, the first 2 s, no free hand (he let the Bolt fly and raised his Ward, or fell, before it arrived), and the thing is held already (the Bolt then breaks it). The ring stays where the thing was, also when the blow breaks it at once. The ordinary blow already knocks off the shelf with its book, or a cup.
 
 ### Weight classes (calc)
 
