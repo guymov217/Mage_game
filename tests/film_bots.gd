@@ -2,7 +2,7 @@ extends "res://tests/film_furniture.gd"
 ## Bots throw each other (scripts/duel/bot/bot_throw.gd), filmed as it really happens: seeded fights between bots alone, nobody
 ## placed, nothing helped. Not a suite.
 ##   -- --probe film_bots film       ORDAN_FILM_BOTS=<JSON rows>   row: map, seats, rank, seed, whose throw (-1: nobody's, it only tells
-##                                   what there is), the clock (s) from which it is drawn, seconds kept after the crash
+##                                   what there is; -2: the first with nobody else near its line, two such takes at most), the clock (s) from which it is drawn, seconds kept after the crash
 ##                                   ORDAN_FILM_UNTIL: no fight is followed longer than this (s of its clock)
 ## First look for throws with -1, then draw one: a process of its own for each fight, the same size of window and the same
 ## --write-movie both times (headless, or in another window, the same seed is another fight).
@@ -11,12 +11,14 @@ extends "res://tests/film_furniture.gd"
 const Throws := preload("res://scripts/duel/bot/bot_throw.gd")
 var s: RefCounted = null       # whose throw is being looked at
 var him: Fighter = null
+var clean := 0                 # takes of such a throw, with a crash at the end
 
 
 func _film() -> void:
 	quick = 9.0
 	for row: Array in JSON.parse_string(OS.get_environment("ORDAN_FILM_BOTS")):
-		await _fight(row)
+		if int(row[4]) != -2 or clean < 2:
+			await _fight(row)
 	get_tree().quit()
 
 
@@ -62,7 +64,7 @@ func _fight(row: Array) -> void:
 					looking[b] = true
 					print("FILM look ", row[0], " seed ", sd, " t ", snappedf(m.clock, 0.01), " by ", b.wizard.slot, " of ", b._throws.victim, " into ", b._throws.goal.kind, " ",
 						b._throws.goal.what.get("model") if is_instance_valid(b._throws.goal.what) else "")
-			if b.wizard.slot == int(row[4]) and m.clock >= float(row[5]) and b._throws.state != Throws.IDLE:
+			if b.wizard.slot == int(row[4]) and m.clock >= float(row[5]) and b._throws.state != Throws.IDLE or int(row[4]) == -2 and m.clock >= float(row[5]) and b._throws.state == Throws.LOOK and _free(m, b):
 				s = b._throws
 				him = m.wizard(s.victim).f
 				_roll(true)
@@ -75,6 +77,17 @@ func _fight(row: Array) -> void:
 	m.queue_free()
 	Engine.time_scale = 1.0
 	await Kit.steps(self, 4)
+
+
+## Nobody but the two near the way from him who throws to his man, and from there to the thing.
+func _free(m: DuelMatch, b: DuelBot) -> bool:
+	var man: Fighter = m.wizard(b._throws.victim).f
+	var at := [b.wizard.f.torso.global_position, man.torso.global_position, b._throws.goal.at]
+	return is_instance_valid(b._throws.goal.what) and Combat.current.fighters.all(func(f: Fighter) -> bool:
+		if not is_instance_valid(f) or not is_instance_valid(f.torso) or f == man or f == b.wizard.f:
+			return true
+		var p := f.torso.global_position
+		return range(2).all(func(i: int) -> bool: return Geometry3D.get_closest_point_to_segment(p, at[i], at[i + 1]).distance_to(p) > 1.5))
 
 
 func _from(m: DuelMatch, points: Array, line: Vector3, near: float, whom: Array) -> void:
@@ -111,6 +124,9 @@ func _follow(m: DuelMatch, row: Array, broke: Array) -> void:
 		# (The bot chooses its thing anew once he hangs: no cut before that.)
 		if let == 0 and not cut and (not held or s.state == Throws.TURN and not s.log_.is_empty() and s.log_.back().kind != ""):
 			cut = true
+			if int(row[4]) == -2 and not _free(m, s.bot):
+				print("FILM somebody came into the line")
+				break
 			_from(m, [at, at.lerp(goal, 0.5), goal - (goal - at).slide(Vector3.UP).normalized() * 0.4], goal - at, 3.7, [him])
 			print("FILM cut frame ", frame, " goal ", goal)
 		if let == 0 and not held:
@@ -136,6 +152,7 @@ func _follow(m: DuelMatch, row: Array, broke: Array) -> void:
 		cam_to = cam_to.lerp(aim + Vector3.UP * 0.05, 0.03 if let < 0 else (0.14 if hit < 0 and let > 0 else 0.05))
 		if hit < 0 and let > 0 and broke.size() > was:
 			hit = k
+			clean += 1 if int(row[4]) == -2 else 0
 			print("FILM crash frame ", frame, " ", broke.slice(was))
 		if hit > 0 and k - hit > float(row[6]) * 120.0 or (let < 0 and s.state == Throws.IDLE) or (let > 0 and hit < 0 and k - let > 260):
 			break

@@ -61,7 +61,9 @@ static func make(part_: Node3D, at: Vector3, n: Vector3, mode_: String, school_:
 	if mode_ == "shard":
 		var b := SpellFx._basis_fwd(inv.basis * aim)
 		o._local = Transform3D(b, o.cl - (inv.basis * aim).normalized() * float(o.cfg.get("depth_m", 0.06)))
-		o.shape.set_cubes(VoxelShape.body("ice", float(o.cfg.get("size_m", 0.3)) * k, "travel", VfxSeed.rng(seed__, "shard"), pal))
+		var keep := float(SolidMatter.rule("draw.cool_keep"))   # (lit by the room like every broken piece of ice: SolidDraw)
+		o.shape.set_cubes(VoxelShape.body("ice", float(o.cfg.get("size_m", 0.3)) * k, "travel", VfxSeed.rng(seed__, "shard"), pal).map(
+			func(c: Array) -> Array: return SolidDraw.cooled(c, true, 1.0, keep)))
 	else:
 		o._gather()
 	if mode_ == "embers":

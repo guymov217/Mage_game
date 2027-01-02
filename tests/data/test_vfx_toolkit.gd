@@ -792,3 +792,38 @@ func test_ladder_bright_shares() -> void:
 	for c: Array in ice:
 		top = maxf(top, float(c[3]))
 	at_most(top, 2.0, "no ice voxel over 2.0 energy in flight (the held star and tip glints)")
+
+
+## Broken ice on the floor is ice and no dark blue figure: its cubes are matter which the room lights (none only glows), its
+## dark ridges have taken its clear blue, and a shard that stopped upright is drawn lying on the same ground.
+func test_broken_ice_lies_and_is_lit_by_the_room() -> void:
+	var sp := SolidPieces.new()
+	var p := SolidPieces.Piece.new()
+	p.id = 1
+	p.school = "ice"
+	p.mat = "ice_shard"
+	p.state = SolidPieces.REST
+	p.cubes = VoxelShape.body("ice", 0.45, "travel", VfxSeed.rng(1, "body", 0))
+	p.basis = SolidPieces.basis_fwd(Vector3.DOWN)
+	SolidPieces.fit(p)
+	p.pos = Vector3(0, SolidPieces.reach(p, Vector3.UP), 0)
+	p.prev = p.pos
+	p.age = 2.0
+	p.hit_age = 0.0
+	sp.pieces.append(p)
+	var d := SolidDraw.new()
+	d.src = sp
+	d._process(1.0)
+	check(d.matter_count > 40 and d.light_count == 0, "all of it is matter: %d and %d that only glow" % [d.matter_count, d.light_count])
+	var x := SolidDraw.lying(p, sp.world_xform(p), 1.0)
+	var top := 0.0
+	var low := INF
+	for c: Array in p.cubes:
+		top = maxf(top, (x * (c[0] as Vector3)).y)
+		low = minf(low, (x * (c[0] as Vector3)).y)
+	check(p.pos.y > 0.3 and top < 0.35 and low > -0.03, "it stood %.2f m high, lies between %.2f and %.2f" % [p.pos.y * 2.0, low, top])
+	check(x.basis.is_conformal(), "and is the same shape")
+	for c: Array in p.cubes:
+		check(SolidDraw.cooled(c, true, 1.0, 0.1)[2] != VfxPalette.get_default().color("ice", "edge"), "no dark ridge")
+	d.free()
+	sp.free()

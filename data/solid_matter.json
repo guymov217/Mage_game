@@ -394,8 +394,8 @@
    "impl": true
   },
   "draw.cool_keep": {
-   "value": 0.65,
-   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (drawing: a piece that is all glow (an ice shard: every cube lit from within) has no plain matter to cool to; after draw.cool_s its cubes keep their own colours at this share of their glow, shaded by the scene: a lodged ice tip still reads as pale ice, never as a dark block) (raised from 0.3: ice lodged in him keeps its two tones and pale edges, never a dark ribbon)",
+   "value": 0.12,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (drawing: a piece that is all glow (an ice shard: every cube lit from within) has no plain matter to cool to; after its first contact its cubes are matter in their own colours, lit by the room, and over draw.cool_s their glow sinks to this share as a light inside; its dark ridge lines take its clear blue: broken ice reads as ice in a bright room and in a dark one, never as a dark block)",
    "impl": true
   },
   "draw.cool_s": {
